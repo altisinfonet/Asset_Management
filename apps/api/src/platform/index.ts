@@ -51,6 +51,13 @@ export {
 export { nextTsIdCursor, readTsIdCursor, tsText, type TsIdCursor } from './ts-cursor.js';
 export { PlatformModule } from './platform.module.js';
 export { MAIL_TRANSPORT, PortsModule } from './ports.module.js';
+export {
+  createServiceStorage,
+  localDiskOf,
+  openServerStorage,
+  openStorageAccount,
+  ServiceStorageAdapter,
+} from './service-storage.js';
 export { RequestIdentityInterceptor } from './request-identity.interceptor.js';
 export { Principal, type RequestPrincipal } from './principal.js';
 export {

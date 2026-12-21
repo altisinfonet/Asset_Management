@@ -34,6 +34,8 @@ export interface S3StorageOptions {
   forcePathStyle: boolean;
   /** Create the bucket on `ensureReady` when it is missing (dev / bundled MinIO only). */
   createBucket: boolean;
+  /** Give up sooner than the SDK would (the operator console's test of a bucket). */
+  limits?: { connectMs: number; requestMs: number; attempts: number };
 }
 
 const isNotFound = (err: unknown): boolean => {
@@ -75,6 +77,16 @@ export class S3StorageAdapter implements StorageAdapter {
       // browser knows nothing about; only compute them where the API requires them.
       requestChecksumCalculation: 'WHEN_REQUIRED' as const,
       responseChecksumValidation: 'WHEN_REQUIRED' as const,
+      ...(options.limits
+        ? {
+            maxAttempts: options.limits.attempts,
+            requestHandler: {
+              connectionTimeout: options.limits.connectMs,
+              requestTimeout: options.limits.requestMs,
+              throwOnRequestTimeout: true,
+            },
+          }
+        : {}),
     };
     this.client = new S3Client({
       ...common,

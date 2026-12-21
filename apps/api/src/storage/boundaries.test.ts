@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
@@ -58,6 +59,18 @@ describe('storage boundaries (M2-FILE-01: adapters behind a port)', () => {
     expect(
       await restricted('src/scanner/x.ts', "import pg from 'pg';\nexport const y = pg;\n"),
     ).toHaveLength(1);
+  });
+
+  it('only the storage that follows the setting makes the adapter of the server (ED-102)', () => {
+    const callers = globSync('src/**/*.ts', { cwd: apiRoot })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => !file.endsWith('.test.ts') && !file.startsWith('src/storage/'))
+      .filter((file) =>
+        /\b(createStorageAdapter|new (S3|Local)StorageAdapter)\b/.test(
+          readFileSync(join(apiRoot, file), 'utf8'),
+        ),
+      );
+    expect(callers).toEqual(['src/platform/service-storage.ts']);
   });
 
   it('the kernel (storage, scanner) never imports the files domain module', async () => {

@@ -23,7 +23,6 @@ import { OutboundPolicy } from '../outbound/index.js';
 import { OutboxSubscribers, PgOutboxPublisher } from '../outbox/index.js';
 import { createVirusScanner } from '../scanner/index.js';
 import { ServiceSettings } from '../service-settings/index.js';
-import { createStorageAdapter } from '../storage/index.js';
 import {
   AUDIT_WRITER,
   JOB_QUEUE,
@@ -37,6 +36,7 @@ import {
   type StorageAdapter,
   type VirusScanner,
 } from '../ports/index.js';
+import { createServiceStorage, ServiceStorageAdapter } from './service-storage.js';
 
 /** The mail delivery edge (SMTP). Injectable so tests and the worker can reach or replace it. */
 export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
@@ -50,7 +50,7 @@ export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
  *   JOB_QUEUE         PgBossJobQueue          pg-boss, transactional enqueue                (PLAT-06)
  *   SECRET_BOX        EnvelopeSecretBox       AES-256-GCM envelope, KeyProvider-wrapped     (PLAT-08)
  *   MAIL_SENDER       QueuedMailSender        row + `mail.send` job in the tx, SMTP in worker (PLAT-09)
- *   STORAGE_ADAPTER   S3 / local filesystem   object storage, tenant-prefixed keys          (M2-FILE-01)
+ *   STORAGE_ADAPTER   ServiceStorageAdapter   the console's bucket, else the server's own   (M2-FILE-01, ED-102)
  *   VIRUS_SCANNER     ClamAV (clamd) | off    INSTREAM scanning of uploads                   (M2-FILE-02)
  *
  * It also registers the `mail.send` handler with the job registry (the worker role runs it) and
@@ -101,8 +101,9 @@ export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
     },
     {
       provide: STORAGE_ADAPTER,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig): StorageAdapter => createStorageAdapter(config),
+      inject: [ServiceSettings, APP_CONFIG],
+      useFactory: (settings: ServiceSettings, config: AppConfig): StorageAdapter =>
+        createServiceStorage(settings, config),
     },
     {
       provide: VIRUS_SCANNER,
@@ -151,5 +152,6 @@ export class PortsModule implements OnModuleInit, OnApplicationShutdown {
 
   onApplicationShutdown(): void {
     this.transport.close();
+    if (this.storage instanceof ServiceStorageAdapter) this.storage.close();
   }
 }

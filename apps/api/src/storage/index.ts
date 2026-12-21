@@ -4,7 +4,7 @@ import type { AppConfig } from '../config/env.js';
 import { decodeMasterKey, readSecret } from '../crypto/index.js';
 import type { StorageAdapter } from '../ports/index.js';
 import { LocalStorageAdapter } from './local-storage.js';
-import { S3StorageAdapter } from './s3-storage.js';
+import { S3StorageAdapter, type S3StorageOptions } from './s3-storage.js';
 import { FileTokenSigner } from './tokens.js';
 
 export {
@@ -35,7 +35,10 @@ export function resolveStorageDriver(
   return config.STORAGE_DRIVER ?? (config.S3_ENDPOINT ? 's3' : 'local');
 }
 
-/** Builds the configured adapter (does not connect; call `ensureReady()` at startup). */
+/**
+ * The adapter of the server's own settings (does not connect). Only src/platform/service-storage.ts calls it: which
+ * storage is in force is the operator's setting (ED-102), so everything else uses the `STORAGE_ADAPTER` port.
+ */
 export function createStorageAdapter(
   config: Pick<
     AppConfig,
@@ -55,6 +58,7 @@ export function createStorageAdapter(
     | 'MASTER_KEY'
     | 'MASTER_KEY_FILE'
   >,
+  limits?: S3StorageOptions['limits'],
 ): StorageAdapter {
   if (resolveStorageDriver(config) === 's3') {
     const secret = readSecret('S3_SECRET_ACCESS_KEY', {
@@ -70,6 +74,7 @@ export function createStorageAdapter(
       ...(secret ? { secretAccessKey: secret } : {}),
       forcePathStyle: config.S3_FORCE_PATH_STYLE,
       createBucket: config.S3_CREATE_BUCKET,
+      ...(limits ? { limits } : {}),
     });
   }
   const master = readSecret('MASTER_KEY', {

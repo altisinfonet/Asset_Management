@@ -73,7 +73,7 @@ const all = (state: { from: 'server' } | { from: 'unreadable' }): Snapshot => ({
 
 /** A setting the operator made cannot be read here, and using the server's value instead would be wrong. */
 export class SettingsUnreadableError extends Error {
-  constructor(what: string) {
+  constructor(readonly what: string) {
     super(
       `${what} is set in the operator console but this process cannot read it (see the ServiceSettings errors in its log)`,
     );

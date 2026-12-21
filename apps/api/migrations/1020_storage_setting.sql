@@ -11,6 +11,7 @@
 -- Expand-only (ED-64): two checks become wider, one nullable column, one row. Migration range 1020-1039 belongs to this
 -- change.
 
+-- compatible: both checks accept every row the previous release writes (it never sets draft_test_steps, and knows no section "storage")
 alter table identity.service_setting
   add column draft_test_steps jsonb
     check (draft_test_steps is null or jsonb_typeof(draft_test_steps) = 'object'),

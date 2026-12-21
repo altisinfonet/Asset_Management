@@ -12,12 +12,12 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Readable } from 'node:stream';
 import { Public } from '../auth/index.js';
-import { ApiProblem, ZodValidationPipe } from '../platform/index.js';
+import { ApiProblem, localDiskOf, ZodValidationPipe } from '../platform/index.js';
 import { STORAGE_ADAPTER, StorageNotFoundError, type StorageAdapter } from '../ports/index.js';
 import {
   FILE_RESPONSE_HEADERS,
   FileTokenError,
-  LocalStorageAdapter,
+  type LocalStorageAdapter,
   UploadConflictError,
   UploadSizeError,
   contentDisposition,
@@ -43,13 +43,14 @@ export class LocalFilesController {
   constructor(@Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter) {}
 
   private local(): LocalStorageAdapter {
-    if (!(this.storage instanceof LocalStorageAdapter)) {
+    const disk = localDiskOf(this.storage);
+    if (!disk) {
       throw new ApiProblem({
         code: 'not-found',
         detail: 'This deployment stores files elsewhere.',
       });
     }
-    return this.storage;
+    return disk;
   }
 
   private verify(token: string, op: 'put' | 'get') {

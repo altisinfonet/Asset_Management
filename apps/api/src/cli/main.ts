@@ -29,7 +29,7 @@ import {
 import { exportTenantArchive, TenantArchiveRefusedError } from '../data-export/index.js';
 import { seedDemoData } from '../seed/seed.js';
 import { getVersionInfo } from '../version.js';
-import { createStorageAdapter } from '../storage/index.js';
+import { createServiceStorage, type ServiceStorageAdapter } from '../platform/index.js';
 import { TenancyService, tenantToday } from '../tenancy/index.js';
 import { lastFour, runContractCheck, sealSecrets } from '../billing/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
@@ -41,7 +41,11 @@ import {
   UnconfiguredMailTransport,
 } from '../mail/index.js';
 import { OutboundPolicy } from '../outbound/index.js';
-import { ServiceSettings } from '../service-settings/index.js';
+import {
+  ServiceSettings,
+  settingsReader,
+  SettingsUnreadableError,
+} from '../service-settings/index.js';
 import {
   DEFAULT_REVIEW_SLUG,
   ensureReviewTenant,
@@ -85,12 +89,12 @@ const USAGE = `usage: cli <command> [options]
       one is refused; suspend it in the operator console first), its sign-ins, its directory row. Cannot be undone.
       Recorded in the operator audit, with a tombstone (identity.tenant_tombstone: hashes and dates, no personal data).
       Refused while the organisation is on legal hold (ED-94). A cancelled organisation is purged by the scheduler
-      after its window; this is for doing it by hand. Uses RETENTION_DATABASE_URL (role app_retention) and the storage
-      settings.
+      after its window; this is for doing it by hand. Uses RETENTION_DATABASE_URL (role app_retention) and the file
+      storage (below).
   person:erase --slug <slug> --person <id or email> --confirm <the same id or email>
       Erasure of one person of one organisation (DPDP / DSAR): sign-in rows and personal rows deleted, the person and
       the login anonymised ("Erased person"), history and audit kept. The last active administrator is refused.
-      Recorded in the operator audit. Uses RETENTION_DATABASE_URL and the storage settings.
+      Recorded in the operator audit. Uses RETENTION_DATABASE_URL and the file storage (below).
   alerts:expiry --slug <slug> [--today YYYY-MM-DD]
       Run the daily licence expiry and asset warranty alerts of one organisation now (M5-LIC-03; the scheduler does it
       once a day). Each alert is raised once per lead time and date, so running it again raises nothing new. The
@@ -110,7 +114,7 @@ const USAGE = `usage: cli <command> [options]
       The full data export of ONE organisation (the archive of Settings > Data export, M4-SHA-02) written to a local
       file. For giving back one organisation's data from a database restored to a side server
       (docs/engineering/runbooks/backup-and-restore.md); writes nothing to the database. Reads in one tenant
-      transaction of DATABASE_URL (runtime role, RLS: that organisation's rows only); files through the storage settings.
+      transaction of DATABASE_URL (runtime role, RLS: that organisation's rows only); files from the storage (below).
   demo:review-tenant [--slug app-review] [--email <email>] [--reset] [--new-password] [--sheet <file.pdf>]
       The App Review demo organisation for Apple's and Google's reviewers (M6-MOBL-01, ED-95). Creates it (Pro, fake
       data only, marked app_review) with ONE reviewer login (Asset manager, never expires, no two-step verification;
@@ -120,7 +124,7 @@ const USAGE = `usage: cli <command> [options]
       --new-password and printed ONCE (it ends the reviewer's sign-ins); paste it into the store's review notes.
       --sheet writes the printable reviewer sheet (sign-in steps without the password, label QR codes). A slug that
       belongs to another organisation is refused. Uses DATABASE_URL, IDENTITY_DATABASE_URL, RETENTION_DATABASE_URL
-      (the reset's wipe), MASTER_KEY / MASTER_KEY_FILE and the storage settings. --email defaults to
+      (the reset's wipe), MASTER_KEY / MASTER_KEY_FILE and the file storage (below). --email defaults to
       app-review@<slug>.example.
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
@@ -130,6 +134,11 @@ const USAGE = `usage: cli <command> [options]
       (RETENTION_OPERATOR_AUDIT_MONTHS 24; purge, erasure and billing records kept), notifications
       (RETENTION_NOTIFICATION_MONTHS 12), Contact support messages (RETENTION_SUPPORT_REQUEST_MONTHS 24) and sign-ups
       (RETENTION_SIGNUP_DAYS 30) (the scheduler does all of it daily). Uses RETENTION_DATABASE_URL.
+
+The file storage (ED-102) is the bucket switched on in the operator console (Settings > Storage), read with
+OPERATOR_DATABASE_URL and the api's MASTER_KEY_FILE / MASTER_KEY, else the S3_* / FILES_LOCAL_DIR of the environment.
+Without OPERATOR_DATABASE_URL, DATABASE_URL says whether one is switched on. A command that cannot find out is refused.
+Run these commands in the scheduler container: it has all of them.
 `;
 
 /** What operator:create / operator:reset need: argon2id with the api's parameters, the api's master key. */
@@ -209,6 +218,44 @@ function need(name: string): string {
     process.exit(2);
   }
   return v;
+}
+
+/**
+ * The file storage in force (ED-102): the bucket switched on in the operator console, else the `S3_*` of the
+ * environment. It is read BEFORE the command does anything: files of the wrong bucket would be left behind or missing.
+ */
+async function storageInForce(
+  config: ReturnType<typeof loadConfig>,
+): Promise<{ storage: ServiceStorageAdapter; close: () => Promise<void> }> {
+  const runtime = new TenancyService({
+    connectionString: config.DATABASE_URL!,
+    poolMax: 1,
+    applicationName: 'assettracker-cli-settings',
+  });
+  const settings = new ServiceSettings(
+    config,
+    createStandaloneSecretBox(config),
+    runtime,
+    settingsReader(config),
+  );
+  const close = async () => {
+    await settings.onModuleDestroy();
+    await runtime.onModuleDestroy();
+  };
+  try {
+    await settings.storageAccount();
+  } catch (err) {
+    await close();
+    throw err;
+  }
+  const storage = createServiceStorage(settings, config);
+  return {
+    storage,
+    close: async () => {
+      storage.close();
+      await close();
+    },
+  };
 }
 
 async function main(): Promise<number> {
@@ -475,7 +522,7 @@ ${USAGE}`);
       }
       const config = retentionConfig();
       const retention = retentionDb();
-      const storage = createStorageAdapter(config);
+      const { storage, close } = await storageInForce(config);
       try {
         if (command === 'tenant:purge') {
           const result = await purgeTenant(
@@ -505,6 +552,7 @@ ${USAGE}`);
         }
         throw err;
       } finally {
+        await close();
         await retention.onModuleDestroy();
       }
     }
@@ -536,13 +584,14 @@ ${USAGE}`);
       const retention = retentionDb();
       const identity = identityDb();
       const passwords = new PasswordService(config);
+      const files = await storageInForce(config);
       try {
         const result = await ensureReviewTenant(
           {
             tenancy,
             retention,
             identity,
-            storage: createStorageAdapter(config),
+            storage: files.storage,
             secretBox: createStandaloneSecretBox(config, (m) => console.warn(m)),
             hashPassword: (p) => passwords.hash(p),
           },
@@ -577,6 +626,7 @@ ${USAGE}`);
         }
         throw err;
       } finally {
+        await files.close();
         await tenancy.onModuleDestroy();
         await retention.onModuleDestroy();
         await identity.close();
@@ -598,9 +648,10 @@ ${USAGE}`);
         poolMax: 2,
         applicationName: 'assettracker-cli-export',
       });
+      const files = await storageInForce(config);
       try {
         const result = await exportTenantArchive(
-          { tenancy, storage: createStorageAdapter(config) },
+          { tenancy, storage: files.storage },
           {
             slug: values.slug,
             out: values.out,
@@ -618,6 +669,7 @@ ${USAGE}`);
         }
         throw err;
       } finally {
+        await files.close();
         await tenancy.onModuleDestroy();
       }
     }
@@ -833,6 +885,12 @@ ${USAGE}`);
 main().then(
   (code) => process.exit(code),
   (err: unknown) => {
+    if (err instanceof SettingsUnreadableError) {
+      console.error(
+        'refused, nothing was done: this command cannot tell which file storage is in use. Run it with the OPERATOR_DATABASE_URL and the MASTER_KEY_FILE (or MASTER_KEY) of the api, for example in the scheduler container.',
+      );
+      process.exit(1);
+    }
     console.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
     process.exit(1);
   },

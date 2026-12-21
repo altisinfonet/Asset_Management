@@ -11,6 +11,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { maskSecretPath } from '../logging/secret-paths.js';
 import { captureError } from '../observability/index.js';
+import { SettingsUnreadableError } from '../service-settings/index.js';
 import { sqlStateOf } from '../tenancy/index.js';
 import {
   ApiProblem,
@@ -151,6 +152,16 @@ export class ProblemFilter implements ExceptionFilter {
         undefined,
         undefined,
         { 'retry-after': '5' },
+      );
+    }
+    // ED-102: the operator's storage account cannot be read by this process. Nothing was done; the cause is in the log.
+    if (exception instanceof SettingsUnreadableError) {
+      return make(
+        'unavailable',
+        `${exception.what} is not available right now. Try again in a few minutes.`,
+        undefined,
+        undefined,
+        { 'retry-after': '60' },
       );
     }
     // Safety net for constraint violations nobody translated into a domain error.

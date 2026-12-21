@@ -1,8 +1,8 @@
 import { Global, Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
 import { eraseDueAccounts, eraseRequestedPeople } from '../retention/index.js';
-import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { registerBuiltinJobs } from './builtin.js';
 import { JobsRuntime } from './jobs-runtime.js';
@@ -22,6 +22,7 @@ export class JobsModule implements OnModuleInit {
   constructor(
     private readonly registry: JobHandlerRegistry,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
   onModuleInit(): void {
@@ -38,7 +39,7 @@ export class JobsModule implements OnModuleInit {
               });
               try {
                 return await eraseDueAccounts(
-                  { retention, storage: createStorageAdapter(this.config) },
+                  { retention, storage: this.storage },
                   { subject: 'scheduler' },
                 );
               } finally {
@@ -54,7 +55,7 @@ export class JobsModule implements OnModuleInit {
               });
               try {
                 return await eraseRequestedPeople(
-                  { retention, storage: createStorageAdapter(this.config) },
+                  { retention, storage: this.storage },
                   { subject: 'scheduler' },
                   tenantId,
                 );

@@ -4,7 +4,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
 import { observeOrganisationLifecycle } from '../observability/index.js';
-import { createStorageAdapter } from '../storage/index.js';
+import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
 import { ServiceSettings } from '../service-settings/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { ORGANISATION_LIFECYCLE_JOB, runOrganisationLifecycle } from './lifecycle-job.js';
@@ -27,6 +27,7 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
     private readonly tenancy: TenancyService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly settings: ServiceSettings,
+    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
   ) {}
 
   onModuleInit(): void {
@@ -43,7 +44,7 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
       });
       const result = await runOrganisationLifecycle({
         retention: this.retention,
-        storage: createStorageAdapter(this.config),
+        storage: this.storage,
         noticeDays: this.config.ORGANISATION_PURGE_NOTICE_DAYS,
         notify: (tenantId, at) =>
           mailLifecycleNotice(

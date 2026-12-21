@@ -1297,6 +1297,30 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
       'patch /v1/operator/languages/:code':
         'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
+      'get /v1/operator/settings/email':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'put /v1/operator/settings/email':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/email/test':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/email/switch-on':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/email/use-server':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'get /v1/operator/settings/branding':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'put /v1/operator/settings/branding/:kind':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/branding/:kind/use-default':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'get /v1/operator/settings/general':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'put /v1/operator/settings/general':
+        'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'get /v1/public/settings':
+        'public: the support address, logo and favicon of the service, no tenant data (ED-101)',
+      'get /v1/public/images/:file':
+        'public: the logo or favicon of the service by its hash, no tenant data (ED-101)',
       'get /v1/auth/invitations/:token': 'pre-tenant: the single-use token is the credential',
       'post /v1/auth/invitations/accept': 'pre-tenant: the single-use token is the credential',
       'put /v1/files/:token': 'capability URL issued after the scope check of its attachment',

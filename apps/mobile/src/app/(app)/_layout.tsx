@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import { usePushNotifications } from '@/lib/push-native';
 import { useSession } from '@/lib/session';
+import { useSupportEmail } from '@/lib/support-address';
 import { WorkspaceInactiveScreen } from '@/screens/WorkspaceInactiveScreen';
 import { Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
@@ -18,9 +19,11 @@ import { useTheme } from '@/ui/theme';
  * (M6-MOBL-03, ED-95) opens the asset card it is about, else Home.
  */
 export default function SignedInLayout() {
-  const { phase, workspaceInactive, signOut, api } = useSession();
+  const { phase, workspaceInactive, signOut, api, server } = useSession();
   // M6-MOBL-03 (ED-95): phone notifications (only while the person turned them on): the token again, the taps
   usePushNotifications(phase === 'signed-in' && !workspaceInactive ? api : null);
+  // ED-101: read once after the start, so Help knows the operator's support address without a connection too
+  useSupportEmail(server?.url);
   const t = useTheme();
   const i18n = useI18n();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;

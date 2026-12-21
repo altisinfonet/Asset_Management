@@ -5,6 +5,7 @@ import {
   History,
   Languages,
   LifeBuoy,
+  Settings,
   Tags,
   UserPlus,
 } from 'lucide-react';
@@ -12,7 +13,12 @@ import { normalizePathname, type NavItem } from '@/components/app-shell/nav-conf
 import type { TranslationKey } from '@/i18n';
 import { routes } from '@/lib/routes';
 
-const item = (id: string, labelKey: TranslationKey, href: string, icon: NavItem['icon']): NavItem => ({
+const item = (
+  id: string,
+  labelKey: TranslationKey,
+  href: string,
+  icon: NavItem['icon'],
+): NavItem => ({
   id,
   labelKey,
   href,
@@ -42,4 +48,6 @@ export const OPERATOR_NAV_ITEMS: NavItem[] = [
     LifeBuoy,
   ),
   item('audit', 'operator.nav.audit', routes.operatorAudit(), History),
+  // ED-101: the mail account, the logo and the general values of the whole service
+  item('settings', 'operatorSettings.nav', routes.operatorSettings, Settings),
 ];

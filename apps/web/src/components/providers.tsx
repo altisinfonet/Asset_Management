@@ -8,6 +8,7 @@ import { DocumentLanguage, I18nProvider } from '@/i18n';
 import { sessionRegional, useAnonymousRegional } from '@/lib/languages';
 import { sessionZones } from '@/lib/time-zone';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
+import { PublicSettingsProvider } from '@/lib/public-settings';
 import { createQueryClient } from '@/lib/query-client';
 import { ThemeProvider } from '@/lib/theme';
 import { ErrorReporting } from '@/components/error-reporting';
@@ -33,7 +34,9 @@ export function Providers({ children }: { children: ReactNode }) {
             <QueryClientProvider client={queryClient}>
               <AuthProvider>
                 <ForgetDataOnSignOut queryClient={queryClient} />
-                <SessionI18n>{children}</SessionI18n>
+                <PublicSettingsProvider>
+                  <SessionI18n>{children}</SessionI18n>
+                </PublicSettingsProvider>
               </AuthProvider>
             </QueryClientProvider>
           </MockBoundary>

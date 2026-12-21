@@ -1,10 +1,10 @@
 'use client';
 
-import { SUPPORT_EMAIL } from '@assettracker/schemas';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { useT } from '@/i18n';
+import { useSupportEmail } from '@/lib/public-settings';
 import { routes } from '@/lib/routes';
 
 /** Days between the switch-off and the erasure (`ACCOUNT_DELETION_GRACE_DAYS`, ED-80); the page is static. */
@@ -12,14 +12,14 @@ const GRACE_DAYS = 7;
 
 /**
  * The public page "Delete your Axemtra account" (M6-MOBL-02, ED-80): how (in the app, on the web, by email),
- * what is deleted, what is kept, how long it takes. No sign-in, no API call: Google Play needs a web link that works
+ * what is deleted, what is kept, how long it takes. No sign-in, and it reads in full without the API: Google Play needs a web link that works
  * without the app. DRAFT FOR THE LAWYER: the texts (`deleteAccountInfo` in i18n/messages/account-deletion.ts) are
  * plain, factual drafts the founder's lawyer finalises (F-11, F-31); the page says so.
  */
 export function DeleteAccountInfoScreen() {
   const t = useT();
-  // ED-83: the one support address of the web, the phone app and the API (a placeholder until F-27)
-  const email = SUPPORT_EMAIL;
+  // ED-83, ED-101: the one support address of the web, the phone app and the API, which the operator can change
+  const email = useSupportEmail();
   const mail = (
     <a href={`mailto:${email}`} className="text-primary-text underline underline-offset-2">
       {email}

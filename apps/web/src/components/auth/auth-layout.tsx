@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { ThemeToggle } from '@/components/app-shell/theme-toggle';
 import { LanguageSwitcher } from '@/components/auth/language-switcher';
 import { PageTitle } from '@/components/page-title';
+import { LogoImage, useServiceLogo } from '@/components/service-logo';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 
@@ -13,10 +14,19 @@ import { cn } from '@/lib/cn';
  * the theme toggle in the corner, then the brand and one card, centred in the viewport with a
  * little more room below than above (wireframe WEB-01). The backdrop is a soft primary glow and
  * a faint dot grid (`.auth-backdrop` in globals.css). No application navigation here, because
- * these screens work without a session.
+ * these screens work without a session. The operator's logo stands in for the product's mark (ED-101), except on the
+ * operator console's own sign-in (`productMark`).
  */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({
+  children,
+  productMark = false,
+}: {
+  children: ReactNode;
+  productMark?: boolean;
+}) {
   const t = useT();
+  const service = useServiceLogo();
+  const logo = productMark ? null : service;
   return (
     <div className="auth-backdrop flex min-h-dvh flex-col">
       <header className="flex items-center justify-end gap-2 px-3 py-3 sm:px-6 sm:py-4">
@@ -28,13 +38,19 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pt-2 pb-16 sm:pb-[12vh]"
       >
         <div className="flex flex-col items-center gap-3">
-          <span
-            aria-hidden
-            className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-on shadow-md"
-          >
-            <Package className="size-6" />
+          {logo ? (
+            <LogoImage logo={logo} className="max-h-16 max-w-60" />
+          ) : (
+            <span
+              aria-hidden
+              className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-on shadow-md"
+            >
+              <Package className="size-6" />
+            </span>
+          )}
+          <span className={logo?.wordmark ? 'sr-only' : 'text-lg font-semibold tracking-tight'}>
+            {t('app.name')}
           </span>
-          <span className="text-lg font-semibold tracking-tight">{t('app.name')}</span>
         </div>
         {children}
       </main>

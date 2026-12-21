@@ -44,6 +44,7 @@ import { operatorSupportRequestHandlers } from './operator-support-requests';
 import { operatorUsageHandlers } from './operator-usage';
 import { operatorPaymentProviderHandlers } from './operator-payment-providers';
 import { operatorPriceHandlers } from './operator-prices';
+import { operatorSettingsHandlers } from './operator-settings';
 import {
   checkRegional,
   languageHandlers,
@@ -402,6 +403,7 @@ export const handlers: HttpHandler[] = [
   ...operatorPaymentProviderHandlers,
   // 0.8.0 (ED-88): the price list per currency and the currency of each paying country
   ...operatorPriceHandlers,
+  ...operatorSettingsHandlers,
   ...languageHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,

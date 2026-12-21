@@ -52,6 +52,15 @@ export const OPERATOR_ACTION_GROUPS = {
   ],
   // ED-87: a language switched on or off
   languages: ['operator.language.updated'],
+  // ED-101: the settings of the whole service
+  settings: [
+    'operator.settings.email_saved',
+    'operator.settings.email_tested',
+    'operator.settings.email_switched_on',
+    'operator.settings.email_switched_off',
+    'operator.settings.branding_updated',
+    'operator.settings.general_updated',
+  ],
   support: [
     'operator.support.session_started',
     'operator.support.request',

@@ -49,6 +49,8 @@ const DETAIL_NAMES = [
   'days_left',
   'subscription_id',
   'requests_per_minute',
+  'changed',
+  'host',
 ] as const;
 
 /** The detail fields shown first, in this order (a support request's method, path and status lead). */

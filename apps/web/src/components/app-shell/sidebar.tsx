@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { IconButton } from '@/components/ui/button';
+import { LogoImage, useServiceLogo } from '@/components/service-logo';
 import { Tooltip } from '@/components/ui/tooltip';
 import { NAV_ITEMS, normalizePathname, type NavItem } from './nav-config';
 
@@ -21,7 +22,10 @@ interface SidebarNavProps {
   label?: string;
 }
 
-/** Logo slot: 32px mark and wordmark on the navy sidebar (the same in every theme). */
+/**
+ * Logo slot on the navy sidebar (the same in every theme): the 32px mark and the wordmark, or the operator's logo
+ * (ED-101). A logo with a name in it stands alone, with the organisation under it.
+ */
 export function Brand({
   collapsed = false,
   tenantName,
@@ -31,24 +35,40 @@ export function Brand({
   tenantName?: string;
 }) {
   const t = useT();
+  const logo = useServiceLogo(collapsed);
+  const wordmark = Boolean(logo?.wordmark) && !collapsed;
   return (
     <div
       className={cn('flex min-h-16 items-center gap-3 px-4', collapsed && 'justify-center px-2')}
     >
-      <span
-        aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-on"
-      >
-        <Package className="size-[18px]" />
-      </span>
+      {wordmark ? null : logo ? (
+        <LogoImage
+          logo={logo}
+          className={cn('max-h-8 shrink-0', collapsed ? 'max-w-full' : 'max-w-16')}
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-on"
+        >
+          <Package className="size-[18px]" />
+        </span>
+      )}
       {collapsed ? (
         <span className="sr-only">
           {t('app.name')}
           {tenantName ? ` ${tenantName}` : ''}
         </span>
       ) : (
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="text-base font-semibold tracking-wide uppercase">{t('app.name')}</span>
+        <span className={cn('flex min-w-0 flex-col leading-tight', wordmark && 'gap-1 py-2')}>
+          {logo && wordmark ? (
+            <>
+              <LogoImage logo={logo} className="max-h-8 max-w-full self-start" />
+              <span className="sr-only">{t('app.name')}</span>
+            </>
+          ) : (
+            <span className="text-base font-semibold tracking-wide uppercase">{t('app.name')}</span>
+          )}
           {tenantName ? (
             <span data-testid="tenant-name" className="truncate text-xs text-muted">
               {tenantName}

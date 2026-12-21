@@ -270,6 +270,13 @@ export const operatorMessages = {
         billing_payment_refunded_failed: 'Refund not made',
         // ED-87
         language_updated: 'Changed a language',
+        // ED-101
+        settings_email_saved: 'Saved a mail account',
+        settings_email_tested: 'Sent a test email',
+        settings_email_switched_on: 'Switched the mail account on',
+        settings_email_switched_off: "Went back to the server's mail settings",
+        settings_branding_updated: 'Changed the logo or the tab icon',
+        settings_general_updated: 'Changed the general settings',
         support_session_started: 'Started support session',
         support_session_started_failed: 'Support session refused',
         support_session_ended: 'Support session ended',
@@ -287,6 +294,7 @@ export const operatorMessages = {
         plans: 'Plans and billing',
         payments: 'Payment providers',
         languages: 'Languages',
+        settings: 'Settings',
         support: 'Support',
         data: 'Data retention',
       },
@@ -387,6 +395,9 @@ export const operatorMessages = {
         days_left: 'Days left',
         subscription_id: 'Subscription',
         requests_per_minute: 'Requests per minute',
+        // ED-101
+        changed: 'Changed',
+        host: 'Mail server',
       },
       none: '-',
     },

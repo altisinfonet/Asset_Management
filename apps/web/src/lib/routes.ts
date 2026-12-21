@@ -202,6 +202,8 @@ export const routes = {
   operatorPrices: '/operator/prices',
   /** ED-87: the languages customers may choose. */
   operatorLanguages: '/operator/languages',
+  /** ED-101: the settings of the whole service. */
+  operatorSettings: '/operator/settings',
   /** The organisations list, optionally searched (`?q=`: name, slug or owner email). */
   operatorOrganisations: (q?: string) => (q ? `/operator?q=${encodeURIComponent(q)}` : '/operator'),
   /** ED-83: the Contact support messages of every organisation, optionally of one (`?organisation=`). */

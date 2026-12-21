@@ -363,7 +363,7 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
         format: 'asset-tracker-data-export',
         format_version: 1,
         app_version: expect.any(String),
-        database_schema: expect.stringMatching(/^0[2-9]\d\d_[a-z0-9_]+$/),
+        database_schema: expect.stringMatching(/^\d{4}_[a-z0-9_]+$/),
         organisation: { id: A.tenantId, name: A.name },
         audit_log_window_days: 365,
         files: { count: 1, missing: [] },

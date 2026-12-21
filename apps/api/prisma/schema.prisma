@@ -3036,6 +3036,7 @@ model service_setting {
   version                 Int       @default(1)
   updated_at              DateTime  @default(now()) @db.Timestamptz(6)
   updated_by              String?
+  draft_test_steps        Json?
 
   @@schema("identity")
 }

@@ -12,6 +12,12 @@ import {
   openSettingSecrets,
   type SettingSection,
 } from './model.js';
+import {
+  serverFileOrigin,
+  type StorageAccount,
+  storageAddress,
+  type StorageSettings,
+} from './storage-account.js';
 
 /** The first read may not hold a starting process longer than this (the database may be down). */
 const FIRST_READ_MS = 8_000;
@@ -44,6 +50,12 @@ interface Snapshot {
   microsoft: OidcSource;
   branding: InForce<{ logo: StoredImage | null; favicon: ImageRef | null }>;
   email: InForce<EmailAccount>;
+  storage: InForce<StorageAccount>;
+  /**
+   * Where browsers may load files from besides the server's own storage: the account in force and the saved draft.
+   * null: this process does not know (yet).
+   */
+  storageOrigins: string[] | null;
 }
 
 const SERVER: { from: 'server' } = { from: 'server' };
@@ -55,6 +67,8 @@ const all = (state: { from: 'server' } | { from: 'unreadable' }): Snapshot => ({
   microsoft: state,
   branding: state,
   email: state,
+  storage: state,
+  storageOrigins: state.from === 'server' ? [] : null,
 });
 
 /** A setting the operator made cannot be read here, and using the server's value instead would be wrong. */
@@ -73,12 +87,13 @@ interface Row {
   version: number;
   settings: Record<string, unknown>;
   secret_ciphertext: Uint8Array | null;
+  draft_settings: Record<string, unknown> | null;
 }
 
 /**
  * The operator's settings in force (ED-101), the ONE place every module asks for a value the console can override.
  *
- * Each process (api, worker, scheduler) keeps them in memory and reads the three rows again every
+ * Each process (api, worker, scheduler) keeps them in memory and reads the four rows again every
  * `SERVICE_SETTINGS_REFRESH_SECONDS` (20), so a change made in the console applies everywhere within that time, with no
  * restart; the api that made it applies it at once ({@link refresh}). They are read on the operator role's connection
  * (`OPERATOR_DATABASE_URL`, one connection per process): the roles that serve customers never see a ciphertext.
@@ -88,7 +103,7 @@ interface Row {
  *  - values read earlier stay in force until the next successful read;
  *  - a tab that is switched on but was never read, or whose secrets do not decrypt, is UNREADABLE, and what depends on
  *    it stops instead of using the server's value: mail waits in its queue, an invoice is not issued with the wrong
- *    company, a sign-in button is not offered, sign-up is closed. Only the support address and the logo fall back.
+ *    company, a sign-in button is not offered, sign-up is closed, a file is not stored in or read from the wrong bucket. Only the support address and the logo fall back.
  *  - a process without `OPERATOR_DATABASE_URL` asks, as the runtime role, WHICH tabs are switched on; if none is, the
  *    server's environment applies as before.
  */
@@ -147,7 +162,7 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
       .catch((err: unknown) => {
         this.logOnce(
           'read',
-          `the operator's settings could not be read, ${this.loaded ? 'the last ones read stay in force' : 'mail and invoices wait until they can be'}: ${messageOf(err)}`,
+          `the operator's settings could not be read, ${this.loaded ? 'the last ones read stay in force' : 'mail, invoices and files wait until they can be'}: ${messageOf(err)}`,
         );
       })
       .finally(() => {
@@ -210,6 +225,33 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
     return this.snapshot.email.from !== 'server';
   }
 
+  /**
+   * The storage account of the console (ED-102); `server`: the environment's `S3_*` or local directory. Throws when it
+   * cannot be read: files in two places would be worse than an upload that fails.
+   */
+  async storageAccount(): Promise<StorageAccount | 'server'> {
+    await this.ensureLoaded();
+    const { storage } = this.snapshot;
+    if (storage.from === 'unreadable') throw new SettingsUnreadableError('The file storage');
+    return storage.from === 'console' ? storage.value : 'server';
+  }
+
+  /** Whether files are in the console's bucket (or would be, could its account be read). */
+  get storageFromConsole(): boolean {
+    return this.snapshot.storage.from !== 'server';
+  }
+
+  /**
+   * The addresses browsers load files from, for the web server's security policy: the server's own storage, the one in
+   * force, and the draft from the moment it is saved. null: not known to this process now (the policy stays as it is).
+   */
+  get fileOrigins(): string[] | null {
+    const { storageOrigins } = this.snapshot;
+    if (!storageOrigins) return null;
+    const server = serverFileOrigin(this.config);
+    return [...new Set([...(server ? [server] : []), ...storageOrigins])];
+  }
+
   /** The logo in force with its bytes (mails, invoices); null: none was uploaded, or it cannot be read. */
   get logo(): StoredImage | null {
     return this.snapshot.branding.from === 'console' ? this.snapshot.branding.value.logo : null;
@@ -249,7 +291,8 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
     if (!this.reader) return this.readWithoutReader();
     const rows = await this.reader.withPreTenantTx(
       (trx) => trx.$queryRaw<Row[]>`
-        select section, active, version, settings, secret_ciphertext from identity.service_setting order by section`,
+        select section, active, version, settings, secret_ciphertext, draft_settings
+          from identity.service_setting order by section`,
     );
     const versions = rows.map((r) => `${r.section}:${r.version}`).join();
     // nothing changed, and nothing to try again
@@ -258,6 +301,7 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
     }
     const of = (section: SettingSection) => rows.find((r) => r.section === section && r.active);
     const [general, branding, email] = [of('general'), of('branding'), of('email')];
+    const storage = of('storage');
     const next: Snapshot = { ...all(SERVER), versions };
     if (general) {
       const settings = general.settings as GeneralSettings;
@@ -311,12 +355,40 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
               },
             };
     }
+    if (storage) next.storage = await this.storageOf(storage);
+    // the address of an account whose key cannot be read is known all the same
+    next.storageOrigins = [
+      storage?.settings,
+      rows.find((r) => r.section === 'storage')?.draft_settings,
+    ].flatMap((s) => {
+      try {
+        return s ? [storageAddress(s as unknown as StorageSettings, this.config).origin] : [];
+      } catch {
+        return [];
+      }
+    });
     return next;
+  }
+
+  private async storageOf(row: Row): Promise<InForce<StorageAccount>> {
+    const secret = (await this.secretsOf(row))?.secret_access_key;
+    if (!secret) return UNREADABLE;
+    return {
+      from: 'console',
+      value: {
+        settings: row.settings as unknown as StorageSettings,
+        secretAccessKey: secret,
+        fingerprint: createHash('sha256')
+          .update(JSON.stringify(row.settings))
+          .update(row.secret_ciphertext ?? '')
+          .digest('hex'),
+      },
+    };
   }
 
   private hasUnreadable(): boolean {
     const s = this.snapshot;
-    return [s.google, s.microsoft, s.email].some((x) => x.from === 'unreadable');
+    return [s.google, s.microsoft, s.email, s.storage].some((x) => x.from === 'unreadable');
   }
 
   private async secretsOf(row: Row): Promise<Record<string, string> | null> {
@@ -353,6 +425,8 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
       microsoft: on('general'),
       branding: on('branding'),
       email: on('email'),
+      storage: on('storage'),
+      storageOrigins: on('storage') === SERVER ? [] : null,
     };
   }
 

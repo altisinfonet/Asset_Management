@@ -118,6 +118,12 @@ const envSchema = z
     S3_FORCE_PATH_STYLE: z.stringbool().default(true),
     /** Create the bucket at startup when it does not exist (dev / bundled MinIO). */
     S3_CREATE_BUCKET: z.stringbool().default(false),
+    /**
+     * Tests only (ED-102): S3 servers that stand in for Cloudflare R2 and Amazon S3 when the operator console's Storage
+     * settings name one of them (path style). Unset in every real use: the address is built from the settings.
+     */
+    STORAGE_R2_ENDPOINT_BASE: z.url().optional(),
+    STORAGE_S3_ENDPOINT_BASE: z.url().optional(),
     /** `local` driver: directory that holds the objects (a volume shared by api and worker). */
     FILES_LOCAL_DIR: z.string().min(1).default('./data/files'),
     /**
@@ -415,9 +421,10 @@ const envSchema = z
     /**
      * The console's Settings (ED-101, src/service-settings): how often every process (api, worker, scheduler) reads
      * them again, through OPERATOR_DATABASE_URL. What is set there takes the place of SMTP_URL, MAIL_FROM,
-     * SUPPORT_EMAIL, SIGNUP_ENABLED, BILLING_SUPPLIER_* and the *_OIDC_* keys. 0: never read, the environment always
-     * applies (tests only, refused when NODE_ENV=production). Unset: 20, and 0 when NODE_ENV=test (the test files share
-     * one database, and one that changes the settings must not change the others'). See {@link settingsRefreshSeconds}.
+     * SUPPORT_EMAIL, SIGNUP_ENABLED, BILLING_SUPPLIER_*, the *_OIDC_* keys and the S3_* storage (ED-102). 0: never
+     * read, the environment always applies (tests only, refused when NODE_ENV=production). Unset: 20, and 0 when
+     * NODE_ENV=test (the test files share one database, and one that changes the settings must not change the
+     * others'). See {@link settingsRefreshSeconds}.
      */
     SERVICE_SETTINGS_REFRESH_SECONDS: z.coerce.number().int().min(0).max(60).optional(),
 
@@ -783,6 +790,16 @@ const envSchema = z
           path: [`${p}_OIDC_ENDPOINT_BASE`],
           message:
             'points the sign-in at a fake provider: tests only, refused when NODE_ENV=production',
+        });
+      }
+    }
+    for (const name of ['STORAGE_R2_ENDPOINT_BASE', 'STORAGE_S3_ENDPOINT_BASE'] as const) {
+      if (env.NODE_ENV === 'production' && env[name]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [name],
+          message:
+            "points the operator console's storage at a stand-in: tests only, refused when NODE_ENV=production",
         });
       }
     }

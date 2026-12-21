@@ -4,7 +4,7 @@ import type { SecretBox } from '../ports/index.js';
  * The operator's Settings (ED-101, migration 1000): one row of `identity.service_setting` per tab of the console. A
  * value that is not set there leaves the server's environment in force.
  */
-export const SETTING_SECTIONS = ['general', 'branding', 'email'] as const;
+export const SETTING_SECTIONS = ['general', 'branding', 'email', 'storage'] as const;
 export type SettingSection = (typeof SETTING_SECTIONS)[number];
 
 export const SMTP_SECURITY = ['tls', 'starttls'] as const;
@@ -55,7 +55,7 @@ export interface BrandingSettings {
 export type SettingSecrets = Record<string, string>;
 
 /**
- * The EnvelopeSecretBox context of a tab's secrets: bound to the tab, and the email draft to its own, so a ciphertext
+ * The EnvelopeSecretBox context of a tab's secrets: bound to the tab, and a draft (email, storage) to its own, so a ciphertext
  * copied from one place to another (say the untested draft over the account in force) does not decrypt.
  */
 export const settingSecretContext = (section: SettingSection, draft = false): string =>

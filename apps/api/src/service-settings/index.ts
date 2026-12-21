@@ -1,4 +1,4 @@
-// The operator console's Settings in force (ED-101). Ask `ServiceSettings`, never the configuration, for a value the
+// The operator console's Settings in force (ED-101, ED-102). Ask `ServiceSettings`, never the configuration, for a value the
 // console can override: docs/engineering/operator-console.md lists them.
 export {
   type BrandingSettings,
@@ -30,4 +30,22 @@ export {
   SettingsUnreadableError,
   type StoredImage,
 } from './service-settings.js';
+export {
+  placeOf,
+  R2_ACCOUNT_ID,
+  R2_JURISDICTIONS,
+  type R2Jurisdiction,
+  S3_REGION,
+  sameBucket,
+  serverPlace,
+  serverProvider,
+  STORAGE_BUCKET,
+  STORAGE_PROVIDERS,
+  type StorageAccount,
+  type StorageAddress,
+  storageAddress,
+  type StoragePlace,
+  type StorageProvider,
+  type StorageSettings,
+} from './storage-account.js';
 export { ServiceSettingsModule, settingsReader } from './service-settings.module.js';

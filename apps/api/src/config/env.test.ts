@@ -130,3 +130,13 @@ describe('SESSION_COOKIE_SECURE', () => {
     ).toBe(true);
   });
 });
+
+describe('the stand-ins of the storage providers (ED-102)', () => {
+  it('are for tests: refused when NODE_ENV=production', () => {
+    for (const name of ['STORAGE_R2_ENDPOINT_BASE', 'STORAGE_S3_ENDPOINT_BASE'] as const) {
+      const env = { ...api, [name]: 'http://localhost:9100' };
+      expect(loadConfig(env)[name]).toBe('http://localhost:9100');
+      expect(() => loadConfig({ ...env, NODE_ENV: 'production' })).toThrow(new RegExp(name));
+    }
+  });
+});

@@ -27,6 +27,7 @@ interface Row {
   version: number;
   settings: object;
   secret_ciphertext: Uint8Array | null;
+  draft_settings: object | null;
 }
 const row = (section: SettingSection, settings: object = {}, more: Partial<Row> = {}): Row => ({
   section,
@@ -34,6 +35,7 @@ const row = (section: SettingSection, settings: object = {}, more: Partial<Row> 
   version: 1,
   settings,
   secret_ciphertext: null,
+  draft_settings: null,
   ...more,
 });
 const EMAIL = {
@@ -223,5 +225,68 @@ describe('values that cannot be read', () => {
     const { settings } = await start([], { reader: false });
     await expect(settings.emailAccount()).resolves.toBe('server');
     expect(errors).toEqual([]);
+  });
+});
+
+describe('the file storage (ED-102)', () => {
+  const S3 = { provider: 's3', bucket: 'acme-files', access_key_id: 'key', region: 'ap-south-1' };
+  const origin = 'https://acme-files.s3.ap-south-1.amazonaws.com';
+  const own = {
+    S3_ENDPOINT: 'https://files.example.com',
+    S3_BUCKET: 'server-files',
+    S3_FORCE_PATH_STYLE: true,
+  } as Partial<AppConfig>;
+  const sealed = (draft = false, from = box) =>
+    sealSettingSecrets(from, 'storage', { secret_access_key: secret }, draft);
+
+  it("is the server's until an account is switched on; a saved draft is allowed at once", async () => {
+    const { settings, reader } = await start([row('storage', {}, { active: false })], {
+      config: own,
+    });
+    await expect(settings.storageAccount()).resolves.toBe('server');
+    expect(settings.fileOrigins).toEqual(['https://files.example.com']);
+
+    const draft = { active: false, version: 2, draft_settings: S3 };
+    reader.rows = [row('storage', {}, draft)];
+    await settings.refresh();
+    await expect(settings.storageAccount()).resolves.toBe('server');
+    expect(settings.storageFromConsole).toBe(false);
+    expect(settings.fileOrigins).toEqual(['https://files.example.com', origin]);
+
+    reader.rows = [
+      row('storage', S3, { version: 3, secret_ciphertext: await sealed(), draft_settings: S3 }),
+    ];
+    await settings.refresh();
+    expect(await settings.storageAccount()).toMatchObject({
+      settings: S3,
+      secretAccessKey: secret,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+    });
+    expect(settings.fileOrigins).toEqual(['https://files.example.com', origin]);
+  });
+
+  it("a key that cannot be read is an error, never the server's bucket; its address stays allowed", async () => {
+    const other = createStandaloneSecretBox({ ...config, ...key() });
+    for (const secret_ciphertext of [await sealed(false, other), await sealed(true), null]) {
+      const { settings } = await start([row('storage', S3, { secret_ciphertext })], {
+        config: own,
+      });
+      await expect(settings.storageAccount()).rejects.toThrow(SettingsUnreadableError);
+      expect(settings.storageFromConsole).toBe(true);
+      expect(settings.fileOrigins).toEqual(['https://files.example.com', origin]);
+    }
+    expect(errors.join()).not.toContain(secret);
+  });
+
+  it('an unknown state is said, not guessed', async () => {
+    const down = await start(new Error('connect ECONNREFUSED'), { config: own });
+    await expect(down.settings.storageAccount()).rejects.toThrow(SettingsUnreadableError);
+    expect(down.settings.fileOrigins).toBeNull();
+    const without = await start([{ section: 'storage' }], { reader: false, config: own });
+    await expect(without.settings.storageAccount()).rejects.toThrow(SettingsUnreadableError);
+    expect(without.settings.fileOrigins).toBeNull();
+    const unused = await start([], { reader: false, config: own });
+    await expect(unused.settings.storageAccount()).resolves.toBe('server');
+    expect(unused.settings.fileOrigins).toEqual(['https://files.example.com']);
   });
 });

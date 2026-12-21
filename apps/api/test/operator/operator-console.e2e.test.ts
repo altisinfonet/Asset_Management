@@ -19,6 +19,7 @@ import type { TenancyService } from '../../src/tenancy/index.js';
 import { contractViolations, observe } from '../support/contract-observer.js';
 import { createFixtureTenant, mode, sqlState, withClient } from '../support/db.js';
 import {
+  awayFromStepEnd,
   COOKIE,
   Client,
   createTenant,
@@ -119,6 +120,8 @@ class OperatorClient {
     offsetSteps = 0,
     password = op.password,
   ): Promise<Resp> {
+    // the previous step's code is two steps old once a step boundary passes: then it is rightly refused
+    if (offsetSteps < 0) await awayFromStepEnd();
     const res = await this.post('/v1/operator/auth/login', {
       email: op.email,
       password,

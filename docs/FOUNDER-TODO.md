@@ -236,7 +236,7 @@ The lawyer and the pictures take the longest.
      From 0.8.9: upload the tab icon once more (a square picture is best), then on an iPhone open the web app in Safari,
      Share > Add to Home Screen, and look at the icon (AUDIT B.144).
   3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
-- [ ] **Check the new Storage tab with real accounts** (operator console, unreleased, in 0.8.9; about 30 minutes). It was
+- [ ] **Check the new Storage tab with real accounts** (operator console, released in 0.8.9; about 30 minutes). It was
       tested with stand-ins only, not with Cloudflare or Amazon:
   1. **Cloudflare R2**: make a second key for the bucket you use, enter it in Settings > **Storage**, Save, Test, Switch on.
      Open a photo and upload one. This is also how you replace a key later.

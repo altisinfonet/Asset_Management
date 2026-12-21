@@ -32,7 +32,7 @@ versioning, so a copy to another provider is a founder task),
 the master key (`MASTER_KEY_FILE`) and the backup passphrase (both in the password manager: **without the passphrase
 no backup can be read; without the master key encrypted columns cannot**).
 
-**If the files were moved to another bucket** (unreleased, in 0.8.9; ED-102): the backups did not move, so the old bucket
+**If the files were moved to another bucket** (released in 0.8.9; ED-102): the backups did not move, so the old bucket
 must stay. A database restored from before the move points to the old storage: [move-files.md](move-files.md) section 9.
 
 ## 2. Set-up (production, once)

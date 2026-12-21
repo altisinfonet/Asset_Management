@@ -1,6 +1,6 @@
 # Moving the customers' files to another bucket
 
-Unreleased, in 0.8.9 (ED-102, AUDIT B.140). For a developer with access to the server. The operator's side is
+Released in 0.8.9 (ED-102, AUDIT B.140). For a developer with access to the server. The operator's side is
 [operator-console.md](../operator-console.md) section 7d.
 
 > **These `rclone` commands have not been run yet.** They are written from rclone's documentation; rclone was not

@@ -480,7 +480,7 @@ the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p9
 **Settings** changes values of the whole service that otherwise come from the server's environment. A change works in the
 api, the worker and the scheduler within about a minute, without a restart or a redeploy. A value that is not set here
 keeps coming from the environment. Three tabs: **Email**, **Branding**, **General**; a fourth, **Storage**, is in section 7d
-(unreleased, in 0.8.9).
+(released in 0.8.9).
 
 Every change asks for the 6-digit code of your authenticator (wrong codes count like failed sign-ins), is refused when
 somebody changed the same tab in the meantime (**Load again**), and is in the audit log by the **names** of the changed
@@ -520,7 +520,7 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
 - The tab icon shows on every page of the web app and in the console (founder 2026-12-21).
 - An upload of the tab icon also makes the icon for an **iPhone's home screen** (180 x 180, on white; AUDIT B.144). An
   icon uploaded before 0.8.9 must be uploaded once more. A phone keeps the icon it had when the app was added.
-- **The website and the documentation site** show the logo and the tab icon too (founder 2026-12-21; ED-103, unreleased, in
+- **The website and the documentation site** show the logo and the tab icon too (founder 2026-12-21; ED-103, released in
   0.8.9), within about a minute and a half, at the next page load. Their servers ask the API once a minute
   (`BRANDING_API_URL`) and keep the last answer when it is away. If they still show our look: is the variable set, and
   what does the site's log say after `branding:`? A new site server shows our look until the api first answers.
@@ -558,7 +558,7 @@ for a minute) and `GET /v1/public/images/{sha256}.png` (never changes, cached fo
 `apps/api/src/service-settings/` (what is in force), `src/operator/operator-settings.*` (the console's side),
 `src/mail/console-smtp.ts`.
 
-## 7d. Settings > Storage (ED-102; unreleased, in 0.8.9)
+## 7d. Settings > Storage (ED-102; released in 0.8.9)
 
 Which bucket the customers' files are in: **Cloudflare R2** or **Amazon S3**. The rules of section 7c apply (the
 authenticator code, **Load again**, the audit log with field names only, the secret key encrypted and shown as "Stored,

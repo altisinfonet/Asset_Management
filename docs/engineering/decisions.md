@@ -6065,7 +6065,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 ## ED-102. The file storage as a setting of the operator console, keys only (0.8.9)
 
 Status: decided 2026-12-21 (design approved by the founder the same day,
-[design](../superpowers/specs/2026-12-21-operator-storage-settings-design.md); unreleased, in 0.8.9). Builds on ED-101.
+[design](../superpowers/specs/2026-12-21-operator-storage-settings-design.md); released in 0.8.9). Builds on ED-101.
 
 - **Context.** The client keeps customers' files in Cloudflare R2 and may want Amazon S3 later. They want to enter and
   replace the keys without access to the server. The storage came from the environment of four processes, several jobs and
@@ -6109,7 +6109,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 
 ## ED-103. The operator's logo and tab icon on the website and the documentation site: the sites' own servers fetch them
 
-- **Context** (founder 2026-12-21, amends ED-101; unreleased, in 0.8.9, AUDIT B.143). The logo and the browser tab icon
+- **Context** (founder 2026-12-21, amends ED-101; released in 0.8.9, AUDIT B.143). The logo and the browser tab icon
   of Settings > Branding showed in the web app only. The website and the documentation are static exports: their pages
   are made once, at build time, and never ask the API.
 - **Decision.**

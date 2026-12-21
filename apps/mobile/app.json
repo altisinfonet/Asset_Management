@@ -2,7 +2,7 @@
   "expo": {
     "name": "Axemtra",
     "slug": "assettracker",
-    "version": "0.8.8",
+    "version": "0.8.9",
     "orientation": "portrait",
     "scheme": "assettracker",
     "userInterfaceStyle": "automatic",

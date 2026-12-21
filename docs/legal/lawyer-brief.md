@@ -153,7 +153,7 @@ resale) fits the product.
    consent feature.
 2. **Transfers outside India**: files, photos, exports and (planned) backups at **Cloudflare R2**, which cannot be
    limited to India; the email provider (not chosen) may be abroad; Paddle abroad; logs (planned) at Grafana Cloud.
-   Unreleased, in 0.8.9 (ED-102): the operator can move the files to **Amazon S3** (a Mumbai region exists); Cloudflare then
+   Released in 0.8.9 (ED-102): the operator can move the files to **Amazon S3** (a Mumbai region exists); Cloudflare then
    still holds the encrypted backups.
 3. **Location evidence with payments**: billing country, the **country** of the IP address and the card's issuing
    country are stored with every payment and on the invoice; refused payments are logged with that evidence.

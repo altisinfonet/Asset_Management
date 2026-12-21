@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-21 (unreleased, in 0.8.9: **Storage in the operator console's Settings**, Cloudflare R2 or Amazon S3 (ED-102, AUDIT B.140, migration 1020); v0.8.8 released 2026-12-21: **renewals fixed on the scheduler** (AUDIT B.139); **Settings in the operator console** (Email, Branding, General; ED-101, AUDIT B.137) and **the operator console's side panel** (AUDIT B.136); v0.8.7 released 2026-12-21: **one R2 bucket** for the files and the database backups (ED-97 amended, AUDIT B.135); **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-21 (v0.8.9 released 2026-12-21: **the operator's logo, browser tab icon and iPhone home screen icon** in the web app, the operator console, the website and the documentation site (ED-103, AUDIT B.141 to B.144); **Storage in the operator console's Settings**, Cloudflare R2 or Amazon S3 (ED-102, AUDIT B.140, migration 1020); v0.8.8 released 2026-12-21: **renewals fixed on the scheduler** (AUDIT B.139); **Settings in the operator console** (Email, Branding, General; ED-101, AUDIT B.137) and **the operator console's side panel** (AUDIT B.136); v0.8.7 released 2026-12-21: **one R2 bucket** for the files and the database backups (ED-97 amended, AUDIT B.135); **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -8,7 +8,7 @@ wording without "small"; **invited people agree to the Terms of Service and the 
 one-screen summary._
 
 Related pages: [PLAN-OVERVIEW.md](PLAN-OVERVIEW.md) (the whole plan, which feature comes when) · [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.8.8) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.8.9) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -1121,7 +1121,7 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
-### Unreleased (in 0.8.9) — Settings in the operator console, step 2: Storage ✅ (2026-12-21)
+### 0.8.9 — Settings in the operator console, step 2: Storage ✅ (2026-12-21)
 
 - **Done** (ED-102, AUDIT B.140, [operator-console.md](engineering/operator-console.md) section 7d): the bucket of the
   customers' files, R2 or S3, saved as a draft, tested by the server and by the operator's browser, refused when files
@@ -1130,13 +1130,13 @@ external pen test wait on the founder.
 - **Not checked yet:** real R2 and S3 accounts, the runbook's `rclone` commands, a native review of the new texts in five
   languages.
 
-### 0.8.9 (unreleased) — the operator's logo and tab icon in the console and on an iPhone's home screen (2026-12-21)
+### 0.8.9 — the operator's logo and tab icon in the console and on an iPhone's home screen (2026-12-21)
 
 - **Done** (founder 2026-12-21; AUDIT B.141, B.142, B.144): the tab icon stays after a reload; the operator console shows the
   logo and the icon, at once after saving; an upload of the icon also makes the one for an iPhone's home screen.
 - **To do by the founder:** upload the tab icon once more after the release, and look at it on a real iPhone.
 
-### 0.8.9 (unreleased) — the operator's logo and tab icon on the website and the documentation site (2026-12-21)
+### 0.8.9 — the operator's logo and tab icon on the website and the documentation site (2026-12-21)
 
 - **Done** (founder 2026-12-21; ED-103, AUDIT B.143): the two sites' servers ask the API for the logo and the tab icon of
   Settings > Branding and serve them; the name Axemtra stays next to the logo, on phones too.

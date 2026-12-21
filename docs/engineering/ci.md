@@ -17,7 +17,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 | `.github/actions/setup`           | composite action                                      | Node from `.nvmrc`, pnpm via corepack, cached pnpm store, `pnpm install --frozen-lockfile`            |
 | `.github/dependabot.yml`          | weekly                                                | grouped updates for npm (pnpm workspace), GitHub Actions, Dockerfiles and compose images                |
 
-Since 0.8.9 (unreleased; ED-102) the `api-e2e` job starts two MinIO servers, on 9000 and on 9100 (`S3_SECOND_ENDPOINT`): the
+Since 0.8.9 (ED-102) the `api-e2e` job starts two MinIO servers, on 9000 and on 9100 (`S3_SECOND_ENDPOINT`): the
 tests of the console's Storage settings switch from one to the other. Without the second one they are skipped,
 which `assert-no-skips.mjs` does not accept.
 

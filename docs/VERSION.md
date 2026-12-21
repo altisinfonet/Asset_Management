@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.8** (automatic renewals and the refund of unfinished sign-ups run on the scheduler, Settings in the operator console (Email, Branding, General), its side panel, the developer library named `@axemtra/api-client`). Tag `v0.8.8`; see the entry below for the commit.
+**Current version: 0.8.9** (the file storage in the operator console's Settings, Cloudflare R2 or Amazon S3; the operator's logo, browser tab icon and iPhone home screen icon in the web app, the operator console, the website and the documentation site). Tag `v0.8.9`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.9)
+## 0.8.9 - 2026-12-21 - Storage in the operator console, the operator's logo and icons everywhere
 
 ### Added
 

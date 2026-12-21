@@ -7138,7 +7138,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   the console, sign-in and responsive pages: 62 passed.
 - **Not tested:** a renewal with a real payment provider, and the deployment on the real server.
 
-### B.140 The file storage in the operator console: Cloudflare R2 or Amazon S3 - 2026-12-21 (unreleased, in 0.8.9)
+### B.140 The file storage in the operator console: Cloudflare R2 or Amazon S3 - 2026-12-21 (released in 0.8.9)
 
 - **Change** (ED-102, design approved by the founder; [operator-console.md](engineering/operator-console.md) section 7d):
   a fourth Settings tab, **Storage**: an account saved as a draft, tested in three steps (the server, the operator's
@@ -7170,7 +7170,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   in a unit test; the `rclone` commands of [move-files.md](engineering/runbooks/move-files.md), because rclone was not
   available; the five translations, by a native speaker.
 
-### B.141 The operator's browser tab icon stays after a reload - 2026-12-21 (unreleased, in 0.8.9)
+### B.141 The operator's browser tab icon stays after a reload - 2026-12-21 (released in 0.8.9)
 
 - **Defect** (0.8.8, founder report): on the customer pages the operator's tab icon was replaced by the product's icon
   after a reload. The framework adds its own icon links again after ours; ours were switched off by `rel`, but the
@@ -7183,7 +7183,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   fix. The headless test browser reports no tab icon, so the tests check the order of the links.
 - **Not tested:** Firefox and Safari, and the signed-in pages with the real icon check (same code on every page).
 
-### B.142 The operator console shows the operator's logo and tab icon - 2026-12-21 (unreleased, in 0.8.9)
+### B.142 The operator console shows the operator's logo and tab icon - 2026-12-21 (released in 0.8.9)
 
 - **Change** (founder 2026-12-21, amends the ED-101 design): the console shows the operator's tab icon like every other
   page of the web app, and their logo in its side panel and on its sign-in page, next to the names. The tab changes as
@@ -7196,7 +7196,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   `responsive.spec.ts:332`); both passed when repeated on the final code.
 - **Not tested:** Firefox and Safari. The website and the documentation site: B.143.
 
-### B.143 The website and the documentation site show the operator's logo and tab icon - 2026-12-21 (unreleased, in 0.8.9)
+### B.143 The website and the documentation site show the operator's logo and tab icon - 2026-12-21 (released in 0.8.9)
 
 - **Change** (founder 2026-12-21, ED-103): both sites' servers read `GET /v1/public/settings` once a minute and serve the
   logo and the icon from their own address (`scripts/lib/service-branding.mjs`, `BRANDING_API_URL`). No new package, no
@@ -7216,7 +7216,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** Firefox and Safari; the documentation's image (same steps as the website's); the Coolify stack and
   `smoke.sh` as a whole (its new check alone was run against local servers).
 
-### B.144 The operator's icon on an iPhone's home screen - 2026-12-21 (unreleased, in 0.8.9)
+### B.144 The operator's icon on an iPhone's home screen - 2026-12-21 (released in 0.8.9)
 
 - **Change** (founder 2026-12-21): an upload of the browser tab icon also makes a version for a phone's home screen: 180 x 180,
   on white, because a phone can show transparent pixels as black. `touch_icon` in the public and the branding settings; the

@@ -111,7 +111,7 @@ a small WebAssembly module, one index per `<html lang>`, and needs no server.
   strict-origin-when-cross-origin, COOP same-origin, HSTS) and, since 2026-12-17 (ED-92), an enforcing CSP:
   `default-src 'none'`, `script-src 'self' 'wasm-unsafe-eval'` (Pagefind) plus each page's hashes from a meta tag written by
   `pnpm build`, `style-src 'self' 'unsafe-inline'` (Redoc), `img-src 'self' data: https://cdn.redoc.ly`, `worker-src 'self' blob:`. The docs need no CORS on the API and no API access from the browser.
-  Since 0.8.9 (unreleased; ED-103) `serve-static.mjs`, which the Coolify image runs, also asks the API for the operator's logo
+  Since 0.8.9 (ED-103) `serve-static.mjs`, which the Coolify image runs, also asks the API for the operator's logo
   and tab icon (`BRANDING_API_URL`); a host that serves only the files shows the built-in ones.
 - **Website forwarding at the edge (optional).** Once `NEXT_PUBLIC_SITE_DOCS_URL` is set, the website's edge may
   answer `/help/` -> `301 https://docs.<domain>/guides/`, `/help/<slug>/` -> `301 https://docs.<domain>/guides/<slug>/`

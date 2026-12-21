@@ -32,6 +32,11 @@ export class SettingsPage {
     private readonly creds: IssuedOperatorCredentials,
   ) {}
 
+  /** This operator's newest audit entries: other test files write to the same log at the same time. */
+  audit() {
+    return this.op.get(`/v1/operator/audit-events?operator_id=${this.creds.id}&limit=50`);
+  }
+
   /** A code that works: each is accepted once, so the last one used is forgotten first. */
   async code(): Promise<string> {
     await awayFromStepEnd();

@@ -518,6 +518,8 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
 - The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21).
   The console shows it in its side panel and on its sign-in page (founder 2026-12-21).
 - The tab icon shows on every page of the web app and in the console (founder 2026-12-21).
+- An upload of the tab icon also makes the icon for an **iPhone's home screen** (180 x 180, on white; AUDIT B.144). An
+  icon uploaded before 0.8.9 must be uploaded once more. A phone keeps the icon it had when the app was added.
 - **The website and the documentation site** show the logo and the tab icon too (founder 2026-12-21; ED-103, unreleased, in
   0.8.9), within about a minute and a half, at the next page load. Their servers ask the API once a minute
   (`BRANDING_API_URL`) and keep the last answer when it is away. If they still show our look: is the variable set, and

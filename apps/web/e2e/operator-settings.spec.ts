@@ -130,6 +130,11 @@ test('branding and support address: customers see them, and so does the console'
   // the console's own tab shows it at once, and after a reload
   const tabIcon = page.locator('head link[rel="icon"]');
   await expect(tabIcon).toHaveAttribute('href', /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/);
+  // and an iPhone would take it for its home screen
+  await expect(page.locator('head link[rel="apple-touch-icon"]')).toHaveAttribute(
+    'href',
+    /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/,
+  );
   await page.reload();
   await expect(
     page.getByRole('button', { name: 'Use the default: Browser tab icon' }),

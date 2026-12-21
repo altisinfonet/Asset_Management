@@ -29627,6 +29627,10 @@ paths:
                   height: 120
                 updated_at: "2026-12-08T09:30:00Z"
                 updated_by: priya@axemtra.com
+                touch_icon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
         "401":
           description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
           headers:
@@ -29741,6 +29745,10 @@ paths:
                   height: 120
                 updated_at: "2026-12-08T09:30:00Z"
                 updated_by: priya@axemtra.com
+                touch_icon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -29921,6 +29929,10 @@ paths:
                   height: 120
                 updated_at: "2026-12-08T09:30:00Z"
                 updated_by: priya@axemtra.com
+                touch_icon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -36078,6 +36090,10 @@ paths:
                   height: 120
                 file_origins:
                   - https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                touch_icon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
@@ -65332,11 +65348,17 @@ components:
           examples:
             - priya@axemtra.com
           description: The operator who made it.
+        touch_icon:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "[AUDIT B.144, 0.8.9] The favicon for a phone's home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9."
       required:
         - logo
         - favicon
         - updated_at
         - updated_by
+        - touch_icon
     OperatorImageUpload:
       type: object
       properties:
@@ -65703,11 +65725,17 @@ components:
             examples:
               - https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
           description: "[ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones)."
+        touch_icon:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "[AUDIT B.144, 0.8.9] The favicon for a phone's home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9."
       required:
         - support_email
         - logo
         - favicon
         - file_origins
+        - touch_icon
       description: What the operator set for everybody to see (ED-101).
     OperatorStorageAccount:
       type: object

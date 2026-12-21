@@ -7792,6 +7792,15 @@ S_.Me.required.push('mfa_policy');
     description: '[ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server\'s own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones).',
   };
   S_.PublicSettings.required.push('file_origins');
+
+  // AUDIT B.144: the favicon for a phone's home screen
+  for (const name of ['PublicSettings', 'OperatorBrandingSettings']) {
+    S_[name].properties.touch_icon = {
+      oneOf: [S('PublicImage'), { type: 'null' }],
+      description: '[AUDIT B.144, 0.8.9] The favicon for a phone\'s home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9.',
+    };
+    S_[name].required.push('touch_icon');
+  }
 }
 // [OPERATOR-STORAGE] END
 

@@ -5089,7 +5089,7 @@
       "logo": "Logo",
       "logoHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Le nom du produit reste affiché à côté. Il doit être bien visible sur fond clair et sur fond sombre.",
       "favicon": "Icône de l'onglet du navigateur",
-      "faviconHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Une image carrée convient le mieux. Elle s'affiche dans l'application web, dans cette console, sur le site web et sur le site de documentation.",
+      "faviconHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Une image carrée convient le mieux. Elle s'affiche dans l'application web, dans cette console, sur le site web et sur le site de documentation. C'est aussi l'icône affichée quand quelqu'un ajoute l'application web à l'écran d'accueil d'un iPhone.",
       "light": "Sur fond clair",
       "dark": "Sur fond sombre",
       "previewOf": "Aperçu : {name}",

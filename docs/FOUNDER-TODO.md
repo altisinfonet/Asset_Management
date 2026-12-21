@@ -233,6 +233,8 @@ The lawyer and the pictures take the longest.
      the phone.
   2. **Branding**: upload the logo (PNG, at most 700 KB, readable on light and on dark), then look at the sign-in page,
      from 0.8.9 also the operator console, the website and the documentation site (after about two minutes), an email and, after the next payment, the invoice.
+     From 0.8.9: upload the tab icon once more (a square picture is best), then on an iPhone open the web app in Safari,
+     Share > Add to Home Screen, and look at the icon (AUDIT B.144).
   3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
 - [ ] **Check the new Storage tab with real accounts** (operator console, unreleased, in 0.8.9; about 30 minutes). It was
       tested with stand-ins only, not with Cloudflare or Amazon:

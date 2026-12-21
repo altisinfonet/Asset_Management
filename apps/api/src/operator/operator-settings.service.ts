@@ -352,7 +352,7 @@ export class OperatorSettingsService extends SettingsTab {
   /** `GET /v1/operator/settings/branding`. */
   async branding() {
     const row = await this.read('branding');
-    const { logo, favicon } = row.settings as BrandingSettings;
+    const { logo, favicon, touch_icon } = row.settings as BrandingSettings;
     const dto = (image: ImageRef | null | undefined) =>
       image ? { url: imagePath(image.id), width: image.width, height: image.height } : null;
     return {
@@ -360,6 +360,7 @@ export class OperatorSettingsService extends SettingsTab {
       body: {
         logo: dto(logo),
         favicon: dto(favicon),
+        touch_icon: dto(touch_icon),
         updated_at: row.updated_by ? row.updated_at.toISOString() : null,
         updated_by: row.updated_by,
       },
@@ -370,15 +371,20 @@ export class OperatorSettingsService extends SettingsTab {
   async setImage(kind: ImageKind, body: ImageUploadBody, by: Change) {
     const row = await this.read('branding');
     assertIfMatch(by.ifMatch, row.version);
-    const image = await prepareImage(
-      kind,
-      new Uint8Array(Buffer.from(body.data_base64, 'base64')),
-      body.content_type,
-    ).catch((err: unknown) => {
-      if (!(err instanceof ImageRefused)) throw err;
-      throw problem.validation([{ pointer: '/data_base64', code: err.code, message: err.message }]);
-    });
-    const ref: ImageRef = { id: image.id, width: image.width, height: image.height };
+    const prepare = (what: ImageKind | 'touch_icon') =>
+      prepareImage(
+        what,
+        new Uint8Array(Buffer.from(body.data_base64, 'base64')),
+        body.content_type,
+      ).catch((err: unknown) => {
+        if (!(err instanceof ImageRefused)) throw err;
+        throw problem.validation([
+          { pointer: '/data_base64', code: err.code, message: err.message },
+        ]);
+      });
+    const image = await prepare(kind);
+    const touchIcon = kind === 'favicon' ? await prepare('touch_icon') : null;
+    const ref = ({ id, width, height }: ImageRef): ImageRef => ({ id, width, height });
     await this.change(
       'branding',
       'operator.settings.branding_updated',
@@ -386,12 +392,19 @@ export class OperatorSettingsService extends SettingsTab {
       { ...by, code: body.code },
       { changed: [kind], image: image.id },
       async (trx) => {
-        await trx.$executeRaw`
-          insert into identity.service_image (id, kind, content_type, width, height, bytes, created_by)
-          values (${image.id}, ${kind}, ${image.contentType}, ${image.width}, ${image.height}, ${image.bytes},
-                  ${by.operator.email})
-          on conflict (id) do nothing`;
-        await this.writeBranding(trx, { ...row.settings, [kind]: ref });
+        for (const { id, contentType, width, height, bytes } of touchIcon
+          ? [image, touchIcon]
+          : [image]) {
+          await trx.$executeRaw`
+            insert into identity.service_image (id, kind, content_type, width, height, bytes, created_by)
+            values (${id}, ${kind}, ${contentType}, ${width}, ${height}, ${bytes}, ${by.operator.email})
+            on conflict (id) do nothing`;
+        }
+        await this.writeBranding(trx, {
+          ...row.settings,
+          [kind]: ref(image),
+          ...(touchIcon ? { touch_icon: ref(touchIcon) } : {}),
+        });
       },
     );
     return this.branding();
@@ -406,7 +419,12 @@ export class OperatorSettingsService extends SettingsTab {
       row,
       { ...by, code },
       { changed: [kind], image: null },
-      (trx) => this.writeBranding(trx, { ...row.settings, [kind]: null }),
+      (trx) =>
+        this.writeBranding(trx, {
+          ...row.settings,
+          [kind]: null,
+          ...(kind === 'favicon' ? { touch_icon: null } : {}),
+        }),
     );
     return this.branding();
   }

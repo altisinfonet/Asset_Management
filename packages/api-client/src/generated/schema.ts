@@ -15997,6 +15997,8 @@ export interface components {
              * @example priya@axemtra.com
              */
             updated_by: string | null;
+            /** @description [AUDIT B.144, 0.8.9] The favicon for a phone's home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9. */
+            touch_icon: components["schemas"]["PublicImage"] | null;
         };
         OperatorImageUpload: {
             /**
@@ -16178,6 +16180,8 @@ export interface components {
             favicon: components["schemas"]["PublicImage"] | null;
             /** @description [ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones). */
             file_origins: string[] | null;
+            /** @description [AUDIT B.144, 0.8.9] The favicon for a phone's home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9. */
+            touch_icon: components["schemas"]["PublicImage"] | null;
         };
         /** @description A storage account of the console. The secret key is encrypted and never answered. */
         OperatorStorageAccount: {
@@ -44162,7 +44166,12 @@ export interface operations {
                      *         "height": 120
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "priya@axemtra.com"
+                     *       "updated_by": "priya@axemtra.com",
+                     *       "touch_icon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorBrandingSettings"];
@@ -44265,7 +44274,12 @@ export interface operations {
                      *         "height": 120
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "priya@axemtra.com"
+                     *       "updated_by": "priya@axemtra.com",
+                     *       "touch_icon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorBrandingSettings"];
@@ -44428,7 +44442,12 @@ export interface operations {
                      *         "height": 120
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "priya@axemtra.com"
+                     *       "updated_by": "priya@axemtra.com",
+                     *       "touch_icon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorBrandingSettings"];
@@ -50499,7 +50518,12 @@ export interface operations {
                      *       },
                      *       "file_origins": [
                      *         "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
-                     *       ]
+                     *       ],
+                     *       "touch_icon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["PublicSettings"];

@@ -67,6 +67,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - The website and the documentation site show the operator's logo and browser tab icon (founder 2026-12-21, ED-103, AUDIT
   B.143). Their servers ask the API once a minute and keep the last answer when it is away. **Upgrade:** the Coolify file
   sets `BRANDING_API_URL` for both; another set-up that runs their images must set it, or they keep the built-in look.
+- An iPhone's home screen shows the operator's icon when somebody adds the web app there (founder 2026-12-21, AUDIT B.144).
+  **Upgrade:** upload the browser tab icon once more; the version for the home screen is made at the upload.
 - **Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`) use the storage in
   force and are refused when they cannot find out which one it is: run them in the scheduler container.
 

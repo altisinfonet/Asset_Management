@@ -48,7 +48,11 @@ interface Snapshot {
   general: InForce<GeneralSettings>;
   google: OidcSource;
   microsoft: OidcSource;
-  branding: InForce<{ logo: StoredImage | null; favicon: ImageRef | null }>;
+  branding: InForce<{
+    logo: StoredImage | null;
+    favicon: ImageRef | null;
+    touchIcon: ImageRef | null;
+  }>;
   email: InForce<EmailAccount>;
   storage: InForce<StorageAccount>;
   /**
@@ -257,6 +261,11 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
     return this.snapshot.branding.from === 'console' ? this.snapshot.branding.value.logo : null;
   }
 
+  get touchIcon(): ImageRef | null {
+    return this.snapshot.branding.from === 'console'
+      ? this.snapshot.branding.value.touchIcon
+      : null;
+  }
   get favicon(): ImageRef | null {
     return this.snapshot.branding.from === 'console' ? this.snapshot.branding.value.favicon : null;
   }
@@ -335,7 +344,10 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
           ? this.logo
           : await this.reader.withPreTenantTx((trx) => imageOf(trx, settings.logo!.id))
         : null;
-      next.branding = { from: 'console', value: { logo, favicon: settings.favicon ?? null } };
+      next.branding = {
+        from: 'console',
+        value: { logo, favicon: settings.favicon ?? null, touchIcon: settings.touch_icon ?? null },
+      };
     }
     if (email) {
       const settings = email.settings as unknown as EmailSettings;

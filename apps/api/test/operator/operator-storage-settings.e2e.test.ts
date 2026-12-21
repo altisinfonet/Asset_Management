@@ -515,7 +515,7 @@ describe.skipIf(!storageServers)('the Storage tab of the operator console', () =
     seen.push((await report('download-failed')).raw);
     seen.push((await switchOn()).raw);
     seen.push((await page.change('POST', 'storage/use-server')).raw);
-    const audit = await page.op.get('/v1/operator/audit-events?limit=20');
+    const audit = await page.audit();
     const mine = (audit.body.data as Array<Record<string, unknown>>)
       .filter((e) => String(e.action).startsWith('operator.settings.storage'))
       .slice(0, 8)

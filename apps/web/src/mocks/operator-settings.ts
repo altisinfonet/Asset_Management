@@ -130,6 +130,7 @@ const VIEWS = {
   branding: (): Branding => ({
     logo: state().images.logo ?? null,
     favicon: state().images.favicon ?? null,
+    touch_icon: touchIcon(),
     ...lastChange('branding'),
   }),
   general: (): General => ({
@@ -250,6 +251,11 @@ function sizeOf(data: string, kind: Kind) {
   if (bytes.slice(1, 4) === 'PNG') return { width: at(16), height: at(20) };
   return kind === 'logo' ? { width: 300, height: 100 } : { width: 96, height: 96 };
 }
+/** The mock keeps one file for both; the server makes a larger one for the home screen. */
+function touchIcon() {
+  const icon = state().images.favicon;
+  return icon ? { ...icon, width: 180, height: 180 } : null;
+}
 const isKind = (value: unknown): value is Kind => value === 'logo' || value === 'favicon';
 
 export const operatorSettingsHandlers: HttpHandler[] = [
@@ -259,6 +265,7 @@ export const operatorSettingsHandlers: HttpHandler[] = [
         support_email: state().general.support_email ?? SUPPORT_EMAIL,
         logo: state().images.logo ?? null,
         favicon: state().images.favicon ?? null,
+        touch_icon: touchIcon(),
         file_origins: [SERVER_STORAGE.address],
       },
       { headers: { 'cache-control': 'public, max-age=60' } },

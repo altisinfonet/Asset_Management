@@ -21,6 +21,7 @@ const url = (digit: string) => `/v1/public/images/${digit.repeat(64)}.png`;
 const WIDE = { url: url('a'), width: 300, height: 100 };
 const SQUARE = { url: url('b'), width: 120, height: 120 };
 const ICON = { url: url('c'), width: 96, height: 96 };
+const TOUCH = { url: url('d'), width: 180, height: 180 };
 const answer = (body: object) =>
   server.use(http.get('/v1/public/settings', () => HttpResponse.json(body)));
 
@@ -84,6 +85,27 @@ describe('the public settings (ED-101)', () => {
     expect(document.head.lastElementChild).toBe(after);
   });
 
+  it("gives an iPhone's home screen the operator's icon, and the product's when there is none", async () => {
+    document.head.innerHTML = '<link rel="apple-touch-icon" href="/apple-icon.png">';
+    const touch = () =>
+      [...document.head.querySelectorAll('link[rel="apple-touch-icon"]')].map((l) =>
+        l.getAttribute('href'),
+      );
+    answer({ support_email: SUPPORT_EMAIL, logo: null, favicon: ICON, touch_icon: TOUCH });
+    const first = show();
+    await waitFor(() => expect(touch()).toEqual([TOUCH.url]));
+    expect(icons()).toEqual([ICON.url]);
+    first.unmount();
+    expect(touch()).toEqual(['/apple-icon.png']);
+
+    // an icon uploaded before 0.8.9 has no version for the home screen
+    window.localStorage.removeItem(PUBLIC_SETTINGS_KEY);
+    answer({ support_email: SUPPORT_EMAIL, logo: null, favicon: ICON });
+    show();
+    await waitFor(() => expect(icons()).toEqual([ICON.url]));
+    expect(touch()).toEqual(['/apple-icon.png']);
+  });
+
   it('keeps the product name next to a square logo, and its own mark when the logo cannot be loaded', async () => {
     answer({ support_email: SUPPORT_EMAIL, logo: SQUARE, favicon: null });
     show();
@@ -119,6 +141,7 @@ describe('the public settings (ED-101)', () => {
       support_email: 'a@b.example',
       logo: null,
       favicon: null,
+      touch_icon: null,
     });
   });
 });

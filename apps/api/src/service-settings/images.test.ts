@@ -53,6 +53,29 @@ describe('prepareImage', () => {
     expect(data[3]).toBe(0);
   });
 
+  it('makes the home screen version of a favicon: larger, square and never transparent', async () => {
+    const wide = sharp({
+      create: {
+        width: 400,
+        height: 200,
+        channels: 4,
+        background: { r: 255, g: 0, b: 0, alpha: 0.5 },
+      },
+    });
+    const icon = await prepareImage('touch_icon', await wide.png().toBuffer(), 'image/png');
+    expect(icon).toMatchObject({ width: 180, height: 180 });
+    const { data, info } = await sharp(icon.bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(info.channels).toBe(3);
+    const at = (x: number, y: number) => [
+      ...data.subarray((y * 180 + x) * 3, (y * 180 + x) * 3 + 3),
+    ];
+    // white above the picture, and white behind its half transparent red: a phone would show both as black
+    expect(at(0, 0)).toEqual([255, 255, 255]);
+    const [red, green] = at(90, 90);
+    expect(red).toBe(255);
+    expect(green).toBeGreaterThan(100);
+  });
+
   it('keeps no metadata and nothing after the picture', async () => {
     const marker = 'hidden-in-the-file';
     const jpeg = await picture(64, 64)

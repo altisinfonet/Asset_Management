@@ -26,13 +26,16 @@ export class PublicSettingsController {
   @Get('settings')
   @Public()
   current(@Res({ passthrough: true }) reply: FastifyReply) {
-    const { logo, favicon, supportEmail, fileOrigins } = this.settings;
+    const { logo, favicon, touchIcon, supportEmail, fileOrigins } = this.settings;
     void reply.header('Cache-Control', 'public, max-age=60');
     return {
       support_email: supportEmail,
       logo: logo ? { url: imagePath(logo.id), width: logo.width, height: logo.height } : null,
       favicon: favicon
         ? { url: imagePath(favicon.id), width: favicon.width, height: favicon.height }
+        : null,
+      touch_icon: touchIcon
+        ? { url: imagePath(touchIcon.id), width: touchIcon.width, height: touchIcon.height }
         : null,
       file_origins: fileOrigins,
     };

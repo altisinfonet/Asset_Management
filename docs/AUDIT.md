@@ -7216,6 +7216,20 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** Firefox and Safari; the documentation's image (same steps as the website's); the Coolify stack and
   `smoke.sh` as a whole (its new check alone was run against local servers).
 
+### B.144 The operator's icon on an iPhone's home screen - 2026-12-21 (unreleased, in 0.8.9)
+
+- **Change** (founder 2026-12-21): an upload of the browser tab icon also makes a version for a phone's home screen: 180 x 180,
+  on white, because a phone can show transparent pixels as black. `touch_icon` in the public and the branding settings; the
+  web app and the console name it as `apple-touch-icon`. Kept in `identity.service_image` with the kind `favicon`: no
+  migration. An icon uploaded before 0.8.9 has no such version (the original is not kept): upload it once more.
+- **Tested:** together with B.140 to B.143 on the merged code: unit tests api 1388, web 1760, mobile 558, website 216,
+  documentation 18; the web app's browser tests 1289; the API e2e suite directly on the database with two MinIO servers: 1526
+  passed, 5 skipped (no virus scanner in this run; CI has one). None failed. Found on the way: the Storage audit test read
+  the newest 20 entries of a log other test files write to, and failed in 3 of 4 runs next to them; it now reads its own
+  operator's entries (three clean runs).
+- **Not tested:** a real iPhone. It takes the icon when somebody adds the app to the home screen; an app already there may
+  keep its old icon. The website and the documentation site have no icon for the home screen.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

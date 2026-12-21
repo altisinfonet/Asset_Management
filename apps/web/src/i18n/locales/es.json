@@ -5089,7 +5089,7 @@
       "logo": "Logotipo",
       "logoHint": "PNG, JPEG o WebP, hasta 700 KB. El nombre del producto sigue apareciendo junto a él. Debe verse bien sobre fondo claro y sobre fondo oscuro.",
       "favicon": "Icono de la pestaña del navegador",
-      "faviconHint": "PNG, JPEG o WebP, hasta 700 KB. Lo mejor es una imagen cuadrada. Se muestra en la aplicación web, en esta consola, en el sitio web y en el sitio de documentación.",
+      "faviconHint": "PNG, JPEG o WebP, hasta 700 KB. Lo mejor es una imagen cuadrada. Se muestra en la aplicación web, en esta consola, en el sitio web y en el sitio de documentación. También es el icono cuando alguien añade la aplicación web a la pantalla de inicio de un iPhone.",
       "light": "Sobre fondo claro",
       "dark": "Sobre fondo oscuro",
       "previewOf": "Vista previa: {name}",

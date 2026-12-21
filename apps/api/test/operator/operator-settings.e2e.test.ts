@@ -274,7 +274,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
         client_id: 'console-google-client',
         client_secret: { set: true, last4: clientSecret.slice(-4) },
       });
-      const audit = await page.op.get('/v1/operator/audit-events?limit=50');
+      const audit = await page.audit();
       const of = (action: string) =>
         audit.body.data.find((e: { action: string }) => e.action === action)?.detail;
       expect(of('operator.settings.email_saved').changed).toContain('password');
@@ -309,6 +309,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
         support_email: 'server@support.example',
         logo: null,
         favicon: null,
+        touch_icon: null,
         file_origins: [],
       });
       const signupOpen = async () => (await visitor.get('/v1/signup')).body.enabled;
@@ -373,9 +374,16 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       expect(icon.body).toMatchObject({
         logo: first.body.logo,
         favicon: { width: 96, height: 96 },
+        // the same upload, for a phone's home screen
+        touch_icon: { width: 180, height: 180 },
       });
       const seen = await visitor.get('/v1/public/settings');
-      expect(seen.body).toMatchObject({ logo: first.body.logo, favicon: icon.body.favicon });
+      expect(seen.body).toMatchObject({
+        logo: first.body.logo,
+        favicon: icon.body.favicon,
+        touch_icon: icon.body.touch_icon,
+      });
+      expect((await visitor.get(icon.body.touch_icon.url)).status).toBe(200);
       expect(seen.headers['cache-control']).toBe('public, max-age=60');
 
       const image = await visitor.get(first.body.logo.url);
@@ -398,6 +406,8 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       const none = await page.change('POST', 'branding/logo/use-default');
       expect(none.body).toMatchObject({ logo: null, favicon: icon.body.favicon });
       expect((await visitor.get('/v1/public/settings')).body.logo).toBeNull();
+      const noIcon = await page.change('POST', 'branding/favicon/use-default');
+      expect(noIcon.body).toMatchObject({ favicon: null, touch_icon: null });
     });
 
     it('refuses what is not a picture of the declared type', async () => {

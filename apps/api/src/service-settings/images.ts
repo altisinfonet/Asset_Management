@@ -15,6 +15,8 @@ export const IMAGE_MAX_PIXELS = 16_000_000;
 /** The logo fits a box twice its largest size on screen; the favicon is a square. */
 const LOGO_BOX = { width: 480, height: 160 };
 const FAVICON_SIZE = 96;
+/** What an iPhone takes for its home screen. */
+const TOUCH_ICON_SIZE = 180;
 const MIN_SIDE = 16;
 
 export interface PreparedImage {
@@ -38,9 +40,11 @@ export class ImageRefused extends Error {
  * Checks an uploaded logo or favicon and encodes it again as a PNG of our own (ED-101): the type is read from the
  * bytes and must be the one declared, a picture of too many pixels is refused before it is decoded, and only the
  * decoded pixels are kept (no metadata, nothing hidden behind the picture). An animation becomes its first frame.
+ * `touch_icon` is the version of a favicon for a phone's home screen: on white, because a phone shows transparent
+ * pixels as black.
  */
 export async function prepareImage(
-  kind: ImageKind,
+  kind: ImageKind | 'touch_icon',
   input: Uint8Array,
   declared: ImageUploadType,
 ): Promise<PreparedImage> {
@@ -74,12 +78,16 @@ export async function prepareImage(
     const sized =
       kind === 'logo'
         ? turned.resize({ ...LOGO_BOX, fit: 'inside', withoutEnlargement: true })
-        : turned.resize({
-            width: FAVICON_SIZE,
-            height: FAVICON_SIZE,
-            fit: 'contain',
-            background: { r: 0, g: 0, b: 0, alpha: 0 },
-          });
+        : kind === 'favicon'
+          ? turned.resize({
+              width: FAVICON_SIZE,
+              height: FAVICON_SIZE,
+              fit: 'contain',
+              background: { r: 0, g: 0, b: 0, alpha: 0 },
+            })
+          : turned
+              .flatten({ background: '#ffffff' })
+              .resize(TOUCH_ICON_SIZE, TOUCH_ICON_SIZE, { fit: 'contain', background: '#ffffff' });
     const { data, info } = await sized
       .toColourspace('srgb')
       .png({ compressionLevel: 9 })

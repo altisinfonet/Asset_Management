@@ -1130,6 +1130,12 @@ external pen test wait on the founder.
 - **Not checked yet:** real R2 and S3 accounts, the runbook's `rclone` commands, a native review of the new texts in five
   languages.
 
+### 0.8.9 (unreleased) — the operator's logo and tab icon in the console and on an iPhone's home screen (2026-12-21)
+
+- **Done** (founder 2026-12-21; AUDIT B.141, B.142, B.144): the tab icon stays after a reload; the operator console shows the
+  logo and the icon, at once after saving; an upload of the icon also makes the one for an iPhone's home screen.
+- **To do by the founder:** upload the tab icon once more after the release, and look at it on a real iPhone.
+
 ### 0.8.9 (unreleased) — the operator's logo and tab icon on the website and the documentation site (2026-12-21)
 
 - **Done** (founder 2026-12-21; ED-103, AUDIT B.143): the two sites' servers ask the API for the logo and the tab icon of

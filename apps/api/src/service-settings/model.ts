@@ -50,6 +50,8 @@ export interface ImageRef {
 export interface BrandingSettings {
   logo?: ImageRef | null;
   favicon?: ImageRef | null;
+  /** Made from the same upload as the favicon, for a phone's home screen (AUDIT B.144). Absent: uploaded before 0.8.9. */
+  touch_icon?: ImageRef | null;
 }
 
 export type SettingSecrets = Record<string, string>;

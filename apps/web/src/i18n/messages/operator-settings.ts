@@ -82,7 +82,7 @@ export const operatorSettingsMessages = {
         'PNG, JPEG or WebP, up to 700 KB. The product name stays next to it. It must be easy to see on light and on dark.',
       favicon: 'Browser tab icon',
       faviconHint:
-        'PNG, JPEG or WebP, up to 700 KB. A square image works best. It shows in the web app, in this console, on the website and on the documentation site.',
+        "PNG, JPEG or WebP, up to 700 KB. A square image works best. It shows in the web app, in this console, on the website and on the documentation site, and as the icon when somebody adds the web app to an iPhone's home screen.",
       light: 'On light',
       dark: 'On dark',
       previewOf: 'Preview: {name}',

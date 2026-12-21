@@ -4977,7 +4977,7 @@
       "logo": "Logo",
       "logoHint": "PNG, JPEG oder WebP, bis 700 KB. Der Produktname bleibt daneben stehen. Es muss auf hellem und auf dunklem Grund gut zu sehen sein.",
       "favicon": "Symbol im Browser-Tab",
-      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten. Es erscheint in der Web-App, in dieser Konsole, auf der Website und auf der Dokumentationsseite.",
+      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten. Es erscheint in der Web-App, in dieser Konsole, auf der Website und auf der Dokumentationsseite. Es ist auch das Symbol, wenn jemand die Web-App zum Home-Bildschirm eines iPhones hinzufügt.",
       "light": "Auf hellem Grund",
       "dark": "Auf dunklem Grund",
       "previewOf": "Vorschau: {name}",

@@ -17,7 +17,12 @@ export const PUBLIC_SETTINGS_KEY = 'assettracker.public-settings';
 /** An open page asks again when it is looked at after this long. */
 const REFRESH_MS = 5 * 60_000;
 
-const DEFAULTS: PublicSettings = { support_email: SUPPORT_EMAIL, logo: null, favicon: null };
+const DEFAULTS: PublicSettings = {
+  support_email: SUPPORT_EMAIL,
+  logo: null,
+  favicon: null,
+  touch_icon: null,
+};
 
 /** Only our own public images are ever shown: a changed or old copy in the browser cannot name another address. */
 const IMAGE_URL = /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/;
@@ -41,6 +46,7 @@ export function publicSettingsOf(value: unknown): PublicSettings | null {
     support_email: raw.support_email,
     logo: imageOf(raw.logo),
     favicon: imageOf(raw.favicon),
+    touch_icon: imageOf(raw.touch_icon),
   };
 }
 
@@ -62,7 +68,7 @@ function keep(settings: PublicSettings): void {
 
 const Context = createContext<PublicSettings>(DEFAULTS);
 
-type Branding = Pick<PublicSettings, 'logo' | 'favicon'>;
+type Branding = Pick<PublicSettings, 'logo' | 'favicon' | 'touch_icon'>;
 const ShowBranding = createContext<(branding: Branding) => void>(() => undefined);
 /** For the operator console: shows the logo and the tab icon just saved in this browser at once. */
 export const useShowBranding = () => useContext(ShowBranding);
@@ -73,9 +79,14 @@ export const useSupportEmail = (): string => usePublicSettings().support_email;
 
 export function PublicSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<PublicSettings>(DEFAULTS);
-  const showBranding = useCallback(({ logo, favicon }: Branding) => {
+  const showBranding = useCallback(({ logo, favicon, touch_icon }: Branding) => {
     setSettings((now) => {
-      const next = { ...now, logo: imageOf(logo), favicon: imageOf(favicon) };
+      const next = {
+        ...now,
+        logo: imageOf(logo),
+        favicon: imageOf(favicon),
+        touch_icon: imageOf(touch_icon),
+      };
       keep(next);
       return next;
     });
@@ -114,36 +125,39 @@ export function PublicSettingsProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <Context.Provider value={settings}>
-      <Favicon url={settings.favicon?.url ?? null} />
+      <PageIcon rel="icon" url={settings.favicon?.url ?? null} />
+      <PageIcon rel="apple-touch-icon" url={settings.touch_icon?.url ?? null} />
       <ShowBranding.Provider value={showBranding}>{children}</ShowBranding.Provider>
     </Context.Provider>
   );
 }
 
-const ours = () => document.head.querySelector<HTMLLinkElement>('link[data-service-favicon]');
-
 /**
- * The operator's favicon in place of the product's, on every page, the operator console too (founder 2026-12-21).
+ * The operator's favicon in place of the product's, on every page, the operator console too (founder 2026-12-21); and
+ * its version for an iPhone's home screen (`apple-touch-icon`, read when somebody adds the app there; AUDIT B.144).
  * The product's links are switched off, not removed: they belong to the framework, which may put them back on a
  * navigation, so the head is watched while the operator's icon is shown. The browser takes the icons when a link is
  * added and does not look again when one is switched off (Chrome), so ours is then added anew, as the last one
  * (AUDIT B.141: after a reload the tab went back to the product's icon).
  */
-function Favicon({ url: shown }: { url: string | null }) {
+function PageIcon({ rel, url: shown }: { rel: 'icon' | 'apple-touch-icon'; url: string | null }) {
   useEffect(() => {
     if (!shown) return;
+    const off = `product-${rel}`;
+    const ours = () =>
+      document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"][data-service-favicon]`);
     const apply = () => {
       let switchedOff = false;
       for (const link of document.head.querySelectorAll<HTMLLinkElement>(
-        'link[rel="icon"]:not([data-service-favicon])',
+        `link[rel="${rel}"]:not([data-service-favicon])`,
       )) {
-        link.rel = 'product-icon';
+        link.rel = off;
         switchedOff = true;
       }
       if (ours() && !switchedOff) return;
       ours()?.remove();
       const link = document.createElement('link');
-      link.rel = 'icon';
+      link.rel = rel;
       link.type = 'image/png';
       link.href = shown;
       link.dataset.serviceFavicon = '';
@@ -155,12 +169,10 @@ function Favicon({ url: shown }: { url: string | null }) {
     return () => {
       watcher.disconnect();
       ours()?.remove();
-      for (const link of document.head.querySelectorAll<HTMLLinkElement>(
-        'link[rel="product-icon"]',
-      )) {
-        link.rel = 'icon';
+      for (const link of document.head.querySelectorAll<HTMLLinkElement>(`link[rel="${off}"]`)) {
+        link.rel = rel;
       }
     };
-  }, [shown]);
+  }, [rel, shown]);
   return null;
 }

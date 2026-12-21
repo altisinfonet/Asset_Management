@@ -53,7 +53,7 @@ test.describe('signed in', () => {
       .getByRole('dialog', { name: 'Unlink Google?' })
       .getByRole('button', { name: 'Unlink' })
       .click();
-    await expect(page.getByText('Google was unlinked.')).toBeVisible();
+    await expect(page.getByText('Google was unlinked.', { exact: true })).toBeVisible();
     await expect(google.getByText('Not linked')).toBeVisible();
   });
 });

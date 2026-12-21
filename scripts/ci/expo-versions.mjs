@@ -5,11 +5,13 @@
 // although our install policy deliberately waits before taking a brand-new release. This runs the same check and
 // FAILS only when an expected version has been on npm for more than GRACE_DAYS (we are really behind the SDK);
 // a newer release than that is a warning (take it at the next dependency update, once it may be installed).
+// 21 days (founder 2026-12-21, was 7): our rule is to install a release only once it is 14 days old, plus a week to
+// do the update. Fewer than 14 would demand a version we may not install yet.
 //
 // Run from apps/mobile: node ../../scripts/ci/expo-versions.mjs
 import { spawnSync } from 'node:child_process';
 
-const GRACE_DAYS = Number(process.env.EXPO_VERSIONS_GRACE_DAYS ?? 7);
+const GRACE_DAYS = Number(process.env.EXPO_VERSIONS_GRACE_DAYS ?? 21);
 
 const run = spawnSync('npx', ['expo', 'install', '--check'], {
   encoding: 'utf8',

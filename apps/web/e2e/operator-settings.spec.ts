@@ -7,7 +7,7 @@ import { expect, settled, test } from './fixtures';
 
 /**
  * The operator console's Settings (ED-101): a mail account is saved, tested and switched on; the logo, the tab icon
- * and the support address reach the pages customers see, and the console keeps its own logo; 360 px, light and dark,
+ * and the support address reach the pages customers see, and so does the console; 360 px, light and dark,
  * axe. With `OPERATOR_SETTINGS_SHOTS=<dir>` it also saves screenshots.
  */
 test.use({ session: 'none' });
@@ -119,7 +119,7 @@ test('email: save, test, switch on, and back to the server', async ({ page }) =>
   await expect(page.getByText("The server's own mail settings")).toBeVisible();
 });
 
-test('branding and support address: customers see them, the console shows the tab icon and keeps its own logo', async ({
+test('branding and support address: customers see them, and so does the console', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -172,9 +172,12 @@ test('branding and support address: customers see them, the console shows the ta
 
   await page.goto('/operator/settings?tab=branding');
   await expect(page.getByRole('button', { name: 'Use the default: Logo' })).toBeVisible();
-  await expect(page.getByTestId('service-logo')).toHaveCount(0);
+  // the console's own side panel shows it too, next to the console's name
+  await expect(page.locator('aside').getByTestId('service-logo')).toBeVisible();
+  await expect(page.locator('aside').getByText('Operator console', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Use the default: Logo' }).click();
   await confirm(page, 'Use the default');
+  await expect(page.getByTestId('service-logo')).toHaveCount(0);
   await page.getByRole('button', { name: 'Use the default: Browser tab icon' }).click();
   await confirm(page, 'Use the default');
   await expect(page.locator('head link[data-service-favicon]')).toHaveCount(0);

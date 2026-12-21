@@ -38,7 +38,7 @@ Mail that is already queued uses the settings in force when it is sent.
 **Branding:** a logo and a favicon, each with a preview on light and dark and **Use the default**. PNG, JPEG or WebP (no
 SVG: it can carry scripts), size-limited, decoded and re-encoded on the server before it is stored. Shown in the web app's
 sign-in pages and side panel, in e-mails, and on invoices and credit notes issued after the change (an issued document
-never changes). The operator console keeps its own mark (amended by the founder on 2026-12-21: it shows the operator's tab icon). The public image addresses are cacheable and change with the image.
+never changes). The operator console keeps its own mark (amended by the founder on 2026-12-21: it shows the operator's logo and tab icon). The public image addresses are cacheable and change with the image.
 
 **General:** the support address (web app, phone app, e-mails), public sign-up on or off, the company details of invoices
 (legal name, address, GSTIN, state; validated as the billing code needs them), and the Google and Microsoft sign-in

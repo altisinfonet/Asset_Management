@@ -14,19 +14,12 @@ import { cn } from '@/lib/cn';
  * the theme toggle in the corner, then the brand and one card, centred in the viewport with a
  * little more room below than above (wireframe WEB-01). The backdrop is a soft primary glow and
  * a faint dot grid (`.auth-backdrop` in globals.css). No application navigation here, because
- * these screens work without a session. The operator's logo stands in for the product's mark (ED-101), except on the
- * operator console's own sign-in (`productMark`).
+ * these screens work without a session. The operator's logo stands in for the product's mark (ED-101), on the
+ * operator console's sign-in too (founder 2026-12-21).
  */
-export function AuthLayout({
-  children,
-  productMark = false,
-}: {
-  children: ReactNode;
-  productMark?: boolean;
-}) {
+export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useT();
-  const service = useServiceLogo();
-  const logo = productMark ? null : service;
+  const logo = useServiceLogo();
   return (
     <div className="auth-backdrop flex min-h-dvh flex-col">
       <header className="flex items-center justify-end gap-2 px-3 py-3 sm:px-6 sm:py-4">

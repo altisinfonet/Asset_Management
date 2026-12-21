@@ -7151,15 +7151,17 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   fix. The headless test browser reports no tab icon, so the tests check the order of the links.
 - **Not tested:** Firefox and Safari, and the signed-in pages with the real icon check (same code on every page).
 
-### B.142 The operator console shows the operator's tab icon - 2026-12-21 (unreleased, in 0.8.9)
+### B.142 The operator console shows the operator's logo and tab icon - 2026-12-21 (unreleased, in 0.8.9)
 
-- **Change** (founder 2026-12-21, amends the ED-101 design): the console shows the operator's tab icon like every other page
-  of the web app; its logo stays ours. The tab changes as soon as the icon is saved. The web app no longer takes the
-  browser's copy of `GET /v1/public/settings` of up to a minute ago, so a reload right after a change shows the change.
-- **Tested:** unit tests of the web app (1745 passed), typecheck, lint and translations; the Settings and routing browser
-  tests (17 passed), with the console's tab after saving, after a reload and after going back to the default. The icon
-  Chrome and Edge themselves report on the sign-in, sign-up, forgot-password and console sign-in pages, six loads each: 0 wrong
-  of 24 in both.
+- **Change** (founder 2026-12-21, amends the ED-101 design): the console shows the operator's tab icon like every other
+  page of the web app, and their logo in its side panel and on its sign-in page, next to the names. The tab changes as
+  soon as the icon is saved. The web app no longer takes the browser's copy of `GET /v1/public/settings` of up to a
+  minute ago, so a reload right after a change shows the change.
+- **Tested:** unit tests of the web app (1745 passed), typecheck, lint and translations; the browser tests of the console,
+  people, routing and responsive pages on the final code (83 passed). The icon Chrome and Edge themselves report on the
+  sign-in, sign-up, forgot-password and console sign-in pages, six loads each: 0 wrong of 24 in both. The full browser
+  suite ran before the logo part, on a busy machine: 1279 passed, 2 failed (`people.spec.ts:154`,
+  `responsive.spec.ts:332`); both passed when repeated on the final code.
 - **Not tested:** Firefox and Safari. The website and the documentation site keep the product's icon.
 
 ## C. Open items

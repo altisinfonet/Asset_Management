@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { SidebarCollapseButton, SidebarNav } from '@/components/app-shell/sidebar';
 import { ThemeToggle } from '@/components/app-shell/theme-toggle';
+import { LogoImage, useServiceLogo } from '@/components/service-logo';
 import { Banner } from '@/components/ui/banner';
 import { Button, IconButton } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
@@ -22,19 +23,30 @@ export function operatorLoginUrl(reason?: 'signed_out' | 'expired'): string {
   return reason ? `${routes.operatorLogin}?reason=${reason}` : routes.operatorLogin;
 }
 
-/** The console's mark and name on top of the side panel (the name for screen readers only on the rail). */
+/**
+ * The operator's logo (else the console's mark) and the console's name on top of the side panel; the name for screen
+ * readers only on the rail (founder 2026-12-21).
+ */
 function ConsoleBrand({ collapsed = false }: { collapsed?: boolean }) {
   const t = useT();
+  const logo = useServiceLogo(collapsed);
   return (
     <div
       className={cn('flex min-h-16 items-center gap-3 px-4', collapsed && 'justify-center px-2')}
     >
-      <span
-        aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-on"
-      >
-        <ShieldCheck className="size-[18px]" />
-      </span>
+      {logo ? (
+        <LogoImage
+          logo={logo}
+          className={cn('max-h-8 shrink-0', collapsed ? 'max-w-full' : 'max-w-24')}
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-on"
+        >
+          <ShieldCheck className="size-[18px]" />
+        </span>
+      )}
       <span className={collapsed ? 'sr-only' : 'min-w-0 text-base font-semibold'}>
         {t('operator.consoleName')}
       </span>

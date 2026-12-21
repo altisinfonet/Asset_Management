@@ -52,8 +52,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 **Changed**
 
-- The operator console shows the operator's browser tab icon too, at once after saving; its logo stays ours (founder
-  2026-12-21, AUDIT B.142).
+- The operator console shows the operator's logo and browser tab icon too, at once after saving (founder 2026-12-21,
+  AUDIT B.142).
 
 ## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 

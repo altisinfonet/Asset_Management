@@ -514,8 +514,8 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
 
 - Customers see the logo on the sign-in pages, in the side panel, in e-mails (inside the message, not a link) and on
   invoices and credit notes issued from then on. An issued document keeps the logo it had.
-- The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21). The console
-  keeps our own logo.
+- The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21).
+  The console shows it in its side panel and on its sign-in page (founder 2026-12-21).
 - The tab icon shows on every page of the web app and in the console (founder 2026-12-21). The website and the
   documentation site keep ours.
 - **Use the default** goes back. The phone app's logo and icon do not change.

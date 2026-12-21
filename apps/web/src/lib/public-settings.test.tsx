@@ -27,14 +27,14 @@ const answer = (body: object) =>
 function Address() {
   return <p data-testid="address">{useSupportEmail()}</p>;
 }
-const show = (productMark = false) =>
+const show = () =>
   render(
     <I18nProvider locale="en">
       <ToastProvider>
         <PublicSettingsProvider>
           <Address />
           <Brand tenantName="Acme" />
-          <AuthLayout productMark={productMark}>{null}</AuthLayout>
+          <AuthLayout>{null}</AuthLayout>
         </PublicSettingsProvider>
       </ToastProvider>
     </I18nProvider>,
@@ -94,12 +94,12 @@ describe('the public settings (ED-101)', () => {
     expect(screen.getAllByTestId('service-logo')).toHaveLength(1);
   });
 
-  it('the operator console keeps the mark of the product and shows the tab icon the operator set', async () => {
+  it('the operator console shows the logo and the tab icon the operator set', async () => {
     window.history.pushState({}, '', '/operator/login');
     answer({ support_email: 'help@acme.example', logo: WIDE, favicon: ICON });
-    show(true);
+    show();
     await waitFor(() => expect(address()).toBe('help@acme.example'));
-    expect(screen.getAllByTestId('service-logo')).toHaveLength(1);
+    expect(screen.getAllByTestId('service-logo')).toHaveLength(2);
     expect(icons()).toEqual([ICON.url]);
   });
 

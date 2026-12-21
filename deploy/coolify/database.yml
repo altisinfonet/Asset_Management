@@ -5,7 +5,7 @@
 #
 #   postgres   PostgreSQL 18 with pgBackRest (docker/backup/Dockerfile: the pinned postgres:18 image of the whole
 #              repository plus pgBackRest 2.60.1): continuous WAL archiving and scheduled full/differential backups to
-#              a Cloudflare R2 bucket of its own, encrypted before upload, plus the nightly logical dump
+#              Cloudflare R2 (the folder db-backups/ of the one bucket), encrypted before upload, plus the nightly logical dump
 #              (docs/engineering/runbooks/backup-and-restore.md). The five application roles are made on the first
 #              start (at-roles, docker/postgres/init/01-roles.sql).
 #
@@ -100,18 +100,20 @@ services:
       APP_OPERATOR_PASSWORD: ${APP_OPERATOR_PASSWORD:?generate with openssl rand -hex 24}
       APP_IDENTITY_PASSWORD: ${APP_IDENTITY_PASSWORD:?generate with openssl rand -hex 24}
       APP_RETENTION_PASSWORD: ${APP_RETENTION_PASSWORD:?generate with openssl rand -hex 24}
-      # pgBackRest (docker/backup/compose.backup.yml, B.117): the repository is the backup bucket in R2.
+      # pgBackRest (docker/backup/compose.backup.yml, B.117): the repository is in R2, in the folder
+      # db-backups/ of the bucket the files (tenants/) are in too (founder 2026-12-21: one bucket).
       PGBACKREST_STANZA: app
       PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
       PGBACKREST_REPO1_TYPE: s3
-      PGBACKREST_REPO1_PATH: /pgbackrest
-      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-axemtra-db-backups}
+      PGBACKREST_REPO1_PATH: /db-backups/pgbackrest
+      LOGICAL_DUMP_PREFIX: db-backups/logical/
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-axemtra}
       PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?<account id>.r2.cloudflarestorage.com}
       PGBACKREST_REPO1_STORAGE_PORT: ${BACKUP_S3_PORT:-443}
       PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-auto}
       PGBACKREST_REPO1_S3_URI_STYLE: path
-      PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY:?the backup bucket's R2 access key id}
-      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_KEY_SECRET:?the backup bucket's R2 secret}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY:?the backups' R2 access key id}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_KEY_SECRET:?the backups' R2 secret}
       # Encrypted before upload; lose the passphrase and every backup is lost (password manager, next to the master key)
       PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
       PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?generate with openssl rand -base64 48}

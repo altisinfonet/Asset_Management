@@ -7048,6 +7048,23 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not verifiable here:** a trademark search (a web search on 2026-12-18 found no other product named Axemtra), the
   domain's registration and DNS, the mailboxes.
 
+### B.135 One R2 bucket for the files and the database backups - 2026-12-21 (unreleased, in 0.8.7)
+
+- **Decision** (founder 2026-12-21, ED-97 amended): the client can use only one bucket; two were recommended. It replaces
+  the two buckets named in B.134. The bucket is `axemtra`: files under `tenants/` (unchanged keys), pgBackRest under
+  `db-backups/pgbackrest/`, the logical dumps under `db-backups/logical/` (`LOGICAL_DUMP_PREFIX`, new in `at-dump`; the
+  default stays `logical/`, so the local drill is unchanged). No application code changed: the API never lists the
+  bucket.
+- **Accepted risk:** an R2 token reaches the whole bucket, so a stolen app key could delete files and backups. Reduced
+  by the server provider's automatic backups (required now) and one token for each use. A lifecycle rule must always
+  carry its prefix.
+- **Corrected:** the runbooks asked for R2 object versioning, which R2 does not have. The files have no second copy yet
+  (open item).
+- **Tested:** `deploy/coolify/local-test.sh` (project `atonebucket`, removed afterwards): 136 checks, none failed; new
+  check that every backup object is under `db-backups/`; the database deleted and restored from the new path, the app
+  ready 47.1 s after the loss.
+- **Not tested:** both uses in one real R2 bucket (locally the files and the backups are two MinIO servers).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7063,6 +7080,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |
 | The product name Axemtra and the domain axemtra.com (B.134) not yet secured: a trademark search, the domain bought or confirmed in the company's name, DNS at Cloudflare, the mailboxes | A conflict found late means another rename; the domain is printed on every label; the store id `com.axemtra.app` is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
 | Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |

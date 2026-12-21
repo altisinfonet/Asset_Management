@@ -22,8 +22,8 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 - Some data is **both**: for example a login's sign-in records serve the organisation (it sees its people's sessions)
   and us (protecting the service). The lawyer decides how to describe that.
 - **Where stored** uses the planned production set-up (plan decision 35, amended 2026-12-10): one server in India
-  run with Coolify, PostgreSQL **on that server**, files and photos in **Cloudflare R2**, database backups in a
-  separate R2 bucket. None of this is live yet; the server provider and the email provider are not chosen
+  run with Coolify, PostgreSQL **on that server**, files and photos in **Cloudflare R2**, database backups in
+  another folder of the same R2 bucket. None of this is live yet; the server provider and the email provider are not chosen
   ([subprocessors.md](subprocessors.md)).
 - Table and column names are given so an engineer can verify; the lawyer can skip them.
 

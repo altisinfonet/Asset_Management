@@ -94,6 +94,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **One Cloudflare R2 bucket instead of two** (the client's choice, 2026-12-21; ED-97 amended, AUDIT B.135): the bucket
+  is `axemtra`, the files in `tenants/`, the database backups in `db-backups/`. The server provider's automatic backups
+  are now required, because one R2 key reaches the whole bucket. No customer-visible change.
 - **The product name is Axemtra, the domain axemtra.com and the store id `com.axemtra.app`** (founder decisions
   2026-12-18, the client's final choice; ED-100, AUDIT B.134; the name **Trackora**, chosen earlier the same day and
   built on main in B.133, was superseded the same day before anything was pushed or released): the web app (titles, logo text, every text in six languages), the phone app (`app.json` `name`, iOS and Android display

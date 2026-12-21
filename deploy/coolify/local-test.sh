@@ -45,7 +45,7 @@ POSTGRES_SUPERUSER_PASSWORD=$(hex 24)
 BACKUP_S3_ENDPOINT=backup-store
 BACKUP_S3_PORT=9000
 BACKUP_S3_REGION=auto
-BACKUP_S3_BUCKET=axemtra-db-backups
+BACKUP_S3_BUCKET=axemtra
 BACKUP_S3_KEY=bk$(hex 8)
 BACKUP_S3_KEY_SECRET=$(hex 20)
 BACKUP_CIPHER_PASS=$(openssl rand -base64 48 | tr -d '\n')
@@ -59,7 +59,7 @@ S3_ENDPOINT=http://minio:9000
 S3_PUBLIC_ENDPOINT=http://localhost:$MINIO_PORT
 WEB_FILES_ORIGIN=http://localhost:$MINIO_PORT
 S3_REGION=us-east-1
-S3_BUCKET=axemtra-files
+S3_BUCKET=axemtra
 S3_ACCESS_KEY_ID=at$(hex 8)
 S3_SECRET_ACCESS_KEY=$(hex 20)
 S3_CREATE_BUCKET=true
@@ -185,7 +185,10 @@ else
   bad "at-backup: $(tail -5 "$WORK/backup.log")"
 fi
 dbx pgbackrest info | sed -n '1,12p'
-dbx at-dump list | grep -q '^logical/app-' && ok "the logical dump is in the bucket" || bad "no logical dump in the bucket"
+dbx at-dump list | grep -q '^db-backups/logical/app-' && ok "the logical dump is in the bucket" || bad "no logical dump in the bucket"
+# one bucket for the files (tenants/) and the backups: every backup object must stay in db-backups/
+keys="$(dbx at-s3 list)"
+[ -n "$keys" ] && ! printf '%s\n' "$keys" | grep -qv '^db-backups/' && ok "every backup object is under db-backups/ ($(printf '%s\n' "$keys" | wc -l) objects)" || bad "backup objects outside db-backups/"
 dbx sh -c 'at-backup-metrics && cat "$BACKUP_METRICS_FILE"' | grep -q 'pgbackrest_backup_last_completion_timestamp_seconds{type="full"}' &&
   ok "the backup metrics file (Grafana's backup-age alert) has the full backup" || bad "at-backup-metrics"
 ORGS_AT_BACKUP="$(orgs)"

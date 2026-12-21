@@ -47,8 +47,10 @@ recovery** (PITR): "give me the database as it was at 14:32, just before someone
 
 **How it works in our product.**
 
-- The backups go to Cloudflare R2, which is cheap cloud file storage. They go to their own bucket, separate from the
-  customers' files.
+- The backups go to Cloudflare R2, which is cheap cloud file storage. They go to the folder `db-backups/` of our one
+  bucket, next to the customers' files (`tenants/`). Two buckets would be safer (**least privilege**: a key should open
+  only what it needs, and an R2 key opens a whole bucket), so the server's own automatic backups are the copy that a
+  stolen R2 key cannot delete.
 - Everything is **encrypted before upload** with a passphrase only we keep. Anyone who steals the bucket gets
   unreadable data.
 - We keep 35 days of history.

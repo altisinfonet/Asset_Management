@@ -5669,7 +5669,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     new defaults; `ssl=off`): the traffic stays on a Docker network inside one kernel; anyone who could read it is root
     on the server, where the data files and the master key are anyway. A managed database later sets `require` /
     `no-verify` or `verify-full` again.
-  - **Backups as B.117 designed them:** WAL archived to an R2 bucket of its own at least every minute
+  - **Backups as B.117 designed them:** WAL archived to R2 (amended 2026-12-21, below) at least every minute
     (`archive_timeout=60`), encrypted before upload; Coolify Scheduled Tasks of the database resource: the nightly
     `at-backup` (full, expiry past 35 days, the encrypted logical dump, the metrics, the heartbeat), a midday
     `at-backup diff` (half a day of WAL at most to replay) and `at-backup-metrics` every 5 minutes into a
@@ -5694,6 +5694,12 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     with the forced row-level security switched off for the data load only, then `POSTGRES_HOST` and the TLS variables;
     minutes of downtime at the beta's size.
   - **Tested locally** (B.128): `local-test.sh` with the production database file itself: the roles made on the first start, the superuser refused over the network, a full backup and the logical dump in 3.4 s, a change only the WAL held, the database's volume deleted and restored into a new one by `db-restore.sh` (19.2 s for the database, 50.2 s until the app answered `/readyz` through the proxy), the change there, `smoke.sh` passing before and after; 135 checks, none failed.
+  - **Amended 2026-12-21: one R2 bucket** (the client can only use one; two were recommended). The bucket is `axemtra`:
+    the files under `tenants/` (the storage keys, unchanged), the backups under `db-backups/pgbackrest/`
+    (`PGBACKREST_REPO1_PATH`) and `db-backups/logical/` (`LOGICAL_DUMP_PREFIX`, new in `at-dump`). **Accepted risk:** an
+    R2 token reaches a whole bucket, so the app's key could delete the backups. Reduced by the server provider's
+    automatic backups (a copy outside Cloudflare, now required) and two tokens (each replaceable alone). Not used:
+    R2 bucket locks (untested with pgBackRest). Going back to two buckets is `BACKUP_S3_BUCKET` and copying the folder.
   - **Only the real server can show:** Coolify's predefined network between the two resources and the
     `postgres-<id>` name, its scheduled tasks as the container's user, R2 as pgBackRest's repository and the restore's
     speed from it, the memory numbers on the real machine.
@@ -5953,8 +5959,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `https://docs.axemtra.com`, the status page `status.axemtra.com`, and only two mailboxes (founder 2026-12-18):
     `support@axemtra.com` (the apps' support address, also the contact for privacy requests, grievances and security
     reports) and `noreply@axemtra.com` (send-only, the sender, `MAIL_FROM` in the Coolify settings). `files.axemtra.com`
-    is reserved (no DNS record yet); `status.` comes at launch. The R2 buckets are `axemtra-files` and
-    `axemtra-db-backups`. The defaults of the website (`domain`, `supportEmail`) and the docs site (`docsUrl`, `siteUrl`,
+    is reserved (no DNS record yet); `status.` comes at launch. The one R2 bucket is `axemtra` (2026-12-21,
+    ED-97). The defaults of the website (`domain`, `supportEmail`) and the docs site (`docsUrl`, `siteUrl`,
     `supportEmail`), the contract's server host, the Postman `baseUrl`, the Coolify example settings, the runbook's
     R2 CORS rule, the developer docs and the guides use them. Unchanged: the sites' `appUrl` default stays the local
     `http://localhost:3001` (the Coolify build sets the real one), the website's `docsUrl` stays empty until the

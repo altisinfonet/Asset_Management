@@ -27,15 +27,21 @@ PostgreSQL. Archiving is asynchronous (`archive-async`), compressed with zstd, b
 (`repo1-bundle`, `repo1-block`).
 
 What is backed up: the whole PostgreSQL cluster (every database, role, password hash, policy and grant). Not in it:
-the files and photos (their own R2 bucket; turn on R2 object versioning or a lifecycle copy for them, founder task),
+the files and photos (the folder `tenants/` of the same R2 bucket; **they have no second copy yet**: R2 has no object
+versioning, so a copy to another provider is a founder task),
 the master key (`MASTER_KEY_FILE`) and the backup passphrase (both in the password manager: **without the passphrase
 no backup can be read; without the master key encrypted columns cannot**).
 
 ## 2. Set-up (production, once)
 
-1. **R2:** a bucket of its own for the database (e.g. `axemtra-db-backups`), not the files bucket. An R2 API token
-   for that bucket only, Object Read and Write (pgBackRest deletes expired backups itself, so it needs delete). A
-   lifecycle rule that deletes objects under `logical/` after 35 days (pgBackRest never touches that prefix). Bucket
+1. **R2:** the one bucket `axemtra` (founder 2026-12-21, the client's choice), shared with the files: the backups are
+   in `db-backups/` (`db-backups/pgbackrest/` and `db-backups/logical/`), the files in `tenants/`. A second R2 API token
+   for that bucket, Object Read and Write (pgBackRest deletes expired backups itself, so it needs delete). A lifecycle
+   rule that deletes objects under `db-backups/logical/` after 35 days (pgBackRest never touches that prefix); **never a
+   rule without a prefix: it would delete the customers' files**. **The risk of one bucket:** an R2 token covers the
+   whole bucket, so whoever steals the app's key can delete the files and the backups. Therefore the server
+   provider's own automatic backups must be on (a copy of the database outside Cloudflare), and the bucket is never
+   emptied or deleted by hand. Bucket
    lock only if it is longer than 35 days, or pgBackRest cannot expire.
 2. **Secrets:** generate the passphrase once: `openssl rand -base64 48`; store it in the password manager next to the
    master key. Never reuse it elsewhere.
@@ -138,7 +144,7 @@ Use it if the pgBackRest repository is unreadable:
 
 ```bash
 docker exec "$DB" at-dump list
-docker exec "$DB" at-dump fetch logical/app-20261216T210000Z.dump.enc /var/lib/pgbackrest/app.dump
+docker exec "$DB" at-dump fetch db-backups/logical/app-20261216T210000Z.dump.enc /var/lib/pgbackrest/app.dump
 docker exec "$DB" createdb restored && docker exec "$DB" pg_restore -d restored /var/lib/pgbackrest/app.dump
 ```
 

@@ -69,7 +69,7 @@ of the server, and its superuser only through `docker exec`.
 
 You need (FOUNDER-TODO, "Set up the Cloud server"): the **final domain** (decision 32, printed on every label), a
 **server provider** with a data centre in India (DigitalOcean Bangalore, or Hostinger, Linode, Vultr, AWS Lightsail
-Mumbai), a **Cloudflare account** (DNS and R2: two buckets, sections 5 and 6), an **SMTP provider** (Amazon SES,
+Mumbai), a **Cloudflare account** (DNS and R2: one bucket, sections 5 and 6), an **SMTP provider** (Amazon SES,
 Postmark, Brevo, ...), and a **password manager** for the secrets below. No managed database to buy.
 
 Generate the secrets on your laptop (Git Bash or any Linux/macOS terminal), store each in the password manager, and
@@ -167,12 +167,16 @@ server's settings keeps it in check). Files and photos are in R2, not on the dis
 PostgreSQL 18 with pgBackRest, as its own Coolify resource. What it does by itself: creates the database `app` and the
 five application roles on its first start (`at-roles`, the same `01-roles.sql` as development and CI), archives every
 WAL file to the backup bucket (at least once a minute: at most about a minute of work is lost if the server dies), and
-accepts only those five roles over the network. What you add: the bucket, the resource, three scheduled tasks.
+accepts only those five roles over the network. What you add: the bucket (if section 6 has not made it yet), the resource, three scheduled tasks.
 
-1. **The backup bucket** (Cloudflare R2, backup-and-restore.md section 2): R2 > Create bucket
-   `axemtra-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
-   Create > **Object Read & Write**, this bucket only (pgBackRest deletes expired backups itself). A lifecycle rule:
-   delete objects under `logical/` after 35 days. No bucket lock shorter than 35 days.
+1. **The bucket** (Cloudflare R2, backup-and-restore.md section 2): one bucket for everything (founder 2026-12-21):
+   R2 > Create bucket `axemtra` (location hint: Asia-Pacific; **not public**). The backups go to its folder
+   `db-backups/`, the files to `tenants/`; both folders appear by themselves. A token for the backups: Manage API
+   tokens > Create > **Object Read & Write**, this bucket only (pgBackRest deletes expired backups itself). A lifecycle
+   rule: delete objects with the prefix `db-backups/logical/` after 35 days. **Always give the prefix**: a rule without
+   one deletes the customers' files too. No bucket lock (untested with pgBackRest, which rewrites some of its files).
+   Because a token reaches the whole bucket, **turn on the server provider's automatic backups** as well: they are the
+   copy of the database that a stolen R2 key cannot delete.
 2. **The resource:** Projects > `assettracker` > Production > **+ New resource** > the same GitHub App and repository >
    Branch `main`, **Build pack: Docker Compose**, Base directory `/`, Docker Compose location
    `/deploy/coolify/database.yml`. Leave the domain field **empty** (no web traffic).
@@ -223,10 +227,10 @@ The connection runs over a Docker network inside the server's kernel and never c
 is already root on the server, where the database files and the master key are too. Passwords are still checked
 (SCRAM) and the superuser cannot sign in over the network at all.
 
-## 6. The files bucket (Cloudflare R2)
+## 6. The files (the same Cloudflare R2 bucket)
 
-1. R2 > Create bucket `axemtra-files` (location hint: Asia-Pacific). **Not public.**
-2. R2 > Manage API tokens > Create: **Object Read & Write**, this bucket only. Copy the Access Key ID and Secret into
+1. The bucket `axemtra` of section 5 step 1. The app writes only under `tenants/`. **Not public.**
+2. R2 > Manage API tokens > Create a second token for the app: **Object Read & Write**, this bucket only. Copy the Access Key ID and Secret into
    `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`; `S3_ENDPOINT` and `WEB_FILES_ORIGIN` are
    `https://<account id>.r2.cloudflarestorage.com` (shown on the bucket's page).
 3. The bucket's **CORS policy** (Settings > CORS), so browsers can upload with the signed links:
@@ -244,13 +248,14 @@ is already root on the server, where the database files and the master key are t
    ```
 
    Without `if-none-match` every browser upload fails (AUDIT B.109).
-4. Object versioning or a lifecycle copy for the files (backup-and-restore.md section 1: the files are not in the
-   database backups).
+4. **A second copy of the files** is still to be arranged (backup-and-restore.md section 1: the files are not in the
+   database backups, and R2 has no object versioning).
 5. **`files.<domain>`** (decision 32) is not used yet: R2's signed upload and download links work only on the
    `r2.cloudflarestorage.com` address, not on a custom domain, so `S3_PUBLIC_ENDPOINT` stays empty (the same address as
    `S3_ENDPOINT`). It is still cookie-less and apart from the app, which is what `files.` was for. A CDN in front of
    the files can take that name later without changing the app.
-6. The database backups have their own bucket and token (section 5 step 1); never share the files bucket's token.
+6. The database backups have their own token (section 5 step 1). Both tokens reach the whole bucket (R2 cannot limit one
+   to a folder), but with two, one can be revoked or replaced without stopping the other.
 
 ## 7. DNS
 

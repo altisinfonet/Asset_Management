@@ -67,7 +67,7 @@ services:
         'for i in $$(seq 1 30); do at-s3 create-bucket && exit 0; sleep 1; done; exit 1',
       ]
     environment:
-      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-axemtra-db-backups}
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-axemtra}
       PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT}
       PGBACKREST_REPO1_STORAGE_PORT: ${BACKUP_S3_PORT}
       PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-auto}

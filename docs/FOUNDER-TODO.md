@@ -205,11 +205,14 @@ The lawyer and the pictures take the longest.
   3. **A server in India** (size decided 2026-12-18, founder): **8 vCPU / 16 GB / 320 GB SSD**, Ubuntu 24.04, about $96 a month (e.g. DigitalOcean
      Bangalore), because the database now shares it (runbook section 3 has the numbers; that is still less than the
      earlier $48 server plus a $60 managed database). The smallest that works is 4 vCPU / 8 GB / 160 GB (about $48)
-     only with GlitchTip outside (glitchtip.com) and a swap file: tight. Turn on its weekly backups. Add my SSH key if
+     only with GlitchTip outside (glitchtip.com) and a swap file: tight. **Turn on its automatic backups** (daily if offered,
+     else weekly): with one R2 bucket they are the only copy of the database outside Cloudflare. Add my SSH key if
      you want me to do the set-up with you.
-  4. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free) and create **two buckets**, each with an
-     API token for that bucket only: `axemtra-files` (runbook section 6) and **`axemtra-db-backups`** for the
-     database backups (section 5 step 1, with a lifecycle rule deleting `logical/` after 35 days).
+  4. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free) and create **one bucket, `axemtra`** (the
+     client's choice, 2026-12-21): the files go to its folder `tenants/`, the database backups to `db-backups/`. Two API
+     tokens for that bucket: one for the app (runbook section 6), one for the backups (section 5 step 1), and a
+     lifecycle rule deleting the prefix `db-backups/logical/` after 35 days (never a rule without a prefix).
+     Still to decide: a second copy of the files somewhere else (R2 has no versioning).
   5. **Two more secrets** in the password manager: the database superuser password and the **backup passphrase**
      (`openssl rand -base64 48`; without it no backup can be read: keep it next to the master key).
   6. **An e-mail sending service** (Amazon SES, Postmark or Brevo) with the domain's SPF, DKIM and DMARC records, and

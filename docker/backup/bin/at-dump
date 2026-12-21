@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The logical dump, the second line behind pgBackRest (plan decision 35; M6-MON-03): `pg_dump` of the database in
 # the custom format, encrypted with AES-256 (openssl, PBKDF2, the passphrase LOGICAL_DUMP_PASSPHRASE or else the
-# repository's PGBACKREST_REPO1_CIPHER_PASS), uploaded to the backup bucket under `logical/`. Run as `postgres`.
-# The bucket's lifecycle rule expires `logical/` after 35 days (the runbook); pgBackRest never touches that prefix.
+# repository's PGBACKREST_REPO1_CIPHER_PASS), uploaded to the backup bucket under LOGICAL_DUMP_PREFIX
+# (default `logical/`; the Cloud: `db-backups/logical/`, one bucket shared with the files). Run as `postgres`.
+# The bucket's lifecycle rule expires that prefix after 35 days (the runbook); pgBackRest never touches it.
 #
 #   at-dump create                       dump, encrypt, upload; prints the object key
 #   at-dump list                         the dumps in the bucket, oldest first
@@ -13,11 +14,12 @@ db="${LOGICAL_DUMP_DATABASE:-${POSTGRES_DB:-app}}"
 pass_var=LOGICAL_DUMP_PASSPHRASE
 [ -n "${LOGICAL_DUMP_PASSPHRASE:-}" ] || pass_var=PGBACKREST_REPO1_CIPHER_PASS
 [ -n "${!pass_var:-}" ] || { echo "at-dump: no LOGICAL_DUMP_PASSPHRASE or PGBACKREST_REPO1_CIPHER_PASS" >&2; exit 1; }
+prefix="${LOGICAL_DUMP_PREFIX:-logical/}"
 work="${LOGICAL_DUMP_WORKDIR:-/var/lib/pgbackrest}"
 
 case "${1:-}" in
   create)
-    key="logical/${db}-$(date -u +%Y%m%dT%H%M%SZ).dump.enc"
+    key="${prefix}${db}-$(date -u +%Y%m%dT%H%M%SZ).dump.enc"
     tmp="$(mktemp "${work}/dump.XXXXXX")"
     trap 'rm -f "$tmp"' EXIT
     pg_dump --format=custom --compress=zstd:3 -d "$db" |
@@ -26,7 +28,7 @@ case "${1:-}" in
     echo "$key ($(stat -c %s "$tmp") bytes)"
     ;;
   list)
-    at-s3 list logical/ | sort
+    at-s3 list "$prefix" | sort
     ;;
   fetch)
     [ $# -eq 3 ] || { echo "usage: at-dump fetch <key> <out.dump>" >&2; exit 2; }

@@ -7230,6 +7230,42 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** a real iPhone. It takes the icon when somebody adds the app to the home screen; an app already there may
   keep its old icon. The website and the documentation site have no icon for the home screen.
 
+### B.145 A small shared Coolify server, and what was reachable on Coolify's shared network - 2026-12-21 (unreleased, in 0.8.10)
+
+- **Change** (founder 2026-12-21; ED-104): compose files that only pull (`deploy/coolify/small-server*.yml`, made and checked by
+  `small-server.mjs`), four more images published by CI, limits of 3,968 MiB in all, `SEARCH_NOINDEX`.
+- **Finding 1, fixed: Coolify's predefined network is shared by all projects of a server** (the runbook asked for it since
+  0.8.6; no server was set up with it by us). Reproduced with our images in the shape Coolify's source (v4.7.13 and
+  v4.0.0, read) gives them. Two projects with a service `api`: 12 calls of one project reached its own `api` 7 times and
+  the other's 5 times; the other way round 10 and 2. From a neighbour's container: clamd answered `PONG` and
+  `VERSION` without a password, `/metrics` of api and worker (port 9464) and `/v1/health` were readable, and `postgres`
+  resolved to both projects' databases from our api and scheduler. PostgreSQL and PgBouncer always ask for a password.
+  With the new files and the setting off, none of it is reachable, also not by address.
+- **Finding 2, fixed: the documented `POSTGRES_HOST=postgres-<id>` could not work**: Coolify adds the time of the deploy to a
+  container's name. Now `postgres` on the database resource's network.
+- **Finding 3, fixed: Coolify writes `$$` for `$` in labels** unless told otherwise; the runbook did not say so, and every
+  address would have answered 404.
+- **Finding 4, fixed: ClamAV's daily update could end virus scanning for good.** The updater test-loaded the new signatures in a
+  second process: about 1.6 GB together. At 1,536 MB, the default of the 8 GB server, it used 87 MB of swap; without swap clamd was
+  killed (`oom_kill 1`), the container went on running as "healthy" and no file was scanned any more. With
+  `TestDatabases no` the peak was 1,132 MiB. A health check restarts a container whose clamd is gone (scanning again after
+  14 s).
+- **Measured** (Docker Desktop, the small limits, no swap, 0 OOM kills, 0 restarts), MiB at rest / in light use / highest / limit:
+  clamav 1016 / 952 / 1132 / 1408; postgres 94 / 127 / 252 / 768; api 269 / 356 / 378 / 512; worker 243 / 242 / 286 / 448;
+  scheduler 336 / 308 / 365 / 448; pgbouncer 8 / 8 / 12 / 64; web 28 / 29 / 71 / 128; site 29 / 30 / 74 / 96; docs 30 / 31 / 72 / 96.
+  Together about 2.0 GiB. Light use: 10 people, 100 s, 1,499 requests, median 20 ms, 95% under 34 ms. Uploads clean in 0.5-2.2 s (up to four
+  of 8 MiB at once), an EICAR test file found. The daily update takes about 60 s, of which scans wait 41-43 s; a file uploaded then was clean
+  after 27.7 s. Three 60 MB files at once reached a 1,280 MB limit through the file cache, without a kill: hence 1,408.
+- **Tested:** `local-test.sh` with the normal files and with `SMALL=1`, all checks passed in both (containers non-root and
+  read-only, a sign-up, a backup, the database's volume deleted and restored, `smoke.sh` before and after); a run in Coolify's
+  shape (two resources, Traefik, a neighbour project) with the images built for the real addresses, 40 smoke checks;
+  Coolify v4.0.0's own YAML reader reads all compose files. Unit tests: web 1764, website 217, documentation 22.
+- **Open: the database image** (`docker/backup/Dockerfile`, on the pinned `postgres:18`) was scanned for the first time: 65 fixable
+  HIGH findings in Debian packages (glibc, krb5 and others) and 30 in `gosu`'s Go library. Not new and not fixed here; CI
+  publishes this image without the Trivy gate. It has no public port and only our containers reach it. See section C.
+- **Not tested:** Coolify itself and the real server; the publish jobs on GitHub and a pull from `ghcr.io`; Let's Encrypt;
+  R2; more than 100 seconds of load; the site and docs images with Trivy locally (CI's gate scans them).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7244,7 +7280,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
-| The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| The database image has fixable HIGH findings in Debian packages and in `gosu` (B.145), and CI publishes it without a gate | The base image is a pinned digest of 2026-11-12; not reachable from the internet | Claude: move the pinned `postgres:18` digest forward everywhere, repeat the restore drill, then add the gate |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
 | Storage in the console (B.140): real R2 and S3 accounts, and the `rclone` commands of the move runbook, never run | A provider's error code or CORS detail can differ from the stand-ins; a wrong command in the runbook could cost files | Founder 👤 (FOUNDER-TODO section 4: a second key for the bucket in use, a test bucket at S3), then Claude: a rehearsal of the move with two test buckets |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |

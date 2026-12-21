@@ -248,6 +248,10 @@ room; on 8 vCPU / 16 GB the same list with larger limits (PostgreSQL 5 GB) total
 $96) costs less than the earlier plan of the 8 GB server plus a managed database (about $48 + $60). The 4 vCPU / 8 GB
 row stays possible with GlitchTip hosted elsewhere and a swap file.
 
+**A small test on a shared server** (unreleased, in 0.8.10; ED-104, AUDIT B.145) is not a size of this table: limits of 3.9 GiB in
+all, about 2 GiB in use with 10 people at work, for a small group of testers. Its numbers are in
+[deploy-coolify.md](runbooks/deploy-coolify.md) section 17.
+
 At these sizes hosting is far below the plan prices (Starter and Pro are tens of dollars a month): the gross margin is
 decided by payment fees and support, not by the server, as long as the large organisations' reports are watched.
 

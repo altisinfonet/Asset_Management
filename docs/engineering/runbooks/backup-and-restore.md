@@ -77,7 +77,7 @@ clone of the repository:
 # 1. stop everything that writes: Coolify > the app resource > Stop
 # 2. restore: the newest backup plus every archived WAL after it, into the database's volume (the old data directory
 #    is moved aside, never deleted), then the database starts, replays the WAL and opens on a new timeline
-DB=$(docker ps -a --format '{{.Names}}' | grep '^postgres-')
+DB=$(docker ps -a --format '{{.Names}}' | grep '^postgres-')   # on a shared server: '^postgres-<our resource id>'
 deploy/coolify/db-restore.sh "$DB"
 # 3. checks, then the app
 docker exec "$DB" psql -d app -Atc 'select pg_is_in_recovery()'   # f = open for writes

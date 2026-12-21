@@ -1,0 +1,456 @@
+# MADE BY deploy/coolify/small-server.mjs FROM docker-compose.yml: never edit it here (CI compares).
+# For a small server shared with other projects (ED-104): no image is built there, GitHub builds and the server pulls,
+# and the limits are smaller. Runbook: deploy-coolify.md, "A small shared server for testing".
+#
+# The Cloud on ONE server under Coolify (plan decisions 32 and 35, ED-97). Runbook:
+# docs/engineering/runbooks/deploy-coolify.md. Every setting comes from the environment (Coolify's Environment
+# Variables page; the list with explanations is deploy/coolify/.env.example). No secret is written in this file.
+#
+#   app.<domain>   web (static export + security headers + CSP), /v1, /healthz and /readyz straight to the api
+#   <domain>       site (public website)          docs.<domain>   docs (documentation site)
+#   files.<domain> NOT routed here: the files bucket is outside (Cloudflare R2); see the runbook, "Files"
+#
+# The database: PostgreSQL on the same server as its OWN Coolify resource, deploy/coolify/database.yml (founder
+# 2026-12-18), reached as `postgres` over that resource's OWN network (networks, at the end of this file); a managed
+# PostgreSQL later is the same file with another POSTGRES_HOST (runbook, "Later: moving to a managed database").
+# Outside services: the files bucket (S3-compatible, Cloudflare R2), SMTP.
+# In this file: pgbouncer, clamav, the one-shot migrate, api, worker, scheduler, web, site, docs. No port is published:
+# Coolify's proxy (Traefik) reaches web, site, docs and the api over the stack's network, through the labels below.
+#
+# A small shared server that must not build images runs small-server.yml, MADE FROM THIS FILE by small-server.mjs: after a
+# change here run `node deploy/coolify/small-server.mjs` (CI fails when it was forgotten; ED-104).
+#
+# Local test without Coolify (database.yml itself, MinIO for R2, Mailpit, Traefik): deploy/coolify/local-test.sh.
+name: assettracker-cloud
+
+# ---------------------------------------------------------------------------------------------------- settings
+# Database connections. Runtime roles go THROUGH PgBouncer (transaction pooling, validated by the isolation suite);
+# the owner (migrations, the scheduler's maintenance) connects DIRECT. Passwords: letters and digits only (they sit in
+# URLs and in PgBouncer's user list): `openssl rand -hex 24`.
+x-db-urls:
+  direct: &owner-url postgres://app_owner:${APP_OWNER_PASSWORD:?generate with openssl rand -hex 24}@${POSTGRES_HOST:?the database host}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}?sslmode=${POSTGRES_SSLMODE:-disable}
+
+x-app-env: &app-env
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: '3000'
+  OPS_PORT: '9464'
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?generate with openssl rand -hex 24}@pgbouncer:6432/${POSTGRES_DB:-app}
+  OPERATOR_DATABASE_URL: postgres://app_operator:${APP_OPERATOR_PASSWORD:?generate with openssl rand -hex 24}@pgbouncer:6432/${POSTGRES_DB:-app}
+  DB_POOL_MAX: ${DB_POOL_MAX:-10}
+  # The master key (envelope encryption) is a FILE on the server, mounted read-only (secrets below); never an
+  # environment variable.
+  MASTER_KEY_FILE: /run/secrets/master_key
+  MASTER_KEY_ID: ${MASTER_KEY_ID:-mk1}
+  STORAGE_DRIVER: s3
+  S3_ENDPOINT: ${S3_ENDPOINT:?the bucket's S3 endpoint}
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET:-axemtra}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?the bucket key's access key id}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?the bucket key's secret}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+  S3_CREATE_BUCKET: ${S3_CREATE_BUCKET:-false}
+  CLAMD_HOST: clamav
+  CLAMD_PORT: '3310'
+  SCAN_REQUIRED: 'true'
+  SMTP_URL: ${SMTP_URL:?smtps://user:password@smtp.example.com:465}
+  MAIL_FROM: ${MAIL_FROM:?for example Axemtra <noreply@axemtra.com>}
+  # The public addresses (plan decision 32): links in mails, the providers' webhook URLs, the website's CORS origin.
+  WEB_BASE_URL: https://${APP_DOMAIN:?app.<domain>}
+  API_PUBLIC_URL: https://${APP_DOMAIN}
+  SITE_URL: ${SITE_URL:-https://${SITE_DOMAIN:?<domain>}}
+  PROBLEM_TYPE_BASE: ${PROBLEM_TYPE_BASE:-https://${APP_DOMAIN}/problems}
+  SESSION_COOKIE_SECURE: 'true'
+  # Coolify's proxy is the one hop in front; the api is reachable only on the stack's network.
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  # Product switches (empty = the code's default; deploy/coolify/.env.example says what each does)
+  SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-}
+  RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+  RATE_LIMIT_SESSIONS: ${RATE_LIMIT_SESSIONS:-false}
+  MOBILE_MIN_APP_VERSION: ${MOBILE_MIN_APP_VERSION:-}
+  MOBILE_LATEST_APP_VERSION: ${MOBILE_LATEST_APP_VERSION:-}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+  LEGAL_TERMS_VERSION: ${LEGAL_TERMS_VERSION:-}
+  PUSH_ENABLED: ${PUSH_ENABLED:-false}
+  EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+  APP_REVIEW_TENANT_SLUG: ${APP_REVIEW_TENANT_SLUG:-}
+  APP_REVIEW_NIGHTLY_RESET: ${APP_REVIEW_NIGHTLY_RESET:-false}
+  # ED-98: Sign in with Google / Microsoft; each off until its client id and secret are set (Locked in Coolify).
+  GOOGLE_OIDC_CLIENT_ID: ${GOOGLE_OIDC_CLIENT_ID:-}
+  GOOGLE_OIDC_CLIENT_SECRET: ${GOOGLE_OIDC_CLIENT_SECRET:-}
+  MICROSOFT_OIDC_CLIENT_ID: ${MICROSOFT_OIDC_CLIENT_ID:-}
+  MICROSOFT_OIDC_CLIENT_SECRET: ${MICROSOFT_OIDC_CLIENT_SECRET:-}
+  MICROSOFT_OIDC_TENANT: ${MICROSOFT_OIDC_TENANT:-common}
+  STORAGE_CLEANUP_ENABLED: ${STORAGE_CLEANUP_ENABLED:-false}
+  USAGE_METRICS_TOP_N: ${USAGE_METRICS_TOP_N:-0}
+  BILLING_SUPPLIER_LEGAL_NAME: ${BILLING_SUPPLIER_LEGAL_NAME:-}
+  BILLING_SUPPLIER_ADDRESS: ${BILLING_SUPPLIER_ADDRESS:-}
+  BILLING_SUPPLIER_GSTIN: ${BILLING_SUPPLIER_GSTIN:-}
+  BILLING_SUPPLIER_STATE_CODE: ${BILLING_SUPPLIER_STATE_CODE:-}
+  BILLING_DEFAULT_COUNTRY: ${BILLING_DEFAULT_COUNTRY:-IN}
+  ORGANISATION_CANCEL_RETENTION_DAYS: ${ORGANISATION_CANCEL_RETENTION_DAYS:-}
+  ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-}
+  GIT_SHA: ${IMAGE_TAG}
+
+# AUDIT B.119 (as docker-compose.yml): our containers run as the image's non-root user, read-only, with no Linux
+# capability and no privilege gain. /tmp is the only writable place.
+x-locked-down: &locked-down
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+  # Only for a server shared with other projects (small-server.mjs, ED-104): the weight when every CPU is busy (0 = Docker's
+  # 1024) and who the kernel stops first when the SERVER runs out of memory (0 = like any other process, 1000 = first)
+  cpu_shares: ${CPU_SHARES:-512}
+  oom_score_adj: ${OOM_SCORE_ADJ:-500}
+x-hardened: &hardened
+  <<: *locked-down
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+
+# One image for migrate, api, worker and scheduler (built once from the Git commit; the same tag everywhere).
+x-api-image: &api-image
+  image: ${IMAGE_NAMESPACE:-ghcr.io/altisinfonet/asset_management}/api:${IMAGE_TAG:?the commit to run}
+
+x-ops-healthcheck: &ops-healthcheck
+  test:
+    [
+      'CMD',
+      'node',
+      '-e',
+      "fetch('http://127.0.0.1:9464/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+    ]
+  interval: 15s
+  timeout: 5s
+  retries: 6
+  start_period: 30s
+
+x-static-healthcheck: &static-healthcheck
+  test:
+    [
+      'CMD',
+      'node',
+      '-e',
+      "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+    ]
+  interval: 15s
+  timeout: 5s
+  retries: 6
+  start_period: 10s
+
+services:
+  # PgBouncer in front of the database (transaction pooling; managed poolers differ in max_prepared_statements and
+  # the reset query, which the isolation suite depends on). Its config and user list are written to /tmp (a RAM
+  # disk) from the environment at every start: nothing is mounted, nothing is stored.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
+    <<: *hardened
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -eu
+        umask 077
+        mkdir -p /tmp/pgbouncer
+        cat > /tmp/pgbouncer/userlist.txt <<EOF
+        "app_user" "$$APP_USER_PASSWORD"
+        "app_operator" "$$APP_OPERATOR_PASSWORD"
+        "app_identity" "$$APP_IDENTITY_PASSWORD"
+        "app_retention" "$$APP_RETENTION_PASSWORD"
+        EOF
+        cat > /tmp/pgbouncer/pgbouncer.ini <<EOF
+        [databases]
+        $$PGB_DB = host=$$PGB_HOST port=$$PGB_PORT dbname=$$PGB_DB
+        [pgbouncer]
+        listen_addr = 0.0.0.0
+        listen_port = 6432
+        unix_socket_dir =
+        auth_type = scram-sha-256
+        auth_file = /tmp/pgbouncer/userlist.txt
+        pool_mode = transaction
+        default_pool_size = $$PGB_POOL_SIZE
+        max_db_connections = $$PGB_MAX_DB_CONNECTIONS
+        max_client_conn = 1000
+        max_prepared_statements = 100
+        server_reset_query =
+        ignore_startup_parameters = extra_float_digits,options
+        server_tls_sslmode = $$PGB_SERVER_TLS_SSLMODE
+        log_connections = 0
+        log_disconnections = 0
+        EOF
+        exec pgbouncer /tmp/pgbouncer/pgbouncer.ini
+    networks: [default, database]
+    environment:
+      PGB_HOST: ${POSTGRES_HOST}
+      PGB_PORT: ${POSTGRES_PORT:-5432}
+      PGB_DB: ${POSTGRES_DB:-app}
+      # capacity.md: 24 server connections per role (at least DB_POOL_MAX), at most this many to the database in all
+      PGB_POOL_SIZE: ${PGBOUNCER_POOL_SIZE:-12}
+      PGB_MAX_DB_CONNECTIONS: ${PGBOUNCER_MAX_DB_CONNECTIONS:-30}
+      # disable for the database on this server (the traffic never leaves it); require for a managed database
+      PGB_SERVER_TLS_SSLMODE: ${PGBOUNCER_SERVER_TLS_SSLMODE:-disable}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+      APP_OPERATOR_PASSWORD: ${APP_OPERATOR_PASSWORD}
+      APP_IDENTITY_PASSWORD: ${APP_IDENTITY_PASSWORD:?generate with openssl rand -hex 24}
+      APP_RETENTION_PASSWORD: ${APP_RETENTION_PASSWORD:?generate with openssl rand -hex 24}
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -p 6432']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 64M }
+
+  # Virus scanning of uploads (M2-FILE-02). The image starts as root to update its signatures and then drops to its own
+  # user, so it keeps its default capabilities and a writable filesystem (a third-party image, like Coolify's own).
+  clamav:
+    image: clamav/clamav:stable@sha256:7054e3f34308c384ea43cd786ea17abf899bd44af40af9f1b099853d7a5c214e
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+    cpu_shares: ${CPU_SHARES:-512}
+    oom_score_adj: ${OOM_SCORE_ADJ:-500}
+    environment:
+      # AUDIT B.109: 100 MiB uploads; a file it cannot scan to the end (or an encrypted zip) is FOUND, never clean
+      CLAMD_CONF_StreamMaxLength: 105M
+      CLAMD_CONF_MaxFileSize: 105M
+      CLAMD_CONF_MaxScanSize: 210M
+      CLAMD_CONF_AlertExceedsMax: 'yes'
+      CLAMD_CONF_AlertEncryptedArchive: 'yes'
+      # Reload new signatures in place instead of loading a second copy next to the first: about 1 GB less at the
+      # daily update (the server is shared with the database, ED-97); scans wait a minute during the reload.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+      # The updater would also load the new signatures once itself, to try them, NEXT TO the running scanner: 1.6 GB for some
+      # seconds a day, over a 1.5 GB limit without swap, and the kernel then killed the scanner (measured, AUDIT B.145).
+      # They are signed by ClamAV and checked; should they still not load, no file becomes "clean" until they do.
+      FRESHCLAM_CONF_TestDatabases: 'no'
+    volumes:
+      - clamdata:/var/lib/clamav
+    healthcheck:
+      # The image lives on when its scanner has died, and Docker restarts only a container that ends: end it then (the
+      # socket is there from the scanner's first start; a dead scanner stays in the list as `[clamd]`). One that is only
+      # busy or reloading is left alone.
+      test:
+        - CMD-SHELL
+        - '/usr/local/bin/clamdcheck.sh || { [ -S /tmp/clamd.sock ] && ! ps -o args | grep -q "^clamd " && kill 1; exit 1; }'
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+    deploy:
+      resources:
+        limits: { cpus: '1', memory: '${CLAMAV_MEMORY:-1408M}' }
+
+  # One-shot, before every deploy: applies new migrations as the owner, DIRECT to the database (session advisory lock
+  # and DDL never go through the pooler). The api, worker and scheduler start only after it succeeds; migrations are
+  # expand-only, so the running release keeps working while it runs.
+  migrate:
+    <<: [*hardened, *api-image]
+    command: ['migrate']
+    restart: 'no'
+    networks: [default, database]
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MIGRATOR_DATABASE_URL: *owner-url
+      MASTER_KEY_FILE: /run/secrets/master_key
+    secrets: [master_key]
+    deploy:
+      resources:
+        limits: { cpus: '1', memory: 512M }
+
+  api:
+    <<: [*hardened, *api-image]
+    command: ['api']
+    init: true
+    environment:
+      <<: *app-env
+      NODE_OPTIONS: ${API_NODE_OPTIONS:---max-old-space-size=320}
+      IDENTITY_DATABASE_URL: postgres://app_identity:${APP_IDENTITY_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
+    secrets: [master_key]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      pgbouncer: { condition: service_healthy }
+      clamav: { condition: service_started }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '${API_CPUS:-1.5}', memory: '${API_MEMORY:-512M}' }
+    labels:
+      - traefik.enable=true
+      # /v1 (the API), /healthz and /readyz (uptime checks) on the app's address go straight to the api
+      - traefik.http.routers.at-api.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/v1`) || Path(`/healthz`) || Path(`/readyz`))
+      - traefik.http.routers.at-api.entrypoints=https
+      - traefik.http.routers.at-api.tls=true
+      - traefik.http.routers.at-api.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      - traefik.http.routers.at-api.priority=100
+      - traefik.http.routers.at-api.middlewares=at-hsts
+      - traefik.http.routers.at-api.service=at-api
+      - traefik.http.services.at-api.loadbalancer.server.port=3000
+      # the API leaves HSTS to the TLS edge (ED-92): this is that edge
+      - traefik.http.middlewares.at-hsts.headers.stsSeconds=31536000
+      - traefik.http.middlewares.at-hsts.headers.stsIncludeSubdomains=true
+
+  # Background roles: the same image. worker: pg-boss jobs and the outbox relay; /tmp on disk (data exports and imports
+  # can be larger than memory).
+  worker:
+    <<: [*locked-down, *api-image]
+    command: ['worker']
+    init: true
+    environment:
+      <<: *app-env
+      NODE_OPTIONS: ${WORKER_NODE_OPTIONS:---max-old-space-size=288}
+    secrets: [master_key]
+    volumes:
+      - workertmp:/tmp
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      pgbouncer: { condition: service_healthy }
+    healthcheck: *ops-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: '${WORKER_CPUS:-1}', memory: '${WORKER_MEMORY:-448M}' }
+
+  # scheduler: cron producers, pg-boss maintenance and the owner-only jobs (partitions); the only long-running role with
+  # the owner's credentials (direct) and the retention role (through PgBouncer); the sign-in role too, for the billing jobs
+  # (renewals, unfinished sign-ups). The CLI runs in this container.
+  scheduler:
+    <<: [*hardened, *api-image]
+    command: ['scheduler']
+    init: true
+    networks: [default, database]
+    environment:
+      <<: *app-env
+      NODE_OPTIONS: ${SCHEDULER_NODE_OPTIONS:---max-old-space-size=288}
+      MAINTENANCE_DATABASE_URL: *owner-url
+      # the same owner connection, for the CLI's commands that read it (operator:create, tenant:export, ...)
+      MIGRATOR_DATABASE_URL: *owner-url
+      IDENTITY_DATABASE_URL: postgres://app_identity:${APP_IDENTITY_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
+      RETENTION_DATABASE_URL: postgres://app_retention:${APP_RETENTION_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
+    secrets: [master_key]
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      pgbouncer: { condition: service_healthy }
+    healthcheck: *ops-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: '1', memory: '${SCHEDULER_MEMORY:-448M}' }
+
+  # The web app: the static export behind Node's static server with every security header and each page's CSP
+  # (ED-92 decision 2: this image, not Caddy). /v1 normally reaches the api through the router above; the image's own
+  # proxy (API_PROXY_URL) is the fallback.
+  web:
+    <<: *locked-down
+    image: ${IMAGE_NAMESPACE:-ghcr.io/altisinfonet/asset_management}/web:${IMAGE_TAG:?the commit to run}
+    init: true
+    environment:
+      API_PROXY_URL: http://api:3000
+      # the browser's photos and uploads: the files bucket's public origin (allowed by the CSP)
+      WEB_FILES_ORIGIN: ${WEB_FILES_ORIGIN:?the origin of S3_PUBLIC_ENDPOINT, e.g. https://<account>.r2.cloudflarestorage.com}
+      WEB_ERROR_ORIGIN: ${WEB_ERROR_ORIGIN:-}
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck: *static-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: '1', memory: 128M }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.at-app.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.at-app.entrypoints=https
+      - traefik.http.routers.at-app.tls=true
+      - traefik.http.routers.at-app.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      - traefik.http.routers.at-app.service=at-app
+      - traefik.http.services.at-app.loadbalancer.server.port=8080
+      # plain HTTP on any of our three addresses goes to HTTPS
+      - traefik.http.routers.at-http.rule=Host(`${APP_DOMAIN}`) || Host(`${SITE_DOMAIN}`) || Host(`${DOCS_DOMAIN}`)
+      - traefik.http.routers.at-http.entrypoints=http
+      - traefik.http.routers.at-http.middlewares=at-to-https
+      - traefik.http.routers.at-http.service=at-app
+      - traefik.http.middlewares.at-to-https.redirectscheme.scheme=https
+      - traefik.http.middlewares.at-to-https.redirectscheme.permanent=true
+
+  # The public website and the documentation site: static exports with their own headers and CSP (HSTS too: their
+  # servers send it when the proxy says the request came over HTTPS).
+  site:
+    <<: *locked-down
+    image: ${IMAGE_NAMESPACE:-ghcr.io/altisinfonet/asset_management}/site:${IMAGE_TAG:?the commit to run}
+    init: true
+    environment:
+      # the operator's logo and tab icon (ED-103), asked over the stack's network. No depends_on: without the api the
+      # site shows the last ones, or the built-in look
+      BRANDING_API_URL: http://api:3000
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
+    healthcheck: *static-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 96M }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.at-site.rule=Host(`${SITE_DOMAIN}`)
+      - traefik.http.routers.at-site.entrypoints=https
+      - traefik.http.routers.at-site.tls=true
+      - traefik.http.routers.at-site.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      - traefik.http.routers.at-site.service=at-site
+      - traefik.http.services.at-site.loadbalancer.server.port=8080
+
+  docs:
+    <<: *locked-down
+    image: ${IMAGE_NAMESPACE:-ghcr.io/altisinfonet/asset_management}/docs:${IMAGE_TAG:?the commit to run}
+    init: true
+    environment:
+      BRANDING_API_URL: http://api:3000 # as for site
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
+    healthcheck: *static-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 96M }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.at-docs.rule=Host(`${DOCS_DOMAIN}`)
+      - traefik.http.routers.at-docs.entrypoints=https
+      - traefik.http.routers.at-docs.tls=true
+      - traefik.http.routers.at-docs.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      - traefik.http.routers.at-docs.service=at-docs
+      - traefik.http.services.at-docs.loadbalancer.server.port=8080
+
+# The master key: a file on the server (plan decision 35), readable by the containers' user (uid 1000) only, mounted
+# at /run/secrets/master_key. Made once by the runbook (section 2): `openssl rand -base64 32`, a copy in the password
+# manager; without it the encrypted columns cannot be read, even from a backup. (Compose secrets made from a variable
+# do not work here: compose copies them INTO the container, which a read-only container refuses.)
+secrets:
+  master_key:
+    file: ${MASTER_KEY_FILE_PATH:-/data/assettracker/master_key}
+
+volumes:
+  clamdata:
+  workertmp:
+
+# The database resource's own network (Coolify makes one per resource, named by the resource's id): only the three
+# services that talk to PostgreSQL join it. NEVER "Connect to predefined network" in Coolify: that network is shared with
+# every project on the server, and there our `api`, `pgbouncer` or `clamav` and another project's container of the same
+# name answer in turn (proved in AUDIT B.145), with clamd and the ops port open to everybody on it.
+networks:
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:?the database resource id}

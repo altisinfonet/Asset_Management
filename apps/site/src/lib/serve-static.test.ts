@@ -54,6 +54,24 @@ describe('the website static server sends the security headers (review 2026-12-1
     }
   });
 
+  it('hides itself from search engines only when told to (SEARCH_NOINDEX, ED-104)', async () => {
+    expect((await get(port, '/')).headers['x-robots-tag']).toBeUndefined();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    for (const [noindex, sent] of [
+      ['true', 'noindex, nofollow'],
+      ['false', undefined],
+      ['', undefined],
+    ] as const) {
+      server = createStaticServer({ root, noindex });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+      port = (server.address() as AddressInfo).port;
+      for (const p of ['/', '/no-such-page', '/no-such-file.png']) {
+        expect((await get(port, p)).headers['x-robots-tag'], `${noindex} ${p}`).toBe(sent);
+      }
+      if (noindex !== '') await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it('HSTS only behind HTTPS', async () => {
     const res = await get(port, '/', { 'x-forwarded-proto': 'https' });
     expect(res.headers['strict-transport-security']).toMatch(/^max-age=\d+/);

@@ -83,6 +83,11 @@ jobs:
       - name: Layouts use logical directions (right to left)
         run: node scripts/ci/rtl-check.mjs
 
+      # ED-104: the compose files of a small shared server are made from the full ones; a change there without making
+      # them again, a service that would be built on that server or an image without an exact tag fails here.
+      - name: The small server's compose files are current
+        run: node deploy/coolify/small-server.mjs --check
+
       # Redocly lint (also checks every example against its schema) and the self-contained HTML reference, kept as a
       # build artifact only: it is not published anywhere (founder decision, ED-76).
       - name: API reference (lint and HTML build)
@@ -597,6 +602,55 @@ jobs:
           docker push "$repo:$GITHUB_SHA"
           docker push "$repo:main"
           echo "Pushed \`$repo:$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+  publish-more:
+    # ED-104: the other images of deploy/coolify, for a server that pulls instead of building. Built with our public
+    # addresses (deploy/coolify/.env.example) from the commit that passed everything above, tagged with its SHA.
+    name: Publish ${{ matrix.service }} image to GHCR (main only)
+    runs-on: ubuntu-latest
+    needs: [check, api-e2e, compose-smoke, web-e2e-real, image-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [web, site, docs, postgres]
+    env:
+      SERVICE: ${{ matrix.service }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          echo "IMAGE_NAMESPACE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          IMAGE_NAMESPACE="ghcr.io/${GITHUB_REPOSITORY,,}" deploy/coolify/build-images.sh "$SERVICE"
+      # The same gate as the api image (image-scan). Not the database: its base is pinned on purpose (postgres:18, a
+      # restore must meet the same version) and has fixable findings of its own, listed in AUDIT B.145.
+      - name: Trivy gate (fixable HIGH and CRITICAL)
+        if: matrix.service != 'postgres'
+        run: |
+          docker save "$IMAGE_NAMESPACE/$SERVICE:$IMAGE_TAG" -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP:/work:ro" -v "$PWD/.github/security:/sec:ro" aquasec/trivy:0.76.2 image \
+            --input /work/image.tar --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /sec/trivy-ignore.yaml \
+            --exit-code 1 --format table
+      # signed in only after the build, so nothing the build runs can use the registry
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag and push
+        run: |
+          repo="$IMAGE_NAMESPACE/$SERVICE"
+          docker tag "$repo:$IMAGE_TAG" "$repo:main"
+          docker push "$repo:$IMAGE_TAG"
+          docker push "$repo:main"
+          echo "Pushed \`$repo:$IMAGE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ------------------------------------------------------------------ gate + timing
   # ONE stable required check for branch protection (matrix and optional jobs make per-job lists brittle),

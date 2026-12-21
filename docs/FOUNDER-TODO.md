@@ -195,6 +195,16 @@ The lawyer and the pictures take the longest.
       (decision 35, 2026-12-10) with **PostgreSQL on the server itself** (founder 2026-12-18: "on the server itself for
       now; we will think later about a managed database"; ED-97). A managed database with a standby stays the later
       option for the paid launch (runbook section 16); the app code is the same either way.
+- [ ] **Put the test version on the shared Coolify server** (ED-104, after 0.8.10 is on `main`; about two hours). Every click is
+      in [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md) **section 17**. Work only
+      inside the project "Axemtra". In order:
+  1. **Look, change nothing** (step 1 there), and tell me: is the proxy Traefik, what does `free -h` say, which version is Coolify?
+  2. **Change the Coolify password** that was sent in our chat, and turn on two-factor sign-in there.
+  3. On GitHub: the five "Publish ..." jobs green, and the five packages **Public** (or tell me they must stay private).
+  4. New secrets in the password manager; the R2 bucket `axemtra` with its two tokens; the mail provider's `SMTP_URL`.
+  5. The DNS addresses `app`, `@` and `docs` of axemtra.com to this server.
+  6. The database resource, the first backup, then the app resource, then `smoke.sh`.
+  7. Open the other projects on the server once: they must work as before.
 - [ ] **Set up the Cloud server** (F-16, ED-97): the configuration is ready and tested on my machine; these are the
       things only you can buy or create. The full steps, with every click, are in
       [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md). In order:

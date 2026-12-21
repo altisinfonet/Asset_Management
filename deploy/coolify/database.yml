@@ -9,14 +9,17 @@
 #              (docs/engineering/runbooks/backup-and-restore.md). The five application roles are made on the first
 #              start (at-roles, docker/postgres/init/01-roles.sql).
 #
-# The app reaches it over Coolify's predefined Docker network (both resources: "Connect to predefined network"), as
-# POSTGRES_HOST=postgres-<this resource's id>. No port is published; only the five application roles may connect over
+# The app joins THIS resource's own Docker network (DATABASE_NETWORK=<this resource's id>) and reaches it there as
+# POSTGRES_HOST=postgres. "Connect to predefined network" stays OFF in both resources: that network is shared with every
+# project on the server (ED-104). No port is published; only the five application roles may connect over
 # the network (docker/backup/pg_hba.conf); the superuser only through `docker exec`.
 # Backups run as Coolify "Scheduled Tasks" of this resource (runbook section 5): at-backup (nightly full and logical
 # dump), at-backup diff (midday), at-backup-metrics (every 5 minutes).
 #
 # Moving to a managed PostgreSQL later: point the app's POSTGRES_HOST at it (runbook, "Later: moving to a managed
 # database"); this resource is then stopped and, after the move is verified, deleted.
+#
+# small-server-database.yml is MADE FROM THIS FILE (node deploy/coolify/small-server.mjs, ED-104).
 name: assettracker-db
 
 services:
@@ -40,8 +43,11 @@ services:
       - /tmp:size=64m,mode=1777
       - /var/run/postgresql:size=1m,uid=999,gid=999,mode=2775
     # Parallel queries share memory through /dev/shm (Docker's 64 MB default ran out at 50,000 assets, AUDIT B.76).
-    shm_size: 512mb
+    shm_size: ${PG_SHM_SIZE:-512mb}
     restart: unless-stopped
+    # Only for a server shared with other projects (docker-compose.yml, x-locked-down)
+    cpu_shares: ${CPU_SHARES:-0}
+    oom_score_adj: ${OOM_SCORE_ADJ:-0}
     # The image's STOPSIGNAL is SIGINT (fast shutdown); give it time to finish a checkpoint.
     stop_grace_period: 120s
     # Settings for sharing the server (capacity.md section 6; the defaults fit 4 vCPU / 8 GB, the values for

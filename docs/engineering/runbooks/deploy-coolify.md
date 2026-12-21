@@ -11,7 +11,8 @@ repository:
 - **the app**: [`deploy/coolify/docker-compose.yml`](../../../deploy/coolify/docker-compose.yml), settings in
   [`deploy/coolify/.env.example`](../../../deploy/coolify/.env.example).
 
-A managed PostgreSQL stays possible later without changing the app: section 16.
+A managed PostgreSQL stays possible later without changing the app: section 16. **On a small server shared with other
+projects** (a test with invited people): section 17, which says which steps of the others it uses.
 
 **Our addresses** (the domain is **axemtra.com**, decided 2026-12-18, ED-100): the app and the API
 `https://app.axemtra.com` (also in every label's QR code), the website `https://axemtra.com`, the documentation
@@ -35,7 +36,7 @@ gets the HTTPS certificates (Let's Encrypt) and sends each address to the right 
         |    <domain>                           --> site (public website)                         |
         |    docs.<domain>                      --> docs (documentation site)                     |
         |  app resource: worker, scheduler, clamav, pgbouncer (connection pool), migrate (one-shot)|
-        |       | Coolify's predefined Docker network (never leaves the server)                  |
+        |       | the database resource's own Docker network (never leaves the server)           |
         |  database resource: postgres (PostgreSQL 18 + pgBackRest, its own volume)              |
         +-------|--------------------------------|---------------------------|------------------+
                 | HTTPS: WAL every minute,       | HTTPS                     | SMTPS
@@ -45,8 +46,14 @@ gets the HTTPS certificates (Let's Encrypt) and sends each address to the right 
 ```
 
 No container publishes a port: only the proxy listens on 80 and 443. The ops port (9464: `/metrics`, `/status`) and
-the database never face the internet; the database accepts only the five application roles, from the Docker networks
-of the server, and its superuser only through `docker exec`.
+the database never face the internet; the database accepts only the five application roles, from its own Docker
+network, and its superuser only through `docker exec`.
+
+**Never turn on "Connect to predefined network"** (changed in 0.8.10, ED-104; the runbook asked for it before). That
+network is shared by every project of the server, and Coolify adds each container to it under its short name (`api`, `postgres`,
+...). With another project's `api` there, both answer in turn, for us and for them; and every container on it can use our
+virus scanner and read `/metrics` without a password (tested, AUDIT B.145). Instead, the three containers that talk to PostgreSQL
+join the database resource's own network (`DATABASE_NETWORK`).
 
 **Choices made in this file (ED-97):**
 
@@ -121,6 +128,9 @@ data, ClamAV about 1 GB, api about 280 MB, scheduler about 300 MB, worker about 
 PgBouncer 8 MB. Under the load test (capacity.md) PostgreSQL filled its whole limit with cache, the api used 370-480 MB
 and the worker 260-340 MB.
 
+ClamAV's daily update (0.8.10): the updater no longer loads the new signatures a second time to try them. That took 1.6 GB for
+some seconds, over the 1.5 GB limit, and on a server without swap it ended the scanner for good (AUDIT B.145).
+
 On 8 GB the limits add up to the whole machine and a deploy's build has no room: it works only with GlitchTip
 elsewhere (glitchtip.com) and a 4 GB swap file, and gives PostgreSQL a cache of about 1 GB (fine up to about 500,000
 assets). 8 vCPU / 16 GB also gives the CPU headroom capacity.md asks for (about 100 requests a second, the backups'
@@ -188,13 +198,13 @@ accepts only those five roles over the network. What you add: the bucket (if sec
    `BACKUP_CIPHER_PASS` as **Locked**. The five role passwords are needed by both resources: put them once in the
    environment's **Shared Variables** (Production > Shared variables) and write `{{environment.APP_OWNER_PASSWORD}}`
    and so on in both.
-4. **Connect to predefined network: on** (the resource's General page). The app reaches the database through it.
+4. **Connect to predefined network: off** (section 1). The app joins this resource's own network instead.
 5. **Deploy.** The first build takes 2-3 minutes (PostgreSQL's image plus pgBackRest). The log ends with
    `at-roles: the application roles are in place` and `database system is ready to accept connections`; the container
    turns healthy.
-6. **Its host name for the app:** `postgres-<this resource's id>` (the id is in the resource's URL and in its
-   container's name: `docker ps --format '{{.Names}}' | grep '^postgres-'`). This is the app's `POSTGRES_HOST`
-   (section 8).
+6. **Its network for the app:** this resource's id (the last part of its page's address, after `/application/`; also in the
+   container's name). This is the app's `DATABASE_NETWORK` (section 8); `POSTGRES_HOST` is `postgres`. (Not the
+   container's name: Coolify adds the time of the deploy to it, so it changes every time.)
 7. **Start the backups**, on the server (`DB` is the database container from now on):
 
    ```bash
@@ -288,16 +298,18 @@ records, and a `www` redirect to the domain if you want one (a Cloudflare redire
 2. Branch `main`; **Build pack: Docker Compose**; Base directory `/`; Docker Compose location
    `/deploy/coolify/docker-compose.yml`.
 3. **Domains**: leave every service's domain field **empty**. The routing is in the file's labels (`traefik.*`), built
-   from `APP_DOMAIN`, `SITE_DOMAIN` and `DOCS_DOMAIN`; a domain typed here would add a second router.
+   from `APP_DOMAIN`, `SITE_DOMAIN` and `DOCS_DOMAIN`; a domain typed here would add a second router. For the variables in
+   the labels to work, set Container labels > "Special characters" to **Keep unescaped** (older versions: untick "Escape
+   special characters in labels?"). Coolify's default writes `$$` for `$`, and the proxy then answers 404 everywhere.
 4. **Environment Variables** > Developer view: paste `deploy/coolify/.env.example`, then fill in the real values (the
-   role passwords as `{{environment.APP_OWNER_PASSWORD}}` and so on, `POSTGRES_HOST=postgres-<database resource id>`
+   role passwords as `{{environment.APP_OWNER_PASSWORD}}` and so on, `DATABASE_NETWORK=<database resource id>`
    from section 5 step 6, R2, SMTP, the size values of your server). Mark the passwords, `S3_SECRET_ACCESS_KEY`,
    `SMTP_URL`, `EXPO_ACCESS_TOKEN`, `GOOGLE_OIDC_CLIENT_SECRET` and `MICROSOFT_OIDC_CLIENT_SECRET` as **Locked**
    (hidden in the panel). The Google and Microsoft sign-in keys (ED-98) can stay empty: each button appears only once
    its client id and secret are set (FOUNDER-TODO, "Sign in with Google and Sign in with Microsoft"). Turn on "Include Source Commit in Build"
    (it sets `SOURCE_COMMIT`, the version the api reports).
-5. **Connect to predefined network: on**, like the database resource (the app's pgbouncer, migrate and scheduler reach
-   the database through it).
+5. **Connect to predefined network: off**, like the database resource (section 1). The app's pgbouncer, migrate and
+   scheduler join the database resource's network by `DATABASE_NETWORK`; so the database is deployed first.
 
 The master key is not a variable: the containers read the server's file (section 2) as `/run/secrets/master_key`.
 (Compose can also make a secret from a variable, but it copies it into the container, which a read-only container
@@ -441,8 +453,8 @@ shows every dependency (database, sign-in database, jobs and the worker's last j
    section 7), the on-call route to your phone.
 2. **GlitchTip**: its own Coolify resource (Coolify's one-click service "GlitchTip") on `errors.axemtra.com`; one project
    each for api, web and mobile; `SENTRY_DSN` (api), `WEB_SENTRY_DSN` and `WEB_ERROR_ORIGIN` (web), then Redeploy.
-3. **Grafana Cloud**: Grafana Alloy as one more Coolify resource on the same Docker network ("Connect to predefined
-   network"), scraping `<api container>:9464`, `<worker container>:9464`, `<scheduler container>:9464` (job names
+3. **Grafana Cloud**: Grafana Alloy as one more Coolify resource whose compose file names the app resource's network
+   (its id, `external: true`), scraping `<api container>:9464`, `<worker container>:9464`, `<scheduler container>:9464` (job names
    `assettracker-api`, `-worker`, `-scheduler`) and the host's node exporter, whose textfile collector reads the backup
    metrics: mount the database resource's volume whose name ends in `_backup-metrics` (`docker volume ls`) read-only
    into Alloy (an external volume). Import [alert-rules.yml](../monitoring/alert-rules.yml). The ops port is reachable
@@ -458,8 +470,9 @@ The [runbooks](README.md) apply as written; find the containers with `docker ps 
 them `<service>-<resource id>`). The usual first steps: the resource's Logs tab, `ops /status` (section 13), the
 deployment log. A container that keeps restarting: its log's last lines; the most common causes on a first deploy are a
 wrong database password (pgbouncer: "SASL authentication failed"; the same shared variable in both resources, then
-`docker exec "$DB" at-roles`, Redeploy), the database not reachable (both resources need "Connect to predefined
-network"; `POSTGRES_HOST` is the database container's full name) and a missing variable (the deploy stops with
+`docker exec "$DB" at-roles`, Redeploy), the database not reachable (`DATABASE_NETWORK` must be the
+database resource's id, and `POSTGRES_HOST` `postgres`; "network ... could not be found": deploy the database first),
+"404 page not found" on every address (the labels are escaped, section 8 step 3) and a missing variable (the deploy stops with
 "required variable ... is missing a value"). The database says why it refused a connection in its log
 (`docker logs "$DB"`): "no pg_hba.conf entry" means a role or database other than the five roles on `app`.
 
@@ -513,11 +526,166 @@ dump and the restore take about a minute each per GB. Rehearse it once on a copy
    not worth it at the beta's size.
 5. **Switch the app:** `POSTGRES_HOST=<private host>`, `POSTGRES_PORT`, `POSTGRES_SSLMODE=no-verify` (or
    `verify-full` with the provider's CA), `PGBOUNCER_SERVER_TLS_SSLMODE=require`; Deploy; section 13's checks.
-   **Downtime ends.** "Connect to predefined network" can stay on (Alloy uses it).
+   **Downtime ends.** `DATABASE_NETWORK` keeps the old resource's id as long as that resource exists (step 6).
 6. **Backups** are then the provider's (check its point-in-time restore). Keep the on-server database resource
    **stopped, not deleted**, for two weeks, then delete it with its volumes; keep the backup bucket until its newest
    backup is 35 days old. The second line (a nightly logical dump to R2) then needs a role that can read past
    row-level security on the managed database: to check with the chosen provider.
+
+## 17. A small shared server for testing
+
+For a **small group of invited testers** on a server that **other live projects already use** (ED-104, AUDIT B.145; 4 CPUs,
+7.8 GB of memory of which about 4.2 GB are free, 38 GB of free disk). It is the full product: virus scanning, backups,
+mail, the website and the docs. Three things differ from the sections above:
+
+- **Nothing is built on the server.** GitHub builds the images after every check has passed and keeps them in its
+  *registry* (GitHub Packages, `ghcr.io`); the server only downloads them. A build needs 2-3 GB of memory and every CPU for
+  10-20 minutes: the other projects would feel it.
+- **Smaller limits**: at most 3.9 GiB together. When the CPUs are busy the other projects go first, and when the server
+  runs out of memory our containers are stopped before theirs.
+- **Search engines are told not to list it** (`SEARCH_NOINDEX=true`). Public sign-up is off, as always before the launch.
+
+The files are `small-server.yml`, `small-server-database.yml` and their two `.env.example` files in `deploy/coolify/`.
+They are made from the normal ones by `small-server.mjs`; nobody edits them.
+
+### The rules on this server
+
+Work **only inside the project "Axemtra"**. Never press, because each of these touches the other projects too:
+
+- anything under **Servers** that changes something: Proxy > Restart or Stop, Docker cleanup, Validate, Settings;
+- **Settings** of Coolify itself, updates of Coolify;
+- in a terminal: `docker system prune`, `docker restart` or `docker stop` of a name without our resource id, `reboot`.
+
+### Step 1: look first, change nothing
+
+1. **The proxy.** Servers > the server > **Proxy**: it must say **Traefik** and "running". If it says **Caddy** or
+   "none", stop and tell me: our addresses are written for Traefik.
+2. **Memory and disk.** Servers > the server > **Terminal**:
+
+   ```bash
+   free -h      # "available" should be 3 GB or more; the line "Swap" says if there is any
+   df -h /      # 15 GB or more free
+   uname -m     # x86_64 (our images are not made for ARM)
+   ```
+
+3. **The version of Coolify** (bottom left). Send it to me if a button below has another name.
+
+### Step 2: the images
+
+1. GitHub > the repository > **Actions** > the newest run of **CI** on `main`: it must be green, with the five
+   **Publish ...** jobs (api, web, site, docs, postgres).
+2. Open that run's commit and copy its **full id** (40 letters and digits). This is the `IMAGE_TAG` below.
+3. GitHub > the organisation > **Packages**: `asset_management/api`, `web`, `site`, `docs`, `postgres`. Each one that says
+   **Private** (new packages usually do): open it > Package settings > Change visibility > **Public**. The repository itself
+   is public today and the images hold no password or key, so this shows nothing new, and the server then needs no sign-in.
+
+   If they must stay private, the server needs a sign-in to `ghcr.io`. **Ask me first:** a server keeps one sign-in per
+   registry, and a second one for `ghcr.io` would replace the one another project may be using.
+
+### Step 3: secrets, bucket, mail, addresses
+
+1. **Secrets:** section 2, on your own computer, into the password manager. New ones, not those of another server.
+2. **The master key file.** Servers > the server > **Terminal**, the four lines of section 2 (`/data/assettracker/master_key`).
+   It is a new folder; nothing else uses it.
+3. **The bucket** and its two tokens: section 5 step 1 and section 6.
+4. **Mail:** the `SMTP_URL` of the mail provider.
+5. **DNS** (section 7): `app`, `@` and `docs` to this server's address, grey cloud. **Not** `coolify`: this Coolify is not
+   ours. If the domain already shows another page, tell me before you change `@`.
+
+### Step 4: the database
+
+1. Projects > **Axemtra** > Production > **+ New** > **Public Repository** (it needs no GitHub App, so nothing of the other
+   projects is touched). The repository's address, branch `main`, **Build Pack: Docker Compose**, Base Directory `/`, Docker
+   Compose Location **`/deploy/coolify/small-server-database.yml`**. Leave every domain field empty.
+2. In the resource's settings check three switches:
+
+   | Setting | Must be |
+   | --- | --- |
+   | Predefined network ("Connect to predefined network") | **off** |
+   | Auto deploy | **off** |
+   | Preview deployments | **off** |
+
+3. **Environment Variables** > Developer view: paste `deploy/coolify/small-server-database.env.example`. Fill in the passwords,
+   the bucket and `BACKUP_CIPHER_PASS`, and **`DB_IMAGE_TAG`** = the commit id of step 2. Leave the size values as they
+   are. Lock the secrets.
+4. **Deploy.** The log must say "Pulling", not "Building". The container turns green in about a minute.
+5. **Write down the resource's id**: the last part of the page's address, after `/application/` (24 letters and digits).
+6. **Start the backups** (Terminal of the server). Other projects may have a `postgres-...` container too, so always with our id:
+
+   ```bash
+   DB=$(docker ps --format '{{.Names}}' | grep '^postgres-PUT_THE_ID_HERE')
+   echo "$DB"                          # exactly one name
+   docker exec "$DB" at-stanza-init
+   docker exec "$DB" at-backup
+   docker exec "$DB" pgbackrest info   # status: ok
+   ```
+
+7. The three **scheduled tasks** of section 5 step 8. Choose a minute that no other project uses for its own backup.
+   Do not change Coolify's time zone for it: ask me to convert the times if Settings shows another zone than yours.
+
+### Step 5: the app
+
+1. Projects > **Axemtra** > Production > **+ New** > **Public Repository**, as in step 4, with the Docker Compose Location
+   **`/deploy/coolify/small-server.yml`**. Leave every domain field empty.
+2. The same three switches **off**, and one more:
+
+   | Setting | Must be |
+   | --- | --- |
+   | Container labels, "Special characters" (older versions: "Escape special characters in labels?") | **Keep unescaped** (older: **off**) |
+
+   Without it the proxy sees the text `${APP_DOMAIN}` instead of our address, and every page answers "404 page not found".
+3. **Environment Variables** > Developer view: paste `deploy/coolify/small-server.env.example`. Fill in:
+   - `IMAGE_TAG`: the commit id of step 2;
+   - `DATABASE_NETWORK`: the database resource's id of step 4; `POSTGRES_HOST=postgres` stays;
+   - the five role passwords (the same as the database's), the bucket, `SMTP_URL`.
+
+   Leave `APP_DOMAIN`, `SITE_DOMAIN`, `DOCS_DOMAIN` and `SUPPORT_EMAIL` as they are: they are built into the images. Lock the secrets.
+4. **Deploy.** Again "Pulling", not "Building" (about 2 GB the first time). `migrate` ends with "exited (0)": that is right.
+5. **Checks**, from your computer (Git Bash, in the repository):
+
+   ```bash
+   NOINDEX=1 APP_DOMAIN=app.axemtra.com SITE_DOMAIN=axemtra.com DOCS_DOMAIN=docs.axemtra.com deploy/coolify/smoke.sh
+   ```
+
+   It must end with `smoke: all checks passed`. Then open the other projects' pages once: they must work as before.
+6. **Our operator account:** section 9 step 4, with our id: `SCHED=$(docker ps --format '{{.Names}}' | grep '^scheduler-PUT_THE_APP_ID_HERE')`.
+7. **The testers:** operator console > Organisations > create one for each and invite its owner.
+
+### Step 6: a new version, and back
+
+- **Update:** wait until CI on `main` is green, put the new commit id into `IMAGE_TAG` of the app, Save, **Deploy**. Testers see
+  "can't reach the server" for up to a minute. Never deploy an id whose Publish jobs are not green: older versions
+  of Coolify stop the running app before they notice that an image is missing.
+- **Back:** the old id into `IMAGE_TAG`, Deploy. The database keeps its newer tables, which the older version can use.
+- **The database's `DB_IMAGE_TAG` stays** as it is until I tell you: changing it restarts the database.
+- **Disk:** each version is about 2 GB. Remove an old one by its exact name (Terminal):
+  `docker image ls | grep asset_management`, then `docker image rm <name>:<old commit id>`.
+- **Stop everything:** first the app resource, then the database resource, **Stop**. The data stays.
+
+### How much memory it needs
+
+Measured on my machine with exactly these limits and no swap (AUDIT B.145), in MiB:
+
+| Container | Limit | At rest | Light use (10 people, uploads) | Highest seen |
+| --- | ---: | ---: | ---: | ---: |
+| clamav (virus scanner) | 1,408 | 950-1,016 | 952 | 1,132 |
+| postgres | 768 | 94 | 127 | 252 |
+| api | 512 | 269 | 356 | 378 |
+| scheduler | 448 | 336 | 308 | 365 |
+| worker | 448 | 243 | 242 | 286 |
+| web, site, docs | 128 + 96 + 96 | 87 | 91 | 74 each |
+| pgbouncer | 64 | 8 | 8 | 12 |
+| **Together** | **3,968** | **about 2,050** | **about 2,080** | **about 2,600** if all came at once |
+
+(`migrate`, up to 512, runs only during a deploy, while the api, worker and scheduler are stopped.) PostgreSQL's use grows with
+the data, up to its limit.
+
+- **Once a day the virus scanner loads its new signatures.** For about 45 seconds no file is scanned; an upload in that time
+  waits and is then scanned as usual (28 seconds in the test). It needs no extra memory for it.
+- **If the server gets short of memory** (`free -h` shows less than 500 MB "available"): stop our app resource first, then
+  look. Do not turn the virus scanner off to save memory: without it no upload ever becomes "clean".
+- **More testers or the first customer:** the own server of section 3. This one has no spare capacity and shares its fate
+  with the other projects.
 
 ## Tested locally
 
@@ -530,9 +698,10 @@ superuser refused over the network), runs `smoke.sh` including a full self-servi
 stanza, a full backup with the logical dump, a second sign-up that only the archived WAL holds, the database's volume
 **deleted**, `db-restore.sh` into a new volume, timed until the app answers again, the second organisation still
 there, archiving going on, and `smoke.sh` once more on the restored database (AUDIT B.128 has the numbers).
+`SMALL=1 deploy/coolify/local-test.sh` runs the same with the files and limits of section 17 (AUDIT B.145).
 
-What only the real server can show: Coolify's handling of the labels, of the predefined network between the two
-resources (the `postgres-<id>` host name), of the master key's file mount and the one-shot `migrate`; its scheduled
+What only the real server can show: Coolify's handling of the labels, of the database's network joined by the app
+(tested with files changed the way Coolify's source changes them, AUDIT B.145), of the master key's file mount and the one-shot `migrate`; its scheduled
 tasks running the backups as the container's user; Let's Encrypt; R2 as pgBackRest's repository (HTTPS to
 `<account>.r2.cloudflarestorage.com`, path style, region `auto`) and the restore's speed from it; R2's CORS and signed
 links for the files; the memory and disk numbers of section 3 on the real machine (AUDIT B.126, B.128).

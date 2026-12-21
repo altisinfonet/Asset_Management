@@ -6423,7 +6423,7 @@ S_.Me.required.push('mfa_policy');
     currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
     status: REFUND_STATUS,
     reason: str({ maxLength: 500, examples: ['Charged twice by mistake.'] }),
-    requested_by: str({ examples: ['ops@axemtra.com'], description: 'The operator who refunded.' }),
+    requested_by: str({ examples: ['ops@example.com'], description: 'The operator who refunded.' }),
     created_at: dt(),
     processed_at: ndt(),
     failure_reason: nstr({ maxLength: 300 }),
@@ -6552,7 +6552,7 @@ S_.Me.required.push('mfa_policy');
     existing_from: ndt({ description: 'The end of the 30-day notice: renewals starting on or after it pay `amount`.' }),
     notice_sent_at: ndt({ description: 'When the notice e-mails went out.' }),
     updated_at: dt(),
-    updated_by: str({ examples: ['ops@axemtra.com'] }),
+    updated_by: str({ examples: ['ops@example.com'] }),
   }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list (ED-88).' });
   S_.OperatorCountryCurrency = obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] }, updated_at: dt(), updated_by: str() }, ['country', 'currency', 'updated_at', 'updated_by'], { description: 'The operator\'s exception: this paying country pays in this currency.' });
   S_.OperatorPriceList = obj({
@@ -7467,7 +7467,7 @@ S_.Me.required.push('mfa_policy');
   const DAY = '2026-12-08';
   /** Realistic values by property name (strings unless the schema says otherwise). */
   const HINTS = {
-    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@axemtra.com', support_email: 'support@oakvalley.example.org',
+    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@example.com', support_email: 'support@oakvalley.example.org',
     display_name: 'Maria Lopez', first_name: 'Maria', last_name: 'Lopez', person_name: 'Maria Lopez', holder_name: 'Maria Lopez', owner_name: 'Ana Silva', manager_name: 'Ana Silva', contact_name: 'Ana Silva', actor_name: 'Ana Silva', requested_by_name: 'Ana Silva', started_by_name: 'Ana Silva', counted_by_name: 'Ana Silva', completed_by_name: 'Ana Silva', flagged_by_name: 'Ana Silva', target_name: 'Maria Lopez', entity_name: 'LAP-00042', licensed_to: 'Oak Valley School',
     asset_tag: 'LAP-00042', serial: '5CG2481XYZ', model_number: '7440', order_number: 'PO-2026-118', employee_ref: 'E-10442', external_id: '1042', external_source: 'snipeit', ticket_ref: 'HD-2291', person_ref: 'E-10442', actor_ref: 'Ana Silva', ref: 'PO-2026-118',
     notes: 'Bought with the 2026 laptop refresh.', note: 'Loan for the exam week.', description: 'Laptops for the science department.', reason: 'Screen cracked.', message: 'Delivered.', help_text: 'Gold, silver or bronze, as on the purchase order.', checkin_note: 'Returned with charger.', force_note: 'Found in room 12 during the stocktake.', resolution_notes: 'Replaced the screen.', issue: 'Screen cracked', unassign_note: 'Left the school.',

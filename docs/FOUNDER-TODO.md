@@ -79,10 +79,11 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
       teal.
 - [ ] **Domain axemtra.com and business email** on it (F-03; domain decided 2026-12-18). Still to do: **buy it or
       confirm it is registered in the company's name** (not a person's), put its **DNS at Cloudflare** (the records
-      are in the Coolify runbook, section 7), and create the mailboxes **`support@axemtra.com`** (customers; the apps
-      already show it), **`noreply@axemtra.com`** (the sender of our mails, `MAIL_FROM`) and **`privacy@axemtra.com`**
-      (data requests; also `security@axemtra.com` for vulnerability reports, an alias is fine). Apple asks for a
-      website and a domain email.
+      are in the Coolify runbook, section 7), and create the **two mailboxes** (founder 2026-12-18: only these
+      two): **`support@axemtra.com`** (customers, and also the contact for privacy requests, grievances and security
+      reports; the apps already show it) and **`noreply@axemtra.com`** (send-only, the sender of our mails,
+      `MAIL_FROM`). DNS records: `axemtra.com`, `app.` and `docs.` now; `status.` at launch (Better Stack);
+      `files.` reserved, no record yet (runbook section 7). Apple asks for a website and a domain email.
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
 - [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
 - [x] **Apple Developer Program**, organisation account (F-06): **exists** (founder 2026-12-16). Still to do: add me
@@ -207,7 +208,7 @@ The lawyer and the pictures take the longest.
      only with GlitchTip outside (glitchtip.com) and a swap file: tight. Turn on its weekly backups. Add my SSH key if
      you want me to do the set-up with you.
   4. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free) and create **two buckets**, each with an
-     API token for that bucket only: `assettracker-files` (runbook section 6) and **`assettracker-db-backups`** for the
+     API token for that bucket only: `axemtra-files` (runbook section 6) and **`axemtra-db-backups`** for the
      database backups (section 5 step 1, with a lifecycle rule deleting `logical/` after 35 days).
   5. **Two more secrets** in the password manager: the database superuser password and the **backup passphrase**
      (`openssl rand -base64 48`; without it no backup can be read: keep it next to the master key).

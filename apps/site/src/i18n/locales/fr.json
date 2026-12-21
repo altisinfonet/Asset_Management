@@ -544,7 +544,7 @@
       "grievance": {
         "heading": "Responsable des réclamations",
         "paragraphs": {
-          "p1": "[Nom], responsable des réclamations, {company}, {address}. E-mail : [e-mail dédié aux réclamations, ou {email}]. Nous répondons sous [N jours]."
+          "p1": "[Nom], responsable des réclamations, {company}, {address}. E-mail : {email}. Nous répondons sous [N jours]."
         }
       },
       "changes": {

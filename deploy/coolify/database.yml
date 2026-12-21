@@ -105,7 +105,7 @@ services:
       PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
       PGBACKREST_REPO1_TYPE: s3
       PGBACKREST_REPO1_PATH: /pgbackrest
-      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-assettracker-db-backups}
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-axemtra-db-backups}
       PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?<account id>.r2.cloudflarestorage.com}
       PGBACKREST_REPO1_STORAGE_PORT: ${BACKUP_S3_PORT:-443}
       PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-auto}

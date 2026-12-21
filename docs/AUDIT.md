@@ -7013,11 +7013,19 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   examples (`APP_DOMAIN=app.axemtra.com`, `SITE_DOMAIN=axemtra.com`, `DOCS_DOMAIN=docs.axemtra.com`,
   `MAIL_FROM=Axemtra <noreply@axemtra.com>`, `SUPPORT_EMAIL=support@axemtra.com`), the runbook (our addresses, the
   R2 CORS origin `https://app.axemtra.com`, the `status` DNS record, monitors on the real addresses), the developer
-  docs and guides (`https://app.axemtra.com/v1/...`), the legal drafts (support, security and privacy addresses),
+  docs and guides (`https://app.axemtra.com/v1/...`), the legal drafts (support@ as the one contact),
   store-readiness, the launch checklist (new item P8) and FOUNDER-TODO (domain decided; still to do: ownership in the
   company's name, DNS at Cloudflare, the mailboxes). The Postman file is now
   `docs/developers/axemtra.postman_collection.json` (the docs site's download
   `/downloads/axemtra.postman_collection.json`).
+- **Two mailboxes only** (founder 2026-12-18, a follow-up): `support@axemtra.com` (also the privacy, grievance and
+  security contact) and the send-only `noreply@axemtra.com`; no `privacy@` or `security@` anywhere. The website's
+  Grievance Officer paragraph shows the support address (`{email}`) in all six languages instead of the
+  "[grievance email, or ...]" placeholder; the lawyer brief asks the lawyer to confirm one shared address (section 7,
+  question 16). DNS: `axemtra.com`, `app.`, `docs.` now, `status.` at launch, `files.` reserved without a record.
+  The Cloud's R2 buckets are `axemtra-files` and `axemtra-db-backups` (Coolify examples and defaults, runbooks,
+  FOUNDER-TODO; the local development stack keeps its MinIO bucket `assettracker-files`). The contract's operator
+  email example is `ops@example.com` (no mailbox that will not exist).
 - **Store id:** the iOS `bundleIdentifier` and the Android `package` in `apps/mobile/app.json` are now
   **`com.axemtra.app`** (were `app.assettracker.mobile`, never in a store). Permanent after the first store upload. A
   phone with an old development build sees the new build as a different app (uninstall the old one, install again);
@@ -7034,8 +7042,9 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   `gen-api-md --check`, `gen-dev-docs --check`, UI-API parity, i18n and RTL checks OK; site and docs rebuilt (CSP
   hashes); full API e2e directly (Postgres 18, MinIO, ClamAV, Mailpit, E2E_MAX_WORKERS=3) 1526 of 1526; web mock
   Playwright 1271 of 1272: the one failure, `plans.spec.ts` "the Plan action sets an invoiced plan with a contract",
-  is an axe colour-contrast reading of a notification while it slides in (no product name in it; it fails about one
-  run in three when repeated alone), unrelated to this change.
+  is an axe colour-contrast reading of a notification while it slides in (no product name in it; it fails the
+  same way on main before this change, 8 of 8 runs on 2026-12-21). Fixed in the test: it waits for the
+  animations to finish before the check (10 of 10).
 - **Not verifiable here:** a trademark search (a web search on 2026-12-18 found no other product named Axemtra), the
   domain's registration and DNS, the mailboxes.
 

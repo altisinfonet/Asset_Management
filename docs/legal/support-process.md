@@ -26,10 +26,11 @@ The support address is `support@axemtra.com` (the domain axemtra.com, decided 20
    in-app message has `SR-...` in the subject, so it can be found and quoted.
 2. **Once several people answer: a help desk** that takes email in (Zoho Desk or Freshdesk were named). Add it to
    [subprocessors.md](subprocessors.md) before switching.
-3. Separate addresses (aliases into the same mailbox are fine): `support@axemtra.com` (customers),
-   `security@axemtra.com` (vulnerability reports, read daily), `privacy@axemtra.com` or the Grievance Officer's
-   address (data requests); the sender of our mails is `noreply@axemtra.com`. **Founder to create** the mailboxes;
-   the website and legal pages must name them.
+3. **One address for everything** (founder 2026-12-18): `support@axemtra.com` is the contact for customers and also
+   for privacy requests, grievances and security reports (there is no `privacy@` or `security@`); the send-only
+   `noreply@axemtra.com` is the sender of our mails. Whoever reads support@ must recognise a privacy request (access,
+   correction, erasure, a grievance) or a vulnerability report and treat it first: privacy requests have legal
+   deadlines (lawyer brief section 7, question 16). The website and legal pages name support@.
 
 ## 3. The flow for each message
 

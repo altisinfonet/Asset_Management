@@ -15,7 +15,8 @@ A managed PostgreSQL stays possible later without changing the app: section 16.
 
 **Our addresses** (the domain is **axemtra.com**, decided 2026-12-18, ED-100): the app and the API
 `https://app.axemtra.com` (also in every label's QR code), the website `https://axemtra.com`, the documentation
-`https://docs.axemtra.com`, the status page `status.axemtra.com`. Below, `<domain>` in a pattern means `axemtra.com`.
+`https://docs.axemtra.com`, the status page `status.axemtra.com` (at launch);
+`files.axemtra.com` reserved. Below, `<domain>` in a pattern means `axemtra.com`.
 
 **What Coolify is, in plain words.** Coolify is a free, open-source control panel you install on your own server. It
 does what Heroku or Vercel do for you: it takes our code from GitHub, builds the Docker images, starts the containers,
@@ -169,7 +170,7 @@ WAL file to the backup bucket (at least once a minute: at most about a minute of
 accepts only those five roles over the network. What you add: the bucket, the resource, three scheduled tasks.
 
 1. **The backup bucket** (Cloudflare R2, backup-and-restore.md section 2): R2 > Create bucket
-   `assettracker-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
+   `axemtra-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
    Create > **Object Read & Write**, this bucket only (pgBackRest deletes expired backups itself). A lifecycle rule:
    delete objects under `logical/` after 35 days. No bucket lock shorter than 35 days.
 2. **The resource:** Projects > `assettracker` > Production > **+ New resource** > the same GitHub App and repository >
@@ -224,7 +225,7 @@ is already root on the server, where the database files and the master key are t
 
 ## 6. The files bucket (Cloudflare R2)
 
-1. R2 > Create bucket `assettracker-files` (location hint: Asia-Pacific). **Not public.**
+1. R2 > Create bucket `axemtra-files` (location hint: Asia-Pacific). **Not public.**
 2. R2 > Manage API tokens > Create: **Object Read & Write**, this bucket only. Copy the Access Key ID and Secret into
    `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`; `S3_ENDPOINT` and `WEB_FILES_ORIGIN` are
    `https://<account id>.r2.cloudflarestorage.com` (shown on the bucket's page).
@@ -261,7 +262,10 @@ At Cloudflare (or the registrar), A records to the server's public IP, **DNS onl
 | `@` (the domain itself) | server IP | the website |
 | `docs` | server IP | the documentation site |
 | `coolify` | server IP | Coolify's panel |
-| `status` | Better Stack (a CNAME it gives you) | the status page `status.axemtra.com` (section 14) |
+| `status` | Better Stack (a CNAME it gives you), at launch | the status page `status.axemtra.com` (section 14) |
+
+`files.axemtra.com` is reserved (decision 32) and gets no record yet (section 6 step 5). Mail: only
+`support@axemtra.com` and the send-only `noreply@axemtra.com` (founder 2026-12-18).
 
 Grey cloud because Let's Encrypt's check and the real visitor addresses (per-address limits, audit rows) both need
 the proxy to see the visitor directly. Turning Cloudflare's proxy on later is possible: then Traefik must trust

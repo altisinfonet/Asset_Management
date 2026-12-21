@@ -254,13 +254,17 @@ F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121), t
     user accept themselves?
 15. **New sign-in email and device cookie (0.8.5).** Is the device cookie `__Host-at_device` (a random value, kept 400
     days, used only to recognise a known device for the security email) strictly necessary, or does it need consent?
+16. **One contact address.** Confirm one shared `support@` address is acceptable as the privacy/grievance contact
+    (DPDP/GDPR): the founder chose only `support@axemtra.com` (and the send-only `noreply@`), no `privacy@` or
+    `security@`. Privacy requests have legal deadlines, so support staff must recognise them (support-process.md
+    section 2).
 
 ## 8. Open questions for the founder
 
 1. Company name, registered address and GSTIN (F-03, F-04, F-25); the product name Axemtra and the domain axemtra.com
    are decided (2026-12-18), the trademark search is still to do.
-2. The Grievance Officer; the email addresses are proposed as `support@axemtra.com`, `security@axemtra.com` and
-   `privacy@axemtra.com` (the founder creates the mailboxes).
+2. The Grievance Officer. There is one contact address, `support@axemtra.com` (founder 2026-12-18: only `support@`
+   and the send-only `noreply@`): it is also the privacy, grievance and security contact.
 3. The server provider (VPS in India), the email provider and the support mailbox provider ([subprocessors.md](subprocessors.md)).
 4. The refund policy beyond what the product does (section 4.3).
 5. When to delete a cancelled organisation's data (D-6): built in 0.8.5 (ED-94) with a 30-day window and a 7-day last notice; confirm the window with the lawyer (question 10).

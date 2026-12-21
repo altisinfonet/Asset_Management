@@ -54,7 +54,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | L3 | Terms and Privacy accepted at sign-up and linked in the app | 🟡 being built | lawyer brief F-items |
 | L4 | Account deletion page and in-app deletion | ✅ (0.6.5) | guides |
 | L5 | Retention periods set for every kind of record, confirmed by the lawyer | 🟡 being built; to confirm | [legal/data-inventory.md](../legal/data-inventory.md) |
-| L6 | Grievance Officer and privacy contact named | ⬜ 👤 | lawyer brief section 8 |
+| L6 | Grievance Officer named; the privacy contact is `support@axemtra.com` (one address, founder 2026-12-18; the lawyer confirms) | ⬜ 👤 | lawyer brief section 8 |
 | L7 | Written refund policy (Paddle requires one) | ⬜ 👤 | lawyer brief |
 | L8 | Business insurance (cyber and tech E&O) | ⬜ 👤 | CLIENT-REQUIREMENTS item 6 |
 | L9 | Incident response plan rehearsed once | ⬜ | [legal/incident-response.md](../legal/incident-response.md) |

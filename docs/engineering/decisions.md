@@ -5950,9 +5950,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   - **The domain is axemtra.com** (decided with the name, final). The addresses: the website `https://axemtra.com`,
     the app and the API `https://app.axemtra.com` (one shared address for every organisation, plan decision 32; it is
     in every label's QR code and is built into the phone app as `CLOUD_API_URL`), the documentation
-    `https://docs.axemtra.com`, the status page `status.axemtra.com`, the mailboxes `support@axemtra.com` (the apps'
-    support address), `noreply@axemtra.com` (the sender, `MAIL_FROM` in the Coolify settings) and `privacy@axemtra.com`
-    (data requests). The defaults of the website (`domain`, `supportEmail`) and the docs site (`docsUrl`, `siteUrl`,
+    `https://docs.axemtra.com`, the status page `status.axemtra.com`, and only two mailboxes (founder 2026-12-18):
+    `support@axemtra.com` (the apps' support address, also the contact for privacy requests, grievances and security
+    reports) and `noreply@axemtra.com` (send-only, the sender, `MAIL_FROM` in the Coolify settings). `files.axemtra.com`
+    is reserved (no DNS record yet); `status.` comes at launch. The R2 buckets are `axemtra-files` and
+    `axemtra-db-backups`. The defaults of the website (`domain`, `supportEmail`) and the docs site (`docsUrl`, `siteUrl`,
     `supportEmail`), the contract's server host, the Postman `baseUrl`, the Coolify example settings, the runbook's
     R2 CORS rule, the developer docs and the guides use them. Unchanged: the sites' `appUrl` default stays the local
     `http://localhost:3001` (the Coolify build sets the real one), the website's `docsUrl` stays empty until the

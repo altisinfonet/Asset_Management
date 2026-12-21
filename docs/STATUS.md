@@ -1126,7 +1126,7 @@ external pen test wait on the founder.
 - **Done** (ED-100, AUDIT B.134): the client changed the name again the same day, before anything was pushed: every
   place below that said Trackora now says **Axemtra** (French « d'Axemtra », English "an Axemtra label"); the real
   addresses replace the placeholders (website `axemtra.com`, app and API `app.axemtra.com`, docs `docs.axemtra.com`,
-  status `status.axemtra.com`, `support@`, `noreply@`, `privacy@axemtra.com`); the Postman file is
+  status `status.axemtra.com`, only `support@` and `noreply@axemtra.com`; R2 buckets `axemtra-files`, `axemtra-db-backups`); the Postman file is
   `axemtra.postman_collection.json`; the store id is `com.axemtra.app` (founder 2026-12-18; permanent after the first
   upload). Branch `axemtra`.
 - **Waiting for the founder:** a trademark search (the lawyer), the domain bought or confirmed in the company's name,

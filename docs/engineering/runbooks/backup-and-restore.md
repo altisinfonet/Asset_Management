@@ -33,7 +33,7 @@ no backup can be read; without the master key encrypted columns cannot**).
 
 ## 2. Set-up (production, once)
 
-1. **R2:** a bucket of its own for the database (e.g. `assettracker-db-backups`), not the files bucket. An R2 API token
+1. **R2:** a bucket of its own for the database (e.g. `axemtra-db-backups`), not the files bucket. An R2 API token
    for that bucket only, Object Read and Write (pgBackRest deletes expired backups itself, so it needs delete). A
    lifecycle rule that deletes objects under `logical/` after 35 days (pgBackRest never touches that prefix). Bucket
    lock only if it is longer than 35 days, or pgBackRest cannot expire.

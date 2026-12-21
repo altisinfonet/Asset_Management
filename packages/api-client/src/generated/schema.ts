@@ -14735,7 +14735,7 @@ export interface components {
             reason: string;
             /**
              * @description The operator who refunded.
-             * @example ops@axemtra.com
+             * @example ops@example.com
              */
             requested_by: string;
             /** Format: date-time */
@@ -14883,7 +14883,7 @@ export interface components {
             notice_sent_at: string | null;
             /** Format: date-time */
             updated_at: string;
-            /** @example ops@axemtra.com */
+            /** @example ops@example.com */
             updated_by: string;
         };
         /** @description The operator's exception: this paying country pays in this currency. */
@@ -22681,7 +22681,7 @@ export interface operations {
                      *       "support": {
                      *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
                      *         "operator_name": "Example operator name",
-                     *         "operator_email": "ops@axemtra.com",
+                     *         "operator_email": "ops@example.com",
                      *         "organisation_name": "Oak Valley School",
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
@@ -22857,7 +22857,7 @@ export interface operations {
                      *       "support": {
                      *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
                      *         "operator_name": "Example operator name",
-                     *         "operator_email": "ops@axemtra.com",
+                     *         "operator_email": "ops@example.com",
                      *         "organisation_name": "Oak Valley School",
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
@@ -38249,7 +38249,7 @@ export interface operations {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "at": "2026-12-08T09:30:00Z",
                      *           "operator_id": "0193c1a0-9edb-76d3-8361-79fe7550af7b",
-                     *           "operator_email": "ops@axemtra.com",
+                     *           "operator_email": "ops@example.com",
                      *           "action": "operator.organisation.suspend",
                      *           "outcome": "succeeded",
                      *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
@@ -38741,7 +38741,7 @@ export interface operations {
                      *           "existing_from": "2026-12-08T09:30:00Z",
                      *           "notice_sent_at": "2026-12-08T09:30:00Z",
                      *           "updated_at": "2026-12-08T09:30:00Z",
-                     *           "updated_by": "ops@axemtra.com"
+                     *           "updated_by": "ops@example.com"
                      *         }
                      *       ],
                      *       "currencies": [
@@ -39987,7 +39987,7 @@ export interface operations {
                      *         "currency": "INR",
                      *         "status": "requested",
                      *         "reason": "Charged twice by mistake.",
-                     *         "requested_by": "ops@axemtra.com",
+                     *         "requested_by": "ops@example.com",
                      *         "created_at": "2026-12-08T09:30:00Z",
                      *         "processed_at": "2026-12-08T09:30:00Z",
                      *         "failure_reason": "Oak Valley School failure reason",
@@ -40014,7 +40014,7 @@ export interface operations {
                      *             "currency": "INR",
                      *             "status": "requested",
                      *             "reason": "Charged twice by mistake.",
-                     *             "requested_by": "ops@axemtra.com",
+                     *             "requested_by": "ops@example.com",
                      *             "created_at": "2026-12-08T09:30:00Z",
                      *             "processed_at": "2026-12-08T09:30:00Z",
                      *             "failure_reason": "Oak Valley School failure reason",
@@ -40289,7 +40289,7 @@ export interface operations {
                      *               "currency": "INR",
                      *               "status": "requested",
                      *               "reason": "Charged twice by mistake.",
-                     *               "requested_by": "ops@axemtra.com",
+                     *               "requested_by": "ops@example.com",
                      *               "created_at": "2026-12-08T09:30:00Z",
                      *               "processed_at": "2026-12-08T09:30:00Z",
                      *               "failure_reason": "Oak Valley School failure reason",
@@ -40486,7 +40486,7 @@ export interface operations {
                      *               "currency": "INR",
                      *               "status": "requested",
                      *               "reason": "Charged twice by mistake.",
-                     *               "requested_by": "ops@axemtra.com",
+                     *               "requested_by": "ops@example.com",
                      *               "created_at": "2026-12-08T09:30:00Z",
                      *               "processed_at": "2026-12-08T09:30:00Z",
                      *               "failure_reason": "Oak Valley School failure reason",
@@ -40918,7 +40918,7 @@ export interface operations {
                      *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *       "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
                      *       "organisation_name": "Oak Valley School",
-                     *       "operator_email": "ops@axemtra.com",
+                     *       "operator_email": "ops@example.com",
                      *       "operator_name": "Oak Valley School operator name",
                      *       "level": "read_only",
                      *       "reason": "Screen cracked.",
@@ -42910,7 +42910,7 @@ export interface operations {
                      *           "existing_from": "2026-12-08T09:30:00Z",
                      *           "notice_sent_at": "2026-12-08T09:30:00Z",
                      *           "updated_at": "2026-12-08T09:30:00Z",
-                     *           "updated_by": "ops@axemtra.com"
+                     *           "updated_by": "ops@example.com"
                      *         }
                      *       ],
                      *       "currencies": [
@@ -43022,7 +43022,7 @@ export interface operations {
                      *           "existing_from": "2026-12-08T09:30:00Z",
                      *           "notice_sent_at": "2026-12-08T09:30:00Z",
                      *           "updated_at": "2026-12-08T09:30:00Z",
-                     *           "updated_by": "ops@axemtra.com"
+                     *           "updated_by": "ops@example.com"
                      *         }
                      *       ],
                      *       "currencies": [
@@ -43372,7 +43372,7 @@ export interface operations {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
                      *           "organisation_name": "Oak Valley School",
-                     *           "operator_email": "ops@axemtra.com",
+                     *           "operator_email": "ops@example.com",
                      *           "operator_name": "Oak Valley School operator name",
                      *           "level": "read_only",
                      *           "reason": "Screen cracked.",

@@ -109,7 +109,8 @@ last two complete days, then the retention deletes in batches of 10,000). Both l
 store. A failed flush is retried at the next interval (the counts are kept, at most 20,000 organisation-hours per
 process) and warned in the log at most every 5 minutes.
 
-**Connections:** up to 2 more per process on `OPERATOR_DATABASE_URL` (opened at the first flush).
+**Connections:** up to 2 more per process on `OPERATOR_DATABASE_URL` (opened at the first flush), and since 0.8.8 one
+more per process for the operator console's Settings (ED-101).
 
 **Overhead (measured, AUDIT B.124):** about 0.45 µs of CPU per answered request (2 million calls over 200 organisations and 40 route patterns, three runs 439 to 472 ns; under 0.4 MB of memory for 200 organisation-hours); a flush of 200 organisation-hours takes about 15 to 18 ms on PostgreSQL 18 (114 ms the first time in an hour, when the rows are inserted), the summary refresh about 17 ms.
 

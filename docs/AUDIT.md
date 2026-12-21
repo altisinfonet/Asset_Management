@@ -7073,6 +7073,39 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   kept after a reload, the phone's drawer closes on a choice, axe): 3 runs, all passed. The other browser tests that use
   the console: 116 passed. Web unit tests 1731 passed; typecheck, lint, i18n, RTL and parity checks OK.
 
+### B.137 Settings in the operator console, step 1: Email, Branding, General - 2026-12-21 (unreleased, in 0.8.8)
+
+- **Change** (ED-101, design approved 2026-12-21): the console's Settings override the server's environment for the mail
+  account and sender, the support address, public sign-up, the company on invoices and the Google and Microsoft keys, and
+  add a logo and a browser tab icon. Migration 1000 (`identity.service_setting`, `identity.service_image`,
+  `billing_invoice.logo_image_id`); 12 operations; no new package. Every reader of those values now asks
+  `ServiceSettings`; the list is in the developer guide, section 3.
+- **Security, each with a test:** the code is asked for every change and a wrong one counts like a failed sign-in;
+  `If-Match`; the SMTP password and the client secrets are in no API answer, audit entry, job payload or log line, also
+  when the mail server repeats the password in its refusal; ciphertexts are bound to their tab; the role audit pins the
+  grants (`app_user` reads three harmless columns, `app_identity` and `app_retention` nothing); the mail server's address
+  is checked when saved and at each connection; an image that is not what it claims, too large or a decompression bomb is
+  refused.
+- **When settings cannot be read** (tested): the process starts, logs an error, keeps the last values, and never uses the
+  server's mail account or company in place of the console's.
+- **Found and fixed on the way:** importing `SUPPORT_EMAIL` into the web app's first screen built a zod schema before zod
+  was told to work without `eval`: a CSP violation on every page. The address is now in a file without schemas.
+- **Tested:** API e2e through PgBouncer 1545 of 1545; direct 1543 of 1545 in the last full run: two tests that
+  write custody (`custody.e2e.test.ts`, `support-access.e2e.test.ts`) timed out after 30 s. Both passed in the pooled run
+  and when their files were run again directly; the cause was not established. 19 of the e2e tests are new
+  (`operator-settings.e2e.test.ts`). Unit tests: api 1359, web 1744, phone 558, site 200, docs 17, schemas 69, all passed. Browser tests (mock API): 1280 of 1281 passed, among them seven new ones with axe in light and
+  dark and at 360 px, no CSP violation; the one failure, a drawer in `webhooks.spec.ts` still open after Escape, is in a
+  part this change does not touch and passed 5 of 5 when repeated. Contract regenerated without a difference; typecheck,
+  lint, format, i18n, RTL and parity checks OK.
+- **Existing tests changed** only where they list things: the operator routes and actions, the number of tables, the two
+  replay lists, the side panel's items, and the data export's check of the migration name (four digits now).
+- **Not tested:** a real mail provider, the logo in real mail clients, real Google and Microsoft keys, a real phone; the
+  new texts in five languages were not read by native speakers.
+- **Found, older than this change, not fixed here:** the scheduler's jobs `billing.renewals` and
+  `billing.unfinished-signups` use the sign-in role's pool, which `identity.module.ts` opens on the api only. Run in a
+  process with `APP_ROLE=scheduler`, both fail with "the identity pool is not configured on this process"; with
+  `APP_ROLE=api` both work. The tests run them in the api role, so they did not notice. See section C.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7088,6 +7121,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| **Renewals never run on the scheduler** (B.137, confirmed by running both jobs in a scheduler process): `billing.renewals` and `billing.unfinished-signups` run in the scheduler on the sign-in pool, but `apps/api/src/identity/identity.module.ts` opens that pool only when `APP_ROLE=api` | Renewals on saved payment methods are not charged, periods do not end, and paid but unfinished sign-ups are not refunded | Claude, before the first paying customer: run them where the pool exists, or give the scheduler that pool (a decision about ED-61), with a test in the scheduler role |
+| Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |
 | The product name Axemtra and the domain axemtra.com (B.134) not yet secured: a trademark search, the domain bought or confirmed in the company's name, DNS at Cloudflare, the mailboxes | A conflict found late means another rename; the domain is printed on every label; the store id `com.axemtra.app` is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
 | Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |

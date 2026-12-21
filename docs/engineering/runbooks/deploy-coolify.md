@@ -335,14 +335,20 @@ refuses: found in the local test.)
 - **A deploy that changes only environment variables** still needs Redeploy (containers read them at start). A change
   to `APP_DOMAIN`, `SITE_DOMAIN`, `DOCS_DOMAIN`, `PRODUCT_NAME`, `SUPPORT_EMAIL` or `WEB_SENTRY_DSN` also rebuilds the
   static sites (they are baked in at build time).
+- **Values you can change without a redeploy** (unreleased, in 0.8.8; ED-101): the e-mail account and sender, the support
+  address in the apps and mails, public sign-up, the company on invoices and the Google and Microsoft keys, in the
+  operator console > **Settings** ([operator-console.md](../operator-console.md) section 7c). What is set there wins over
+  the variable in Coolify: when a changed variable has no effect, look there first. Keep `SMTP_URL` filled in as the way
+  back. The website and the documentation still take `SUPPORT_EMAIL` from Coolify. The passwords are encrypted with the
+  master key (section 2): with another key they must be entered again.
 
 ## 11. Rollback
 
 1. **The app is wrong, the data is fine** (the usual case): Coolify > the resource > Deployments > the last good one >
    **Redeploy** (it builds that commit again), or `git revert` the bad merge and deploy. The old code runs on the new
    schema (expand-only migrations).
-2. **Sign-up or payments misbehave after launch**: turn public sign-up off in the environment (`SIGNUP_ENABLED=false`,
-   Redeploy) or disable the provider in the operator console; existing customers keep working.
+2. **Sign-up or payments misbehave after launch**: turn public sign-up off in the operator console
+   (Settings > General, within a minute; or `SIGNUP_ENABLED=false` and Redeploy when it is not set there) or disable the provider in the operator console; existing customers keep working.
 3. **Data damaged** (a bad migration, a mass delete): restore the database to the minute before (section 12:
    `db-restore.sh <database> --time '<moment>'`), then Deploy the app. Everything after that moment is lost for every
    organisation: when only one organisation is affected, use backup-and-restore.md section 5 instead.

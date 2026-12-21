@@ -23,6 +23,7 @@ Lessons so far:
 15. [Usage views: counting cheaply, then rolling up](#15-usage-views-counting-cheaply-then-rolling-up)
 16. [Stripe next to Paddle: seller or Merchant of Record, and webhook signatures](#16-stripe-next-to-paddle-seller-or-merchant-of-record-and-webhook-signatures)
 17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
+18. [Settings you can change while it runs: encrypting them, and testing before switching on](#18-settings-you-can-change-while-it-runs-encrypting-them-and-testing-before-switching-on)
 
 ---
 
@@ -533,3 +534,46 @@ Google, he still types the 6-digit code from his authenticator.
 `apps/api/src/auth/federated/oidc.ts` (the checks) and `apps/api/src/auth/federated.service.ts` (the rules); the stand-in
 provider for tests in `apps/api/test/support/fake-oidc.ts`; the user guides [22](guides/22-sign-up.md) and
 [7](guides/07-people-and-logins.md).
+
+## 18. Settings you can change while it runs: encrypting them, and testing before switching on
+
+**What it is.** Until now, values like the mail account were *environment variables*: text the server gives a program when
+it starts. A program reads them once, so every change needed a redeploy. Now the operator console has a **Settings** page
+that keeps some of them in the database, and the running programs pick up a change by themselves.
+
+**Why we need it.** Changing a logo or a mail password should not need Coolify access or a restart.
+
+**How a running program notices a change.** Our server is three programs: the *api* answers the apps, the *worker* sends
+mail and does slow work, the *scheduler* starts timed jobs. Each looks at the settings again every 20 seconds. Asking
+again and again like this is called *polling*. It is simple, and it repairs itself: a program that missed one look sees
+the change at the next. A setting you leave empty still comes from the environment (the *fallback*).
+
+**Encryption: why a stolen database copy is not enough.** The mail password must be stored, because we send it to the mail
+server each time; so it cannot be *hashed* like your users' passwords (a hash cannot be turned back). We *encrypt* it: a
+key turns it into unreadable bytes, and the same key turns them back. The **master key** is a file on the server, not in
+the database, so a copy of the database alone shows nothing. We also tie each secret to its place ("this belongs to the
+email settings"): copied to another row, it does not open. The page shows only the last 4 characters, enough to see
+*which* password is stored.
+
+**Who may read it.** The database has several users, called *roles*. The role that answers customers' requests cannot
+read these secrets at all, not even encrypted. Only the operator role can. If somebody found a hole in a customer page,
+the mail password would still be out of reach. This is called *least privilege*.
+
+**Why a test comes before switching on.** A wrong mail password does not show up at once: sign-up links and password
+resets just stop arriving, and you hear it from customers. So a new account is a **draft**. You send yourself a test
+email through it, and only then can you switch it on. If you change one letter after the test, you test again, because
+the test was for the old values.
+
+**Why it stops instead of guessing.** If a program cannot read your mail settings, it does not quietly use the old
+account: customers would get mail from the wrong sender, and nobody would notice. It writes an error in the log, and mail
+waits and is tried again. For the logo it is the other way round: showing the default logo does no harm.
+
+**A simple example.** You move from one mail provider to another. In Settings > Email you type the new account and press
+**Save account**: customers still get mail through the old one. **Send a test email** says "The mail server did not accept
+the user name or the password". You correct it, test again, the email arrives, you press **Switch on**. Within a minute
+all mail goes through the new provider, and nothing was restarted.
+
+**Where to look.** Decision ED-101 in [engineering/decisions.md](engineering/decisions.md); the page's guide in
+[engineering/operator-console.md](engineering/operator-console.md) section 7c; the code in
+`apps/api/src/service-settings/service-settings.ts` (what is in force) and
+`apps/api/src/operator/operator-settings.service.ts` (saving, testing, switching on).

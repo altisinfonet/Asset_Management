@@ -5991,3 +5991,57 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   enrolment); a webhook receiver that filters on the user agent must accept `Axemtra-Webhooks/1` (developer
   changelog). Tests assert the default name in each app's configuration (API, web, mobile, site, docs) and the
   default domain of the website and the docs site.
+
+## ED-101. Settings in the operator console: values that override the server's environment
+
+- **Context** (founder 2026-12-21: the client wants to manage the logo, the e-mail account and other settings from the
+  operator console; design approved the same day,
+  `docs/superpowers/specs/2026-12-21-operator-settings-design.md`; step 1, unreleased, in 0.8.8, AUDIT B.137). Until now
+  every such value was an environment variable read once at start: a change needed Coolify and a redeploy. No product
+  name setting (founder) and no storage settings (step 2).
+- **Decision.**
+  - **The environment stays the base; the console overrides it.** Three rows in `identity.service_setting` (general,
+    branding, email). A row that is not active, or a value left empty, means the environment applies. An installation
+    that never opens Settings behaves exactly as before.
+  - **One place answers "what is in force"**: `ServiceSettings` (`apps/api/src/service-settings`). Every reader of an
+    overridable value asks it; the environment values are read nowhere else. The list is in the
+    [developer guide](developer-guide.md) section 3.
+  - **Polling, not a message.** Each process reads the three rows every 20 seconds
+    (`SERVICE_SETTINGS_REFRESH_SECONDS`); the api that made a change applies it at once. LISTEN/NOTIFY does not work
+    through PgBouncer's transaction pooling, and three small rows every 20 seconds cost nothing. 0 (never read) exists
+    for the tests and is refused in production.
+  - **Only the operator role reads the secrets.** Each process opens one connection as `app_operator`, which api,
+    worker and scheduler already have for the usage counts (ED-96). Considered: granting the ciphertexts to
+    `app_user` (every tenant query runs as it, so one SQL injection would reach the SMTP password) or `app_identity`
+    (exists on the api only, but mail is sent by the worker). Rejected: both widen a role that serves customers.
+    `app_user` may read only `section`, `active` and `version`: a process without the operator connection then
+    knows that settings exist and stops, instead of quietly using the wrong account.
+  - **Secrets** are `EnvelopeSecretBox` ciphertexts bound to their tab, like the payment provider keys (ED-85), with the
+    last 4 characters kept for the page. The API never returns one; audit entries hold field names; an SMTP error is
+    redacted of the password in every form SMTP sends it before it is stored or logged. A stored password goes only to
+    the host and user name it was entered for; a client secret belongs to its client id.
+  - **Unreadable is not empty.** A value that was set but cannot be read stops what depends on it: mail is retried and
+    then dead-lettered, no document is issued, the sign-in button is not offered, sign-up is closed. Sending customers'
+    mail from another account or issuing an invoice in another company's name is worse than waiting. The support address
+    and the logo fall back, because a wrong one does no harm. The process always starts.
+  - **E-mail: draft, test, switch on.** The account is saved as a draft; the switch is refused unless a test mail went
+    through exactly this draft. The test goes only to the operator's own address and asks for no code (it changes no
+    setting). The host is checked by the outbound policy when saved and again when each socket connects (DNS can
+    change); encryption is required (STARTTLS is never skipped).
+  - **Images in the database, not in the file storage**: storage keys belong to organisations, and step 2 moves the
+    storage. The file is decoded and encoded again as PNG, its pixels counted before decoding, so a file that is not the
+    image it claims to be, a decompression bomb or hidden content does not get through. Addressed by the SHA-256 of the
+    bytes, append-only, so a cached page, a sent mail and an issued invoice keep their picture and the CSP needs no
+    change (same origin). In e-mails the logo is an inline attachment (`cid:`), not a remote picture, which mail
+    clients block by default; the plain-text part is unchanged.
+  - **An issued document is a snapshot**: `billing_invoice.logo_image_id` next to the company details that were already
+    kept. A credit note takes the company details of its invoice and the logo in force on its own day.
+  - **The company details are one group**: our name with another company's GSTIN would be a wrong invoice, so either all
+    come from the console or all from the server.
+  - **The apps** read `GET /v1/public/settings` and keep a copy; offline or before the first answer they show the
+    built-in address. The website and the documentation are static and keep the address they were built with.
+- **Alternatives rejected.** Writing the values into Coolify through its API (a key with power over the whole server
+  inside the app, and a redeploy for each change). A settings table read on every use (a query per mail and per page).
+- **Consequences.** `OPERATOR_DATABASE_URL` now matters on the worker and the scheduler too (both Compose files already
+  set it), one more connection per process. The master key also protects these secrets: with another key they must be
+  entered again. Migration **1000**, the first of the 1000s.

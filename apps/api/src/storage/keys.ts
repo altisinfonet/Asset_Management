@@ -14,6 +14,12 @@ import { randomUUID } from 'node:crypto';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const KEY = new RegExp(`^tenants/(${UUID})/(\\d{4})/(${UUID})(?:\\.([a-z0-9]{1,8}))?$`);
 
+/**
+ * The folder of the operator console's test files (ED-102): written, read and deleted while a bucket is tested. A
+ * reserved id no organisation has, next to the one of our own invoices (`BILLING_DOCUMENTS_OWNER`).
+ */
+export const STORAGE_TEST_OWNER = '00000000-0000-4000-8000-00000000b112';
+
 export interface ParsedObjectKey {
   tenantId: string;
   year: number;

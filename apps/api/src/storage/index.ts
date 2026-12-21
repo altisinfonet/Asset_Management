@@ -15,6 +15,7 @@ export {
 } from './headers.js';
 export {
   InvalidStorageKeyError,
+  STORAGE_TEST_OWNER,
   assertObjectKey,
   isObjectKey,
   keyBelongsToTenant,

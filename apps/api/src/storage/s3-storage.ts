@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -241,6 +242,53 @@ export class S3StorageAdapter implements StorageAdapter {
   async delete(key: string): Promise<void> {
     assertObjectKey(key);
     await this.client.send(new DeleteObjectCommand({ Bucket: this.options.bucket, Key: key }));
+  }
+
+  /**
+   * Files under a folder of the key scheme, in the order of their names (the console's test of a bucket, ED-102; the
+   * product itself never lists: the database knows every key). `more`: there are others after them.
+   */
+  async list(input: {
+    prefix: `tenants/${string}`;
+    startAfter?: string;
+    limit: number;
+  }): Promise<{ files: Array<{ key: string; sizeBytes: number }>; more: boolean }> {
+    const res = await this.client.send(
+      new ListObjectsV2Command({
+        Bucket: this.options.bucket,
+        Prefix: input.prefix,
+        MaxKeys: input.limit,
+        ...(input.startAfter ? { StartAfter: input.startAfter } : {}),
+      }),
+    );
+    return {
+      files: (res.Contents ?? []).map((o) => ({
+        key: o.Key ?? '',
+        sizeBytes: Number(o.Size ?? 0),
+      })),
+      more: res.IsTruncated === true,
+    };
+  }
+
+  /** The names of the folders directly in a folder. */
+  async listFolders(prefix: `tenants/${string}`): Promise<string[]> {
+    const names: string[] = [];
+    let token: string | undefined;
+    do {
+      const res = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.options.bucket,
+          Prefix: prefix,
+          Delimiter: '/',
+          ...(token ? { ContinuationToken: token } : {}),
+        }),
+      );
+      for (const { Prefix } of res.CommonPrefixes ?? []) {
+        if (Prefix) names.push(Prefix.slice(prefix.length, -1));
+      }
+      token = res.IsTruncated ? res.NextContinuationToken : undefined;
+    } while (token);
+    return names;
   }
 
   /** Releases the sockets (tests, shutdown). */

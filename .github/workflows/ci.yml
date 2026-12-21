@@ -249,6 +249,9 @@ jobs:
       # File pipeline e2e (M2-FILE): presigned URLs against MinIO and virus scans against a real clamd.
       # With these set the S3 and ClamAV variants of test/files run; unset they are not generated at all.
       S3_ENDPOINT: http://localhost:9000
+      # ED-102: a second, separate S3 server with a region of its own (test/support/storage-servers.ts), so a switch of
+      # the operator console's Storage goes from one server to another.
+      S3_SECOND_ENDPOINT: http://localhost:9100
       CLAMD_HOST: localhost
       CLAMD_PORT: '3310'
     steps:
@@ -269,6 +272,9 @@ jobs:
         run: |
           docker run -d --name minio -p 9000:9000 --user 0 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin-dev \
+            chainguard/minio:latest server /data
+          docker run -d --name minio-second -p 9100:9000 --user 0 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin-dev -e MINIO_SITE_REGION=ap-south-1 \
             chainguard/minio:latest server /data
           # the limits of docker-compose.yml, and a file clamd cannot scan to the end (too deep, too many entries,
           # too large) or a zip with encrypted entries is a detection, not OK (security review 2026-12-16)

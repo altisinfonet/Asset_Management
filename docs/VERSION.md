@@ -49,11 +49,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 **Fixed**
 
 - The browser tab icon the operator sets stays after a reload; before, the product's icon came back (AUDIT B.141).
+- On narrow phones the website and the documentation show the name Axemtra next to the logo; it was hidden (AUDIT B.143).
 
 **Changed**
 
 - The operator console shows the operator's logo and browser tab icon too, at once after saving (founder 2026-12-21,
   AUDIT B.142).
+- The website and the documentation site show the operator's logo and browser tab icon (founder 2026-12-21, ED-103, AUDIT
+  B.143). Their servers ask the API once a minute and keep the last answer when it is away. **Upgrade:** the Coolify file
+  sets `BRANDING_API_URL` for both; another set-up that runs their images must set it, or they keep the built-in look.
 
 ## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 

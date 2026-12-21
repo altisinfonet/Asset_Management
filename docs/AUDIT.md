@@ -7162,7 +7162,27 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   sign-in, sign-up, forgot-password and console sign-in pages, six loads each: 0 wrong of 24 in both. The full browser
   suite ran before the logo part, on a busy machine: 1279 passed, 2 failed (`people.spec.ts:154`,
   `responsive.spec.ts:332`); both passed when repeated on the final code.
-- **Not tested:** Firefox and Safari. The website and the documentation site keep the product's icon.
+- **Not tested:** Firefox and Safari. The website and the documentation site: B.143.
+
+### B.143 The website and the documentation site show the operator's logo and tab icon - 2026-12-21 (unreleased, in 0.8.9)
+
+- **Change** (founder 2026-12-21, ED-103): both sites' servers read `GET /v1/public/settings` once a minute and serve the
+  logo and the icon from their own address (`scripts/lib/service-branding.mjs`, `BRANDING_API_URL`). No new package, no
+  script in the page, the Content Security Policy unchanged. The name Axemtra is now visible next to the logo on narrow
+  phones, where it was hidden.
+- **Found while building:** Chrome and Edge do not fetch a tab icon again while its address stays the same (tried with a
+  test page: after a change no request on a new page, in a new tab or after a restart of the browser, only on a reload).
+  So the icon's address names its content and the server writes it into the page.
+- **Security, each with a test:** only the API's own image addresses are fetched; redirects, answers that are too long, other
+  file types, sizes out of range and bytes that do not match their SHA-256 are refused, and the last good picture stays.
+- **Tested:** unit tests of the website 216 passed, of the documentation 18 passed; browser tests 80 and 52 passed, among
+  them a usual, a very wide and a tall logo at 1280, 360 and 320 px in all six languages (header and footer), axe in
+  light and dark, no policy violation. The icon Chrome and Edge themselves report, with the founder's local API: right on
+  13 of 13 readings on each site in each browser (first open, five reloads, moving between pages, Arabic, the 404 page, back);
+  and after a change of the icon at the next visit without a reload. The website's image with a read-only root and 96 MB:
+  serves the logo and the icon, 29 MB in use, and starts with the built-in look when the api does not exist.
+- **Not tested:** Firefox and Safari; the documentation's image (same steps as the website's); the Coolify stack and
+  `smoke.sh` as a whole (its new check alone was run against local servers).
 
 ## C. Open items
 

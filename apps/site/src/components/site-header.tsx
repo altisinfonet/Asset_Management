@@ -56,12 +56,11 @@ export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: Heade
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Link
           href={localePath(lang, '/')}
-          className="flex items-center gap-2 whitespace-nowrap rounded-md text-md font-semibold"
+          className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md text-md font-semibold"
           data-testid="brand"
         >
           <LogoMark />
-          {/* on a narrow phone the mark alone, so a longer "Start free" (Commencer gratuitement) still fits */}
-          <span className="max-[419px]:sr-only">{siteConfig.productName}</span>
+          <span>{siteConfig.productName}</span>
         </Link>
 
         <nav aria-label={labels.navLabel} className="ms-6 hidden lg:block">
@@ -92,7 +91,11 @@ export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: Heade
               {labels.signIn}
             </a>
           </div>
-          <a href={appLinks.signup} className={buttonClass('primary')}>
+          {/* on a phone a longer text (Commencer gratuitement) takes two lines: the name stays next to the logo */}
+          <a
+            href={appLinks.signup}
+            className={`${buttonClass('primary')} max-[479px]:px-3 max-[479px]:text-center max-[479px]:leading-tight max-[479px]:whitespace-normal`}
+          >
             {labels.startFree}
           </a>
 

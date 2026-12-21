@@ -40,6 +40,18 @@
 }
 
 @layer components {
+  /* The mark next to the product's name, and the box an operator's logo gets (/brand/brand.css, ED-103). */
+  .brand-mark {
+    --brand-mark-height: 32px;
+    --brand-mark-width: 96px;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  footer .brand-mark {
+    --brand-mark-height: 24px;
+    --brand-mark-width: 96px;
+  }
+
   /* Soft primary glow behind the home page's title, from theme tokens (follows light and dark). */
   .hero-glow {
     background:

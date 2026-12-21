@@ -6061,3 +6061,38 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** `OPERATOR_DATABASE_URL` now matters on the worker and the scheduler too (both Compose files already
   set it), one more connection per process. The master key also protects these secrets: with another key they must be
   entered again. Migration **1000**, the first of the 1000s.
+
+## ED-103. The operator's logo and tab icon on the website and the documentation site: the sites' own servers fetch them
+
+- **Context** (founder 2026-12-21, amends ED-101; unreleased, in 0.8.9, AUDIT B.143). The logo and the browser tab icon
+  of Settings > Branding showed in the web app only. The website and the documentation are static exports: their pages
+  are made once, at build time, and never ask the API.
+- **Decision.**
+  - **The site's own server asks the API**, not the browser (`scripts/lib/service-branding.mjs`, used by both
+    `serve-static.mjs`). It reads `GET /v1/public/settings` once a minute, keeps the two pictures in memory and serves
+    them from its own address under `/brand/`. So no script in the page, no CORS on the API, no wider Content Security
+    Policy, and visitors' browsers never contact the API for it.
+  - **Nobody waits for the API.** Requests are answered from memory; the reading runs on a timer with a 5-second limit.
+    When the API is down, slow or answers something else, the last good logo and icon stay; before the first good answer
+    the built-in look shows, and the server asks again every 10 seconds instead of every minute, because after a deploy
+    the site is up before the api.
+  - **The answer is not trusted.** Only addresses of the form `/v1/public/images/<sha256>.png` are fetched, redirects are
+    refused, sizes are bounded (16 KB of settings, 512 KB a picture), and the bytes must be a PNG whose SHA-256 is its
+    name. At most four pictures are kept: the current two and the two before them.
+  - **The logo by a style sheet.** Every page links `/brand/brand.css`, an empty file in the export. With a logo the
+    server answers a style that hides our mark and shows the logo in its place with its own proportions, so the page does
+    not jump and React has nothing to disagree with. It is asked again with every page load (`no-cache`, usually a `304`).
+  - **The tab icon by its content's address, written into the page.** One link, put into the finished HTML after the
+    build and swapped by the server. A single unchanging icon address was the first plan and proved wrong: Chrome and
+    Edge remember the icon of an address and do not fetch it again on normal visits, so a changed icon stayed hidden.
+  - **The name Axemtra is always next to the logo**, on phones too. The website and the documentation used to hide the
+    name on narrow phones; now a long "Start free" takes two lines instead, and in the documentation the word "Docs" is
+    left out where the three do not fit.
+  - **`BRANDING_API_URL`** is the API's address as the server reaches it: `http://api:3000` in the Coolify file,
+    `http://localhost:3000` for `pnpm serve`; empty = off. The sites do not depend on the api container.
+- **Alternatives rejected.** The browser asks the API (CORS for the documentation, a flash of our logo on each page). A
+  rebuild after each change (minutes, and a key to Coolify inside the app). The reverse proxy forwards `/brand/` to the
+  API (nothing to show when the API is down, and a second place to configure).
+- **Consequences.** A change shows on the sites within about a minute and a half (up to 20 seconds in the api, up to 60 in
+  the site's server), at the next page load. A host that serves only the files, without our server, shows the built-in
+  look. The support address, the preview picture for social media and the pages' texts still come from the build.

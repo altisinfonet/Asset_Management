@@ -277,6 +277,11 @@ export const operatorMessages = {
         settings_email_switched_off: "Went back to the server's mail settings",
         settings_branding_updated: 'Changed the logo or the tab icon',
         settings_general_updated: 'Changed the general settings',
+        // ED-102
+        settings_storage_saved: 'Saved a storage account',
+        settings_storage_tested: 'Tested a storage account',
+        settings_storage_switched_on: 'Switched the storage account on',
+        settings_storage_switched_off: "Went back to the server's storage",
         support_session_started: 'Started support session',
         support_session_started_failed: 'Support session refused',
         support_session_ended: 'Support session ended',

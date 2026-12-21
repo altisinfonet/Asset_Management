@@ -1,13 +1,17 @@
 import type { components } from '@axemtra/api-client';
 import { operatorHttp } from './api';
 
-/** The operator console's Settings (ED-101): Email, Branding and General. */
+/** The operator console's Settings (ED-101): Email, Branding, General and Storage (ED-102). */
 export type EmailSettings = components['schemas']['OperatorEmailSettings'];
 export type EmailDraft = components['schemas']['OperatorEmailDraft'];
 export type BrandingSettings = components['schemas']['OperatorBrandingSettings'];
 export type ImageUpload = components['schemas']['OperatorImageUpload'];
 export type GeneralSettings = components['schemas']['OperatorGeneralSettings'];
 export type GeneralSettingsUpdate = components['schemas']['OperatorGeneralSettingsUpdate'];
+export type StorageSettings = components['schemas']['OperatorStorageSettings'];
+export type StorageAccount = components['schemas']['OperatorStorageAccount'];
+export type StorageDraft = components['schemas']['OperatorStorageDraft'];
+export type StorageBrowserTest = NonNullable<StorageSettings['browser_test']>;
 /** A stored secret: only that there is one, and its last 4 characters (none for a short one). */
 export type StoredSecret = NonNullable<GeneralSettings['google']>['client_secret'];
 export type ImageKind = 'logo' | 'favicon';
@@ -72,5 +76,40 @@ export const operatorSettingsApi = {
   saveGeneral: async (etag: string, body: GeneralSettingsUpdate) =>
     tab<GeneralSettings>(
       await operatorHttp().PUT('/v1/operator/settings/general', { params: seen(etag), body }),
+    ),
+
+  storage: async (signal?: AbortSignal) =>
+    tab<StorageSettings>(await operatorHttp().GET('/v1/operator/settings/storage', { signal })),
+  saveStorageDraft: async (etag: string, body: StorageDraft) =>
+    tab<StorageSettings>(
+      await operatorHttp().PUT('/v1/operator/settings/storage', { params: seen(etag), body }),
+    ),
+  testStorage: async (etag: string) =>
+    tab<StorageSettings>(
+      await operatorHttp().POST('/v1/operator/settings/storage/test', { params: seen(etag) }),
+    ),
+  reportStorageBrowserTest: async (
+    etag: string,
+    result: components['schemas']['OperatorStorageBrowserResult']['result'],
+  ) =>
+    tab<StorageSettings>(
+      await operatorHttp().POST('/v1/operator/settings/storage/test/browser', {
+        params: seen(etag),
+        body: { result },
+      }),
+    ),
+  switchStorageOn: async (etag: string, code: string) =>
+    tab<StorageSettings>(
+      await operatorHttp().POST('/v1/operator/settings/storage/switch-on', {
+        params: seen(etag),
+        body: { code },
+      }),
+    ),
+  useServerStorage: async (etag: string, code: string) =>
+    tab<StorageSettings>(
+      await operatorHttp().POST('/v1/operator/settings/storage/use-server', {
+        params: seen(etag),
+        body: { code },
+      }),
     ),
 };

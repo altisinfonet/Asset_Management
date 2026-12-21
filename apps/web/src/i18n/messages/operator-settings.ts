@@ -1,4 +1,4 @@
-/** English messages of the operator console's Settings (ED-101): Email, Branding and General. */
+/** English messages of the operator console's Settings (ED-101): Email, Branding, General and Storage (ED-102). */
 export const operatorSettingsMessages = {
   operatorSettings: {
     nav: 'Settings',
@@ -6,9 +6,9 @@ export const operatorSettingsMessages = {
     description:
       'Settings of the whole service, for every organisation. A change works within about a minute, without a restart.',
     notHere:
-      'Not set here: the product name, the file storage, and the passwords and keys of the server itself. They stay in the settings of the server.',
+      'Not set here: the product name, and the passwords and keys of the server itself. They stay in the settings of the server.',
     tabsLabel: 'Settings sections',
-    tabs: { email: 'Email', branding: 'Branding', general: 'General' },
+    tabs: { email: 'Email', branding: 'Branding', general: 'General', storage: 'Storage' },
     loadFailed: 'We could not load these settings.',
     saveFailed: 'The change was not saved.',
     stale:
@@ -145,6 +145,106 @@ export const operatorSettingsMessages = {
       saveTitle: 'Save the general settings?',
       saveText: 'The change works within about a minute.',
       saved: 'Settings saved',
+    },
+    storage: {
+      inUse: 'In use now',
+      fromServer: "The server's own storage",
+      fromConsole: 'Your storage account',
+      where: "Customers' files are in the bucket {bucket} at {provider}.",
+      otherProvider: 'another provider',
+      serverDisk:
+        "This server keeps customers' files on its own disk. You can set the storage here only on a server that uses a bucket.",
+      keyUnreadable:
+        "The stored secret key can no longer be read, so customers' files do not work now. Enter the same account again with its secret key, then save, test and switch it on.",
+      useServer: "Use the server's storage",
+      useServerTitle: "Go back to the server's storage?",
+      useServerText:
+        "Customers' files are then read from and saved to the server's bucket again. The server first checks that the files are there: files added since the switch must be copied back first. Your account stays saved here.",
+      useServerDone: "Files are in the server's storage again",
+      heading: 'Your storage account',
+      steps:
+        'Save the account, test it, then switch it on. Until you switch it on, nothing changes for customers.',
+      editsCopy:
+        'This is the account in use. Changes are saved as a draft: files stay in the account in use until you switch the new one on.',
+      provider: 'Provider',
+      bucket: 'Bucket',
+      bucketHint: 'The name only: small letters, digits and hyphens.',
+      bucketInvalid: 'Enter 3 to 63 small letters, digits or hyphens. A dot is not possible.',
+      accountId: 'Account ID',
+      accountIdHint: '32 characters. Cloudflare shows it on the R2 page.',
+      accountIdInvalid: 'Enter the 32 characters of the account ID: digits and the letters a to f.',
+      jurisdiction: 'Where the data is kept',
+      jurisdictionHint: 'Choose the European Union only when the bucket was created for it.',
+      jurisdictionDefault: 'Default',
+      jurisdictionEu: 'European Union',
+      region: 'Region',
+      accessKey: 'Access key ID',
+      accessKeyInvalid: 'Enter the access key ID, without spaces.',
+      secretKey: 'Secret key',
+      secretAgain: 'Enter the secret key: it is asked again when anything else changes.',
+      secretInvalid: 'Enter the secret key, without spaces (at least 8 characters).',
+      moves:
+        "This is another bucket. A developer must copy customers' files into it before you switch: this page does not copy files. The database backups stay in the old bucket, so do not delete it.",
+      privacy:
+        "With this change {provider} processes your customers' data. Before you switch, add it to your list of sub-processors and to your privacy policy, and tell your customers as their contract says.",
+      save: 'Save account',
+      saveTitle: 'Save this storage account?',
+      saveText: 'It is saved as a draft and not used yet: test it, then switch it on.',
+      saved: 'Storage account saved. Now test it.',
+      testHeading: 'Test',
+      step: {
+        server: 'The server can use the bucket',
+        browser: 'Your browser can upload and download files',
+        files: "Customers' files are in the new bucket",
+      },
+      status: {
+        waiting: 'Not tested yet',
+        running: 'Testing',
+        passed: 'Passed',
+        failed: 'Failed',
+        not_needed: 'Not needed',
+      },
+      sameBucket: 'This is the bucket in use, so there are no files to compare.',
+      filesChecked_one: '{count} file checked, none is missing.',
+      filesChecked_other: '{count} files checked, none is missing.',
+      filesMissing_one: '{count} of {checked} checked files is missing in the new storage.',
+      filesMissing_other: '{count} of {checked} checked files are missing in the new storage.',
+      errors: {
+        wrongKey: 'The storage did not accept the access key ID or the secret key. Check both.',
+        noBucket: 'There is no bucket with this name in this account. Check the name.',
+        wrongRegion: 'The bucket is in another region. Check the region.',
+        notAllowed:
+          'The key is not allowed to do everything the service needs: list, read, write and delete files in this bucket.',
+        unreachable:
+          'The server could not reach the storage. Check the account ID or the region, then try again.',
+        failed: 'The storage answered with an error. Try again in a few minutes.',
+        uploadBlocked:
+          'Your browser could not upload a file. The CORS rule of the bucket is probably missing: paste the rule below at the provider, wait a minute, then test again.',
+        downloadBlocked:
+          'Your browser could not read a file. The CORS rule of the bucket is probably not right: paste the rule below at the provider, wait a minute, then test again.',
+        notConfirmed: 'The file your browser uploaded is not in the storage. Test again.',
+        notCompared: 'The files could not be compared with the storage in use.',
+      },
+      test: 'Test the account',
+      gettingReady:
+        'Getting ready. This can take up to 2 minutes, and this page may load again by itself.',
+      testing: 'Testing. Keep this page open.',
+      late: 'The web server does not allow the address of the new storage yet. Wait a minute, then test again.',
+      testOk: 'Test passed. You can switch the account on.',
+      testNotOk: 'The test did not pass',
+      testNotOkText: 'See the step that failed.',
+      testNotDone: 'The test was not finished',
+      validUntil: 'This test counts until {when}.',
+      saveFirst: 'Save your changes before you test the account or switch it on.',
+      testFirst: 'You can switch the account on after every step passed. A test counts for 1 hour.',
+      switchOn: 'Switch on',
+      switchOnTitle: 'Switch this storage account on?',
+      switchOnText:
+        "The server looks for the files once more. Then all customers' files are read from and saved to the bucket {bucket} at {provider}.",
+      switchedOn: 'Files are in your storage account now',
+      cors: 'CORS rule of the bucket',
+      corsText:
+        "Customers' browsers load files directly from the bucket. Paste this rule into the CORS settings of the bucket, at the provider.",
     },
   },
 } as const;

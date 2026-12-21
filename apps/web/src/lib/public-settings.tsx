@@ -12,7 +12,7 @@ import { routes } from '@/lib/routes';
  * `GET /v1/public/settings` without a session. The last answer is kept in this browser, so the next visit starts with
  * the right logo and an unreachable server changes nothing; without one, the product's own mark and address.
  */
-export type PublicSettings = components['schemas']['PublicSettings'];
+export type PublicSettings = Omit<components['schemas']['PublicSettings'], 'file_origins'>;
 export type PublicImage = components['schemas']['PublicImage'];
 
 export const PUBLIC_SETTINGS_KEY = 'assettracker.public-settings';

@@ -22,6 +22,7 @@
  *   --files-origin=URL  origin(s) of the object storage's presigned URLs (photos, uploads), allowed by the CSP
  *                       (env WEB_FILES_ORIGIN; comma separated). Unset outside production: http://localhost:9000, the
  *                       compose MinIO. In production (NODE_ENV=production) unset means no files origin.
+ *                       With --proxy the storage set in the operator console is added (ED-102, lib/files-origins.mjs).
  *   --api-origin=URL    an API origin other than this one, allowed by the CSP's connect-src (env WEB_API_ORIGIN)
  *   --error-origin=URL  the error tracker's origin (GlitchTip), allowed by the CSP's connect-src (env
  *                       WEB_ERROR_ORIGIN; by default the origin of NEXT_PUBLIC_SENTRY_DSN when that is set)
@@ -45,6 +46,7 @@ import {
   originList,
   webCsp,
 } from './lib/security-headers.mjs';
+import { followFilesOrigins } from './lib/files-origins.mjs';
 import { segmentPrefetchNestedPath } from './lib/segment-prefetch.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -89,7 +91,7 @@ async function isFile(p) {
  *   fallback?: '404' | 'index' | 'none',
  *   redirectSlash?: boolean,
  *   proxy?: string,
- *   filesOrigins?: readonly string[],
+ *   filesOrigins?: readonly string[] | (() => readonly string[]),
  *   apiOrigins?: readonly string[],
  *   errorOrigins?: readonly string[],
  *   cspReportLog?: string,
@@ -188,7 +190,7 @@ export function createStaticServer({
         ? "default-src 'none'; connect-src *"
         : pageCsp(
             webCsp({
-              filesOrigins,
+              filesOrigins: typeof filesOrigins === 'function' ? filesOrigins() : filesOrigins,
               apiOrigins,
               errorOrigins,
               https,
@@ -302,12 +304,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ),
   );
   const cspReportLog = flag('csp-report', '') || undefined;
+  const followed = proxy ? followFilesOrigins({ api: proxy, fixed: filesOrigins }) : undefined;
   const server = createStaticServer({
     root,
     fallback,
     redirectSlash: args.includes('--redirect-slash'),
     proxy,
-    filesOrigins,
+    filesOrigins: followed ? followed.current : filesOrigins,
     apiOrigins,
     errorOrigins,
     cspReportLog,
@@ -321,6 +324,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // the runtime image runs this as PID 1: stop at once on `docker stop`
   for (const signal of /** @type {const} */ (['SIGTERM', 'SIGINT'])) {
     process.on(signal, () => {
+      followed?.stop();
       server.closeAllConnections();
       server.close(() => process.exit(0));
     });

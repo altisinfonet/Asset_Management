@@ -969,6 +969,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/prices.ts'],
   },
   {
+    operationId: 'getOperatorStorageSettings',
+    method: 'GET',
+    path: '/v1/operator/settings/storage',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'getOrganisationBillingDetails',
     method: 'GET',
     path: '/v1/plan/billing-details',
@@ -1671,6 +1677,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/webhooks/api.ts'],
   },
   {
+    operationId: 'reportOperatorStorageBrowserTest',
+    method: 'POST',
+    path: '/v1/operator/settings/storage/test/browser',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'resendOperatorOwnerInvitation',
     method: 'POST',
     path: '/v1/operator/organisations/{id}/resend-invitation',
@@ -1800,6 +1812,12 @@ export const UI_ACTIONS = [
     operationId: 'saveOperatorEmailDraft',
     method: 'PUT',
     path: '/v1/operator/settings/email',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
+    operationId: 'saveOperatorStorageDraft',
+    method: 'PUT',
+    path: '/v1/operator/settings/storage',
     usedIn: ['lib/operator/settings.ts'],
   },
   {
@@ -1947,6 +1965,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/settings.ts'],
   },
   {
+    operationId: 'switchOnOperatorStorage',
+    method: 'POST',
+    path: '/v1/operator/settings/storage/switch-on',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'switchOrganisation',
     method: 'POST',
     path: '/v1/auth/switch',
@@ -1969,6 +1993,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/operator/payment-providers/{id}/test',
     usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
+    operationId: 'testOperatorStorageDraft',
+    method: 'POST',
+    path: '/v1/operator/settings/storage/test',
+    usedIn: ['lib/operator/settings.ts'],
   },
   {
     operationId: 'testSnipeItConnection',
@@ -2178,6 +2208,12 @@ export const UI_ACTIONS = [
     operationId: 'useServerEmail',
     method: 'POST',
     path: '/v1/operator/settings/email/use-server',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
+    operationId: 'useServerStorage',
+    method: 'POST',
+    path: '/v1/operator/settings/storage/use-server',
     usedIn: ['lib/operator/settings.ts'],
   },
   {

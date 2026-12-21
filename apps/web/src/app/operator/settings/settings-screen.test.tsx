@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navig
 /** Not a real password: made up for each run. */
 const secret = () => `${crypto.randomUUID()}-abcd`;
 
-async function open(tab?: 'Branding' | 'General') {
+async function open(tab?: 'Branding' | 'General' | 'Storage') {
   const user = userEvent.setup();
   const view = renderApp(
     <OperatorSessionProvider>
@@ -216,6 +216,132 @@ describe('Operator console: Settings (ED-101)', () => {
       expect(await screen.findByText('Fill in this field.')).toBeVisible();
       expect(screen.getByText(/^Not a valid GSTIN/)).toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  describe('Storage (ED-102)', () => {
+    // a page without a security policy, as on a development server: nothing to wait for
+    beforeEach(() => server.use(http.head('*', () => new HttpResponse(null))));
+
+    async function save(user: User, bucket: string, key: string) {
+      await user.type(await screen.findByLabelText('Bucket'), bucket);
+      await user.type(screen.getByLabelText('Access key ID'), 'an-access-key');
+      await user.type(screen.getByLabelText('Secret key'), key);
+      await user.click(screen.getByRole('button', { name: 'Save account' }));
+      await confirm(user, 'Save account');
+      await dialogGone();
+    }
+    async function choose(user: User, field: string, option: string) {
+      await user.click(screen.getByRole('combobox', { name: field }));
+      await user.click(await screen.findByRole('option', { name: option }));
+    }
+    const step = (name: 'server' | 'browser' | 'files') =>
+      within(screen.getByTestId(`storage-step-${name}`));
+
+    it('saves, tests in three steps and switches on, then goes back to the server', async () => {
+      const { user, container } = await open('Storage');
+      expect(await screen.findByText("The server's own storage")).toBeVisible();
+      expect(screen.getByText(/in the bucket axemtra-files at Cloudflare R2/)).toBeVisible();
+      await choose(user, 'Provider', 'Amazon S3');
+      expect(screen.getByRole('combobox', { name: 'Region' })).toHaveTextContent('Mumbai');
+      const key = secret();
+      await save(user, 'acme-files', key);
+
+      expect(screen.getByLabelText('Secret key')).toHaveValue('');
+      expect(screen.getByText('Stored, ends in abcd. Leave it empty to keep it.')).toBeVisible();
+      expect(screen.getByText(/A developer must copy customers' files/)).toBeVisible();
+      expect(screen.getByText(/With this change Amazon processes/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Switch on' })).toBeDisabled();
+      expect(step('server').getByText('Not tested yet')).toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Test the account' }));
+      expect(await screen.findByText(/^This test counts until/)).toBeVisible();
+      for (const name of ['server', 'browser', 'files'] as const)
+        expect(step(name).getByText('Passed')).toBeVisible();
+      expect(step('files').getByText('200 files checked, none is missing.')).toBeVisible();
+      await expectNoA11yViolations(container);
+
+      // an unsaved change locks both buttons
+      await user.type(screen.getByLabelText('Bucket'), 'x');
+      expect(screen.getByRole('button', { name: 'Switch on' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Test the account' })).toBeDisabled();
+      await user.type(screen.getByLabelText('Bucket'), '{Backspace}');
+
+      await user.click(screen.getByRole('button', { name: 'Switch on' }));
+      await confirm(user, 'Switch on');
+      expect(await screen.findByText(/in the bucket acme-files at Amazon S3/)).toBeVisible();
+      expect(lastAudit()).toMatchObject({
+        action: 'operator.settings.storage_switched_on',
+        detail: { provider: 's3', bucket: 'acme-files' },
+      });
+      // the same bucket: nothing to copy, nobody new
+      expect(screen.queryByText(/A developer must copy/)).toBeNull();
+      expect(screen.queryByText(/processes your customers/)).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: "Use the server's storage" }));
+      await confirm(user, "Use the server's storage");
+      expect(await screen.findByText("The server's own storage")).toBeVisible();
+      expect(JSON.stringify(operatorState().audit)).not.toContain(key);
+    });
+
+    it.each([
+      ['wrong-key', 'server', /did not accept the access key ID/],
+      ['no-cors-files', 'browser', /could not upload a file. The CORS rule/],
+      ['missing-files', 'files', /^12 of 200 checked files are missing in the new storage/],
+    ] as const)('the bucket %s: says why step "%s" failed', async (bucket, name, text) => {
+      const { user } = await open('Storage');
+      await screen.findByLabelText('Bucket');
+      await user.type(screen.getByLabelText('Account ID'), 'ab'.repeat(16));
+      await save(user, bucket, secret());
+      await user.click(screen.getByRole('button', { name: 'Test the account' }));
+      expect(await step(name).findByText(text)).toBeVisible();
+      expect(step(name).getByText('Failed')).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Test the account' })).toBeEnabled(),
+      );
+      expect(screen.getByRole('button', { name: 'Switch on' })).toBeDisabled();
+    });
+
+    it('marks what is missing or wrong, and asks the key again when anything changes', async () => {
+      const { user } = await open('Storage');
+      await user.type(await screen.findByLabelText('Bucket'), 'Acme.Files');
+      await user.type(screen.getByLabelText('Account ID'), 'https://acme.example');
+      await user.click(screen.getByRole('button', { name: 'Save account' }));
+      expect(await screen.findByText(/^Enter 3 to 63 small letters/)).toBeVisible();
+      expect(screen.getByText(/^Enter the 32 characters of the account ID/)).toBeVisible();
+      expect(screen.getByText(/^Enter the access key ID/)).toBeVisible();
+      expect(screen.getByText(/^Enter the secret key, without spaces/)).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      await user.clear(screen.getByLabelText('Bucket'));
+      await user.clear(screen.getByLabelText('Account ID'));
+      await user.type(screen.getByLabelText('Account ID'), 'ab'.repeat(16));
+      await save(user, 'acme-files', secret());
+      await choose(user, 'Where the data is kept', 'European Union');
+      await user.click(screen.getByRole('button', { name: 'Save account' }));
+      expect(await screen.findByText(/asked again when anything else changes/)).toBeVisible();
+    });
+
+    it('only shows the storage of a server that keeps files on its own disk', async () => {
+      const settings = {
+        source: 'server',
+        read_only: true,
+        in_force: null,
+        key_readable: true,
+        server: { provider: 'local', bucket: null, address: null },
+        draft: null,
+        can_switch_on: false,
+        test_valid_until: null,
+        browser_test: null,
+        cors_rule: '[]',
+        updated_at: null,
+        updated_by: null,
+      };
+      server.use(http.get('/v1/operator/settings/storage', () => HttpResponse.json(settings)));
+      await open('Storage');
+      expect(await screen.findByText(/on its own disk/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Save account' })).toBeNull();
+      expect(screen.queryByLabelText('Bucket')).toBeNull();
     });
   });
 });

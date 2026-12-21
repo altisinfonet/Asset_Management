@@ -60,6 +60,11 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.settings.email_switched_off',
     'operator.settings.branding_updated',
     'operator.settings.general_updated',
+    // ED-102
+    'operator.settings.storage_saved',
+    'operator.settings.storage_tested',
+    'operator.settings.storage_switched_on',
+    'operator.settings.storage_switched_off',
   ],
   support: [
     'operator.support.session_started',

@@ -12,17 +12,23 @@ import { onMockReset } from './state';
  * stored secret is asked again with another host, user or client ID, every change needs `If-Match` and the code.
  * MOCK ONLY: the host `fail.example.com` fails its test, an image is kept as it was uploaded (the API re-encodes it),
  * and only that a secret is stored is remembered, never the secret.
+ *
+ * Storage (ED-102, operator-storage-settings.service.ts): the bucket's name decides the test: `wrong-key` (step 1
+ * fails), `no-cors-files` (the browser is refused), `missing-files` (12 of 200 are missing); any other passes.
  */
 type Email = components['schemas']['OperatorEmailSettings'];
 type Draft = NonNullable<Email['draft']>;
 type Branding = components['schemas']['OperatorBrandingSettings'];
 type General = components['schemas']['OperatorGeneralSettings'];
 type Company = components['schemas']['OperatorCompany'];
+type Storage = components['schemas']['OperatorStorageSettings'];
+type StorageAccount = components['schemas']['OperatorStorageAccount'];
+type StorageDraft = NonNullable<Storage['draft']>;
 type Kind = 'logo' | 'favicon';
-type TabName = 'email' | 'branding' | 'general';
+type TabName = 'email' | 'branding' | 'general' | 'storage';
 type Body = Record<string, unknown>;
 
-const KEY = 'at-mock-settings';
+const KEY = 'at-mock-settings-2';
 
 interface State {
   versions: Record<TabName, number>;
@@ -33,16 +39,47 @@ interface State {
   /** The uploaded files by address (base64). */
   files: Record<string, { type: string; data: string }>;
   general: Pick<General, 'support_email' | 'signup' | 'company' | 'google' | 'microsoft'>;
+  storage: {
+    /** A test sets it: a server that keeps its files on its own disk. */
+    readOnly: boolean;
+    /** A test clears it: the master key was changed. */
+    keyReadable: boolean;
+    inForce: StorageAccount | null;
+    draft: StorageDraft | null;
+    /** The test file the browser uploaded. */
+    uploaded: string | null;
+  };
 }
 
+const SERVER_STORAGE = {
+  provider: 'r2',
+  bucket: 'axemtra-files',
+  address: `https://${'5e'.repeat(16)}.r2.cloudflarestorage.com`,
+} as const;
+const addressOf = (
+  a: Pick<StorageAccount, 'provider' | 'bucket' | 'account_id' | 'jurisdiction' | 'region'>,
+) =>
+  a.provider === 'r2'
+    ? `https://${a.account_id}${a.jurisdiction === 'eu' ? '.eu' : ''}.r2.cloudflarestorage.com`
+    : `https://${a.bucket}.s3.${a.region}.amazonaws.com`;
+const WAITING = { status: 'waiting', code: null, message: null } as const;
+const PASSED = { status: 'passed', code: null, message: null } as const;
+const NOT_TESTED = {
+  server: WAITING,
+  browser: WAITING,
+  files: { ...WAITING, checked: 0, missing: 0 },
+};
+const HOUR_MS = 60 * 60_000;
+
 const seed = (): State => ({
-  versions: { email: 1, branding: 1, general: 1 },
+  versions: { email: 1, branding: 1, general: 1, storage: 1 },
   changed: {},
   inForce: null,
   draft: null,
   images: {},
   files: {},
   general: { support_email: null, signup: 'server', company: null, google: null, microsoft: null },
+  storage: { readOnly: false, keyReadable: true, inForce: null, draft: null, uploaded: null },
 });
 
 let memory: State | undefined;
@@ -115,12 +152,50 @@ const VIEWS = {
     },
     ...lastChange('general'),
   }),
+  storage: (): Storage => {
+    const { readOnly, keyReadable, inForce, draft } = state().storage;
+    const steps = draft?.steps;
+    const passed =
+      steps?.server.status === 'passed' &&
+      steps.browser.status === 'passed' &&
+      (steps.files.status === 'passed' || steps.files.status === 'not_needed');
+    return {
+      source: inForce ? 'console' : 'server',
+      read_only: readOnly,
+      in_force: inForce,
+      key_readable: keyReadable,
+      server: readOnly ? { provider: 'local', bucket: null, address: null } : SERVER_STORAGE,
+      draft,
+      can_switch_on: passed,
+      test_valid_until: passed
+        ? new Date(Date.parse(draft!.tested_at!) + HOUR_MS).toISOString()
+        : null,
+      browser_test: null,
+      cors_rule: JSON.stringify(
+        [
+          {
+            AllowedOrigins: ['https://app.assettracker.test'],
+            AllowedMethods: ['GET', 'PUT', 'HEAD'],
+            AllowedHeaders: ['content-type', 'if-none-match'],
+            ExposeHeaders: ['etag'],
+            MaxAgeSeconds: 3600,
+          },
+        ],
+        null,
+        2,
+      ),
+      ...lastChange('storage'),
+    };
+  },
 };
 
-const answer = (tab: TabName): Response =>
-  HttpResponse.json(VIEWS[tab](), {
-    headers: { etag: etagOf(state().versions[tab]), 'cache-control': 'no-store' },
-  });
+const answer = (tab: TabName, more: Partial<Storage> = {}): Response =>
+  HttpResponse.json(
+    { ...VIEWS[tab](), ...more },
+    {
+      headers: { etag: etagOf(state().versions[tab]), 'cache-control': 'no-store' },
+    },
+  );
 
 /** A stored secret as it is answered: the last 4 characters of one long enough. */
 const secretOf = (value: string) => ({
@@ -184,6 +259,7 @@ export const operatorSettingsHandlers: HttpHandler[] = [
         support_email: state().general.support_email ?? SUPPORT_EMAIL,
         logo: state().images.logo ?? null,
         favicon: state().images.favicon ?? null,
+        file_origins: [SERVER_STORAGE.address],
       },
       { headers: { 'cache-control': 'public, max-age=60' } },
     ),
@@ -195,7 +271,7 @@ export const operatorSettingsHandlers: HttpHandler[] = [
     return new HttpResponse(bytes, { headers: { 'content-type': file.type } });
   }),
 
-  ...(['email', 'branding', 'general'] as const).map((tab) =>
+  ...(['email', 'branding', 'general', 'storage'] as const).map((tab) =>
     http.get(`/v1/operator/settings/${tab}`, ({ request }) => guard(request) ?? answer(tab)),
   ),
 
@@ -345,4 +421,160 @@ export const operatorSettingsHandlers: HttpHandler[] = [
       s.general = next;
     });
   }),
+
+  http.put('/v1/operator/settings/storage', async ({ request }) => {
+    const body = await open(request, 'storage');
+    if (body instanceof Response) return body;
+    const { inForce, draft } = state().storage;
+    const base = draft ?? inForce;
+    const account = {
+      provider: body.provider as StorageAccount['provider'],
+      bucket: String(body.bucket),
+      access_key_id: String(body.access_key_id),
+      account_id: (body.account_id as string | undefined) ?? null,
+      jurisdiction: (body.jurisdiction as StorageAccount['jurisdiction'] | undefined) ?? null,
+      region: (body.region as string | undefined) ?? null,
+    };
+    const changed: string[] = (Object.keys(account) as Array<keyof typeof account>).filter(
+      (k) => account[k] !== (base?.[k] ?? null),
+    );
+    const typed = body.secret_key as string | undefined;
+    if (!typed && (changed.length > 0 || !base))
+      return refuse(
+        '/secret_key',
+        'Enter the secret key: it is asked again when anything else changes.',
+      );
+    if (typed) changed.push('secret_key');
+    const secret_key = typed ? secretOf(typed) : base!.secret_key;
+    const address = addressOf(account);
+    const inUse = inForce ?? SERVER_STORAGE;
+    return commit('storage', 'operator.settings.storage_saved', body.code, { changed }, (s) => {
+      s.storage.draft = {
+        ...account,
+        secret_key,
+        address,
+        same_bucket: address === inUse.address && account.bucket === inUse.bucket,
+        tested_at: null,
+        steps: NOT_TESTED,
+      };
+    });
+  }),
+  http.post('/v1/operator/settings/storage/test', async ({ request }) => {
+    const body = await open(request, 'storage');
+    if (body instanceof Response) return body;
+    const { draft } = state().storage;
+    if (!draft) return notReady('There is no saved storage account to test. Save one first.');
+    const works = draft.bucket !== 'wrong-key';
+    const missing = draft.bucket === 'missing-files' ? 12 : 0;
+    const files: StorageDraft['steps']['files'] = !works
+      ? NOT_TESTED.files
+      : draft.same_bucket
+        ? { status: 'not_needed', code: null, message: null, checked: 0, missing: 0 }
+        : missing > 0
+          ? {
+              status: 'failed',
+              code: 'files-missing',
+              message: `${missing} of 200 checked files are missing in the new storage.`,
+              checked: 200,
+              missing,
+            }
+          : { ...PASSED, checked: 200, missing: 0 };
+    mutate((s) => {
+      s.versions.storage += 1;
+      s.storage.uploaded = null;
+      s.storage.draft!.tested_at = new Date().toISOString();
+      s.storage.draft!.steps = {
+        server: works
+          ? PASSED
+          : {
+              status: 'failed',
+              code: 'wrong-key',
+              message:
+                'The storage did not accept the access key ID or the secret key. Check both.',
+            },
+        browser: WAITING,
+        files,
+      };
+    });
+    const failed = !works || missing > 0;
+    audit('operator.settings.storage_tested', failed ? 'failed' : 'succeeded', null, {
+      provider: draft.provider,
+      bucket: draft.bucket,
+    });
+    const url = `${draft.address}/storage-test.txt?bucket=${draft.bucket}`;
+    return answer('storage', {
+      browser_test: works
+        ? {
+            upload_url: url,
+            upload_headers: { 'content-type': 'text/plain', 'if-none-match': '*' },
+            download_url: url,
+            content: `Storage test ${draft.bucket}`,
+          }
+        : null,
+    });
+  }),
+  http.post('/v1/operator/settings/storage/test/browser', async ({ request }) => {
+    const body = await open(request, 'storage');
+    if (body instanceof Response) return body;
+    const { draft, uploaded } = state().storage;
+    if (!draft?.tested_at)
+      return notReady('There is no test waiting for the browser. Start the test again.');
+    const ok = body.result === 'ok' && uploaded !== null;
+    mutate((s) => {
+      s.versions.storage += 1;
+      s.storage.uploaded = null;
+      s.storage.draft!.steps.browser = ok
+        ? PASSED
+        : {
+            status: 'failed',
+            code: body.result === 'download-failed' ? 'download-blocked' : 'upload-blocked',
+            message: 'Your browser could not upload a file to the storage.',
+          };
+    });
+    audit('operator.settings.storage_tested', ok ? 'succeeded' : 'failed', null, {
+      provider: draft.provider,
+      bucket: draft.bucket,
+      browser: ok ? 'passed' : 'failed',
+    });
+    return answer('storage');
+  }),
+  http.post('/v1/operator/settings/storage/switch-on', async ({ request }) => {
+    const body = await open(request, 'storage');
+    if (body instanceof Response) return body;
+    const { draft } = state().storage;
+    if (!draft || !VIEWS.storage().can_switch_on)
+      return notReady('Test the account first: it can be switched on after every step passed.');
+    const { same_bucket: _same, tested_at: _at, steps: _steps, ...account } = draft;
+    const detail = { provider: draft.provider, bucket: draft.bucket };
+    return commit('storage', 'operator.settings.storage_switched_on', body.code, detail, (s) => {
+      s.storage = { ...s.storage, inForce: account, draft: null, keyReadable: true };
+    });
+  }),
+  http.post('/v1/operator/settings/storage/use-server', async ({ request }) => {
+    const body = await open(request, 'storage');
+    if (body instanceof Response) return body;
+    const { inForce } = state().storage;
+    if (!inForce) return notReady("The server's storage is already in use.");
+    return commit('storage', 'operator.settings.storage_switched_off', body.code, {}, (s) => {
+      s.storage.draft ??= {
+        ...inForce,
+        same_bucket: false,
+        tested_at: null,
+        steps: NOT_TESTED,
+      };
+      s.storage.inForce = null;
+      s.storage.keyReadable = true;
+    });
+  }),
+  // the bucket itself, as the browser sees it
+  http.put('https://*/storage-test.txt', async ({ request }) => {
+    if (new URL(request.url).searchParams.get('bucket') === 'no-cors-files')
+      return HttpResponse.error();
+    const text = await request.text();
+    mutate((s) => {
+      s.storage.uploaded = text;
+    });
+    return new HttpResponse(null);
+  }),
+  http.get('https://*/storage-test.txt', () => HttpResponse.text(state().storage.uploaded ?? '')),
 ];

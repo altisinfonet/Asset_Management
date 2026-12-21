@@ -9,8 +9,9 @@ import { useI18n } from '@/i18n';
 import { BrandingTab } from './branding-tab';
 import { EmailTab } from './email-tab';
 import { GeneralTab } from './general-tab';
+import { StorageTab } from './storage-tab';
 
-const TABS = ['email', 'branding', 'general'] as const;
+const TABS = ['email', 'branding', 'general', 'storage'] as const;
 type TabName = (typeof TABS)[number];
 const nameOf = (value: string | null): TabName => TABS.find((name) => name === value) ?? 'email';
 
@@ -48,6 +49,9 @@ export function SettingsScreen() {
         </TabsContent>
         <TabsContent value="general">
           <GeneralTab />
+        </TabsContent>
+        <TabsContent value="storage">
+          <StorageTab />
         </TabsContent>
       </Tabs>
       <p className="mt-6 max-w-3xl text-sm text-muted">{t('operatorSettings.notHere')}</p>

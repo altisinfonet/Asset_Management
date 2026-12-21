@@ -27,6 +27,13 @@ const port =
 const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:3000';
 // the real stack's object storage, as the browser reaches it (S3_PUBLIC_ENDPOINT): allowed by the CSP
 const filesOrigin = process.env.E2E_FILES_ORIGIN ?? 'http://localhost:9000';
+// the mock build's storage, and the two addresses of the Storage settings (e2e/operator-storage.spec.ts, ED-102), which
+// a real web server learns from the api
+const mockFilesOrigins = [
+  filesOrigin,
+  `https://${'ab'.repeat(16)}.r2.cloudflarestorage.com`,
+  'https://acme-files.s3.ap-south-1.amazonaws.com',
+].join(',');
 // AUDIT B.119: a running web (the production image) instead of the local server; its CSP has no report-uri
 const webUrl = target === 'real' ? process.env.E2E_WEB_URL : undefined;
 // SR-16 (AUDIT B.119): the static server collects the run's CSP violation reports; the teardown fails on any
@@ -91,7 +98,7 @@ export default target === 'real'
               timeout: 120_000,
             }
           : {
-              command: `node scripts/serve-static.mjs out-mock --port=${port} --fallback=${fallback} --csp-report=${cspLog}${
+              command: `node scripts/serve-static.mjs out-mock --port=${port} --fallback=${fallback} --files-origin=${mockFilesOrigins} --csp-report=${cspLog}${
                 process.env.E2E_REDIRECT_SLASH ? ' --redirect-slash' : ''
               }`,
               port,

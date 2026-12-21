@@ -514,8 +514,8 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
 
 - Customers see the logo on the sign-in pages, in the side panel, in e-mails (inside the message, not a link) and on
   invoices and credit notes issued from then on. An issued document keeps the logo it had.
-- A logo at least twice as wide as high takes the place of the mark **and** the product name; any other replaces only
-  the mark. The console keeps our own mark.
+- The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21). The console
+  keeps our own mark.
 - **Use the default** goes back. The phone app's logo and icon do not change.
 
 ### General

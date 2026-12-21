@@ -7,9 +7,14 @@ import { IdentityLookupService } from './identity-lookup.service.js';
 
 /**
  * The `identity` schema's pool (M4-DB-01, ED-61): role `app_identity` through PgBouncer (`IDENTITY_DATABASE_URL`).
- * Only the api role connects it (the env schema requires the URL there); worker and scheduler get a disabled
- * {@link IdentityDb} and never touch the sign-in tables.
+ * The api connects it, and since 0.8.8 (ED-61 amendment, AUDIT B.139) the scheduler: its billing jobs (renewals, the
+ * refund of unfinished sign-ups) keep their rows in this schema. The env schema requires the URL in both. The worker
+ * gets a disabled {@link IdentityDb} and never touches these tables.
  */
+const IDENTITY_ROLES: ReadonlyArray<AppConfig['APP_ROLE']> = ['api', 'scheduler'];
+/** The scheduler runs its jobs one at a time: a few connections are plenty. */
+const SCHEDULER_POOL_MAX = 3;
+
 @Global()
 @Module({
   providers: [
@@ -18,10 +23,13 @@ import { IdentityLookupService } from './identity-lookup.service.js';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) =>
         new IdentityDb(
-          config.APP_ROLE === 'api' && config.IDENTITY_DATABASE_URL
+          IDENTITY_ROLES.includes(config.APP_ROLE) && config.IDENTITY_DATABASE_URL
             ? new TenancyService({
                 connectionString: config.IDENTITY_DATABASE_URL,
-                poolMax: config.DB_POOL_MAX,
+                poolMax:
+                  config.APP_ROLE === 'scheduler'
+                    ? Math.min(SCHEDULER_POOL_MAX, config.DB_POOL_MAX)
+                    : config.DB_POOL_MAX,
                 applicationName: 'assettracker-identity',
               })
             : null,

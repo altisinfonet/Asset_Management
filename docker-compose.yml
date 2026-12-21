@@ -308,8 +308,8 @@ services:
     environment:
       <<: *api-env
       # The sign-in role (M4-DB-01, ED-61): passwords, sessions, phone tokens, MFA, throttling, reset and invitation
-      # tokens live on their own role `app_identity` and pool, through PgBouncer. The api role ONLY: worker and
-      # scheduler never touch these tables (DATABASE_URL's app_user can no longer read them).
+      # tokens live on their own role `app_identity` and pool, through PgBouncer. The api, and the
+      # scheduler for its billing jobs; the worker never touches these tables (DATABASE_URL's app_user can no longer read them).
       IDENTITY_DATABASE_URL: postgres://app_identity:dev@pgbouncer:6432/app
     secrets: [master_key]
     ports:
@@ -398,6 +398,9 @@ services:
     environment:
       <<: *api-env
       MAINTENANCE_DATABASE_URL: postgres://app_owner:dev@postgres:5432/app
+      # The sign-in role (ED-61, amended in 0.8.8): the billing jobs (renewals, the refund of unfinished sign-ups) keep
+      # their rows in schema `identity`. Required: without it the scheduler refuses to start.
+      IDENTITY_DATABASE_URL: postgres://app_identity:dev@pgbouncer:6432/app
       # The retention role (M4-DB-02, ED-62): the daily partition job drops the months past retention as
       # app_retention (it owns them); the CLI's tenant:purge, person:erase and retention:run run in this container
       # (docker compose run --rm --entrypoint node scheduler dist/cli/main.js ...). Scheduler only.

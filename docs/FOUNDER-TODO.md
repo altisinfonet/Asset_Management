@@ -234,7 +234,6 @@ The lawyer and the pictures take the longest.
   2. **Branding**: upload the logo (PNG, at most 700 KB, readable on light and on dark), then look at the sign-in page,
      an email and, after the next payment, the invoice.
   3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
-  4. Tell me whether a wide logo should take the place of the product name (it does now) or stand next to it.
 - [x] **Final domain** (F-03): **axemtra.com** (decided 2026-12-18, ED-100). It is printed on every label, so it must
       not change after the beta. One domain is enough (decision 32): `app.axemtra.com` for every organisation (the
       app, the API and the QR codes), the website `axemtra.com`, `docs.axemtra.com` and `status.axemtra.com`;

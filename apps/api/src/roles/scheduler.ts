@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { AppModule } from '../app.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService } from '../control-plane/index.js';
+import { IdentityDb } from '../identity/index.js';
 import {
   JobHandlerRegistry,
   JobWorker,
@@ -27,7 +28,8 @@ const HEARTBEAT_MAX_AGE_MS = 3 * HEARTBEAT_MS + 5_000;
  *      (two schedulers are safe: pg-boss serialises maintenance with advisory locks);
  *   2. the cron PRODUCERS (`jobs/scheduler.ts`): per-tenant fan-out (tenants enumerated from the
  *      control plane) with singleton keys, so replicas never duplicate a job;
- *   3. a worker for the scheduler-runner queues that need owner privileges (partition rotation).
+ *   3. a worker for the scheduler-runner queues: the owner's (partition rotation), the retention role's, and the
+ *      billing jobs on the sign-in pool (renewals, unfinished sign-ups; ED-61 amendment).
  * Everything else (enqueue, fetch) goes through the normal `app_user` runtime instance.
  */
 export async function runSchedulerRole(
@@ -44,6 +46,7 @@ export async function runSchedulerRole(
 
   const tenancy = app.get(TenancyService);
   const controlPlane = app.get(ControlPlaneService);
+  const identity = app.get(IdentityDb);
   const runtime = app.get(JobsRuntime);
 
   const maintenance = new MaintenanceInstance(ownerUrl, logger, config.JOBS_SCHEMA);
@@ -81,6 +84,7 @@ export async function runSchedulerRole(
           live: () => heartbeat.isFresh(HEARTBEAT_MAX_AGE_MS),
           ready: async () => {
             await tenancy.ping();
+            await identity.ping(); // the billing jobs' pool
             return { ok: runtime.started && maintenance.started, queues };
           },
         },

@@ -2166,6 +2166,15 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   run `01-roles.sql` as the superuser first; runbook `engineering/database-roles.md`). `bootstrapTenant`, `addUser`,
   `seedDemoData` and `seedDemoLogins` take both pools; the CLI's `tenant:create` and `seed` need
   `IDENTITY_DATABASE_URL`. ED-05 is done. No contract change. Tests: AUDIT B.57.
+- **Amendment of 2026-12-21 (founder): the scheduler gets the sign-in pool too** (unreleased, in 0.8.8, AUDIT B.139).
+  Since ED-85 the billing rows are in schema `identity`, and the renewals and the refund of unfinished sign-ups run in
+  the scheduler, which had no pool: both jobs always failed. `IDENTITY_DATABASE_URL` is now required on the api and the
+  scheduler; the worker still never gets it. **Why this is acceptable:** the scheduler serves no requests from outside
+  and already holds the owner's connection, which is stronger, so a break-in there gains nothing new; the purpose of this
+  decision (a flaw in a tenant query cannot reach a credential) is unchanged, because tenant queries still run as
+  `app_user`. **Rejected:** running the jobs in the api (timed payment work in the process that serves customers, and in
+  every replica of it); a role of its own for billing (cleaner, but a new role, grants and password for no gain today;
+  worth another look if the scheduler ever loses the owner's connection).
 - **Milestone.** M4 (0.4.0, Cloud beta).
 
 ## ED-62. A retention role drops expired partitions, purges an offboarded organisation and erases a person (after ED-06)
@@ -6018,7 +6027,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   - **Only the operator role reads the secrets.** Each process opens one connection as `app_operator`, which api,
     worker and scheduler already have for the usage counts (ED-96). Considered: granting the ciphertexts to
     `app_user` (every tenant query runs as it, so one SQL injection would reach the SMTP password) or `app_identity`
-    (exists on the api only, but mail is sent by the worker). Rejected: both widen a role that serves customers.
+    (not on the worker, which sends the mail). Rejected: both widen a role that serves customers.
     `app_user` may read only `section`, `active` and `version`: a process without the operator connection then
     knows that settings exist and stops, instead of quietly using the wrong account.
   - **Secrets** are `EnvelopeSecretBox` ciphertexts bound to their tab, like the payment provider keys (ED-85), with the
@@ -6039,6 +6048,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     bytes, append-only, so a cached page, a sent mail and an issued invoice keep their picture and the CSP needs no
     change (same origin). In e-mails the logo is an inline attachment (`cid:`), not a remote picture, which mail
     clients block by default; the plain-text part is unchanged.
+  - **The logo never replaces the product's name** (founder 2026-12-21): it takes the place of our mark, and "Axemtra"
+    stays next to it, also for a wide logo.
   - **An issued document is a snapshot**: `billing_invoice.logo_image_id` next to the company details that were already
     kept. A credit note takes the company details of its invoice and the logo in force on its own day.
   - **The company details are one group**: our name with another company's GSTIN would be a wrong invoice, so either all

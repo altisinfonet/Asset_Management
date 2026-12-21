@@ -7104,7 +7104,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Found, older than this change, not fixed here:** the scheduler's jobs `billing.renewals` and
   `billing.unfinished-signups` use the sign-in role's pool, which `identity.module.ts` opens on the api only. Run in a
   process with `APP_ROLE=scheduler`, both fail with "the identity pool is not configured on this process"; with
-  `APP_ROLE=api` both work. The tests run them in the api role, so they did not notice. See section C.
+  `APP_ROLE=api` both work. The tests run them in the api role, so they did not notice. Fixed in B.139.
 
 ### B.138 The npm package is named `@axemtra/api-client` - 2026-12-21 (unreleased, in 0.8.8)
 
@@ -7116,6 +7116,27 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Android JavaScript bundle; contract, developer docs and parity checks; the lockfile in frozen mode.
 - **Not tested:** the phone's live integration tests (they need a running API; only the changed pattern was checked), a
   real publish, and whether the npm organisation name `axemtra` is free (no public package uses it on 2026-12-21).
+
+### B.139 The scheduler's billing jobs run in the scheduler; the name stays next to the logo - 2026-12-21 (unreleased, in 0.8.8)
+
+- **Defect** (since 0.7.0, found while building B.137): `billing.renewals` and `billing.unfinished-signups` run in the
+  scheduler, but `identity.module.ts` opened the sign-in pool in the api only. Every run failed: no renewal charged, no
+  period ended, no unfinished sign-up refunded. The tests ran both in an api process. No customer was affected (no
+  production yet).
+- **Fix** (founder decision 2026-12-21, ED-61 amendment): the scheduler opens the pool too (at most 3 connections, through
+  PgBouncer); `IDENTITY_DATABASE_URL` is required there, so a missing value stops the start instead of the renewals; its
+  `/readyz` checks the pool; both Compose files set it. The worker still has none.
+- **Checked:** every other job of the worker and the scheduler: none uses the sign-in pool, except the App Review reset,
+  which opens its own and was already written for the variable (it now also unlocks the reviewer's login).
+- **Logo** (founder 2026-12-21): a wide logo no longer takes the place of the product's name; it stands next to it in the
+  side panel and above it on the sign-in pages.
+- **Tested:** new `test/billing/scheduler-role.e2e.test.ts` calls the registered handlers in a process with
+  `APP_ROLE=scheduler`: a due renewal is charged and invoiced, an unfinished sign-up refunded with a credit note. Without
+  the fix all 3 tests fail with the reported error. API e2e of billing, health, App Review and the operator console: 242
+  passed (direct); the new file, payments and plans through PgBouncer: 33 passed. The built scheduler program: refuses to
+  start without the variable; with it, ready, and both jobs completed. Unit tests: api 1359, web 1744. Browser tests of
+  the console, sign-in and responsive pages: 62 passed.
+- **Not tested:** a renewal with a real payment provider, and the deployment on the real server.
 
 ## C. Open items
 
@@ -7132,7 +7153,6 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
-| **Renewals never run on the scheduler** (B.137, confirmed by running both jobs in a scheduler process): `billing.renewals` and `billing.unfinished-signups` run in the scheduler on the sign-in pool, but `apps/api/src/identity/identity.module.ts` opens that pool only when `APP_ROLE=api` | Renewals on saved payment methods are not charged, periods do not end, and paid but unfinished sign-ups are not refunded | Claude, before the first paying customer: run them where the pool exists, or give the scheduler that pool (a decision about ED-61), with a test in the scheduler role |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |
 | The product name Axemtra and the domain axemtra.com (B.134) not yet secured: a trademark search, the domain bought or confirmed in the company's name, DNS at Cloudflare, the mailboxes | A conflict found late means another rename; the domain is printed on every label; the store id `com.axemtra.app` is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |

@@ -19,8 +19,8 @@ export const APP_REVIEW_RESET_HOUR_UTC = 3;
 /**
  * The nightly reset of the App Review demo organisation (M6-MOBL-01, ED-95): a system job of the scheduler role,
  * acting once a day (03:00 UTC) when `APP_REVIEW_NIGHTLY_RESET=true` and `APP_REVIEW_TENANT_SLUG` is set. The wipe
- * runs as the retention role on its own short-lived pool; the reviewer's login is switched on and unlocked only when
- * the scheduler also has `IDENTITY_DATABASE_URL` (else the login is left as it is). The password is never changed.
+ * runs as the retention role on its own short-lived pool; the reviewer's login is switched on and unlocked through
+ * `IDENTITY_DATABASE_URL` (the scheduler has it since 0.8.8). The password is never changed.
  */
 @Module({})
 export class AppReviewModule implements OnModuleInit {

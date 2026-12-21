@@ -67,21 +67,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
   });
 
-  it('requires IDENTITY_DATABASE_URL for the api role only (M4-DB-01)', () => {
+  it('requires IDENTITY_DATABASE_URL for the api and the scheduler, not the worker (M4-DB-01, B.139)', () => {
     expect(() => loadConfig({ DATABASE_URL: dbUrl })).toThrow(/IDENTITY_DATABASE_URL/);
     expect(loadConfig({ ...api }).IDENTITY_DATABASE_URL).toBe(idUrl);
     expect(() => loadConfig({ ...api, IDENTITY_DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
-    // worker and scheduler never get the sign-in pool
+    // the worker never gets the sign-in pool
     expect(loadConfig({ APP_ROLE: 'worker', DATABASE_URL: dbUrl }).IDENTITY_DATABASE_URL).toBe(
       undefined,
     );
-    expect(
-      loadConfig({
-        APP_ROLE: 'scheduler',
-        DATABASE_URL: dbUrl,
-        MAINTENANCE_DATABASE_URL: 'postgres://app_owner:dev@postgres:5432/app',
-      }).APP_ROLE,
-    ).toBe('scheduler');
+    // the scheduler's billing jobs need it: without it the scheduler refuses to start, it never skips renewals
+    const scheduler = {
+      APP_ROLE: 'scheduler',
+      DATABASE_URL: dbUrl,
+      MAINTENANCE_DATABASE_URL: 'postgres://app_owner:dev@postgres:5432/app',
+    };
+    expect(() => loadConfig(scheduler)).toThrow(/IDENTITY_DATABASE_URL/);
+    expect(loadConfig({ ...scheduler, IDENTITY_DATABASE_URL: idUrl }).APP_ROLE).toBe('scheduler');
   });
 });
 
@@ -97,7 +98,7 @@ describe('retention (M4-DB-02, ED-62)', () => {
     expect(
       loadConfig({
         APP_ROLE: 'scheduler',
-        DATABASE_URL: dbUrl,
+        ...api,
         MAINTENANCE_DATABASE_URL: 'postgres://app_owner:dev@postgres:5432/app',
         RETENTION_DATABASE_URL: 'postgres://app_retention:dev@pgbouncer:6432/app',
         ASSET_HISTORY_RETENTION_MONTHS: '120',

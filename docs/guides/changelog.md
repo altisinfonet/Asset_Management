@@ -14,8 +14,8 @@ add an entry for every release a customer can see; the engineering history stays
 
 ## Unreleased (in 0.8.8)
 
-- **Your provider's logo.** The people who run the service for you can now show their own logo on the sign-in pages, in
-  the side panel, in emails and on new invoices and credit notes. Documents you already have do not change.
+- **Your provider's logo.** The people who run the service for you can now show their own logo next to the name Axemtra on
+  the sign-in pages and in the side panel, and in emails and on new invoices and credit notes. Documents you already have do not change.
 - **The support address is always the current one.** The web app and the phone app show the support address the service
   uses now, also when it changes between two releases of the app.
 

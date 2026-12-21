@@ -38,7 +38,7 @@ export function afterIdentityCommit(itx: IdentityTx, fn: () => Promise<unknown>)
  *  - a flow that changes both sides orders the two commits so that a failure in between never grants access
  *    without its tenant side (status checks, audit row): see the flow notes in ED-61.
  *
- * `null` pool: a role without `IDENTITY_DATABASE_URL` (worker, scheduler, migrate): any use throws.
+ * `null` pool: a role without the sign-in pool (worker, migrate): any use throws.
  */
 export class IdentityDb {
   constructor(private readonly db: TenancyService | null) {}
@@ -51,7 +51,7 @@ export class IdentityDb {
     if (!this.db) {
       return Promise.reject(
         new Error(
-          'the identity pool is not configured on this process (IDENTITY_DATABASE_URL, api role only)',
+          'the identity pool is not configured on this process (IDENTITY_DATABASE_URL, api and scheduler only)',
         ),
       );
     }

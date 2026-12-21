@@ -310,7 +310,8 @@ services:
         limits: { cpus: '${WORKER_CPUS:-2}', memory: '${WORKER_MEMORY:-512M}' }
 
   # scheduler: cron producers, pg-boss maintenance and the owner-only jobs (partitions); the only long-running role with
-  # the owner's credentials (direct) and the retention role (through PgBouncer). The CLI runs in this container.
+  # the owner's credentials (direct) and the retention role (through PgBouncer); the sign-in role too, for the billing jobs
+  # (renewals, unfinished sign-ups). The CLI runs in this container.
   scheduler:
     <<: [*hardened, *api-image]
     command: ['scheduler']
@@ -320,6 +321,7 @@ services:
       MAINTENANCE_DATABASE_URL: *owner-url
       # the same owner connection, for the CLI's commands that read it (operator:create, tenant:export, ...)
       MIGRATOR_DATABASE_URL: *owner-url
+      IDENTITY_DATABASE_URL: postgres://app_identity:${APP_IDENTITY_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
       RETENTION_DATABASE_URL: postgres://app_retention:${APP_RETENTION_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
     secrets: [master_key]
     stop_grace_period: 30s

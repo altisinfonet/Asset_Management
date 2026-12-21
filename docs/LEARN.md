@@ -577,3 +577,31 @@ all mail goes through the new provider, and nothing was restarted.
 [engineering/operator-console.md](engineering/operator-console.md) section 7c; the code in
 `apps/api/src/service-settings/service-settings.ts` (what is in force) and
 `apps/api/src/operator/operator-settings.service.ts` (saving, testing, switching on).
+
+## 19. One program, three processes: why a job can pass its tests and fail on the server
+
+**What happened.** In 0.8.8 we found that saved cards would never have been charged on a real server. The code was right
+and its tests passed. It failed only in the place where it really runs.
+
+**What a process is.** A process is one running copy of a program. Our server runs the same code three times, with three
+different roles: the **api** answers requests, the **worker** does background tasks (emails, exports), and the
+**scheduler** starts work at set times (the hourly renewals).
+
+**Why they are not equal.** Each process gets only the database connections it needs (*least privilege*, lesson 18). The
+connection for the sign-in tables was given to the api only. Later we put the billing rows next to those tables, and the
+renewals into the scheduler: a job on one side, its data on the other, and no connection between them.
+
+**Why the tests did not see it.** They called the renewal code inside an api process, which has the connection. It is
+like testing a key in the shop's door and never in your own. The new test starts a real scheduler and runs the job there.
+
+**Fail loudly.** The setting is now *required*: a scheduler without it stops at once with a clear message. That sounds
+worse than carrying on, but it is better: you see a program that does not start on the first day; renewals that are
+quietly skipped you notice only when the money is missing.
+
+**A simple example.** A customer on the Starter plan pays on 1 January with a saved card. Two days before 1 February the
+scheduler asks the payment company to charge the card again, writes the invoice and moves the plan on by a month. Before
+the fix, that hourly job stopped at its first step.
+
+**Where to look.** Decision ED-61 (its amendment of 2026-12-21) in [engineering/decisions.md](engineering/decisions.md);
+the connection in `apps/api/src/identity/identity.module.ts`; the test in
+`apps/api/test/billing/scheduler-role.e2e.test.ts`.

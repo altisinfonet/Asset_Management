@@ -802,12 +802,12 @@ const envSchema = z
           message: `required when APP_ROLE=${env.APP_ROLE}`,
         });
       }
-      if (env.APP_ROLE === 'api' && !env.IDENTITY_DATABASE_URL) {
+      if ((env.APP_ROLE === 'api' || env.APP_ROLE === 'scheduler') && !env.IDENTITY_DATABASE_URL) {
         ctx.addIssue({
           code: 'custom',
           path: ['IDENTITY_DATABASE_URL'],
           message:
-            'required when APP_ROLE=api (the sign-in role app_identity, through PgBouncer; docs/engineering/database-roles.md)',
+            'required when APP_ROLE=api or scheduler (the sign-in role app_identity, through PgBouncer; docs/engineering/database-roles.md)',
         });
       }
       if (

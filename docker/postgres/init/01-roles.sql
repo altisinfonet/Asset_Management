@@ -12,7 +12,7 @@
 --              nothing, no DDL, NOBYPASSRLS, member of nothing; granted ONLY the control-plane tables
 --              (operator accounts, sessions, audit, the organisation overview) by migration 0232. It has
 --              no privilege on any tenant table, so the console cannot read tenant data even by mistake.
---   app_identity  the sign-in role (M4-DB-01, ED-61), its own pool through PgBouncer, api role only: owns nothing,
+--   app_identity  the sign-in role (M4-DB-01, ED-61), its own pool through PgBouncer, api and scheduler: owns nothing,
 --              no DDL, NOBYPASSRLS, member of nothing; granted ONLY the `identity` tables of authentication
 --              (passwords, sessions, phone tokens, MFA, throttling, reset and invitation tokens) by migration 0240,
 --              nothing in schema `app`. `app_user` loses those tables, so a flaw in a tenant query can neither read

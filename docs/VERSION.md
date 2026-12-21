@@ -46,12 +46,20 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.8)
 
+### Fixed
+
+- **Automatic renewals and the refund of unfinished sign-ups now run on a real server** (AUDIT B.139). The scheduler's
+  jobs `billing.renewals` and `billing.unfinished-signups` failed every time, because the scheduler had no connection for
+  the sign-in tables, where the billing rows are (since 0.7.0). The scheduler now has it (ED-61 amended, founder
+  2026-12-21). **Upgrade:** the scheduler needs `IDENTITY_DATABASE_URL` and refuses to start without it; both Compose
+  files set it, with the password that is already there.
+
 ### Added
 
 - **Settings in the operator console** (step 1; the client's wish, design approved 2026-12-21, ED-101, AUDIT B.137):
   **Email** (your own SMTP account: save, test to your own address, switch on; back to the server's settings at any
   time), **Branding** (logo and browser tab icon, on the sign-in pages, the side panel, e-mails and new invoices and
-  credit notes) and **General** (support address, public sign-up, company details on invoices, Google and Microsoft
+  credit notes; the name Axemtra always stays next to the logo) and **General** (support address, public sign-up, company details on invoices, Google and Microsoft
   sign-in keys). A change works in every process within about a minute, without a restart; a value that is not set keeps
   coming from the environment. Every change asks the authenticator code and is in the audit log. Migration **1000**; new
   optional variable `SERVICE_SETTINGS_REFRESH_SECONDS` (20). 12 operations added.

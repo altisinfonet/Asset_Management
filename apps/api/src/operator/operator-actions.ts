@@ -70,6 +70,11 @@ export const OPERATOR_ACTIONS = [
   'operator.settings.email_switched_off',
   'operator.settings.branding_updated',
   'operator.settings.general_updated',
+  // 0.8.9 (ED-102): the file storage (never a key; the counts of the check, never a file)
+  'operator.settings.storage_saved',
+  'operator.settings.storage_tested',
+  'operator.settings.storage_switched_on',
+  'operator.settings.storage_switched_off',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

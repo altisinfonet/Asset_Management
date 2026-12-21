@@ -3,7 +3,8 @@
 -- it is switched on, like the mail account of step 1 (1000).
 --
 --   draft_test_steps   the last test of the storage draft, step by step: the server, the browser, and whether the files
---                      are there. Results and counts only: never a key, a signed link or the name of a file.
+--                      are there. Results, counts and the id of our own test file: never a key, a signed link or the
+--                      name of a customer's file.
 --
 -- No new table and no new grant: `app_operator` reads and updates the table already, `app_user` sees only WHICH tabs are
 -- switched on (section, active, version), and the new column is not granted to it (the role audit checks both).
@@ -25,6 +26,6 @@ alter table identity.service_setting
                and draft_test_steps is null));
 
 comment on column identity.service_setting.draft_test_steps is
-  'The last test of the storage draft, step by step (results and counts only, never a key or the name of a file); null: not tested since it was saved (0.8.9, ED-102).';
+  'The last test of the storage draft, step by step (results, counts and the id of our own test file; never a key or the name of a customer''s file); null: not tested since it was saved (0.8.9, ED-102).';
 
 insert into identity.service_setting (section) values ('storage');

@@ -37,6 +37,7 @@ export {
   type R2Jurisdiction,
   S3_REGION,
   sameBucket,
+  serverFileOrigin,
   serverPlace,
   serverProvider,
   STORAGE_BUCKET,

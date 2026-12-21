@@ -14,8 +14,14 @@ import {
   imageKindParam,
   type ImageUploadBody,
   imageUploadSchema,
+  type StorageBrowserBody,
+  storageBrowserSchema,
+  type StorageDraftBody,
+  storageDraftSchema,
 } from './operator-settings.schemas.js';
-import { OperatorSettingsService, type Versioned } from './operator-settings.service.js';
+import { OperatorSettingsService } from './operator-settings.service.js';
+import { OperatorStorageSettingsService } from './operator-storage-settings.service.js';
+import type { Versioned } from './settings-tab.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
@@ -26,12 +32,16 @@ function answer<T>(reply: FastifyReply, { version, body }: Versioned<T>): T {
 }
 
 /**
- * `/v1/operator/settings` (tag Operator, ED-101): the installation's mail account, branding and general settings.
+ * `/v1/operator/settings` (tag Operator, ED-101, ED-102): the installation's mail account, branding, general settings
+ * and file storage.
  * Operator cookie only (`@OperatorOnly()`).
  */
 @Controller('operator/settings')
 export class OperatorSettingsController {
-  constructor(private readonly settings: OperatorSettingsService) {}
+  constructor(
+    private readonly settings: OperatorSettingsService,
+    private readonly storage: OperatorStorageSettingsService,
+  ) {}
 
   @Get('email')
   @OperatorOnly()
@@ -147,5 +157,76 @@ export class OperatorSettingsController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     return answer(reply, await this.settings.saveGeneral(body, { ifMatch, operator, client }));
+  }
+
+  @Get('storage')
+  @OperatorOnly()
+  @NoStore()
+  async storageSettings(@Res({ passthrough: true }) reply: FastifyReply) {
+    return answer(reply, await this.storage.get());
+  }
+
+  @Put('storage')
+  @OperatorOnly()
+  async saveStorage(
+    @Body(new ZodValidationPipe(storageDraftSchema)) body: StorageDraftBody,
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return answer(reply, await this.storage.saveDraft(body, { ifMatch, operator, client }));
+  }
+
+  @Post('storage/test')
+  @OperatorOnly()
+  @HttpCode(200)
+  @NoStore()
+  async testStorage(
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return answer(reply, await this.storage.test({ ifMatch, operator, client }));
+  }
+
+  @Post('storage/test/browser')
+  @OperatorOnly()
+  @HttpCode(200)
+  async reportStorageBrowserTest(
+    @Body(new ZodValidationPipe(storageBrowserSchema)) body: StorageBrowserBody,
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return answer(reply, await this.storage.reportBrowserTest(body, { ifMatch, operator, client }));
+  }
+
+  @Post('storage/switch-on')
+  @OperatorOnly()
+  @HttpCode(200)
+  async switchStorageOn(
+    @Body(new ZodValidationPipe(codeOnlySchema)) body: CodeOnlyBody,
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return answer(reply, await this.storage.switchOn(body, { ifMatch, operator, client }));
+  }
+
+  @Post('storage/use-server')
+  @OperatorOnly()
+  @HttpCode(200)
+  async useServerStorage(
+    @Body(new ZodValidationPipe(codeOnlySchema)) body: CodeOnlyBody,
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return answer(reply, await this.storage.useServer(body, { ifMatch, operator, client }));
   }
 }

@@ -1,9 +1,17 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { GST_STATE_CODES, gstinValid } from '../billing/index.js';
-import { IMAGE_KINDS, IMAGE_UPLOAD_TYPES, SMTP_SECURITY } from '../service-settings/index.js';
+import {
+  IMAGE_KINDS,
+  IMAGE_UPLOAD_TYPES,
+  R2_ACCOUNT_ID,
+  R2_JURISDICTIONS,
+  S3_REGION,
+  SMTP_SECURITY,
+  STORAGE_BUCKET,
+} from '../service-settings/index.js';
 
-/** Bodies of `/v1/operator/settings` (ED-101). Every change carries the operator's authenticator code. */
+/** Bodies of `/v1/operator/settings` (ED-101, ED-102). Every change carries the operator's authenticator code. */
 const code = z.string().regex(/^\d{6}$/, 'a 6-digit code');
 /** One line of text: a line break or another control character could forge a mail header. */
 const line = (max: number, min = 1) =>
@@ -103,3 +111,48 @@ export const generalSettingsSchema = z
   })
   .strict();
 export type GeneralSettingsBody = z.infer<typeof generalSettingsSchema>;
+
+const storageAccount = {
+  bucket: z
+    .string()
+    .trim()
+    .regex(STORAGE_BUCKET, 'Small letters, digits and hyphens, 3 to 63 characters, without a dot.'),
+  access_key_id: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{3,128}$/, 'Not an access key ID.'),
+  /** Left out: the stored one is kept, only when nothing else changed. */
+  secret_key: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]{8,200}$/, 'Not a secret key: 8 to 200 characters without spaces.')
+    .optional(),
+  code,
+};
+/** The address is built from these values (`storageAddress`): there is no field for one. */
+export const storageDraftSchema = z.discriminatedUnion('provider', [
+  z
+    .object({
+      provider: z.literal('r2'),
+      ...storageAccount,
+      account_id: z
+        .string()
+        .trim()
+        .regex(R2_ACCOUNT_ID, 'The account ID has 32 characters: digits and small letters a to f.'),
+      jurisdiction: z.enum(R2_JURISDICTIONS),
+    })
+    .strict(),
+  z
+    .object({
+      provider: z.literal('s3'),
+      ...storageAccount,
+      region: z.string().trim().regex(S3_REGION, 'Not an Amazon region, for example ap-south-1.'),
+    })
+    .strict(),
+]);
+export type StorageDraftBody = z.infer<typeof storageDraftSchema>;
+
+export const storageBrowserSchema = z
+  .object({ result: z.enum(['ok', 'upload-failed', 'download-failed']) })
+  .strict();
+export type StorageBrowserBody = z.infer<typeof storageBrowserSchema>;

@@ -90,6 +90,9 @@ const CODE_ACTIONS = [
   'operator.settings.email_switched_off',
   'operator.settings.branding_updated',
   'operator.settings.general_updated',
+  'operator.settings.storage_saved',
+  'operator.settings.storage_switched_on',
+  'operator.settings.storage_switched_off',
 ] as const satisfies readonly OperatorAuditAction[];
 export type CodeAction = (typeof CODE_ACTIONS)[number];
 

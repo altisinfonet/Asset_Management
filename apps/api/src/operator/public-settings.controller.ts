@@ -12,7 +12,8 @@ const imageParam = z.object({ file: z.string().regex(/^[0-9a-f]{64}\.png$/) }).s
 
 /**
  * `GET /v1/public/settings` and `GET /v1/public/images/{file}` (tag System, ED-101): what the web and phone
- * apps show before anybody is signed in, as the operator set it: the support address, the logo and the favicon. Public,
+ * apps show before anybody is signed in, as the operator set it: the support address, the logo and the favicon; and for the
+ * web server (ED-102) the addresses signed file links may point to, which its security policy allows. Public,
  * read-only, no private data; answered from memory.
  */
 @Controller('public')
@@ -25,7 +26,7 @@ export class PublicSettingsController {
   @Get('settings')
   @Public()
   current(@Res({ passthrough: true }) reply: FastifyReply) {
-    const { logo, favicon, supportEmail } = this.settings;
+    const { logo, favicon, supportEmail, fileOrigins } = this.settings;
     void reply.header('Cache-Control', 'public, max-age=60');
     return {
       support_email: supportEmail,
@@ -33,6 +34,7 @@ export class PublicSettingsController {
       favicon: favicon
         ? { url: imagePath(favicon.id), width: favicon.width, height: favicon.height }
         : null,
+      file_origins: fileOrigins,
     };
   }
 

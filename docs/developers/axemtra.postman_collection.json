@@ -14476,6 +14476,268 @@
           "response": []
         },
         {
+          "id": "6b057b85-5d6f-4ad7-ae3d-b8bef747ff4b",
+          "name": "The file storage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] Where customers' files are: the account in force, the draft with the result of each step of its test, and the server's own storage. Secret keys only as \"set\" and their last 4 characters.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6183084f-5b5b-4344-a5ae-8967738d098d",
+          "name": "Save a storage account as a draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (`file_origins` of `GET /v1/public/settings`). Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_saved`, the names of the changed fields).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"s3\",\n  \"bucket\": \"axemtra-files\",\n  \"access_key_id\": \"EXAMPLEKEYID\",\n  \"region\": \"ap-south-1\",\n  \"secret_key\": \"EXAMPLE-only-secret\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "3cfcdbd5-ae3c-420c-abd8-0cb9bb9f04fb",
+          "name": "Switch the tested storage account on",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage/switch-on",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage",
+                "switch-on"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_on`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "0aa2f90c-fed4-4ec1-aecb-891396a3c510",
+          "name": "Test the storage account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage",
+                "test"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft's bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser's own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "e99d3359-1d90-4207-ad67-3f98df79f1c1",
+          "name": "Report the browser's part of the test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage/test/browser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage",
+                "test",
+                "browser"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] What happened when the operator's browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"result\": \"ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "1cbefbe7-89ab-4e51-a76d-a7b1d1b318c3",
+          "name": "Use the server's storage again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/storage/use-server",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "storage",
+                "use-server"
+              ]
+            },
+            "description": "[ED-102, 0.8.9] Back to the storage in the server's own settings (`S3_*`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_off`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "2f22809b-d153-44e1-a55d-1c54435477b6",
           "name": "Organisations that granted support access",
           "request": {

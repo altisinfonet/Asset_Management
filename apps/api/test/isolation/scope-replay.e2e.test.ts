@@ -1317,6 +1317,18 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
       'put /v1/operator/settings/general':
         'operator console (ED-58, ED-101): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'get /v1/operator/settings/storage':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'put /v1/operator/settings/storage':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/storage/test':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/storage/test/browser':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/storage/switch-on':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'post /v1/operator/settings/storage/use-server':
+        'operator console (ED-58, ED-102): no tenant credential is accepted, control-plane rows only (test/operator)',
       'get /v1/public/settings':
         'public: the support address, logo and favicon of the service, no tenant data (ED-101)',
       'get /v1/public/images/:file':

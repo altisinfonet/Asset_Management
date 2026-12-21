@@ -6,8 +6,10 @@ import { Global, Module, type Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pino from 'pino';
 import { PgAuditWriter } from '../../src/audit/index.js';
+import { APP_CONFIG } from '../../src/config/config.module.js';
 import { JobHandlerRegistry } from '../../src/jobs/index.js';
 import { PgOutboxPublisher } from '../../src/outbox/index.js';
+import { createServiceStorage } from '../../src/platform/index.js';
 import {
   AUDIT_WRITER,
   JOB_QUEUE,
@@ -20,6 +22,7 @@ import {
   type VirusScanner,
 } from '../../src/ports/index.js';
 import { FakeVirusScanner } from '../../src/ports/fakes.js';
+import { ServiceSettings } from '../../src/service-settings/index.js';
 import { ClamdScanner, DisabledScanner } from '../../src/scanner/index.js';
 import {
   FileTokenSigner,
@@ -58,7 +61,12 @@ export interface FilesHarness {
   close(): Promise<void>;
 }
 
-function portsModule(storage: StorageAdapter, scanner: VirusScanner, jobs: LintingJobQueue): Type {
+/** `storage` null: the one of the product, which follows the operator's setting (ED-102). */
+function portsModule(
+  storage: StorageAdapter | null,
+  scanner: VirusScanner,
+  jobs: LintingJobQueue,
+): Type {
   @Global()
   @Module({
     providers: [
@@ -67,7 +75,13 @@ function portsModule(storage: StorageAdapter, scanner: VirusScanner, jobs: Linti
       { provide: MAIL_SENDER, useValue: testPorts.mail },
       { provide: SECRET_BOX, useValue: testPorts.secretBox },
       { provide: JOB_QUEUE, useValue: jobs },
-      { provide: STORAGE_ADAPTER, useValue: storage },
+      storage
+        ? { provide: STORAGE_ADAPTER, useValue: storage }
+        : {
+            provide: STORAGE_ADAPTER,
+            inject: [ServiceSettings, APP_CONFIG],
+            useFactory: createServiceStorage,
+          },
       { provide: VIRUS_SCANNER, useValue: scanner },
     ],
     exports: [
@@ -91,6 +105,8 @@ export async function startFilesApp(
     scanner?: ScannerKind;
     scanRequired?: boolean;
     extra?: Record<string, string>;
+    /** The storage that follows the operator's setting, with the server's own from `extra` (S3_*). */
+    fromSettings?: boolean;
   } = {},
 ): Promise<FilesHarness> {
   const driver = opts.driver ?? 'local';
@@ -133,7 +149,7 @@ export async function startFilesApp(
       SCAN_REQUIRED: String(scanRequired),
       ...(opts.extra ?? {}),
     },
-    { ports: portsModule(storage, scanner, jobs) },
+    { ports: portsModule(opts.fromSettings ? null : storage, scanner, jobs) },
   );
   return {
     app,

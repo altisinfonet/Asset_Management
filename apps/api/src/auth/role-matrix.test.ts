@@ -194,6 +194,13 @@ describe('role x operation matrix', () => {
         'useDefaultBrandingImage',
         'getOperatorGeneralSettings',
         'updateOperatorGeneralSettings',
+        // ED-102: its Storage tab
+        'getOperatorStorageSettings',
+        'saveOperatorStorageDraft',
+        'testOperatorStorageDraft',
+        'reportOperatorStorageBrowserTest',
+        'switchOnOperatorStorage',
+        'useServerStorage',
         'enableOperatorPaymentProvider',
         'disableOperatorPaymentProvider',
         'getOperatorPaymentRouting',

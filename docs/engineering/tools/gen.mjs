@@ -196,7 +196,7 @@ const PROBLEM_CODES = {
   'payment-location-mismatch': [[409], "The payment's evidence places the customer in India (the card or UPI was issued in India: `reason` `card_issued_in_india`; or the provider did not say and the billing or client address's country is India: `located_in_india`) and the payment is not in INR. A customer in India pays in rupees with GST, so the payment was refunded in full and nothing was activated or invoiced. Extension members: `reason`, `currency`."],
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
-  'settings-not-ready': [[409], 'The change needs a step before it: a mail account must be saved before it is tested, and pass its test unchanged before it is switched on.'],
+  'settings-not-ready': [[409], 'The change needs a step before it: a mail or storage account must be saved before it is tested, and pass its test unchanged before it is switched on; and a change of the storage is refused while files are missing in the new one.'],
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
   'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`, or the operator console\'s Settings).'],
@@ -7655,6 +7655,146 @@ S_.Me.required.push('mfa_policy');
 }
 // [OPERATOR-SETTINGS] END
 
+// [OPERATOR-STORAGE] BEGIN - the operator console's Settings, step 2 (0.8.9, ED-102), additive only: the Storage tab
+// (Cloudflare R2 or Amazon S3, one bucket) under /v1/operator/settings/storage, and `file_origins` in the public settings
+{
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OP_429 = { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' };
+  const NOT_READY = (text) => ({ codes: ['settings-not-ready'], text: `${text} Also: this server keeps its files on its own disk, so nothing can be changed here (\`read_only\`).` });
+  const CODE_422 = { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' };
+  const EVERY = ' Needs `If-Match` and the operator\'s authenticator code again (a wrong code counts like a failed sign-in).';
+  const CODE = str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for every change. A code works once.' });
+
+  const BUCKET = str({ pattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$', examples: ['axemtra-files'], description: 'The name of the bucket: small letters, digits and hyphens (no dot).' });
+  const KEY_ID = str({ pattern: '^[A-Za-z0-9_-]{3,128}$', examples: ['EXAMPLEKEYID'], description: 'The access key ID.' });
+  const ACCOUNT = { pattern: '^[0-9a-f]{32}$', examples: ['0123456789abcdef0123456789abcdef'], description: 'R2: the Cloudflare account ID (32 characters).' };
+  const JURISDICTION = ['default', 'eu'];
+  const REGION = { pattern: '^(?!cn-)[a-z]{2}(-[a-z]{2,12}){1,3}-[1-9][0-9]?$', examples: ['ap-south-1'], description: 'S3: the region of the bucket.' };
+  const ADDRESS = { examples: ['https://axemtra-files.s3.ap-south-1.amazonaws.com'], description: 'Where browsers load the files from. The server builds it from the other values.' };
+  const account = {
+    provider: en(['r2', 's3'], { description: '`r2`: Cloudflare R2. `s3`: Amazon S3.' }),
+    bucket: BUCKET, access_key_id: KEY_ID,
+    account_id: nstr(ACCOUNT), jurisdiction: { type: ['string', 'null'], enum: [...JURISDICTION, null], examples: ['default'], description: 'R2: `eu` for a bucket created in the EU jurisdiction.' },
+    region: nstr(REGION),
+    secret_key: obj({
+      set: bool({ description: 'Whether the secret key is stored.' }),
+      last4: nstr({ examples: ['x9Qa'], description: 'Its last 4 characters, the only part ever shown again; `null` for one shorter than 12 characters.' }),
+    }, ['set', 'last4']),
+    address: str(ADDRESS),
+  };
+  const ACCOUNT_KEYS = Object.keys(account);
+  S_.OperatorStorageAccount = obj(account, ACCOUNT_KEYS, { description: 'A storage account of the console. The secret key is encrypted and never answered.' });
+  const step = {
+    status: en(['waiting', 'passed', 'failed', 'not_needed'], { description: '`waiting`: not done since the draft was saved. `not_needed`: the bucket is the one in use, so there are no files to compare.' }),
+    code: { type: ['string', 'null'], enum: ['wrong-key', 'no-bucket', 'wrong-region', 'not-allowed', 'unreachable', 'failed', 'upload-blocked', 'download-blocked', 'not-confirmed', 'files-missing', 'files-not-compared', null], examples: ['wrong-key'], description: 'Why it failed, to translate.' },
+    message: nstr({ examples: ['The storage did not accept the access key ID or the secret key. Check both.'], description: 'The same in plain words.' }),
+  };
+  S_.OperatorStorageStep = obj(step, ['status', 'code', 'message']);
+  S_.OperatorStorageSettings = obj({
+    source: en(['console', 'server'], { description: 'Where the files are now: in the account switched on here, or in the server\'s own storage (`S3_*`).' }),
+    read_only: bool({ description: 'This server keeps its files on its own disk (development): nothing can be changed here.' }),
+    in_force: { oneOf: [S('OperatorStorageAccount'), { type: 'null' }], description: 'The account switched on here; `null` while the server\'s is used.' },
+    key_readable: bool({ description: '`false`: the stored key of the account in force cannot be decrypted (was the master key changed?), so files cannot be used. Enter the same bucket again with its key, test it and switch it on.' }),
+    server: obj({
+      provider: en(['r2', 's3', 'other', 'local'], { description: '`local`: on the server\'s own disk.' }),
+      bucket: nstr({ examples: ['axemtra'] }),
+      address: nstr({ ...ADDRESS, examples: ['https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com'] }),
+    }, ['provider', 'bucket', 'address'], { description: 'The server\'s own storage. Its key is not shown.' }),
+    draft: {
+      oneOf: [obj({
+        ...account,
+        same_bucket: bool({ description: 'The same bucket as the one in use (another key of it): there are no files to move.' }),
+        tested_at: ndt({ description: 'The last test of this draft (`null`: not tested since it was saved).' }),
+        steps: obj({
+          server: S('OperatorStorageStep'), browser: S('OperatorStorageStep'),
+          files: obj({ ...step, checked: int({ minimum: 0, examples: [200], description: 'Files looked for.' }), missing: int({ minimum: 0, examples: [12], description: 'Of these, how many are not in the new storage, or have another size.' }) }, ['status', 'code', 'message', 'checked', 'missing']),
+        }, ['server', 'browser', 'files'], { description: '`server`: the server writes, reads and deletes a test file. `browser`: the operator\'s browser uploads and downloads one (the bucket\'s CORS rule). `files`: up to 200 files spread over the storage in use are in the new one.' }),
+      }, [...ACCOUNT_KEYS, 'same_bucket', 'tested_at', 'steps']), { type: 'null' }],
+      description: 'The account saved but not switched on; only test files go there.',
+    },
+    can_switch_on: bool({ description: 'Every step passed on this unchanged draft, at most an hour ago.' }),
+    test_valid_until: ndt({ description: 'Until when the passed test counts; `null` when there is none.' }),
+    browser_test: {
+      oneOf: [obj({
+        upload_url: str({ format: 'uri', description: 'Send `content` here with `PUT` and `upload_headers`.' }),
+        upload_headers: { type: 'object', additionalProperties: { type: 'string' }, examples: [{ 'content-type': 'text/plain', 'if-none-match': '*' }] },
+        download_url: str({ format: 'uri', description: 'Then read it back here with `GET`.' }),
+        content: str({ examples: ['Storage test 0f8fad5b-d9cb-469f-a165-70867728950e'] }),
+      }, ['upload_url', 'upload_headers', 'download_url', 'content']), { type: 'null' }],
+      description: 'What the browser has to do, only in the answer of `POST .../test`: signed links that work for a few minutes. Report the result with `POST .../test/browser`.',
+    },
+    cors_rule: str({ examples: ['[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'], description: 'The CORS rule to paste at the provider (JSON; R2 and S3 take the same).' }),
+    updated_at: ndt({ description: 'The last change (`null`: never changed).' }),
+    updated_by: nstr({ examples: ['priya@axemtra.com'], description: 'The operator who made it.' }),
+  }, ['source', 'read_only', 'in_force', 'key_readable', 'server', 'draft', 'can_switch_on', 'test_valid_until', 'browser_test', 'cors_rule', 'updated_at', 'updated_by']);
+  const SECRET_KEY = str({ minLength: 8, maxLength: 200, writeOnly: true, description: 'The secret key. Left out: the stored one is kept, only when nothing else changed.' });
+  S_.OperatorStorageDraft = {
+    oneOf: [
+      obj({ provider: en(['r2']), bucket: BUCKET, access_key_id: KEY_ID, account_id: str(ACCOUNT), jurisdiction: en(JURISDICTION), secret_key: SECRET_KEY, code: CODE }, ['provider', 'bucket', 'access_key_id', 'account_id', 'jurisdiction', 'code'], { additionalProperties: false, description: 'Cloudflare R2.' }),
+      obj({ provider: en(['s3']), bucket: BUCKET, access_key_id: KEY_ID, region: str(REGION), secret_key: SECRET_KEY, code: CODE }, ['provider', 'bucket', 'access_key_id', 'region', 'code'], { additionalProperties: false, description: 'Amazon S3.' }),
+    ],
+  };
+  S_.OperatorStorageBrowserResult = obj({
+    result: en(['ok', 'upload-failed', 'download-failed'], { description: '`ok`: the test file was uploaded, and read back with the same content.' }),
+  }, ['result'], { additionalProperties: false });
+
+  const ok = (text) => ({ 200: okResp(200, text, S('OperatorStorageSettings'), { etag: true, replay: false }) });
+  addOp('/v1/operator/settings/storage', 'get', {
+    tag: 'Operator', id: 'getOperatorStorageSettings', summary: 'The file storage', hasId: false, extensions: OPERATOR,
+    description: '[ED-102, 0.8.9] Where customers\' files are: the account in force, the draft with the result of each step of its test, and the server\'s own storage. Secret keys only as "set" and their last 4 characters.',
+    problems: { 401: OP_401, 404: OP_404 }, success: ok('The storage settings.'),
+  });
+  addOp('/v1/operator/settings/storage', 'put', {
+    tag: 'Operator', id: 'saveOperatorStorageDraft', summary: 'Save a storage account as a draft', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: `[ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (\`file_origins\` of \`GET /v1/public/settings\`).${EVERY} Audited (\`operator.settings.storage_saved\`, the names of the changed fields).`,
+    body: jsonBody(S('OperatorStorageDraft'), true, { provider: 's3', bucket: 'axemtra-files', access_key_id: 'EXAMPLEKEYID', region: 'ap-south-1', secret_key: 'EXAMPLE-only-secret', code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['settings-not-ready'], text: 'This server keeps its files on its own disk, so nothing can be changed here (`read_only`).' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a secret key that must be entered again, or a wrong code.' }, 429: OP_429 },
+    success: ok('The storage settings with the new draft.'),
+  });
+  addOp('/v1/operator/settings/storage/test', 'post', {
+    tag: 'Operator', id: 'testOperatorStorageDraft', summary: 'Test the storage account', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: '[ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft\'s bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser\'s own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, or its stored key cannot be read.') },
+    success: ok('The storage settings with the results.'),
+  });
+  addOp('/v1/operator/settings/storage/test/browser', 'post', {
+    tag: 'Operator', id: 'reportOperatorStorageBrowserTest', summary: 'Report the browser\'s part of the test', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: '[ED-102, 0.8.9] What happened when the operator\'s browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).',
+    body: jsonBody(S('OperatorStorageBrowserResult'), true, { result: 'ok' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no test waiting for the browser.'), 422: { codes: ['validation'], text: 'A malformed field.' } },
+    success: ok('The storage settings with the result.'),
+  });
+  addOp('/v1/operator/settings/storage/switch-on', 'post', {
+    tag: 'Operator', id: 'switchOnOperatorStorage', summary: 'Switch the tested storage account on', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: `[ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first.${EVERY} Audited (\`operator.settings.storage_switched_on\`).`,
+    body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, its test has not passed in the last hour, or files are missing in the new storage.'), 422: CODE_422, 429: OP_429 },
+    success: ok('The storage settings.'),
+  });
+  addOp('/v1/operator/settings/storage/use-server', 'post', {
+    tag: 'Operator', id: 'useServerStorage', summary: 'Use the server\'s storage again', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: `[ED-102, 0.8.9] Back to the storage in the server's own settings (\`S3_*\`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.storage_switched_off\`).`,
+    body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('The server\'s storage is already in use, does not work, or files are missing there.'), 422: CODE_422, 429: OP_429 },
+    success: ok('The storage settings.'),
+  });
+
+  S_.OperatorAuditEvent.properties.action.enum.push(
+    'operator.settings.storage_saved', 'operator.settings.storage_tested', 'operator.settings.storage_switched_on',
+    'operator.settings.storage_switched_off',
+  );
+
+  S_.PublicSettings.properties.file_origins = {
+    type: ['array', 'null'], items: str({ examples: ['https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com'] }),
+    description: '[ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server\'s own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones).',
+  };
+  S_.PublicSettings.required.push('file_origins');
+}
+// [OPERATOR-STORAGE] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -7916,7 +8056,7 @@ S_.Me.required.push('mfa_policy');
     'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
     // [OPERATOR-SETTINGS] ED-101
-    'settings-not-ready': 'Follow the order in the operator console: save the mail account, send a test email, then switch it on. A change after the test needs a new test.',
+    'settings-not-ready': 'Follow the order in the operator console: save the mail or storage account, test it, then switch it on. A change after the test needs a new test. When files are missing in the new storage, copy them first (`detail` says how many were missing).',
     'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     // [ED-98]

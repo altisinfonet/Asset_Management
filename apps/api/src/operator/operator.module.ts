@@ -18,6 +18,7 @@ import { OperatorPricesService } from './operator-prices.service.js';
 import { SupportAccessModule } from '../support-access/index.js';
 import { OperatorSettingsController } from './operator-settings.controller.js';
 import { OperatorSettingsService } from './operator-settings.service.js';
+import { OperatorStorageSettingsService } from './operator-storage-settings.service.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
@@ -67,6 +68,7 @@ import { PublicSettingsController } from './public-settings.controller.js';
     OperatorLanguagesService,
     OperatorPricesService,
     OperatorSettingsService,
+    OperatorStorageSettingsService,
     OperatorSupportService,
     OperatorSupportRequestsService,
     // M6-TOPS-03 (ED-96): an organisation's Usage page

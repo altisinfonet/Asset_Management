@@ -4702,6 +4702,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The file storage
+         * @description [ED-102, 0.8.9] Where customers' files are: the account in force, the draft with the result of each step of its test, and the server's own storage. Secret keys only as "set" and their last 4 characters.
+         */
+        get: operations["getOperatorStorageSettings"];
+        /**
+         * Save a storage account as a draft
+         * @description [ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (`file_origins` of `GET /v1/public/settings`). Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_saved`, the names of the changed fields).
+         */
+        put: operations["saveOperatorStorageDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/storage/switch-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the tested storage account on
+         * @description [ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_on`).
+         */
+        post: operations["switchOnOperatorStorage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/storage/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the storage account
+         * @description [ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft's bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser's own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).
+         */
+        post: operations["testOperatorStorageDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/storage/test/browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the browser's part of the test
+         * @description [ED-102, 0.8.9] What happened when the operator's browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).
+         */
+        post: operations["reportOperatorStorageBrowserTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/storage/use-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the server's storage again
+         * @description [ED-102, 0.8.9] Back to the storage in the server's own settings (`S3_*`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_off`).
+         */
+        post: operations["useServerStorage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/support-grants": {
         parameters: {
             query?: never;
@@ -12158,7 +12262,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -16072,6 +16176,296 @@ export interface components {
             logo: components["schemas"]["PublicImage"] | null;
             /** @description `null`: show the app's own icon. */
             favicon: components["schemas"]["PublicImage"] | null;
+            /** @description [ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones). */
+            file_origins: string[] | null;
+        };
+        /** @description A storage account of the console. The secret key is encrypted and never answered. */
+        OperatorStorageAccount: {
+            /**
+             * @description `r2`: Cloudflare R2. `s3`: Amazon S3.
+             * @enum {string}
+             */
+            provider: "r2" | "s3";
+            /**
+             * @description The name of the bucket: small letters, digits and hyphens (no dot).
+             * @example axemtra-files
+             */
+            bucket: string;
+            /**
+             * @description The access key ID.
+             * @example EXAMPLEKEYID
+             */
+            access_key_id: string;
+            /**
+             * @description R2: the Cloudflare account ID (32 characters).
+             * @example 0123456789abcdef0123456789abcdef
+             */
+            account_id: string | null;
+            /**
+             * @description R2: `eu` for a bucket created in the EU jurisdiction.
+             * @example default
+             * @enum {string|null}
+             */
+            jurisdiction: "default" | "eu" | null;
+            /**
+             * @description S3: the region of the bucket.
+             * @example ap-south-1
+             */
+            region: string | null;
+            secret_key: {
+                /** @description Whether the secret key is stored. */
+                set: boolean;
+                /**
+                 * @description Its last 4 characters, the only part ever shown again; `null` for one shorter than 12 characters.
+                 * @example x9Qa
+                 */
+                last4: string | null;
+            };
+            /**
+             * @description Where browsers load the files from. The server builds it from the other values.
+             * @example https://axemtra-files.s3.ap-south-1.amazonaws.com
+             */
+            address: string;
+        };
+        OperatorStorageStep: {
+            /**
+             * @description `waiting`: not done since the draft was saved. `not_needed`: the bucket is the one in use, so there are no files to compare.
+             * @enum {string}
+             */
+            status: "waiting" | "passed" | "failed" | "not_needed";
+            /**
+             * @description Why it failed, to translate.
+             * @example wrong-key
+             * @enum {string|null}
+             */
+            code: "wrong-key" | "no-bucket" | "wrong-region" | "not-allowed" | "unreachable" | "failed" | "upload-blocked" | "download-blocked" | "not-confirmed" | "files-missing" | "files-not-compared" | null;
+            /**
+             * @description The same in plain words.
+             * @example The storage did not accept the access key ID or the secret key. Check both.
+             */
+            message: string | null;
+        };
+        OperatorStorageSettings: {
+            /**
+             * @description Where the files are now: in the account switched on here, or in the server's own storage (`S3_*`).
+             * @enum {string}
+             */
+            source: "console" | "server";
+            /** @description This server keeps its files on its own disk (development): nothing can be changed here. */
+            read_only: boolean;
+            /** @description The account switched on here; `null` while the server's is used. */
+            in_force: components["schemas"]["OperatorStorageAccount"] | null;
+            /** @description `false`: the stored key of the account in force cannot be decrypted (was the master key changed?), so files cannot be used. Enter the same bucket again with its key, test it and switch it on. */
+            key_readable: boolean;
+            /** @description The server's own storage. Its key is not shown. */
+            server: {
+                /**
+                 * @description `local`: on the server's own disk.
+                 * @enum {string}
+                 */
+                provider: "r2" | "s3" | "other" | "local";
+                /** @example axemtra */
+                bucket: string | null;
+                /**
+                 * @description Where browsers load the files from. The server builds it from the other values.
+                 * @example https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                 */
+                address: string | null;
+            };
+            /** @description The account saved but not switched on; only test files go there. */
+            draft: {
+                /**
+                 * @description `r2`: Cloudflare R2. `s3`: Amazon S3.
+                 * @enum {string}
+                 */
+                provider: "r2" | "s3";
+                /**
+                 * @description The name of the bucket: small letters, digits and hyphens (no dot).
+                 * @example axemtra-files
+                 */
+                bucket: string;
+                /**
+                 * @description The access key ID.
+                 * @example EXAMPLEKEYID
+                 */
+                access_key_id: string;
+                /**
+                 * @description R2: the Cloudflare account ID (32 characters).
+                 * @example 0123456789abcdef0123456789abcdef
+                 */
+                account_id: string | null;
+                /**
+                 * @description R2: `eu` for a bucket created in the EU jurisdiction.
+                 * @example default
+                 * @enum {string|null}
+                 */
+                jurisdiction: "default" | "eu" | null;
+                /**
+                 * @description S3: the region of the bucket.
+                 * @example ap-south-1
+                 */
+                region: string | null;
+                secret_key: {
+                    /** @description Whether the secret key is stored. */
+                    set: boolean;
+                    /**
+                     * @description Its last 4 characters, the only part ever shown again; `null` for one shorter than 12 characters.
+                     * @example x9Qa
+                     */
+                    last4: string | null;
+                };
+                /**
+                 * @description Where browsers load the files from. The server builds it from the other values.
+                 * @example https://axemtra-files.s3.ap-south-1.amazonaws.com
+                 */
+                address: string;
+                /** @description The same bucket as the one in use (another key of it): there are no files to move. */
+                same_bucket: boolean;
+                /**
+                 * Format: date-time
+                 * @description The last test of this draft (`null`: not tested since it was saved).
+                 */
+                tested_at: string | null;
+                /** @description `server`: the server writes, reads and deletes a test file. `browser`: the operator's browser uploads and downloads one (the bucket's CORS rule). `files`: up to 200 files spread over the storage in use are in the new one. */
+                steps: {
+                    server: components["schemas"]["OperatorStorageStep"];
+                    browser: components["schemas"]["OperatorStorageStep"];
+                    files: {
+                        /**
+                         * @description `waiting`: not done since the draft was saved. `not_needed`: the bucket is the one in use, so there are no files to compare.
+                         * @enum {string}
+                         */
+                        status: "waiting" | "passed" | "failed" | "not_needed";
+                        /**
+                         * @description Why it failed, to translate.
+                         * @example wrong-key
+                         * @enum {string|null}
+                         */
+                        code: "wrong-key" | "no-bucket" | "wrong-region" | "not-allowed" | "unreachable" | "failed" | "upload-blocked" | "download-blocked" | "not-confirmed" | "files-missing" | "files-not-compared" | null;
+                        /**
+                         * @description The same in plain words.
+                         * @example The storage did not accept the access key ID or the secret key. Check both.
+                         */
+                        message: string | null;
+                        /**
+                         * @description Files looked for.
+                         * @example 200
+                         */
+                        checked: number;
+                        /**
+                         * @description Of these, how many are not in the new storage, or have another size.
+                         * @example 12
+                         */
+                        missing: number;
+                    };
+                };
+            } | null;
+            /** @description Every step passed on this unchanged draft, at most an hour ago. */
+            can_switch_on: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the passed test counts; `null` when there is none.
+             */
+            test_valid_until: string | null;
+            /** @description What the browser has to do, only in the answer of `POST .../test`: signed links that work for a few minutes. Report the result with `POST .../test/browser`. */
+            browser_test: {
+                /**
+                 * Format: uri
+                 * @description Send `content` here with `PUT` and `upload_headers`.
+                 */
+                upload_url: string;
+                /**
+                 * @example {
+                 *       "content-type": "text/plain",
+                 *       "if-none-match": "*"
+                 *     }
+                 */
+                upload_headers: {
+                    [key: string]: string;
+                };
+                /**
+                 * Format: uri
+                 * @description Then read it back here with `GET`.
+                 */
+                download_url: string;
+                /** @example Storage test 0f8fad5b-d9cb-469f-a165-70867728950e */
+                content: string;
+            } | null;
+            /**
+             * @description The CORS rule to paste at the provider (JSON; R2 and S3 take the same).
+             * @example [{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]
+             */
+            cors_rule: string;
+            /**
+             * Format: date-time
+             * @description The last change (`null`: never changed).
+             */
+            updated_at: string | null;
+            /**
+             * @description The operator who made it.
+             * @example priya@axemtra.com
+             */
+            updated_by: string | null;
+        };
+        OperatorStorageDraft: {
+            /** @enum {string} */
+            provider: "r2";
+            /**
+             * @description The name of the bucket: small letters, digits and hyphens (no dot).
+             * @example axemtra-files
+             */
+            bucket: string;
+            /**
+             * @description The access key ID.
+             * @example EXAMPLEKEYID
+             */
+            access_key_id: string;
+            /**
+             * @description R2: the Cloudflare account ID (32 characters).
+             * @example 0123456789abcdef0123456789abcdef
+             */
+            account_id: string;
+            /** @enum {string} */
+            jurisdiction: "default" | "eu";
+            /** @description The secret key. Left out: the stored one is kept, only when nothing else changed. */
+            secret_key?: string;
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        } | {
+            /** @enum {string} */
+            provider: "s3";
+            /**
+             * @description The name of the bucket: small letters, digits and hyphens (no dot).
+             * @example axemtra-files
+             */
+            bucket: string;
+            /**
+             * @description The access key ID.
+             * @example EXAMPLEKEYID
+             */
+            access_key_id: string;
+            /**
+             * @description S3: the region of the bucket.
+             * @example ap-south-1
+             */
+            region: string;
+            /** @description The secret key. Left out: the stored one is kept, only when nothing else changed. */
+            secret_key?: string;
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        };
+        OperatorStorageBrowserResult: {
+            /**
+             * @description `ok`: the test file was uploaded, and read back with the same content.
+             * @enum {string}
+             */
+            result: "ok" | "upload-failed" | "download-failed";
         };
     };
     responses: {
@@ -38800,7 +39194,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -38918,7 +39312,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -45326,6 +45720,1259 @@ export interface operations {
             };
         };
     };
+    getOperatorStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    saveOperatorStorageDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "provider": "s3",
+                 *       "bucket": "axemtra-files",
+                 *       "access_key_id": "EXAMPLEKEYID",
+                 *       "region": "ap-south-1",
+                 *       "secret_key": "EXAMPLE-only-secret",
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorStorageDraft"];
+            };
+        };
+        responses: {
+            /** @description The storage settings with the new draft. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A malformed field, a secret key that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    switchOnOperatorStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSettingsCode"];
+            };
+        };
+        responses: {
+            /** @description The storage settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no draft, its test has not passed in the last hour, or files are missing in the new storage. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    testOperatorStorageDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage settings with the results. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no draft, or its stored key cannot be read. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reportOperatorStorageBrowserTest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "result": "ok"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorStorageBrowserResult"];
+            };
+        };
+        responses: {
+            /** @description The storage settings with the result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no test waiting for the browser. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A malformed field. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    useServerStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSettingsCode"];
+            };
+        };
+        responses: {
+            /** @description The storage settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "read_only": true,
+                     *       "in_force": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com"
+                     *       },
+                     *       "key_readable": true,
+                     *       "server": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra",
+                     *         "address": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       },
+                     *       "draft": {
+                     *         "provider": "r2",
+                     *         "bucket": "axemtra-files",
+                     *         "access_key_id": "EXAMPLEKEYID",
+                     *         "account_id": "0123456789abcdef0123456789abcdef",
+                     *         "jurisdiction": "default",
+                     *         "region": "ap-south-1",
+                     *         "secret_key": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "address": "https://axemtra-files.s3.ap-south-1.amazonaws.com",
+                     *         "same_bucket": true,
+                     *         "tested_at": "2026-12-08T09:30:00Z",
+                     *         "steps": {
+                     *           "server": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "browser": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both."
+                     *           },
+                     *           "files": {
+                     *             "status": "waiting",
+                     *             "code": "wrong-key",
+                     *             "message": "The storage did not accept the access key ID or the secret key. Check both.",
+                     *             "checked": 200,
+                     *             "missing": 12
+                     *           }
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_valid_until": "2026-12-08T09:30:00Z",
+                     *       "browser_test": {
+                     *         "upload_url": "https://files.example.org/example",
+                     *         "upload_headers": {
+                     *           "content-type": "text/plain",
+                     *           "if-none-match": "*"
+                     *         },
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "content": "Storage test 0f8fad5b-d9cb-469f-a165-70867728950e"
+                     *       },
+                     *       "cors_rule": "[{\"AllowedOrigins\":[\"https://app.example.org\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"]}]",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorStorageSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server's storage is already in use, does not work, or files are missing there. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listOperatorSupportGrants: {
         parameters: {
             query?: never;
@@ -48849,7 +50496,10 @@ export interface operations {
                      *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
                      *         "width": 480,
                      *         "height": 120
-                     *       }
+                     *       },
+                     *       "file_origins": [
+                     *         "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["PublicSettings"];

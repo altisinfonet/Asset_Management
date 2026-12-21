@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { emailDraftSchema, generalSettingsSchema } from './operator-settings.schemas.js';
-import { secretHint } from './operator-settings.service.js';
+import {
+  emailDraftSchema,
+  generalSettingsSchema,
+  storageBrowserSchema,
+  storageDraftSchema,
+} from './operator-settings.schemas.js';
+import { secretHint } from './settings-tab.js';
 
 const email = {
   host: 'SMTP.Example.com ',
@@ -67,6 +72,46 @@ describe('the Settings bodies (ED-101)', () => {
       false,
     );
     expect(ok({ ...company, state_code: '55' })).toBe(false);
+  });
+
+  it('takes a storage account as its parts, never an address', () => {
+    const s3 = {
+      provider: 's3',
+      bucket: 'acme-files',
+      region: 'ap-south-1',
+      access_key_id: 'an-access-key',
+      code: '123456',
+    };
+    const { region: _region, ...shared } = s3;
+    const r2 = { ...shared, provider: 'r2', account_id: 'a1'.repeat(16), jurisdiction: 'default' };
+    const ok = (account: object) => storageDraftSchema.safeParse(account).success;
+    expect(ok(s3)).toBe(true);
+    expect(ok(r2)).toBe(true);
+    for (const extra of [{ endpoint: 'https://files.example' }, { account_id: 'a1'.repeat(16) }]) {
+      expect(ok({ ...s3, ...extra }), JSON.stringify(extra)).toBe(false);
+    }
+    for (const bad of [
+      { bucket: 'Acme' },
+      { bucket: 'a' },
+      { bucket: 'acme/files' },
+      { bucket: 'x@files.example' },
+      { region: 'mumbai.evil.example' },
+      { region: 'ap-south-1/' },
+      { access_key_id: 'with space' },
+      { secret_key: 'line\nbreak-in-the-key' },
+    ]) {
+      expect(ok({ ...s3, ...bad }), JSON.stringify(bad)).toBe(false);
+    }
+    for (const bad of [
+      { account_id: 'evil.example/' },
+      { account_id: 'A1'.repeat(16) },
+      { jurisdiction: 'moon' },
+      { region: 'ap-south-1' },
+    ]) {
+      expect(ok({ ...r2, ...bad }), JSON.stringify(bad)).toBe(false);
+    }
+    expect(storageBrowserSchema.safeParse({ result: 'ok' }).success).toBe(true);
+    expect(storageBrowserSchema.safeParse({ result: 'fine' }).success).toBe(false);
   });
 
   it('shows the end of a long secret only', () => {

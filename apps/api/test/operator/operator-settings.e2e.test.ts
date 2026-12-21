@@ -3,18 +3,15 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { base32Decode, hotp, totpStep } from '../../src/auth/totp.js';
 import { ControlPlaneMailer, InvoiceService } from '../../src/billing/index.js';
 import { type AppConfig, loadConfig } from '../../src/config/env.js';
 import { IdentityDb } from '../../src/identity/index.js';
-import type { IssuedOperatorCredentials } from '../../src/operator/index.js';
 import {
   ServiceSettings,
   settingsReader,
   SettingsUnreadableError,
 } from '../../src/service-settings/index.js';
 import {
-  awayFromStepEnd,
   Client,
   dbEnabled,
   env,
@@ -25,81 +22,23 @@ import {
   uniq,
   withClient,
 } from '../auth/support.js';
-import { OperatorClient, signedInOperator } from '../billing/support.js';
-import { contractViolations, observe } from '../support/contract-observer.js';
+import { signedInOperator } from '../billing/support.js';
+import { contractViolations } from '../support/contract-observer.js';
 import { sqlState } from '../support/db.js';
 import { FakeSmtp, trust } from '../support/fake-smtp.js';
+import { alone, WAIT_FOR_THE_OTHER_MS, owner, reset, SettingsPage } from './settings-support.js';
 
 /**
  * The operator console's Settings (ED-101) against the real database, direct and through PgBouncer: a mail account is
  * used only after its test passed, every process follows a change, secrets stay secret, issued documents never change,
  * and each database role reads only what it needs. The settings are one set of rows for the whole database: only this
- * file switches them on, and every other suite runs with them off (`SERVICE_SETTINGS_REFRESH_SECONDS` is 0 in tests).
+ * file and operator-storage-settings switch them on, one after the other ({@link alone}), and every other suite runs
+ * with them off (`SERVICE_SETTINGS_REFRESH_SECONDS` is 0 in tests).
  */
-const owner = (sql: string, params: unknown[] = []) =>
-  withClient(env.migratorUrl!, async (c) => (await c.query(sql, params)).rows);
-
-const reset = () =>
-  owner(`update identity.service_setting
-            set active = false, settings = '{}', secret_ciphertext = null, secret_hints = '{}', draft_settings = null,
-                draft_secret_ciphertext = null, draft_secret_hints = '{}', draft_tested_at = null,
-                draft_test_ok = null, draft_test_error = null, updated_by = null, version = version + 1`);
-
 const picture = (colour: string, width = 300, height = 100) =>
   sharp({ create: { width, height, channels: 4, background: colour } })
     .png()
     .toBuffer();
-
-/** The Settings page of a signed-in operator. */
-class SettingsPage {
-  constructor(
-    readonly op: OperatorClient,
-    private readonly creds: IssuedOperatorCredentials,
-  ) {}
-
-  /** A code that works: each is accepted once, so the last one used is forgotten first. */
-  async code(): Promise<string> {
-    await awayFromStepEnd();
-    await owner(
-      'update identity.operator_account set totp_last_used_step = null where lower(email) = lower($1)',
-      [this.creds.email],
-    );
-    return hotp(base32Decode(this.creds.totpSecret), totpStep(Date.now()));
-  }
-
-  async send(
-    method: 'POST' | 'PUT',
-    path: string,
-    body: object | undefined,
-    ifMatch: string | null,
-  ) {
-    const url = `/v1/operator/settings/${path}`;
-    const res = await this.op.app.inject({
-      method,
-      url,
-      headers: {
-        'x-forwarded-for': this.op.ip,
-        cookie: this.op.cookie!,
-        'x-csrf-token': this.op.csrf!,
-        ...(ifMatch ? { 'if-match': ifMatch } : {}),
-      },
-      ...(body ? { payload: body } : {}),
-    });
-    observe(method, url, res.statusCode);
-    return { status: res.statusCode, body: res.json(), raw: res.body };
-  }
-
-  get = (tab: string) => this.op.get(`/v1/operator/settings/${tab}`);
-  etag = async (tab: string) => String((await this.get(tab)).headers.etag);
-
-  /** As the screen does it: read the tab, then change it with a fresh code. */
-  async change(method: 'POST' | 'PUT', path: string, body: object = {}) {
-    const etag = await this.etag(path.split('/')[0]!);
-    return this.send(method, path, { ...body, code: await this.code() }, etag);
-  }
-
-  test = async () => this.send('POST', 'email/test', undefined, await this.etag('email'));
-}
 
 const GENERAL = {
   support_email: null,
@@ -120,7 +59,10 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
   let untrust: () => void;
   const logs: string[] = [];
 
+  let done: () => Promise<void>;
+
   beforeAll(async () => {
+    done = await alone();
     smtp = await new FakeSmtp({
       security: 'starttls',
       username,
@@ -153,7 +95,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       from_name: 'Acme Assets',
       from_email: 'assets@acme.example',
     };
-  });
+  }, WAIT_FOR_THE_OTHER_MS);
 
   beforeEach(async () => {
     await reset();
@@ -167,6 +109,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
     await smtp?.stop();
     untrust?.();
     vi.restoreAllMocks();
+    await done?.();
   });
 
   const settings = () => app.get(ServiceSettings, { strict: false });
@@ -174,7 +117,10 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
 
   async function switchOn() {
     expect((await page.change('PUT', 'email', { ...account, password })).status).toBe(200);
-    expect((await page.test()).body.draft.last_test).toMatchObject({ ok: true, error: null });
+    expect((await page.test('email')).body.draft.last_test).toMatchObject({
+      ok: true,
+      error: null,
+    });
     const on = await page.change('POST', 'email/switch-on');
     expect(on.status, on.raw).toBe(200);
   }
@@ -206,7 +152,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       const early = await page.change('POST', 'email/switch-on');
       expect(early).toMatchObject({ status: 409, body: { code: 'settings-not-ready' } });
 
-      const tested = await page.test();
+      const tested = await page.test('email');
       expect(tested.body).toMatchObject({
         can_switch_on: true,
         draft: { last_test: { ok: true, error: null } },
@@ -238,12 +184,12 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       expect(await mailer().send('customer@example.com', { title: 'Hello' })).toBe(false);
       expect(smtp.messages).toHaveLength(2);
       // the account that was kept still has its password: it can be tested and switched on again
-      expect((await page.test()).body.can_switch_on).toBe(true);
+      expect((await page.test('email')).body.can_switch_on).toBe(true);
     });
 
     it('a change after the test needs a new test', async () => {
       await page.change('PUT', 'email', { ...account, password });
-      expect((await page.test()).body.can_switch_on).toBe(true);
+      expect((await page.test('email')).body.can_switch_on).toBe(true);
       const renamed = await page.change('PUT', 'email', { ...account, from_name: 'Other' });
       expect(renamed.body).toMatchObject({ can_switch_on: false, draft: { last_test: null } });
       expect((await page.change('POST', 'email/switch-on')).status).toBe(409);
@@ -252,7 +198,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
     it('a failed test says why, without the password, and does not allow switching on', async () => {
       const wrong = randomBytes(15).toString('hex');
       await page.change('PUT', 'email', { ...account, password: wrong });
-      const tested = await page.test();
+      const tested = await page.test('email');
       expect(tested.status).toBe(200);
       expect(tested.body.can_switch_on).toBe(false);
       expect(tested.body.draft.last_test.ok).toBe(false);
@@ -268,7 +214,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
       }
       const same = await page.change('PUT', 'email', { ...account, from_name: 'Renamed' });
       expect(same.status).toBe(200);
-      expect((await page.test()).body.can_switch_on).toBe(true);
+      expect((await page.test('email')).body.can_switch_on).toBe(true);
     });
 
     it('refuses a host on a private network', async () => {
@@ -363,6 +309,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
         support_email: 'server@support.example',
         logo: null,
         favicon: null,
+        file_origins: [],
       });
       const signupOpen = async () => (await visitor.get('/v1/signup')).body.enabled;
       const providers = async () => (await visitor.get('/v1/auth/federated/providers')).body.data;

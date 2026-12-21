@@ -1,7 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
-import type { ClientInfo } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import { type AppConfig, signupEnabled } from '../config/env.js';
 import {
@@ -11,7 +10,7 @@ import {
   SmtpDeliveryError,
 } from '../mail/index.js';
 import { OutboundPolicy } from '../outbound/index.js';
-import { ApiProblem, assertIfMatch, type IfMatch, problem } from '../platform/index.js';
+import { assertIfMatch, problem } from '../platform/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import {
   type BrandingSettings,
@@ -21,72 +20,32 @@ import {
   imagePath,
   type ImageRef,
   ImageRefused,
-  openSettingSecrets,
   prepareImage,
   sealSettingSecrets,
   ServiceSettings,
   type SettingSecrets,
-  type SettingSection,
 } from '../service-settings/index.js';
-import { Prisma, type Tx } from '../tenancy/index.js';
-import type { OperatorAuditAction } from './operator-actions.js';
+import type { Tx } from '../tenancy/index.js';
 import { OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
-import { type CodeAction, OperatorPaymentsService } from './operator-payments.service.js';
+import { OperatorPaymentsService } from './operator-payments.service.js';
+import {
+  type Change,
+  changedMeanwhile,
+  type Hints,
+  notReady,
+  secretDto,
+  secretHint,
+  type SettingRow,
+  SettingsTab,
+} from './settings-tab.js';
 import type {
   CodeOnlyBody,
   EmailDraftBody,
   GeneralSettingsBody,
   ImageUploadBody,
 } from './operator-settings.schemas.js';
-
-type Hints = Record<string, string | null>;
-
-interface Row {
-  active: boolean;
-  settings: Record<string, unknown>;
-  secret_ciphertext: Uint8Array | null;
-  secret_hints: Hints;
-  draft_settings: EmailSettings | null;
-  draft_secret_ciphertext: Uint8Array | null;
-  draft_secret_hints: Hints;
-  draft_tested_at: Date | null;
-  draft_test_ok: boolean | null;
-  draft_test_error: string | null;
-  version: number;
-  updated_at: Date;
-  updated_by: string | null;
-}
-
-/** A tab as answered, with the version for its `ETag`. */
-export interface Versioned<T> {
-  version: number;
-  body: T;
-}
-
-/** Who makes a change, and the version they saw. */
-export interface Change {
-  ifMatch: IfMatch;
-  operator: OperatorContext;
-  client: ClientInfo;
-}
-
-/**
- * The last 4 characters of a stored secret, so the operator can tell which one it is; null (only "set") for a short
- * one, of which 4 characters would give too much away.
- */
-export const secretHint = (secret: string): string | null =>
-  secret.length >= 12 ? secret.slice(-4) : null;
-
-const secretDto = (hints: Hints, name: string) => ({
-  set: name in hints,
-  last4: hints[name] ?? null,
-});
-
-const notReady = (detail: string) => new ApiProblem({ code: 'settings-not-ready', detail });
-const changedMeanwhile = () =>
-  problem.preconditionFailed('The settings have changed meanwhile. Re-read them and retry.');
 
 /**
  * The operator console's Settings (ED-101): Email, Branding and General, on the operator role's pool. What is set here
@@ -101,92 +60,19 @@ const changedMeanwhile = () =>
  * product (sign-up links, password resets) off from its mail.
  */
 @Injectable()
-export class OperatorSettingsService {
+export class OperatorSettingsService extends SettingsTab {
   private readonly policy: OutboundPolicy;
 
   constructor(
-    @Inject(OPERATOR_DB) private readonly db: OperatorDb,
-    @Inject(SECRET_BOX) private readonly box: SecretBox,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly payments: OperatorPaymentsService,
-    private readonly audit: OperatorAuditService,
-    private readonly inForce: ServiceSettings,
+    @Inject(OPERATOR_DB) db: OperatorDb,
+    @Inject(SECRET_BOX) box: SecretBox,
+    @Inject(APP_CONFIG) config: AppConfig,
+    payments: OperatorPaymentsService,
+    audit: OperatorAuditService,
+    inForce: ServiceSettings,
   ) {
+    super(db, box, config, payments, audit, inForce);
     this.policy = new OutboundPolicy(config.OUTBOUND_PRIVATE_ALLOWLIST);
-  }
-
-  // ------------------------------------------------------------------------------------- shared
-
-  private async row(trx: Tx, section: SettingSection, lock = false): Promise<Row> {
-    const [row] = await trx.$queryRaw<Row[]>`
-      select active, settings, secret_ciphertext, secret_hints, draft_settings, draft_secret_ciphertext,
-             draft_secret_hints, draft_tested_at, draft_test_ok, draft_test_error, version, updated_at, updated_by
-        from identity.service_setting where section = ${section}
-        ${lock ? Prisma.sql`for update` : Prisma.empty}`;
-    if (!row) throw new Error(`identity.service_setting has no row ${section}`);
-    return row;
-  }
-
-  private read(section: SettingSection): Promise<Row> {
-    return operatorTx(this.db, (trx) => this.row(trx, section));
-  }
-
-  /**
-   * One change of a tab the caller read as `seen`: the version is checked before the code is asked (a code works
-   * once), and again on the locked row before `apply` writes. The change, its audit entry and the new version commit
-   * together; then this process applies it.
-   */
-  private async change(
-    section: SettingSection,
-    action: CodeAction & OperatorAuditAction,
-    seen: Row,
-    by: Change & { code: string },
-    detail: Record<string, unknown>,
-    apply: (trx: Tx) => Promise<unknown>,
-  ): Promise<void> {
-    assertIfMatch(by.ifMatch, seen.version);
-    await this.payments.assertCode(by.operator, by.code, action, by.client, null);
-    await operatorTx(this.db, async (trx) => {
-      if ((await this.row(trx, section, true)).version !== seen.version) throw changedMeanwhile();
-      await apply(trx);
-      await trx.$executeRaw`
-        update identity.service_setting
-           set version = version + 1, updated_at = now(), updated_by = ${by.operator.email}
-         where section = ${section}`;
-      await this.record(trx, action, by, detail);
-    });
-    await this.inForce.refresh();
-  }
-
-  private record(
-    trx: Tx,
-    action: OperatorAuditAction,
-    by: Change,
-    detail: Record<string, unknown>,
-    outcome: 'succeeded' | 'failed' = 'succeeded',
-  ): Promise<void> {
-    return this.audit.record(
-      {
-        action,
-        outcome,
-        operatorId: by.operator.operatorId,
-        subject: null,
-        tenantId: null,
-        client: { ip: by.client.ip, userAgent: by.client.userAgent },
-        detail,
-      },
-      trx,
-    );
-  }
-
-  /** The stored secrets of a row, to keep the ones not typed again. A change of the master key loses them: `{}`. */
-  private async open(
-    section: SettingSection,
-    ciphertext: Uint8Array | null,
-    draft = false,
-  ): Promise<SettingSecrets> {
-    if (!ciphertext) return {};
-    return openSettingSecrets(this.box, section, ciphertext, draft).catch(() => ({}));
   }
 
   // ------------------------------------------------------------------------------------- email
@@ -197,7 +83,7 @@ export class OperatorSettingsService {
     return { version: row.version, body: this.emailDto(row, operator) };
   }
 
-  private emailDto(row: Row, operator: OperatorContext) {
+  private emailDto(row: SettingRow, operator: OperatorContext) {
     const account = (s: EmailSettings, hints: Hints) => ({
       host: s.host,
       port: s.port,
@@ -207,7 +93,7 @@ export class OperatorSettingsService {
       from_name: s.from_name,
       from_email: s.from_email,
     });
-    const draft = row.draft_settings;
+    const draft = row.draft_settings as unknown as EmailSettings | null;
     return {
       source: row.active ? ('console' as const) : ('server' as const),
       in_force: row.active
@@ -249,8 +135,8 @@ export class OperatorSettingsService {
     await this.assertHostAllowed(body.host, body.port);
     // the account the operator is editing: the draft, else the one in force
     const draft = row.draft_settings !== null;
-    const base =
-      row.draft_settings ?? (row.active ? (row.settings as unknown as EmailSettings) : null);
+    const base = (row.draft_settings ??
+      (row.active ? row.settings : null)) as unknown as EmailSettings | null;
     const { code, password: typed, ...settings } = body;
     if (typed !== undefined && !settings.username) {
       throw problem.validation([
@@ -329,7 +215,7 @@ export class OperatorSettingsService {
   async testEmail(by: Change) {
     const row = await this.read('email');
     assertIfMatch(by.ifMatch, row.version);
-    const draft = row.draft_settings;
+    const draft = row.draft_settings as unknown as EmailSettings | null;
     if (!draft) throw notReady('There is no saved mail account to test. Save one first.');
     const error = await this.sendTest(draft, row.draft_secret_ciphertext, by.operator.email);
     await operatorTx(this.db, async (trx) => {
@@ -392,7 +278,7 @@ export class OperatorSettingsService {
   async switchEmailOn({ code }: CodeOnlyBody, by: Change) {
     const row = await this.read('email');
     assertIfMatch(by.ifMatch, row.version);
-    const draft = row.draft_settings;
+    const draft = row.draft_settings as unknown as EmailSettings | null;
     if (!draft) throw notReady('There is no saved mail account to switch on. Save one first.');
     if (row.draft_test_ok !== true) {
       throw notReady(
@@ -540,7 +426,7 @@ export class OperatorSettingsService {
     return { version: row.version, body: this.generalDto(row) };
   }
 
-  private generalDto(row: Row) {
+  private generalDto(row: SettingRow) {
     const s = row.settings as GeneralSettings;
     const c = this.config;
     const callback = (p: string) => `${c.WEB_BASE_URL.replace(/\/+$/, '')}/auth/callback/${p}/`;

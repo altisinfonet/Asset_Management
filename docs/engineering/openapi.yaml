@@ -24437,6 +24437,10 @@ paths:
               - operator.settings.email_switched_off
               - operator.settings.branding_updated
               - operator.settings.general_updated
+              - operator.settings.storage_saved
+              - operator.settings.storage_tested
+              - operator.settings.storage_switched_on
+              - operator.settings.storage_switched_off
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -24639,6 +24643,10 @@ paths:
               - operator.settings.email_switched_off
               - operator.settings.branding_updated
               - operator.settings.general_updated
+              - operator.settings.storage_saved
+              - operator.settings.storage_tested
+              - operator.settings.storage_switched_on
+              - operator.settings.storage_switched_off
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -31224,6 +31232,1239 @@ paths:
               -H 'If-Match: W/"7"' \
               -H "Content-Type: application/json" \
               -d '{"support_email":"support@axemtra.com","signup":"on","company":{"legal_name":"Example Software Private Limited","address":"12 Example Road, Mumbai 400001","gstin":null,"state_code":"27"},"google":null,"microsoft":null,"code":"123456"}'
+  /v1/operator/settings/storage:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorStorageSettings
+      summary: The file storage
+      description: "[ED-102, 0.8.9] Where customers' files are: the account in force, the draft with the result of each step of its test, and the server's own storage. Secret keys only as \"set\" and their last 4 characters."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The storage settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/settings/storage" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    put:
+      tags:
+        - Operator
+      operationId: saveOperatorStorageDraft
+      summary: Save a storage account as a draft
+      description: "[ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (`file_origins` of `GET /v1/public/settings`). Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_saved`, the names of the changed fields)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorStorageDraft"
+            example:
+              provider: s3
+              bucket: axemtra-files
+              access_key_id: EXAMPLEKEYID
+              region: ap-south-1
+              secret_key: EXAMPLE-only-secret
+              code: "123456"
+      responses:
+        "200":
+          description: The storage settings with the new draft.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "This server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A malformed field, a secret key that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/settings/storage" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"provider":"s3","bucket":"axemtra-files","access_key_id":"EXAMPLEKEYID","region":"ap-south-1","secret_key":"EXAMPLE-only-secret","code":"123456"}'
+  /v1/operator/settings/storage/switch-on:
+    post:
+      tags:
+        - Operator
+      operationId: switchOnOperatorStorage
+      summary: Switch the tested storage account on
+      description: "[ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_on`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSettingsCode"
+            example:
+              code: "123456"
+      responses:
+        "200":
+          description: The storage settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "There is no draft, its test has not passed in the last hour, or files are missing in the new storage. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/storage/switch-on" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456"}'
+  /v1/operator/settings/storage/test:
+    post:
+      tags:
+        - Operator
+      operationId: testOperatorStorageDraft
+      summary: Test the storage account
+      description: "[ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft's bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser's own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The storage settings with the results.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "There is no draft, or its stored key cannot be read. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/storage/test" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"'
+  /v1/operator/settings/storage/test/browser:
+    post:
+      tags:
+        - Operator
+      operationId: reportOperatorStorageBrowserTest
+      summary: Report the browser's part of the test
+      description: "[ED-102, 0.8.9] What happened when the operator's browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorStorageBrowserResult"
+            example:
+              result: ok
+      responses:
+        "200":
+          description: The storage settings with the result.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "There is no test waiting for the browser. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A malformed field. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/storage/test/browser" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"result":"ok"}'
+  /v1/operator/settings/storage/use-server:
+    post:
+      tags:
+        - Operator
+      operationId: useServerStorage
+      summary: Use the server's storage again
+      description: "[ED-102, 0.8.9] Back to the storage in the server's own settings (`S3_*`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_off`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSettingsCode"
+            example:
+              code: "123456"
+      responses:
+        "200":
+          description: The storage settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorStorageSettings"
+              example:
+                source: console
+                read_only: true
+                in_force:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                key_readable: true
+                server:
+                  provider: r2
+                  bucket: axemtra
+                  address: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+                draft:
+                  provider: r2
+                  bucket: axemtra-files
+                  access_key_id: EXAMPLEKEYID
+                  account_id: 0123456789abcdef0123456789abcdef
+                  jurisdiction: default
+                  region: ap-south-1
+                  secret_key:
+                    set: true
+                    last4: x9Qa
+                  address: https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  same_bucket: true
+                  tested_at: "2026-12-08T09:30:00Z"
+                  steps:
+                    server:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    browser:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                    files:
+                      status: waiting
+                      code: wrong-key
+                      message: The storage did not accept the access key ID or the secret key. Check both.
+                      checked: 200
+                      missing: 12
+                can_switch_on: true
+                test_valid_until: "2026-12-08T09:30:00Z"
+                browser_test:
+                  upload_url: https://files.example.org/example
+                  upload_headers:
+                    content-type: text/plain
+                    if-none-match: "*"
+                  download_url: https://files.example.org/download/abc
+                  content: Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+                cors_rule: '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The server's storage is already in use, does not work, or files are missing there. Also: this server keeps its files on its own disk, so nothing can be changed here (`read_only`). Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/storage/use-server" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456"}'
   /v1/operator/support-grants:
     get:
       tags:
@@ -34835,6 +36076,8 @@ paths:
                   url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
                   width: 480
                   height: 120
+                file_origins:
+                  - https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
@@ -56594,6 +57837,10 @@ components:
             - operator.settings.email_switched_off
             - operator.settings.branding_updated
             - operator.settings.general_updated
+            - operator.settings.storage_saved
+            - operator.settings.storage_tested
+            - operator.settings.storage_switched_on
+            - operator.settings.storage_switched_off
         outcome:
           type: string
           enum:
@@ -64447,11 +65694,531 @@ components:
             - $ref: "#/components/schemas/PublicImage"
             - type: "null"
           description: "`null`: show the app's own icon."
+        file_origins:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
+            examples:
+              - https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+          description: "[ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones)."
       required:
         - support_email
         - logo
         - favicon
+        - file_origins
       description: What the operator set for everybody to see (ED-101).
+    OperatorStorageAccount:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - r2
+            - s3
+          description: "`r2`: Cloudflare R2. `s3`: Amazon S3."
+        bucket:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$
+          examples:
+            - axemtra-files
+          description: "The name of the bucket: small letters, digits and hyphens (no dot)."
+        access_key_id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{3,128}$
+          examples:
+            - EXAMPLEKEYID
+          description: The access key ID.
+        account_id:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9a-f]{32}$
+          examples:
+            - 0123456789abcdef0123456789abcdef
+          description: "R2: the Cloudflare account ID (32 characters)."
+        jurisdiction:
+          type:
+            - string
+            - "null"
+          enum:
+            - default
+            - eu
+            - null
+          examples:
+            - default
+          description: "R2: `eu` for a bucket created in the EU jurisdiction."
+        region:
+          type:
+            - string
+            - "null"
+          pattern: ^(?!cn-)[a-z]{2}(-[a-z]{2,12}){1,3}-[1-9][0-9]?$
+          examples:
+            - ap-south-1
+          description: "S3: the region of the bucket."
+        secret_key:
+          type: object
+          properties:
+            set:
+              type: boolean
+              description: Whether the secret key is stored.
+            last4:
+              type:
+                - string
+                - "null"
+              examples:
+                - x9Qa
+              description: Its last 4 characters, the only part ever shown again; `null` for one shorter than 12 characters.
+          required:
+            - set
+            - last4
+        address:
+          type: string
+          examples:
+            - https://axemtra-files.s3.ap-south-1.amazonaws.com
+          description: Where browsers load the files from. The server builds it from the other values.
+      required:
+        - provider
+        - bucket
+        - access_key_id
+        - account_id
+        - jurisdiction
+        - region
+        - secret_key
+        - address
+      description: A storage account of the console. The secret key is encrypted and never answered.
+    OperatorStorageStep:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - waiting
+            - passed
+            - failed
+            - not_needed
+          description: "`waiting`: not done since the draft was saved. `not_needed`: the bucket is the one in use, so there are no files to compare."
+        code:
+          type:
+            - string
+            - "null"
+          enum:
+            - wrong-key
+            - no-bucket
+            - wrong-region
+            - not-allowed
+            - unreachable
+            - failed
+            - upload-blocked
+            - download-blocked
+            - not-confirmed
+            - files-missing
+            - files-not-compared
+            - null
+          examples:
+            - wrong-key
+          description: Why it failed, to translate.
+        message:
+          type:
+            - string
+            - "null"
+          examples:
+            - The storage did not accept the access key ID or the secret key. Check both.
+          description: The same in plain words.
+      required:
+        - status
+        - code
+        - message
+    OperatorStorageSettings:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - console
+            - server
+          description: "Where the files are now: in the account switched on here, or in the server's own storage (`S3_*`)."
+        read_only:
+          type: boolean
+          description: "This server keeps its files on its own disk (development): nothing can be changed here."
+        in_force:
+          oneOf:
+            - $ref: "#/components/schemas/OperatorStorageAccount"
+            - type: "null"
+          description: The account switched on here; `null` while the server's is used.
+        key_readable:
+          type: boolean
+          description: "`false`: the stored key of the account in force cannot be decrypted (was the master key changed?), so files cannot be used. Enter the same bucket again with its key, test it and switch it on."
+        server:
+          type: object
+          properties:
+            provider:
+              type: string
+              enum:
+                - r2
+                - s3
+                - other
+                - local
+              description: "`local`: on the server's own disk."
+            bucket:
+              type:
+                - string
+                - "null"
+              examples:
+                - axemtra
+            address:
+              type:
+                - string
+                - "null"
+              examples:
+                - https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+              description: Where browsers load the files from. The server builds it from the other values.
+          required:
+            - provider
+            - bucket
+            - address
+          description: The server's own storage. Its key is not shown.
+        draft:
+          oneOf:
+            - type: object
+              properties:
+                provider:
+                  type: string
+                  enum:
+                    - r2
+                    - s3
+                  description: "`r2`: Cloudflare R2. `s3`: Amazon S3."
+                bucket:
+                  type: string
+                  pattern: ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$
+                  examples:
+                    - axemtra-files
+                  description: "The name of the bucket: small letters, digits and hyphens (no dot)."
+                access_key_id:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{3,128}$
+                  examples:
+                    - EXAMPLEKEYID
+                  description: The access key ID.
+                account_id:
+                  type:
+                    - string
+                    - "null"
+                  pattern: ^[0-9a-f]{32}$
+                  examples:
+                    - 0123456789abcdef0123456789abcdef
+                  description: "R2: the Cloudflare account ID (32 characters)."
+                jurisdiction:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - default
+                    - eu
+                    - null
+                  examples:
+                    - default
+                  description: "R2: `eu` for a bucket created in the EU jurisdiction."
+                region:
+                  type:
+                    - string
+                    - "null"
+                  pattern: ^(?!cn-)[a-z]{2}(-[a-z]{2,12}){1,3}-[1-9][0-9]?$
+                  examples:
+                    - ap-south-1
+                  description: "S3: the region of the bucket."
+                secret_key:
+                  type: object
+                  properties:
+                    set:
+                      type: boolean
+                      description: Whether the secret key is stored.
+                    last4:
+                      type:
+                        - string
+                        - "null"
+                      examples:
+                        - x9Qa
+                      description: Its last 4 characters, the only part ever shown again; `null` for one shorter than 12 characters.
+                  required:
+                    - set
+                    - last4
+                address:
+                  type: string
+                  examples:
+                    - https://axemtra-files.s3.ap-south-1.amazonaws.com
+                  description: Where browsers load the files from. The server builds it from the other values.
+                same_bucket:
+                  type: boolean
+                  description: "The same bucket as the one in use (another key of it): there are no files to move."
+                tested_at:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                  description: "The last test of this draft (`null`: not tested since it was saved)."
+                steps:
+                  type: object
+                  properties:
+                    server:
+                      $ref: "#/components/schemas/OperatorStorageStep"
+                    browser:
+                      $ref: "#/components/schemas/OperatorStorageStep"
+                    files:
+                      type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - waiting
+                            - passed
+                            - failed
+                            - not_needed
+                          description: "`waiting`: not done since the draft was saved. `not_needed`: the bucket is the one in use, so there are no files to compare."
+                        code:
+                          type:
+                            - string
+                            - "null"
+                          enum:
+                            - wrong-key
+                            - no-bucket
+                            - wrong-region
+                            - not-allowed
+                            - unreachable
+                            - failed
+                            - upload-blocked
+                            - download-blocked
+                            - not-confirmed
+                            - files-missing
+                            - files-not-compared
+                            - null
+                          examples:
+                            - wrong-key
+                          description: Why it failed, to translate.
+                        message:
+                          type:
+                            - string
+                            - "null"
+                          examples:
+                            - The storage did not accept the access key ID or the secret key. Check both.
+                          description: The same in plain words.
+                        checked:
+                          type: integer
+                          minimum: 0
+                          examples:
+                            - 200
+                          description: Files looked for.
+                        missing:
+                          type: integer
+                          minimum: 0
+                          examples:
+                            - 12
+                          description: Of these, how many are not in the new storage, or have another size.
+                      required:
+                        - status
+                        - code
+                        - message
+                        - checked
+                        - missing
+                  required:
+                    - server
+                    - browser
+                    - files
+                  description: "`server`: the server writes, reads and deletes a test file. `browser`: the operator's browser uploads and downloads one (the bucket's CORS rule). `files`: up to 200 files spread over the storage in use are in the new one."
+              required:
+                - provider
+                - bucket
+                - access_key_id
+                - account_id
+                - jurisdiction
+                - region
+                - secret_key
+                - address
+                - same_bucket
+                - tested_at
+                - steps
+            - type: "null"
+          description: The account saved but not switched on; only test files go there.
+        can_switch_on:
+          type: boolean
+          description: Every step passed on this unchanged draft, at most an hour ago.
+        test_valid_until:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Until when the passed test counts; `null` when there is none.
+        browser_test:
+          oneOf:
+            - type: object
+              properties:
+                upload_url:
+                  type: string
+                  format: uri
+                  description: Send `content` here with `PUT` and `upload_headers`.
+                upload_headers:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  examples:
+                    - content-type: text/plain
+                      if-none-match: "*"
+                download_url:
+                  type: string
+                  format: uri
+                  description: Then read it back here with `GET`.
+                content:
+                  type: string
+                  examples:
+                    - Storage test 0f8fad5b-d9cb-469f-a165-70867728950e
+              required:
+                - upload_url
+                - upload_headers
+                - download_url
+                - content
+            - type: "null"
+          description: "What the browser has to do, only in the answer of `POST .../test`: signed links that work for a few minutes. Report the result with `POST .../test/browser`."
+        cors_rule:
+          type: string
+          examples:
+            - '[{"AllowedOrigins":["https://app.example.org"],"AllowedMethods":["GET","PUT","HEAD"]}]'
+          description: The CORS rule to paste at the provider (JSON; R2 and S3 take the same).
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The last change (`null`: never changed)."
+        updated_by:
+          type:
+            - string
+            - "null"
+          examples:
+            - priya@axemtra.com
+          description: The operator who made it.
+      required:
+        - source
+        - read_only
+        - in_force
+        - key_readable
+        - server
+        - draft
+        - can_switch_on
+        - test_valid_until
+        - browser_test
+        - cors_rule
+        - updated_at
+        - updated_by
+    OperatorStorageDraft:
+      oneOf:
+        - type: object
+          properties:
+            provider:
+              type: string
+              enum:
+                - r2
+            bucket:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$
+              examples:
+                - axemtra-files
+              description: "The name of the bucket: small letters, digits and hyphens (no dot)."
+            access_key_id:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{3,128}$
+              examples:
+                - EXAMPLEKEYID
+              description: The access key ID.
+            account_id:
+              type: string
+              pattern: ^[0-9a-f]{32}$
+              examples:
+                - 0123456789abcdef0123456789abcdef
+              description: "R2: the Cloudflare account ID (32 characters)."
+            jurisdiction:
+              type: string
+              enum:
+                - default
+                - eu
+            secret_key:
+              type: string
+              minLength: 8
+              maxLength: 200
+              writeOnly: true
+              description: "The secret key. Left out: the stored one is kept, only when nothing else changed."
+            code:
+              type: string
+              pattern: ^\d{6}$
+              examples:
+                - "123456"
+              description: The operator's authenticator code, asked again for every change. A code works once.
+          required:
+            - provider
+            - bucket
+            - access_key_id
+            - account_id
+            - jurisdiction
+            - code
+          additionalProperties: false
+          description: Cloudflare R2.
+        - type: object
+          properties:
+            provider:
+              type: string
+              enum:
+                - s3
+            bucket:
+              type: string
+              pattern: ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$
+              examples:
+                - axemtra-files
+              description: "The name of the bucket: small letters, digits and hyphens (no dot)."
+            access_key_id:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{3,128}$
+              examples:
+                - EXAMPLEKEYID
+              description: The access key ID.
+            region:
+              type: string
+              pattern: ^(?!cn-)[a-z]{2}(-[a-z]{2,12}){1,3}-[1-9][0-9]?$
+              examples:
+                - ap-south-1
+              description: "S3: the region of the bucket."
+            secret_key:
+              type: string
+              minLength: 8
+              maxLength: 200
+              writeOnly: true
+              description: "The secret key. Left out: the stored one is kept, only when nothing else changed."
+            code:
+              type: string
+              pattern: ^\d{6}$
+              examples:
+                - "123456"
+              description: The operator's authenticator code, asked again for every change. A code works once.
+          required:
+            - provider
+            - bucket
+            - access_key_id
+            - region
+            - code
+          additionalProperties: false
+          description: Amazon S3.
+    OperatorStorageBrowserResult:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+            - ok
+            - upload-failed
+            - download-failed
+          description: "`ok`: the test file was uploaded, and read back with the same content."
+      required:
+        - result
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:
@@ -64587,8 +66354,8 @@ x-problem-codes:
   settings-not-ready:
     status:
       - 409
-    description: "The change needs a step before it: a mail account must be saved before it is tested, and pass its test unchanged before it is switched on."
-    fix: "Follow the order in the operator console: save the mail account, send a test email, then switch it on. A change after the test needs a new test."
+    description: "The change needs a step before it: a mail or storage account must be saved before it is tested, and pass its test unchanged before it is switched on; and a change of the storage is refused while files are missing in the new one."
+    fix: "Follow the order in the operator console: save the mail or storage account, test it, then switch it on. A change after the test needs a new test. When files are missing in the new storage, copy them first (`detail` says how many were missing)."
   provider-in-use:
     status:
       - 409

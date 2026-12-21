@@ -7065,6 +7065,14 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   ready 47.1 s after the loss.
 - **Not tested:** both uses in one real R2 bucket (locally the files and the backups are two MinIO servers).
 
+### B.136 The operator console's sections in a side panel - 2026-12-21 (unreleased, in 0.8.8)
+
+- **Change** (founder request): `operator-shell.tsx` uses the app's `SidebarNav`, `SidebarCollapseButton` and `Drawer`
+  with its own sections (`components/operator/operator-nav.ts`); addresses, permissions and the API are unchanged.
+- **Tested:** new `e2e/operator-side-panel.spec.ts` (eight sections, the open one marked, no sideways scrolling, collapse
+  kept after a reload, the phone's drawer closes on a choice, axe): 3 runs, all passed. The other browser tests that use
+  the console: 116 passed. Web unit tests 1731 passed; typecheck, lint, i18n, RTL and parity checks OK.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

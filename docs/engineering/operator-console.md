@@ -11,6 +11,8 @@ organisation's Administrator allowed (section 9, ED-82).
 - API: `/v1/operator/*` (tag Operator in [API.md](../API.md)).
 - Sign-in: email, password **and** the 6-digit code of an authenticator app, every time. Sessions end after 15 minutes
   without activity and after 4 hours at most.
+- Menu: the side panel on the left (since 0.8.8): Organisations, Sign-ups, Payment providers, Prices, Languages, Usage,
+  Support requests, Audit log. The button at its foot collapses it to icons; on a phone the menu button opens it.
 
 ## 1. What the server needs
 

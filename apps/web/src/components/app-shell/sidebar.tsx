@@ -17,6 +17,8 @@ interface SidebarNavProps {
   /** Called after a link is chosen (closes the mobile sheet). */
   onNavigate?: () => void;
   items?: NavItem[];
+  /** Accessible name of the navigation (the operator console has its own). */
+  label?: string;
 }
 
 /** Logo slot: 32px mark and wordmark on the navy sidebar (the same in every theme). */
@@ -83,14 +85,19 @@ function NavLabel({ label }: { label: string }) {
 }
 
 /** Primary navigation. The active item gets `aria-current="page"`, a tint and a 3px leading bar. */
-export function SidebarNav({ collapsed = false, onNavigate, items = NAV_ITEMS }: SidebarNavProps) {
+export function SidebarNav({
+  collapsed = false,
+  onNavigate,
+  items = NAV_ITEMS,
+  label: navLabel,
+}: SidebarNavProps) {
   const t = useT();
   const pathname = normalizePathname(usePathname());
   // the icon rail's tooltips open towards the page: to the right in English, to the left in Arabic
   const dir = useDirection();
 
   return (
-    <nav aria-label={t('nav.primary')} className="flex flex-col gap-1 px-3">
+    <nav aria-label={navLabel ?? t('nav.primary')} className="flex flex-col gap-1 px-3">
       {items
         .filter((item) => item.available)
         .map((item) => {

@@ -44,6 +44,16 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.8)
+
+### Changed
+
+- **The operator console's sections are in a side panel** (the founder's request 2026-12-21, AUDIT B.136) instead of the
+  row at the top: the same navy panel as the app's, with an icon for each section; it collapses to icons (remembered in
+  this browser; the start below 1280 px) and is a drawer behind a menu button below 1024 px.
+
+---
+
 ## 0.8.7 - 2026-12-21 - The product is Axemtra, Sign in with Google and Microsoft, Stripe for customers outside India, the Terms for an old sign-up, one R2 bucket
 
 ### Added

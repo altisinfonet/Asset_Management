@@ -55,8 +55,18 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   ([move-files.md](engineering/runbooks/move-files.md)); a switch after which files would be missing is refused. The web
   server's security policy follows the storage without a restart. Migration 1020 (expand-only); 404 operations (6 added).
 
+### Fixed
+
+- The browser tab icon the operator sets stays after a reload; before, the product's icon came back (AUDIT B.141).
+- On narrow phones the website and the documentation show the name Axemtra next to the logo; it was hidden (AUDIT B.143).
+
 ### Changed
 
+- The operator console shows the operator's logo and browser tab icon too, at once after saving (founder 2026-12-21,
+  AUDIT B.142).
+- The website and the documentation site show the operator's logo and browser tab icon (founder 2026-12-21, ED-103, AUDIT
+  B.143). Their servers ask the API once a minute and keep the last answer when it is away. **Upgrade:** the Coolify file
+  sets `BRANDING_API_URL` for both; another set-up that runs their images must set it, or they keep the built-in look.
 - **Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`) use the storage in
   force and are refused when they cannot find out which one it is: run them in the scheduler container.
 

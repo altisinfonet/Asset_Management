@@ -343,7 +343,10 @@ refuses: found in the local test.)
   address in the apps and mails, public sign-up, the company on invoices and the Google and Microsoft keys, in the
   operator console > **Settings** ([operator-console.md](../operator-console.md) section 7c). What is set there wins over
   the variable in Coolify: when a changed variable has no effect, look there first. Keep `SMTP_URL` filled in as the way
-  back. The website and the documentation still take `SUPPORT_EMAIL` from Coolify. The passwords are encrypted with the
+  back. The website and the documentation still take `SUPPORT_EMAIL` from Coolify. The **logo and the tab icon** (Settings >
+  Branding) show there too, without a redeploy (unreleased, in 0.8.9; ED-103): `site` and `docs` ask the api on the stack's
+  network (`BRANDING_API_URL`, set in the compose file, nothing to fill in) once a minute and keep the last answer while
+  the api restarts. The passwords are encrypted with the
   master key (section 2): with another key they must be entered again. Since 0.8.9 (unreleased; ED-102) also **the file
   storage** (`S3_*`; section 6 step 7); the web server's list of allowed file addresses follows it, and
   `WEB_FILES_ORIGIN` always stays allowed.
@@ -414,7 +417,8 @@ APP_DOMAIN=app.axemtra.com SITE_DOMAIN=axemtra.com DOCS_DOMAIN=docs.axemtra.com 
 It checks, through the real proxy and certificates: `/v1/health` and `/readyz` answer 200 (database, sign-in
 database, migrations), the API answers carry HSTS, `/metrics` is not public, the web app, the website and the docs
 answer with their Content Security Policy, HSTS and the other headers, a label's QR address opens the app, HTTP goes
-to HTTPS, the website may read the price list (CORS), and the docs' API contract names `https://app.axemtra.com`. It
+to HTTPS, the website may read the price list (CORS), the website and the docs show the operator's logo and tab icon when
+they are set (it waits up to about a minute for them), and the docs' API contract names `https://app.axemtra.com`. It
 ends with `smoke: all checks passed`.
 
 Then, by hand, once per deploy: sign in to the app and open an asset with a photo (the files bucket and its CORS);

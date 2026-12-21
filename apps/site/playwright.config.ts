@@ -32,5 +32,7 @@ export default defineConfig({
     command: `node scripts/serve-static.mjs out --port=${port} --csp-report=${cspLog}`,
     port,
     reuseExistingServer: false,
+    // the built-in look, whatever runs on this machine; e2e/branding.spec.ts starts its own servers
+    env: { BRANDING_API_URL: '' },
   },
 });

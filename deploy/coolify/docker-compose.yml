@@ -397,6 +397,10 @@ services:
         NEXT_PUBLIC_SITE_COMPANY_NAME: ${COMPANY_NAME:-}
         NEXT_PUBLIC_SITE_CONTACT_ADDRESS: ${COMPANY_ADDRESS:-}
     init: true
+    environment:
+      # the operator's logo and tab icon (ED-103), asked over the stack's network. No depends_on: without the api the
+      # site shows the last ones, or the built-in look
+      BRANDING_API_URL: http://api:3000
     healthcheck: *static-healthcheck
     deploy:
       resources:
@@ -426,6 +430,8 @@ services:
         NEXT_PUBLIC_DOCS_PRODUCT_NAME: ${PRODUCT_NAME:-}
         NEXT_PUBLIC_DOCS_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
     init: true
+    environment:
+      BRANDING_API_URL: http://api:3000 # as for site
     healthcheck: *static-healthcheck
     deploy:
       resources:

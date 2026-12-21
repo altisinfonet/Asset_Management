@@ -105,6 +105,11 @@ export function DocsShell({ lang, children }: { lang: DocsLanguage; children: Re
       <head>
         {/* Applies a forced light/dark choice before first paint (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* The operator's logo in place of our mark: empty, or written by scripts/serve-static.mjs (ED-103). */}
+        {/* eslint-disable-next-line @next/next/no-css-tags -- its content changes at run time, not at build time */}
+        <link rel="stylesheet" href="/brand/brand.css" />
+        {/* a build writes the tab icon's link into the finished page (scripts/apply-csp.mjs) */}
+        {process.env.NODE_ENV === 'development' ? <link rel="icon" href="/brand/icon.svg" /> : null}
       </head>
       <body className="flex min-h-screen flex-col antialiased">
         <a

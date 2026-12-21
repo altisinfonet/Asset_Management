@@ -4973,11 +4973,11 @@
       "testFirst": "Sie können das Konto einschalten, sobald eine Test-E-Mail darüber gesendet wurde."
     },
     "branding": {
-      "description": "Kunden sehen das Logo auf den Anmeldeseiten, in der Seitenleiste, in E-Mails sowie auf neuen Rechnungen und Gutschriften. Bereits ausgestellte Dokumente ändern sich nicht. Diese Konsole behält ihr eigenes Zeichen.",
+      "description": "Das Logo erscheint auf den Anmeldeseiten, in der Seitenleiste, auf der Website und der Dokumentationsseite, in dieser Konsole, in E-Mails sowie auf neuen Rechnungen und Gutschriften. Bereits ausgestellte Dokumente ändern sich nicht.",
       "logo": "Logo",
       "logoHint": "PNG, JPEG oder WebP, bis 700 KB. Der Produktname bleibt daneben stehen. Es muss auf hellem und auf dunklem Grund gut zu sehen sein.",
       "favicon": "Symbol im Browser-Tab",
-      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten.",
+      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten. Es erscheint in der Web-App, in dieser Konsole, auf der Website und auf der Dokumentationsseite.",
       "light": "Auf hellem Grund",
       "dark": "Auf dunklem Grund",
       "previewOf": "Vorschau: {name}",

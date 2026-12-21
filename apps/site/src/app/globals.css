@@ -42,6 +42,19 @@
 }
 
 @layer components {
+  /* The mark next to the product's name, and the box an operator's logo gets (/brand/brand.css, ED-103): narrower on a
+     phone, so that the name and "Start free" stay beside it. */
+  .brand-mark {
+    --brand-mark-height: 32px;
+    --brand-mark-width: clamp(28px, calc(100vw - 288px), 96px);
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  footer .brand-mark {
+    --brand-mark-height: 24px;
+    --brand-mark-width: 96px;
+  }
+
   /* Soft primary glow behind the hero, from theme tokens (follows light and dark). */
   .hero-glow {
     background:

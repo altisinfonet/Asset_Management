@@ -7,7 +7,7 @@ import { expect, settled, test } from './fixtures';
 
 /**
  * The operator console's Settings (ED-101): a mail account is saved, tested and switched on; the logo, the tab icon
- * and the support address reach the pages customers see, and the console keeps its own mark; 360 px, light and dark,
+ * and the support address reach the pages customers see, and so does the console; 360 px, light and dark,
  * axe. With `OPERATOR_SETTINGS_SHOTS=<dir>` it also saves screenshots.
  */
 test.use({ session: 'none' });
@@ -119,7 +119,7 @@ test('email: save, test, switch on, and back to the server', async ({ page }) =>
   await expect(page.getByText("The server's own mail settings")).toBeVisible();
 });
 
-test('branding and support address: customers see them, the console keeps its own mark', async ({
+test('branding and support address: customers see them, and so does the console', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -127,7 +127,14 @@ test('branding and support address: customers see them, the console keeps its ow
   await upload(page, 'logo', png(360, 100));
   await upload(page, 'favicon', png(96, 96));
   await shot(page, 'branding-desktop');
-  await expect(page.locator('head link[rel="icon"][data-service-favicon]')).toHaveCount(0);
+  // the console's own tab shows it at once, and after a reload
+  const tabIcon = page.locator('head link[rel="icon"]');
+  await expect(tabIcon).toHaveAttribute('href', /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Use the default: Browser tab icon' }),
+  ).toBeVisible();
+  await expect(tabIcon).toHaveAttribute('data-service-favicon', '');
 
   await page.getByRole('tab', { name: 'General' }).click();
   await expect(page).toHaveURL(/tab=general/);
@@ -144,6 +151,18 @@ test('branding and support address: customers see them, the console keeps its ow
     'href',
     /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/,
   );
+  // the framework may put its own icons back after ours (it does on a reload); the browser takes the last one added, so
+  // ours is added anew (AUDIT B.141). Added by hand here: when the framework does it depends on the timing.
+  await page.evaluate(() => {
+    const late = document.createElement('link');
+    late.rel = 'icon';
+    late.href = '/icon.svg';
+    document.head.append(late);
+  });
+  await expect(page.locator('head link[rel$="icon"]').last()).toHaveAttribute(
+    'data-service-favicon',
+    '',
+  );
   // a wide logo never takes the place of the product's name (founder 2026-12-21)
   await expect(page.getByRole('main').getByText('Axemtra', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);
@@ -153,9 +172,16 @@ test('branding and support address: customers see them, the console keeps its ow
 
   await page.goto('/operator/settings?tab=branding');
   await expect(page.getByRole('button', { name: 'Use the default: Logo' })).toBeVisible();
-  await expect(page.getByTestId('service-logo')).toHaveCount(0);
+  // the console's own side panel shows it too, next to the console's name
+  await expect(page.locator('aside').getByTestId('service-logo')).toBeVisible();
+  await expect(page.locator('aside').getByText('Operator console', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Use the default: Logo' }).click();
   await confirm(page, 'Use the default');
+  await expect(page.getByTestId('service-logo')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use the default: Browser tab icon' }).click();
+  await confirm(page, 'Use the default');
+  await expect(page.locator('head link[data-service-favicon]')).toHaveCount(0);
+  await expect(page.locator('head link[rel="icon"]').first()).toHaveAttribute('href', /icon/);
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByTestId('service-logo')).toHaveCount(0);

@@ -5085,11 +5085,11 @@
       "testFirst": "Vous pourrez activer le compte une fois qu'un e-mail de test aura été envoyé avec lui."
     },
     "branding": {
-      "description": "Les clients voient le logo sur les pages de connexion, dans le panneau latéral, dans les e-mails et sur les nouvelles factures et notes de crédit. Les documents déjà émis ne changent pas. Cette console garde sa propre marque.",
+      "description": "Le logo s'affiche sur les pages de connexion, dans le panneau latéral, sur le site web et le site de documentation, dans cette console, dans les e-mails et sur les nouvelles factures et notes de crédit. Les documents déjà émis ne changent pas.",
       "logo": "Logo",
       "logoHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Le nom du produit reste affiché à côté. Il doit être bien visible sur fond clair et sur fond sombre.",
       "favicon": "Icône de l'onglet du navigateur",
-      "faviconHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Une image carrée convient le mieux.",
+      "faviconHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Une image carrée convient le mieux. Elle s'affiche dans l'application web, dans cette console, sur le site web et sur le site de documentation.",
       "light": "Sur fond clair",
       "dark": "Sur fond sombre",
       "previewOf": "Aperçu : {name}",

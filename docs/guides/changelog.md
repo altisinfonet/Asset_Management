@@ -12,6 +12,13 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Unreleased, in 0.8.9
+
+- **Your provider's tab icon stays.** When the people who run the service for you set their own browser tab icon, it now
+  stays after you reload the page. Before, the Axemtra icon came back.
+- **The same logo everywhere.** The logo and the tab icon your provider sets now also show on the website and on this
+  documentation site.
+
 ## 0.8.8 (21 December 2026)
 
 - **Your provider's logo.** The people who run the service for you can now show their own logo next to the name Axemtra on

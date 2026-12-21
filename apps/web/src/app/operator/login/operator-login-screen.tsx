@@ -94,7 +94,7 @@ export function OperatorLoginScreen() {
   };
 
   return (
-    <AuthLayout productMark>
+    <AuthLayout>
       <AuthCard title={t('operator.login.title')} description={t('operator.login.description')}>
         {disabled ? (
           <Banner tone="warning">{t('operator.login.errors.disabled')}</Banner>

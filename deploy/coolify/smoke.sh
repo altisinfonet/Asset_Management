@@ -83,11 +83,39 @@ get prices "$APP_DOMAIN" "/v1/public/prices?country=IN"
 curl_ -o /dev/null -D "$WORK/cors.h" -H "Origin: https://$SITE_DOMAIN" "$(url "$APP_DOMAIN" "/v1/public/prices?country=IN")" || true
 expect_header cors access-control-allow-origin "https://$SITE_DOMAIN" "the price list answers CORS to the website"
 
+# ED-103: the site's server shows what the operator set in Settings > Branding (read once a minute), or our own look
+branding() {
+  local host="$1" what="$2" kind id i
+  for kind in logo favicon; do
+    id="$(grep -o "\"$kind\":{\"url\":\"/v1/public/images/[0-9a-f]*" "$WORK/settings.b" | grep -oE '[0-9a-f]{64}$' || true)"
+    if [ -z "$id" ]; then
+      ok "$what: no $kind set by the operator"
+      continue
+    fi
+    for i in $(seq 1 14); do
+      get brandcss "$host" /brand/brand.css
+      get brandpage "$host" /
+      grep -q "/brand/$id.png" "$WORK/brandcss.b" "$WORK/brandpage.b" && break
+      sleep 5
+    done
+    get brandimage "$host" "/brand/$id.png"
+    if grep -q "/brand/$id.png" "$WORK/brandcss.b" "$WORK/brandpage.b" && [ "$(status brandimage)" = 200 ]; then
+      ok "$what shows the operator's $kind"
+    else
+      bad "$what does not show the operator's $kind"
+    fi
+  done
+}
+get settings "$APP_DOMAIN" /v1/public/settings
+expect_status settings 200 "GET /v1/public/settings"
+branding "$SITE_DOMAIN" "the website"
+
 echo "== docs ($DOCS_DOMAIN)"
 get docs "$DOCS_DOMAIN" /
 expect_status docs 200 "GET /"
 expect_header docs content-security-policy "default-src 'none'" "CSP header with default-src 'none'"
 expect_header docs strict-transport-security 'max-age=31536000' "HSTS on the docs"
+branding "$DOCS_DOMAIN" "the docs"
 get pagefind "$DOCS_DOMAIN" /pagefind/pagefind.js
 expect_status pagefind 200 "the search index is served"
 get openapi "$DOCS_DOMAIN" /downloads/openapi.json

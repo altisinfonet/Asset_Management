@@ -232,7 +232,7 @@ The lawyer and the pictures take the longest.
   1. **Email**: with the real provider, send the test email and look at it in Gmail and in Outlook, on the computer and on
      the phone.
   2. **Branding**: upload the logo (PNG, at most 700 KB, readable on light and on dark), then look at the sign-in page,
-     an email and, after the next payment, the invoice.
+     from 0.8.9 also the operator console, the website and the documentation site (after about two minutes), an email and, after the next payment, the invoice.
   3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
 - [ ] **Check the new Storage tab with real accounts** (operator console, unreleased, in 0.8.9; about 30 minutes). It was
       tested with stand-ins only, not with Cloudflare or Amazon:
@@ -586,8 +586,7 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
 - [ ] **Marketing site and docs site**: domain and hosting; a legal check of any comparison page (F-25).
 - [ ] **Public website (built 2026-12-11, `apps/site`; look at it with `pnpm --filter @assettracker/site dev`, then
       http://localhost:3005)**. To finish it I need:
-  - [ ] **The product name and the domain** (possibly "Trackrova", F-25): I change only `apps/site/site.config.ts`
-        (`productName`, `domain`, `appUrl`, `supportEmail`).
+  - [x] **The product name and the domain** (F-25): Axemtra, axemtra.com (decided 2026-12-18, in the site since 0.8.7).
   - [ ] **The company name and registered address** for the footer, the contact page and the legal pages
         (`companyName`, `contactAddress`).
   - [ ] **The logo** (F-15): the site uses a simple placeholder mark and a placeholder social preview image (`og.png`).

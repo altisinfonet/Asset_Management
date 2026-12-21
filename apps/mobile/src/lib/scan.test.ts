@@ -1,4 +1,4 @@
-import { createTypedClient } from '@assettracker/api-client';
+import { createTypedClient } from '@axemtra/api-client';
 import { NetworkError } from './auth-client';
 import {
   BARCODE_TYPES,

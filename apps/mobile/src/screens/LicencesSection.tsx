@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {

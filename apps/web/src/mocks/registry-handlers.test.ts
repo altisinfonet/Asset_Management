@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { capabilitiesResponseSchema } from '@assettracker/schemas';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getApi } from '@/lib/api';

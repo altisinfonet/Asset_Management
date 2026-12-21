@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import {
   DEFAULT_LANGUAGE,
   DEFAULT_LOCALE,

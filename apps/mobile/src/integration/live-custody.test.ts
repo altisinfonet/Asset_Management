@@ -20,7 +20,7 @@
 import { writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ApiError, type TypedClient } from '@assettracker/api-client';
+import { ApiError, type TypedClient } from '@axemtra/api-client';
 import type { AuthClient } from '../lib/auth-client';
 import { type CustodyKind } from '../lib/custody';
 import { readAsset, scanStatus, sendCustody, undoCustody } from '../lib/custody-api';

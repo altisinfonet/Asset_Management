@@ -12,7 +12,7 @@ import {
 } from '@/mocks/fixtures';
 import { toUiError } from '@/lib/api';
 import { authApi } from './auth-api';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { getCsrfToken, setCsrfToken } from './http';
 import { onUnauthorized } from './session-events';
 

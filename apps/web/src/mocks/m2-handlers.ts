@@ -1,6 +1,6 @@
 import { dayInZone } from '@assettracker/schemas';
 import { currentOrganisationTimeZone } from './onboarding-handlers';
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, requireSession, type ProblemExtra } from './http';
 import {

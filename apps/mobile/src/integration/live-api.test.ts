@@ -10,7 +10,7 @@
  * global `Response`, as Expo's fetch answers on a phone (plain Node fetch hid the founder's first
  * phone failure). The step numbers are those of docs/acceptance/m3-checklist.md.
  */
-import { createTypedClient } from '@assettracker/api-client';
+import { createTypedClient } from '@axemtra/api-client';
 import { AuthClient, AuthError, signInMessage, type SignOutReason } from '../lib/auth-client';
 import { homeActions, roleLabel } from '../lib/home';
 import { createPkcePair } from '../lib/pkce';

@@ -1,4 +1,4 @@
-import { ApiError, type operations } from '@assettracker/api-client';
+import { ApiError, type operations } from '@axemtra/api-client';
 import { getApi } from '@/lib/api';
 import type { AccountDeletionStatus } from '@/lib/auth/types';
 import type {

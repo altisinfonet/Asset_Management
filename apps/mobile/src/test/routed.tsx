@@ -3,7 +3,7 @@
  * retry queue over memory (sending through `sendAction`, as `OutboxProvider` does), and the render
  * wrapper with safe-area metrics.
  */
-import { createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { createTypedClient, type TypedClient } from '@axemtra/api-client';
 import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';

@@ -133,7 +133,7 @@ cookie from any address. To go back, remove the two lines and run `docker compos
 | **Backend code** (`apps/api/src`)                  | `docker compose up -d --build` (rebuilds the image, restarts api, worker and scheduler)                            |
 | **New database migration** (`apps/api/migrations`) | `docker compose up -d --build` applies it automatically, or `docker compose run --rm migrate`                      |
 | **Website code**                                   | Dev mode (4b): nothing, it reloads. Production build: rerun `pnpm turbo run build --filter=@assettracker/web`, stop the running server (Ctrl+C) and start it again with `node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000` |
-| **API contract** (`docs/engineering/openapi.yaml`) | `pnpm --filter @assettracker/api-client generate`, then rebuild the website                                        |
+| **API contract** (`docs/engineering/openapi.yaml`) | `pnpm --filter @axemtra/api-client generate`, then rebuild the website                                        |
 | **After `git pull`**                               | `pnpm install` → `docker compose up -d --build` → `pnpm turbo run build --filter=@assettracker/web`                |
 | **Want fresh demo data**                           | `docker compose down -v` then `docker compose up -d --build` (**wipes your local database**)                       |
 

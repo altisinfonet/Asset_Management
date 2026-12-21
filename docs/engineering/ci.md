@@ -304,7 +304,7 @@ after a change of `docs/engineering/tools/gen.mjs`:
 | `openapi.yaml` differs from what `gen.mjs` makes          | `node docs/engineering/tools/gen.mjs docs/engineering/openapi.yaml` |
 | `docs/API.md` is stale                                    | `node docs/engineering/tools/gen-api-md.mjs`                 |
 | `docs/developers/errors.md` (error catalogue) or the Postman collection is stale | `node docs/engineering/tools/gen-dev-docs.mjs` |
-| `packages/api-client/src/generated/schema.ts` is stale (the package's unit test) | `pnpm --filter @assettracker/api-client generate` |
+| `packages/api-client/src/generated/schema.ts` is stale (the package's unit test) | `pnpm --filter @axemtra/api-client generate` |
 
 The next step, "API reference (lint and HTML build)", lints the contract with Redocly (`@redocly/cli@2.79.0`, through
 `npx`; the recommended rules also validate every example against its schema) and builds the self-contained HTML

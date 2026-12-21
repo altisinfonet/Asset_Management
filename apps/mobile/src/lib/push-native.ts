@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';

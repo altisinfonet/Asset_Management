@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { wholeMonths, depreciationOf } from './depreciation';
 import { licenseData } from './license-handlers';
 import type { MockAsset } from './registry-fixtures';

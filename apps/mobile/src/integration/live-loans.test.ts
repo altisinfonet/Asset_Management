@@ -13,7 +13,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ApiError, TypedClient } from '@assettracker/api-client';
+import type { ApiError, TypedClient } from '@axemtra/api-client';
 import { isOtherDone } from '../lib/actions';
 import { custodyPhotos } from '../lib/asset-card';
 import type { AuthClient } from '../lib/auth-client';

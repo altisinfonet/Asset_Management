@@ -1,4 +1,4 @@
-import { ApiError, getVersion } from '@assettracker/api-client';
+import { ApiError, getVersion } from '@axemtra/api-client';
 import { describe, expect, it } from 'vitest';
 import { createWebApi, ETagStore, ifMatch, toUiError } from './api';
 

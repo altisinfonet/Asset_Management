@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import { setCsrfToken } from './http';
 import type { LoginResponse, ReauthRequest } from './types';

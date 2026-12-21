@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { dayInZone, weekStartOf } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { hasPermission } from '@/lib/auth/permissions';

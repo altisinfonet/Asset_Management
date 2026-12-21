@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { SUPPORT_REFERENCE_PATTERN } from '@assettracker/schemas';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { authApi } from '@/lib/auth/auth-api';

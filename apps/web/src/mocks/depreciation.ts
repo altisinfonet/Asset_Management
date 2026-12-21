@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { financialYearOf } from '@assettracker/schemas';
 import { currentOrganisationIntl } from './onboarding-handlers';
 import { nowIso } from './registry-handlers';

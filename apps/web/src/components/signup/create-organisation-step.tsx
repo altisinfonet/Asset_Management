@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { Building2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AcceptTerms } from '@/components/auth/accept-terms';

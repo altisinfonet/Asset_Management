@@ -7,7 +7,7 @@
  * file is stale. `operationId` is checked against the generated client at compile time. See
  * docs/engineering/ci.md, "UI-API parity".
  */
-import type { operations } from '@assettracker/api-client';
+import type { operations } from '@axemtra/api-client';
 
 export interface UiAction {
   /** The OpenAPI operation the action calls. */

@@ -18,7 +18,7 @@ const screensTransformed = [
   '@react-navigation/.*',
   'standard-navigation',
   'openapi-fetch',
-  '@assettracker/.*',
+  '@(?:assettracker|axemtra)/.*',
 ].join('|');
 
 /** @type {import('jest').Config} */
@@ -31,7 +31,7 @@ module.exports = {
       setupFiles: ['<rootDir>/jest.setup.js'],
       transform: { '\\.[jt]sx?$': ['babel-jest', { caller: { name: 'metro', platform: 'ios' } }] },
       transformIgnorePatterns: [
-        'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(?:openapi-fetch|expo-.*|@assettracker/.*)(?:/|$))',
+        'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(?:openapi-fetch|expo-.*|@assettracker/.*|@axemtra/.*)(?:/|$))',
       ],
       moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
     },

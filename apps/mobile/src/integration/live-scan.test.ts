@@ -11,7 +11,7 @@
  * `Response`, as Expo's fetch answers on a phone (AUDIT B.41).
  */
 import { deflateSync } from 'node:zlib';
-import { createTypedClient } from '@assettracker/api-client';
+import { createTypedClient } from '@axemtra/api-client';
 import { AuthClient, AuthError } from '../lib/auth-client';
 import { cardFromResolve, enrichCard } from '../lib/asset-card';
 import { createPkcePair } from '../lib/pkce';

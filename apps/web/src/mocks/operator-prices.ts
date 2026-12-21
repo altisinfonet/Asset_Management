@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem } from './http';

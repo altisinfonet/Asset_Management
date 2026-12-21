@@ -14,7 +14,7 @@
  * location-limited user) needs Mailpit for the invitation. Needs a fresh demo seed (two overdue loans
  * in the demo pool, one returned per variant in step 7).
  */
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, screen, within } from 'expo-router/testing-library';
 import { Platform } from 'react-native';

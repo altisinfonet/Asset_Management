@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { explainAction, sendAction } from './actions';
 import { NetworkError } from './auth-client';
 import {

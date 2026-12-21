@@ -1,4 +1,4 @@
-import { ApiError, type TypedClient } from '@assettracker/api-client';
+import { ApiError, type TypedClient } from '@axemtra/api-client';
 import type { CustodyBody, CustodyKind } from './custody';
 import { explainFailure } from './custody';
 import { type CustodyDone, REQUEST_TIMEOUT_MS, sendCustody, withTimeout } from './custody-api';

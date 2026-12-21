@@ -16,7 +16,7 @@ export const OUTPUT_PATH = path.resolve(here, '../src/generated/schema.ts');
 const HEADER = `/**
  * GENERATED FILE - DO NOT EDIT.
  * Source: docs/engineering/openapi.yaml. Regenerate with
- * \`pnpm --filter @assettracker/api-client generate\`; CI fails when this file is stale.
+ * \`pnpm --filter @axemtra/api-client generate\`; CI fails when this file is stale.
  */
 
 `;
@@ -49,7 +49,7 @@ async function main() {
     if (!upToDate) {
       console.error(
         'packages/api-client/src/generated/schema.ts is out of date with docs/engineering/openapi.yaml.\n' +
-          'Run `pnpm --filter @assettracker/api-client generate` and commit the result.',
+          'Run `pnpm --filter @axemtra/api-client generate` and commit the result.',
       );
       process.exit(1);
     }

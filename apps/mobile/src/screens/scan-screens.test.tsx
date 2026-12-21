@@ -3,7 +3,7 @@
  * jest.setup.js standing in for Expo Go's: what a read does, repeated reads, the permission states,
  * typing the tag, continuous scan, the torch, the card's states and the actions per role.
  */
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Linking, RefreshControl } from 'react-native';

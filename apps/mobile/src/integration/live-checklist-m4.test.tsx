@@ -22,7 +22,7 @@
  * are made with the web's own session API (the requests the Security page sends). Skipped without
  * MOBILE_IT_SERVER or M4_GLOBEX_TOTP.
  */
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, screen } from 'expo-router/testing-library';
 import { FETCH_VARIANTS, fetchFor, totp, webSignIn } from './live-helpers';

@@ -76,7 +76,7 @@ describe('runBulk', () => {
   });
 
   it('a request that fails as a whole fails every item of that chunk with the same reason', async () => {
-    const { ApiError } = await import('@assettracker/api-client');
+    const { ApiError } = await import('@axemtra/api-client');
     const results = await runBulk(items(3), async () => {
       throw new ApiError('x', 403, { code: 'forbidden', request_id: 'req-9' });
     });

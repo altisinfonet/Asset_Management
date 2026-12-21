@@ -7,7 +7,7 @@
  * `MOBILE_IT_SERVER=http://localhost:<port> pnpm --filter @assettracker/mobile test:live`, both fetch
  * variants (Node's, and one answering like Expo's fetch on a phone).
  */
-import { createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { createTypedClient, type TypedClient } from '@axemtra/api-client';
 import { AppVersionGate } from '../lib/app-version';
 import { AuthClient, UpdateRequiredError, signInMessage } from '../lib/auth-client';
 import type { DraftAction } from '../lib/outbox';

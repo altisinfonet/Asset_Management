@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { MOCK_OPERATOR, MOCK_TENANTS } from './fixtures';
 import { onMockReset } from './state';
 

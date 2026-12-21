@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
 import { cashfreeOpener } from './cashfree-checkout';

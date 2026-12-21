@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { authApi } from '@/lib/auth/auth-api';
 import { operatorApi, setOperatorCsrfToken } from '@/lib/operator/api';

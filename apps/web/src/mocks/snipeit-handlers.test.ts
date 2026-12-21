@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importsApi } from '@/lib/imports/api';
 import { snipeApi, type SnipeItRun } from '@/lib/snipeit/api';

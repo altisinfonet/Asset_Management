@@ -3,7 +3,7 @@
  * banner (MOB-10, M3-FLOW-03) and Home's active actions, against the app's real typed client over a
  * routed fake server, and the real retry queue over in-memory storage.
  */
-import { createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { createTypedClient, type TypedClient } from '@axemtra/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';

@@ -1,4 +1,4 @@
-import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
+import { ApiError, type components, type TypedClient } from '@axemtra/api-client';
 import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { explainFailure } from './custody';

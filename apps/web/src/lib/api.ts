@@ -4,7 +4,7 @@ import {
   ETagStore,
   ifMatch,
   type TypedClient,
-} from '@assettracker/api-client';
+} from '@axemtra/api-client';
 import type { TranslationKey } from '@/i18n/messages/en';
 import { getCsrfToken } from '@/lib/auth/http';
 import {
@@ -34,7 +34,7 @@ export const withoutIdempotencyKey: Middleware = {
 };
 
 /**
- * Thin web wrapper around `@assettracker/api-client`.
+ * Thin web wrapper around `@axemtra/api-client`.
  *
  *  - same-origin only: the base URL is empty, so no API URL is baked into the bundle (CloudFront
  *    and Caddy route `/v1` to the API; the dev server proxies it);

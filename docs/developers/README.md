@@ -68,7 +68,7 @@ Other tools:
 
 - **A self-contained HTML reference.** `node docs/engineering/tools/build-api-reference.mjs` writes
   `build/api-reference/index.html` (Redocly CLI, one file, no server); CI keeps it as a build artifact.
-- **A TypeScript client.** `packages/api-client` (`@assettracker/api-client`) is the typed client the web and
+- **A TypeScript client.** `packages/api-client` (`@axemtra/api-client`) is the typed client the web and
   mobile apps use, generated from the contract. It is ready to publish but not published yet; see its
   [README](../../packages/api-client/README.md).
 
@@ -79,7 +79,7 @@ The contract, API.md, the error catalogue, the Postman collection and the client
 node docs/engineering/tools/gen.mjs docs/engineering/openapi.yaml
 node docs/engineering/tools/gen-api-md.mjs
 node docs/engineering/tools/gen-dev-docs.mjs
-pnpm --filter @assettracker/api-client generate
+pnpm --filter @axemtra/api-client generate
 ```
 
 CI fails when one of the generated files is stale ([`../engineering/ci.md`](../engineering/ci.md), "Contract and

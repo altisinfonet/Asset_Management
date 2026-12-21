@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import { t } from '@/i18n';
 import { REQUEST_TIMEOUT_MS, withTimeout } from './custody-api';
 import type { DraftAction } from './outbox';

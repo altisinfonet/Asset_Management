@@ -554,7 +554,10 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
       the 30-day notice that their audit log will keep 1 month.
 - [ ] **Pricing**: the provisional prices (decision 34) are checked with the beta partners before the public launch
       (F-23); a change is a new Razorpay plan.
-- [ ] **npm organisation** `@assettracker` (free for public packages) and the docs-site hosting, at launch (ED-76).
+- [ ] **npm organisation** `axemtra` (free for public packages; ED-76): create it on npmjs.com **now**, with a company
+      email and two-factor sign-in, so nobody else takes the name. The developer library is published there at launch as
+      `@axemtra/api-client`; a published name cannot be changed.
+- [ ] **Docs-site hosting**, at launch (ED-76).
 - [ ] **Turn on public sign-up** at launch (it stays off in production until you say so).
 - [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).
 - [ ] **SOC 2**: a compliance platform and an auditor, from the start of M5 (F-20).
@@ -598,7 +601,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
 | Apple Developer Program | $99 per year | Done (exists) |
 | Google Play Console | $25 once | Done (exists) |
 | Expo | Free (paid plans only for signed over-the-air updates, decided at M6) | Now |
-| npm organisation (public packages) | Free | At launch |
+| npm organisation `axemtra` (public packages) | Free | Now (reserves the name); used at launch |
 | Domain and business email | Domain and mail provider prices | Before the store accounts |
 | Lawyer | Their fee | Start during M3 |
 | Cloud (beta) | about $110-120 a month: the 8 vCPU / 16 GB server (about $96) plus R2, e-mail and the domain (database on the server, decided 2026-12-18) | Before the Cloud beta (M4) |

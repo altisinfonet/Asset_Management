@@ -86,7 +86,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | G1 | Support mailbox (`support@axemtra.com`) or help desk, response times per plan, who answers | ⬜ 👤 | [legal/support-process.md](../legal/support-process.md) |
 | G2 | Documentation site on `docs.axemtra.com`; website on `axemtra.com` with real company details | 🟡 built (both default to axemtra.com), waiting on the DNS and the company details | apps/docs, apps/site |
 | G3 | Status page public (`status.axemtra.com`) | ⬜ 👤 Better Stack | monitoring.md |
-| G4 | npm organisation for the developer library | ⬜ 👤 | CLIENT-REQUIREMENTS item 8 |
+| G4 | npm organisation `axemtra` for the developer library `@axemtra/api-client` | ⬜ 👤 | CLIENT-REQUIREMENTS item 8 |
 
 ## 8. Launch day
 

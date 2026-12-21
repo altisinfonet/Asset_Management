@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 
 /**
  * Query cache defaults. A 4xx answer is a definite answer (forbidden, not found, validation), so

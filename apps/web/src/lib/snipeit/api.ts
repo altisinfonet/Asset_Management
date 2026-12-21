@@ -1,4 +1,4 @@
-import type { components, operations } from '@assettracker/api-client';
+import type { components, operations } from '@axemtra/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { Page, Versioned } from '@/lib/registry/types';
 

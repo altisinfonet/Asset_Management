@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { extractScanCode, isScannable } from '@assettracker/schemas';
 import { assetsApi } from '@/lib/registry/api';
 import type { Asset, ScanAction } from '@/lib/registry/types';

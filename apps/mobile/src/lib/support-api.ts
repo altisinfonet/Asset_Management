@@ -1,4 +1,4 @@
-import type { components, TypedClient } from '@assettracker/api-client';
+import type { components, TypedClient } from '@axemtra/api-client';
 import type { SupportCategory } from '@assettracker/schemas';
 import { APP_VERSION } from './config';
 import { REQUEST_TIMEOUT_MS, withTimeout } from './custody-api';

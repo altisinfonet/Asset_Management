@@ -1497,7 +1497,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       the web and phone are not limited; 120 requests a minute for every organisation until M6 plans; keys belong to a
       person and stop when that person is deactivated.
 - [x] Developer docs and client (ED-76), decided 2026-12-09: the docs site and the npm package are published at launch
-      (M6; register the domain and an `@assettracker` npm organisation then); the deprecation promise holds from 0.5.5 (12 months; 6 months since 2026-12-10).
+      (M6; register the domain and the npm organisation `axemtra`; the package is `@axemtra/api-client` since 2026-12-21); the deprecation promise holds from 0.5.5 (12 months; 6 months since 2026-12-10).
 - [ ] Plans (ED-77), built as recommended: every v1 module on every plan, the plans differing in active assets
       (250 / 500 / 2,500 / Enterprise by agreement), Free 25 licences, site limits from Starter, SAML on Enterprise or the
       Pro add-on, API 60 / 120 / 600; every organisation starts on Free (no Beta exemption, decided 2026-12-09), so give

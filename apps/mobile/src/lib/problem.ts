@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 

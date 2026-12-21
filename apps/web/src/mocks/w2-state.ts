@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import type { JsonBodyType } from 'msw';
 import { registry } from './registry-state';
 import type { Rec } from './registry-fixtures';

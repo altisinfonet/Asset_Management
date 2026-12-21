@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaddleEvent } from './paddle-checkout';
 import type { ProviderCheckout } from './razorpay-checkout';

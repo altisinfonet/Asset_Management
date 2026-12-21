@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text as RNText, StyleSheet, View } from 'react-native';
 import { useI18n } from '@/i18n';

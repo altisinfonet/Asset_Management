@@ -5,7 +5,7 @@ import type { paths } from './generated/schema.js';
 
 /**
  * Typed REST client generated from docs/engineering/openapi.yaml (`pnpm --filter
- * @assettracker/api-client generate`). Paths, parameters, request bodies and responses are all
+ * @axemtra/api-client generate`). Paths, parameters, request bodies and responses are all
  * checked against the contract at compile time.
  *
  * Cross-cutting behaviour lives in one middleware so screens never repeat it:

@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { deflateSync } from 'node:zlib';
-import { createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { createTypedClient, type TypedClient } from '@axemtra/api-client';
 import { type ActionDone, sendAction } from '../lib/actions';
 import { AuthClient, AuthError, NetworkError } from '../lib/auth-client';
 import { type FileUploader, uploadPhoto } from '../lib/custody-api';

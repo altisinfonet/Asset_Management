@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { i18n, t } from '@/i18n';
 import { parseAmount } from './amount';
 import { NetworkError } from './auth-client';

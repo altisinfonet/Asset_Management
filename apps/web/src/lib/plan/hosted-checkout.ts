@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 
 /**
  * A HOSTED checkout (PayU, ED-85 phase 2): the API answers a `ProviderCheckout` with `form` (PayU's page and every

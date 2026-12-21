@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { AssetPicker, type AssetRef } from '@/components/registry/asset-picker';

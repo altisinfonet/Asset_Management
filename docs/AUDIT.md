@@ -7073,6 +7073,17 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   kept after a reload, the phone's drawer closes on a choice, axe): 3 runs, all passed. The other browser tests that use
   the console: 116 passed. Web unit tests 1731 passed; typecheck, lint, i18n, RTL and parity checks OK.
 
+### B.138 The npm package is named `@axemtra/api-client` - 2026-12-21 (unreleased, in 0.8.8)
+
+- **Change** (founder decision, ED-76 amendment): the API client's name in its `package.json`, the web and phone apps'
+  imports, the lockfile and the current docs. The phone's integration test configuration picks packages to transform by
+  scope, so it now also accepts `@axemtra/`. The other workspace packages keep `@assettracker/*`; history keeps the
+  old name. Still `private: true`.
+- **Tested:** client 16, web 1731 and phone 554 unit tests passed; typecheck and lint of both apps; the web build; the
+  Android JavaScript bundle; contract, developer docs and parity checks; the lockfile in frozen mode.
+- **Not tested:** the phone's live integration tests (they need a running API; only the changed pattern was checked), a
+  real publish, and whether the npm organisation name `axemtra` is free (no public package uses it on 2026-12-21).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

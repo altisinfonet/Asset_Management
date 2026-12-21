@@ -1,4 +1,4 @@
-import type { components, TypedClient } from '@assettracker/api-client';
+import type { components, TypedClient } from '@axemtra/api-client';
 import { i18n } from '@/i18n';
 
 export type AssetSummary = components['schemas']['AssetSummary'];

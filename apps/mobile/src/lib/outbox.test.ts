@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { AuthError, NetworkError } from './auth-client';
 import { type CustodyDone, PhotoError } from './custody-api';
 import { type DraftAction, Outbox, type OutboxDeps, type OutboxEntry, waitingText } from './outbox';

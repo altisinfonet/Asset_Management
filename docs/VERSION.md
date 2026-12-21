@@ -51,6 +51,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **The operator console's sections are in a side panel** (the founder's request 2026-12-21, AUDIT B.136) instead of the
   row at the top: the same navy panel as the app's, with an icon for each section; it collapses to icons (remembered in
   this browser; the start below 1280 px) and is a drawer behind a menu button below 1024 px.
+- **The developer library's package name is `@axemtra/api-client`** (was `@assettracker/api-client`; founder decision
+  2026-12-21, ED-76, AUDIT B.138). It was never published, so nobody has to change anything; it goes to npm at the
+  Cloud launch. The other packages are private and keep their names.
 
 ---
 

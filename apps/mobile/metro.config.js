@@ -1,7 +1,7 @@
 // Metro in the pnpm monorepo (M3-MOB-01, ED-44). Expo's default config already detects the workspace
 // root (it watches the whole repository and resolves node_modules from the app and the root), and Metro
 // follows pnpm's symlinks, so the isolated install (no `nodeLinker: hoisted`) works as is. The workspace
-// packages (@assettracker/api-client, schemas, ui-tokens) are consumed from their built `dist/`.
+// packages (@axemtra/api-client, schemas, ui-tokens) are consumed from their built `dist/`.
 const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 

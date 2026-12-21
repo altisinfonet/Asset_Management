@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { MOCK_ACCOUNTS, MOCK_OPERATOR } from './fixtures';
 import { MOCK_ORGANISATIONS } from './operator-state';
 import { PERMISSIONS } from './scope';

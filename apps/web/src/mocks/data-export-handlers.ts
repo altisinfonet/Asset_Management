@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { problem, requireSession } from './http';
 import { currentOrganisationKey } from './onboarding-handlers';

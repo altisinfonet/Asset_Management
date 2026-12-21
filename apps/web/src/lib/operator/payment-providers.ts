@@ -1,5 +1,5 @@
-import type { components } from '@assettracker/api-client';
-import { ApiError } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { operatorHttp } from './api';
 
 /**

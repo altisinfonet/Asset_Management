@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n';
 import { expectNoA11yViolations } from '@/test/axe';

@@ -1,4 +1,4 @@
-import { createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { createTypedClient, type TypedClient } from '@axemtra/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
 import {

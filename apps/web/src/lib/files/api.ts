@@ -1,4 +1,4 @@
-import type { operations } from '@assettracker/api-client';
+import type { operations } from '@axemtra/api-client';
 import { getApi } from '@/lib/api';
 import type {
   Attachment,

@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { formatCurrencyText } from '@assettracker/schemas';
 import type { Translator } from '@/i18n/translator';
 import {

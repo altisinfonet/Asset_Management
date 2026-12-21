@@ -1,4 +1,4 @@
-import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
+import { ApiError, type components, type TypedClient } from '@axemtra/api-client';
 import { extractScanCode, isScannable } from '@assettracker/schemas';
 import { i18n, t, type TranslationKey } from '@/i18n';
 import { NetworkError } from './auth-client';

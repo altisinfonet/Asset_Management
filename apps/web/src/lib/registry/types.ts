@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 
 /** Registry resource types, taken from the generated contract. */
 type S = components['schemas'];

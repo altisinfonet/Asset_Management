@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { hasPermission } from '@/lib/auth/permissions';
 import { MOCK_ROLES } from './registry-fixtures';
 import { registry } from './registry-state';

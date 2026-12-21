@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
 import { MOCK_SNIPE_FLAKY_TOKEN, MOCK_SNIPE_FLOOD_TOKEN, MOCK_SNIPE_TOKEN } from './fixtures';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';

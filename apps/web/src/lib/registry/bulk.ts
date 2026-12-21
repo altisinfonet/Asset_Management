@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { getApi, type UiError } from '@/lib/api';
 import type { BulkAssetResult } from './types';
 

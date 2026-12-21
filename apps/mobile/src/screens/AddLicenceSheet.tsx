@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,

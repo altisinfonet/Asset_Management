@@ -1,4 +1,4 @@
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import { t } from '@/i18n';
 import { type Asset, type ScanResolveResult } from './scan';
 import { dayText } from './time-zone';

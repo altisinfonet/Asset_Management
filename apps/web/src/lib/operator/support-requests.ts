@@ -1,4 +1,4 @@
-import type { components, paths } from '@assettracker/api-client';
+import type { components, paths } from '@axemtra/api-client';
 import { operatorHttp } from './api';
 
 /**

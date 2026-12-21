@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 
 /**
  * Auth wire types, taken from the generated contract (docs/engineering/openapi.yaml) so a contract

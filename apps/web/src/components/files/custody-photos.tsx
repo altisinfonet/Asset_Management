@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { Hourglass, ImageOff, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Banner } from '@/components/ui/banner';

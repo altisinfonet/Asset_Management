@@ -1,4 +1,4 @@
-import { ApiError, createTypedClient } from '@assettracker/api-client';
+import { ApiError, createTypedClient } from '@axemtra/api-client';
 import { NetworkError } from './auth-client';
 import { PhotoError, searchPeople, sendCustody, undoCustody, uploadPhoto } from './custody-api';
 

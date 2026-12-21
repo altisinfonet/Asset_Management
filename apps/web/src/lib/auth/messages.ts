@@ -1,6 +1,6 @@
 import type { TranslationKey } from '@/i18n';
 import { TENANT_INACTIVE, toUiError } from '@/lib/api';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 
 type T = (key: TranslationKey, values?: Record<string, string | number>) => string;
 

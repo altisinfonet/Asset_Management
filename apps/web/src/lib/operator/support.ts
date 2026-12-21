@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { useEffect, useState } from 'react';
 import { routes } from '@/lib/routes';
 import { operatorHttp } from './api';

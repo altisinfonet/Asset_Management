@@ -9,7 +9,7 @@
  *
  * Skipped without MOBILE_IT_SERVER; the location-scoped case needs Mailpit (its invitation).
  */
-import type { ApiError, TypedClient } from '@assettracker/api-client';
+import type { ApiError, TypedClient } from '@axemtra/api-client';
 import { isOtherDone } from '../lib/actions';
 import type { AuthClient } from '../lib/auth-client';
 import { readAsset, sendCustody } from '../lib/custody-api';

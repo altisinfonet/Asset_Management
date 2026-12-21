@@ -21,7 +21,7 @@
     "export": "expo export --platform android --platform ios --output-dir dist-export"
   },
   "dependencies": {
-    "@assettracker/api-client": "workspace:*",
+    "@axemtra/api-client": "workspace:*",
     "@assettracker/schemas": "workspace:*",
     "@assettracker/ui-tokens": "workspace:*",
     "@expo-google-fonts/inter": "0.4.2",

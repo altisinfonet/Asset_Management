@@ -1,4 +1,4 @@
-import { ApiError, type components, type operations } from '@assettracker/api-client';
+import { ApiError, type components, type operations } from '@axemtra/api-client';
 import { getApi } from '@/lib/api';
 import type { Page, Versioned } from '@/lib/registry/types';
 

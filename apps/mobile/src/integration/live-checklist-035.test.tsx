@@ -13,7 +13,7 @@
  * needs Mailpit. With CHECKLIST_HANDOFF_DIR the walk waits at step 7 (and after step 11) for the
  * browser run (Playwright with Chrome on the web's production export) to check the web pages.
  */
-import type { TypedClient } from '@assettracker/api-client';
+import type { TypedClient } from '@axemtra/api-client';
 import * as SecureStore from 'expo-secure-store';
 import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 import { Platform } from 'react-native';

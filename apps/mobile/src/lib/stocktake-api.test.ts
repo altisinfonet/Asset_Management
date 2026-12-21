@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { type Call, json, queueFor, routedApi } from '@/test/routed';
 import { NetworkError } from './auth-client';
 import { explainAction, isOtherDone, sendAction } from './actions';

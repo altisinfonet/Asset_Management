@@ -3,7 +3,7 @@ import {
   type components,
   createTypedClient,
   type TypedClient,
-} from '@assettracker/api-client';
+} from '@axemtra/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import {

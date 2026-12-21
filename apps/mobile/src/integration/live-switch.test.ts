@@ -8,7 +8,7 @@
  * with a DIFFERENT password in each (the demo users are left alone). Every case runs with Node's fetch
  * and with a fetch whose responses are not instances of the global `Response`, as Expo's fetch answers.
  */
-import { createTypedClient } from '@assettracker/api-client';
+import { createTypedClient } from '@axemtra/api-client';
 import { AuthClient, AuthError, SessionChangedError } from '../lib/auth-client';
 import { createPkcePair } from '../lib/pkce';
 import { checkServer } from '../lib/server';

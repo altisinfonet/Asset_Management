@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expiryAlertsApi, licensesApi } from '@/lib/licenses/api';
 import { seedSession } from '@/test/render';

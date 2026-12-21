@@ -8,7 +8,7 @@
  *
  *   MOBILE_IT_SERVER=http://<host>:<api port> pnpm --filter @assettracker/mobile test:live
  */
-import { ApiError, type TypedClient } from '@assettracker/api-client';
+import { ApiError, type TypedClient } from '@axemtra/api-client';
 import {
   assignDraft,
   freeDraft,

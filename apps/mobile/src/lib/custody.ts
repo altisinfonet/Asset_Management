@@ -1,4 +1,4 @@
-import { ApiError, type components } from '@assettracker/api-client';
+import { ApiError, type components } from '@axemtra/api-client';
 import { t } from '@/i18n';
 import { NetworkError, TENANT_INACTIVE } from './auth-client';
 import { organisationToday } from './time-zone';

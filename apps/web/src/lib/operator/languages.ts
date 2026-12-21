@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { operatorHttp } from './api';
 
 /** The operator console's Languages page (ED-87): which languages customers may choose, and which are beta. */

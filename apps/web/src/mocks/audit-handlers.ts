@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';
 import { MOCK_LICENSE_IDS, licenseData } from './license-handlers';

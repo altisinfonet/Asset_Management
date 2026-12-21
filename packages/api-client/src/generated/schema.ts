@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  * Source: docs/engineering/openapi.yaml. Regenerate with
- * `pnpm --filter @assettracker/api-client generate`; CI fails when this file is stale.
+ * `pnpm --filter @axemtra/api-client generate`; CI fails when this file is stale.
  */
 
 export interface paths {

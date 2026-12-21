@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getApi } from '@/lib/api';
 import { apiKeysApi } from '@/lib/api-keys/api';

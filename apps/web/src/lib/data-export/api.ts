@@ -1,4 +1,4 @@
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 import { getApi } from '@/lib/api';
 import { ORGANISATION_MANAGE } from '@/lib/onboarding/api';
 

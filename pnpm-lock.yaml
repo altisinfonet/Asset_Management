@@ -426,7 +426,7 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@assettracker/api-client':
+      '@axemtra/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
       '@assettracker/schemas':
@@ -614,7 +614,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@assettracker/api-client':
+      '@axemtra/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
       '@assettracker/schemas':

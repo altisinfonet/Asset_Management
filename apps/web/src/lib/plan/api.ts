@@ -1,6 +1,6 @@
 import { browserCountry } from '@/lib/country';
 import { browserTimeZone } from '@/lib/time-zone';
-import { ApiError, type components } from '@assettracker/api-client';
+import { ApiError, type components } from '@axemtra/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { LoginResponse } from '@/lib/auth/types';
 import { setCsrfToken } from '@/lib/auth/http';

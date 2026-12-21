@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { auditApi } from '@/lib/audit/api';
 import { exportsApi, type ExportJob } from '@/lib/exports/api';

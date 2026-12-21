@@ -3388,6 +3388,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   changelog (security fixes excepted, as before). Applies from 2026-12-10 to every deprecation announced from then on;
   nothing had been deprecated before. Updated: the contract's `info.description`, the deprecation policy page and the
   developer README, STATUS, the plan (6.11) and the architecture table.
+- **Amendment of 2026-12-21 (founder): the npm package is `@axemtra/api-client`** (unreleased, in 0.8.8), under the npm
+  organisation `axemtra`, not `@assettracker`. It is the only package customers' developers see, and a published name
+  cannot be changed. It was never published, so nobody has to switch. The private workspace packages keep the scope
+  `@assettracker/*` (ED-100). Still at the Cloud launch, still MIT for this package; `private: true` until then.
   - **Founder exception, two operations removed at once.** `POST /v1/signup/approval-request` and
     `POST /v1/auth/new-organisation/approval-request` (ED-78, 0.6.1) are removed in 0.6.2 without a deprecation period:
     the founder decided on 2026-12-10 that a second Free organisation must be paid (plan decision 30, amendment of
@@ -5970,7 +5974,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     and the contract are written with "Axemtra", the name the docs and the site replace), `TOTP_ISSUER`,
     `MAIL_FROM`, the `NEXT_PUBLIC_SITE_*` / `NEXT_PUBLIC_DOCS_*` addresses. The web app, the phone app and the API's
     texts carry the name in their catalogues (no new setting).
-  - **Internal names stay**: the npm scope `@assettracker/*`, folders, the Compose project, database names and roles,
+  - **Internal names stay**: the npm scope `@assettracker/*` (except the API client, `@axemtra/api-client` since
+    2026-12-21, ED-76), folders, the Compose project, database names and roles,
     `application_name`s, log `service`, environment variable names and prefixes, Docker images, cookie names
     (`__Host-at_*`), Prisma models, the problem `type` base URL, the data export's `format`
     (`asset-tracker-data-export`), the invoice issuer value `asset_tracker`, the `asset_tracker_plan` metadata at

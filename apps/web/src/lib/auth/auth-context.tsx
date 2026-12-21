@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { TENANT_INACTIVE, toUiError, type UiError } from '@/lib/api';
 import { routes } from '@/lib/routes';
 import { authApi } from './auth-api';

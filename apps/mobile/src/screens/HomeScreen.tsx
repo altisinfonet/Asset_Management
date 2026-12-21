@@ -1,4 +1,4 @@
-import type { components, TypedClient } from '@assettracker/api-client';
+import type { components, TypedClient } from '@axemtra/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';

@@ -6,7 +6,7 @@ import {
   type components,
   type paths,
   type TypedClient,
-} from '@assettracker/api-client';
+} from '@axemtra/api-client';
 import { toUiError, type UiError } from '@/lib/api';
 import type { OperatorAuditFilters } from './audit-view';
 

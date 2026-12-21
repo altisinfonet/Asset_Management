@@ -1,16 +1,16 @@
-# @assettracker/api-client
+# @axemtra/api-client
 
 A typed TypeScript client for the Axemtra REST API. Every path, parameter, request body and answer is checked
 by the compiler against the API contract (OpenAPI 3.1), because the types are generated from it. The web app and the
 mobile app use this same client.
 
-> **Not published yet.** The package is ready to publish (ED-76) but publishing it to npm is a founder decision
-> (name, licence, when). Inside this repository use it as the workspace package `@assettracker/api-client`.
+> **Not published yet.** The package is ready to publish (ED-76) but it goes to npm at the Cloud launch, under
+> the name `@axemtra/api-client` (founder decision 2026-12-21). Inside this repository use it as the workspace package `@axemtra/api-client`.
 
 ## Install
 
 ```sh
-npm install @assettracker/api-client
+npm install @axemtra/api-client
 ```
 
 Node.js 22.13 or newer (it uses the built-in `fetch`), or any browser.
@@ -18,7 +18,7 @@ Node.js 22.13 or newer (it uses the built-in `fetch`), or any browser.
 ## Use it with an API key
 
 ```ts
-import { ApiError, createTypedClient } from '@assettracker/api-client';
+import { ApiError, createTypedClient } from '@axemtra/api-client';
 
 const api = createTypedClient({
   baseUrl: process.env.AT_BASE_URL, // for example https://app.axemtra.com
@@ -63,7 +63,7 @@ try {
 `components`, `operations` and `paths` (the generated types) are exported too:
 
 ```ts
-import type { components } from '@assettracker/api-client';
+import type { components } from '@axemtra/api-client';
 type Asset = components['schemas']['Asset'];
 ```
 
@@ -75,10 +75,11 @@ type Asset = components['schemas']['Asset'];
 
 ## For maintainers
 
-The types are generated: after a contract change run `pnpm --filter @assettracker/api-client generate`; `pnpm test`
+The types are generated: after a contract change run `pnpm --filter @axemtra/api-client generate`; `pnpm test`
 fails when `src/generated/schema.ts` is stale. The package version follows the product version (all workspace
 `package.json` files are kept equal).
 
-To publish (founder decision, ED-76): choose the npm scope and licence (`license` is `UNLICENSED` until then), remove
-`"private": true`, then `pnpm --filter @assettracker/api-client publish`. `prepublishOnly` checks that the types match
+To publish (at the Cloud launch, ED-76): register the npm organisation `axemtra`, set the licence (MIT is decided for
+this package; `license` is `UNLICENSED` until then) and add its `LICENSE` file, remove
+`"private": true`, then `pnpm --filter @axemtra/api-client publish`. `prepublishOnly` checks that the types match
 the contract, builds `dist/` and runs the tests first.

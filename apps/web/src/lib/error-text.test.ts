@@ -1,4 +1,4 @@
-import { ApiError } from '@assettracker/api-client';
+import { ApiError } from '@axemtra/api-client';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@/i18n';
 import { toUiError } from './api';

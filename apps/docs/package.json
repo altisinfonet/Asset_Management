@@ -12,7 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "serve": "node scripts/serve-static.mjs out --port=3006"
+    "serve": "node scripts/serve-static.mjs out --port=3006 --branding-api=http://localhost:3000"
   },
   "dependencies": {
     "@assettracker/ui-tokens": "workspace:*",

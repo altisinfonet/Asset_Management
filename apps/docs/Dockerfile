@@ -43,6 +43,7 @@ RUN pnpm --filter "@assettracker/docs..." run build
 # ---------------------------------------------------------------- runtime
 # The export and the static server only (Node's own modules, no node_modules). Runs as `node` (uid 1000) on port 8080,
 # read-only root filesystem in deploy/coolify/docker-compose.yml; nothing is written at run time.
+# BRANDING_API_URL (run time, optional): the API's address, for the operator's logo and tab icon (ED-103).
 FROM ${NODE_IMAGE} AS runtime
 ARG GIT_SHA=dev
 ENV NODE_ENV=production GIT_SHA=${GIT_SHA}
@@ -53,6 +54,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /repo/scripts/lib/export-csp.mjs scripts/lib/export-csp.mjs
+COPY --from=build /repo/scripts/lib/service-branding.mjs scripts/lib/service-branding.mjs
 COPY --from=build /repo/apps/docs/scripts/serve-static.mjs apps/docs/scripts/serve-static.mjs
 COPY --from=build /repo/apps/docs/scripts/lib apps/docs/scripts/lib
 COPY --from=build /repo/apps/docs/out apps/docs/out

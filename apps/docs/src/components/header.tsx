@@ -49,13 +49,14 @@ export function DocsHeader({ lang, labels }: { lang: DocsLanguage; labels: Heade
       className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85"
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-3 px-4 sm:px-6">
+        {/* where the three do not fit beside each other (a wide logo on a phone), the last one, "Docs", is left out */}
         <Link
           href={localePath(lang, '/')}
-          className="flex items-center gap-2 whitespace-nowrap rounded-md text-md font-semibold"
+          className="flex h-8 min-w-0 flex-wrap content-start items-center gap-x-2 gap-y-4 overflow-hidden whitespace-nowrap text-md font-semibold"
           data-testid="brand"
         >
           <LogoMark />
-          <span className="max-[479px]:sr-only">{docsConfig.productName}</span>
+          <span className="leading-8">{docsConfig.productName}</span>
           <span className="rounded-md bg-primary-subtle px-1.5 py-0.5 text-sm font-medium text-primary-text">
             {labels.docs}
           </span>

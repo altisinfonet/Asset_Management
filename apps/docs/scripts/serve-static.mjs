@@ -5,7 +5,7 @@
  * website's server (apps/site/scripts/serve-static.mjs) with the docs' port, the search index's file types and the
  * docs' headers:
  *
- *   1. exact file                     /icon.svg                    -> out/icon.svg
+ *   1. exact file                     /og.png                      -> out/og.png
  *   2. directory index                /pricing  /pricing/          -> out/pricing/index.html
  *   3. `.html` sibling                /pricing                     -> out/pricing.html
  *   4. flat segment-prefetch name     /a/__next.X.Y.txt            -> out/a/__next.X/Y.txt (the Windows export nests
@@ -15,13 +15,17 @@
  * Every answer carries the security headers of lib/security-headers.mjs, what the production edge must send too
  * (ADR 0013, docs/engineering/deployment notes).
  *
- * Usage: node scripts/serve-static.mjs [outDir] [--port=3006]
+ * The operator's logo and tab icon (Settings > Branding of the operator console) come from the API through this server
+ * (scripts/lib/service-branding.mjs, ED-103): `BRANDING_API_URL`, else `--branding-api=URL`; empty = the built-in look.
+ *
+ * Usage: node scripts/serve-static.mjs [outDir] [--port=3006] [--branding-api=http://localhost:3000]
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
+import { createServiceBranding } from '../../../scripts/lib/service-branding.mjs';
 import {
   DOCS_HSTS,
   DOCS_META_DIRECTIVES,
@@ -61,10 +65,16 @@ const plain = {
   'cache-control': 'no-store',
 };
 
-/** @param {{ root: string, cspReportLog?: string }} options  cspReportLog: test runs only (see --csp-report) */
-export function createStaticServer({ root, cspReportLog }) {
+/**
+ * @param {{
+ *   root: string,
+ *   cspReportLog?: string,
+ *   branding?: ReturnType<typeof createServiceBranding>,
+ * }} options  cspReportLog: test runs only (see --csp-report)
+ */
+export function createStaticServer({ root, cspReportLog, branding }) {
   const absRoot = path.resolve(root);
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (cspReportLog && url.pathname === CSP_REPORT_PATH && req.method === 'POST') {
@@ -80,6 +90,16 @@ export function createStaticServer({ root, cspReportLog }) {
       const target = path.join(absRoot, path.normalize(pathname).replace(/^([/\\])+/, ''));
       if (target !== absRoot && !target.startsWith(absRoot + path.sep)) {
         res.writeHead(403, plain).end('forbidden');
+        return;
+      }
+      const brand = branding?.answer(pathname, req.headers['if-none-match']);
+      if (brand) {
+        res.writeHead(brand.status, {
+          ...DOCS_SECURITY_HEADERS,
+          ...(https ? { 'strict-transport-security': DOCS_HSTS } : {}),
+          ...brand.headers,
+        });
+        res.end(req.method === 'HEAD' ? undefined : brand.body);
         return;
       }
       /** @type {string | undefined} */
@@ -98,11 +118,13 @@ export function createStaticServer({ root, cspReportLog }) {
 
       const status = file ? 200 : 404;
       file ??= path.join(absRoot, '404.html');
-      const body = await readFile(file);
+      const content = await readFile(file);
+      const html = path.extname(file) === '.html' ? content.toString('utf8') : null;
+      const body = html !== null && branding ? branding.page(html) : content;
       // SR-16: the page's own script policy (its meta tag, written by `pnpm build`) joins the header
       const csp = pageCsp(
         docsCsp({ https, ...(cspReportLog ? { reportUri: CSP_REPORT_PATH } : {}) }),
-        path.extname(file) === '.html' ? body.toString('utf8') : null,
+        html,
         DOCS_META_DIRECTIVES,
       );
       res.writeHead(status, {
@@ -124,6 +146,9 @@ export function createStaticServer({ root, cspReportLog }) {
       res.end('internal error');
     }
   });
+  server.on('listening', () => branding?.start());
+  server.on('close', () => branding?.stop());
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -131,7 +156,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const root = args.find((a) => !a.startsWith('--')) ?? 'out';
   const port = Number(args.find((a) => a.startsWith('--port='))?.slice(7) ?? '3006');
   const cspReportLog = args.find((a) => a.startsWith('--csp-report='))?.slice(13) || undefined;
-  createStaticServer({ root, cspReportLog }).listen(port, () => {
-    console.log(`serving ${path.resolve(root)} on http://localhost:${port}`);
+  const branding = createServiceBranding({
+    apiUrl:
+      process.env.BRANDING_API_URL ??
+      args.find((a) => a.startsWith('--branding-api='))?.slice('--branding-api='.length),
+    // test runs only: once a minute otherwise
+    refreshMs:
+      Number(args.find((a) => a.startsWith('--branding-refresh-ms='))?.slice(22)) || 60_000,
+  });
+  const server = createStaticServer({ root, cspReportLog, branding });
+  server.listen(port, () => {
+    // --port=0 (tests): the free port the system chose
+    const { port: chosen } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    console.log(`serving ${path.resolve(root)} on http://localhost:${chosen}`);
   });
 }

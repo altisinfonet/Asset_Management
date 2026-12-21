@@ -198,13 +198,16 @@ The lawyer and the pictures take the longest.
 - [ ] **Put the test version on the shared Coolify server** (ED-104, after 0.8.10 is on `main`; about two hours). Every click is
       in [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md) **section 17**. Work only
       inside the project "Axemtra". In order:
-  1. **Look, change nothing** (step 1 there), and tell me: is the proxy Traefik, what does `free -h` say, which version is Coolify?
+  1. ~~Look, change nothing~~ (done 2026-12-21: Traefik, Coolify 4.7.13, 4.8 GB available with Ollama stopped; keep it stopped).
   2. **Change the Coolify password** that was sent in our chat, and turn on two-factor sign-in there.
   3. On GitHub: the five "Publish ..." jobs green, and the five packages **Public** (or tell me they must stay private).
-  4. New secrets in the password manager; the R2 bucket `axemtra` with its two tokens; the mail provider's `SMTP_URL`.
+  4. ~~New secrets in the password manager; the R2 bucket `axemtra` with CORS and the clean-up rule~~ (done 2026-12-21; one token for
+     files and backups during the test); the mail provider's `SMTP_URL`.
   5. The DNS addresses `app`, `@` and `docs` of axemtra.com to this server.
   6. The database resource, the first backup, then the app resource, then `smoke.sh`.
   7. Open the other projects on the server once: they must work as before.
+- [ ] **Before the first real customer:** replace the R2 token (it was sent in our chat) with two new ones, files and backups;
+      make the GitHub repository private (tell me first: Coolify and the images then need a sign-in); a server of our own.
 - [ ] **Set up the Cloud server** (F-16, ED-97): the configuration is ready and tested on my machine; these are the
       things only you can buy or create. The full steps, with every click, are in
       [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md). In order:

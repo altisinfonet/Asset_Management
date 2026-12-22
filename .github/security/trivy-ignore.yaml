@@ -9,4 +9,21 @@
 # removed at the source: the runtime stage of apps/api/Dockerfile deletes npm and npx, which the image never
 # runs. Scan result: 0 HIGH/CRITICAL without any exception. Add an entry here only for a fixable finding
 # that cannot be fixed yet.
-vulnerabilities: []
+#
+# 2026-12-22 (AUDIT B.146): the database image (docker/backup/Dockerfile) takes Debian's packages from a snapshot at
+# least two weeks old (DEBIAN_SNAPSHOT). The two fixes below were younger than that on the day; both entries end when
+# the snapshot can move past them (2026-12-30 at the earliest): move DEBIAN_SNAPSHOT forward, then delete the entries.
+vulnerabilities:
+  - id: CVE-2026-136270
+    statement: >-
+      glibc (libc6, libc-bin, libc-l10n, locales) privilege escalation through set-user-ID programs (AT_SECURE). Fixed in
+      2.41-12+deb13u6, first published 2026-12-08 17:36 UTC, after the snapshot of the database image. Not reachable
+      there: the database runs as `postgres` with every capability dropped and no-new-privileges, so no set-user-ID
+      program can raise it.
+    expired_at: 2027-01-05
+  - id: CVE-2026-150246
+    statement: >-
+      shadow (passwd, login.defs) local privilege escalation through AccountsService. Fixed in 1:4.17.5-0+deb13u1,
+      first published 2026-12-15, after the snapshot of the database image. Not reachable there: no AccountsService,
+      no logins, and the database runs as `postgres` without capabilities and with no-new-privileges.
+    expired_at: 2027-01-05

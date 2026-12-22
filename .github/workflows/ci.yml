@@ -633,10 +633,9 @@ jobs:
         run: |
           echo "IMAGE_NAMESPACE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           IMAGE_NAMESPACE="ghcr.io/${GITHUB_REPOSITORY,,}" deploy/coolify/build-images.sh "$SERVICE"
-      # The same gate as the api image (image-scan). Not the database: its base is pinned on purpose (postgres:18, a
-      # restore must meet the same version) and has fixable findings of its own, listed in AUDIT B.145.
+      # The same gate as the api image (image-scan), the database too since AUDIT B.146 (its Debian packages from a
+      # dated snapshot, without the base image's gosu).
       - name: Trivy gate (fixable HIGH and CRITICAL)
-        if: matrix.service != 'postgres'
         run: |
           docker save "$IMAGE_NAMESPACE/$SERVICE:$IMAGE_TAG" -o "$RUNNER_TEMP/image.tar"
           docker run --rm -v "$RUNNER_TEMP:/work:ro" -v "$PWD/.github/security:/sec:ro" aquasec/trivy:0.76.2 image \

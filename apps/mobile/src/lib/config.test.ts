@@ -82,11 +82,11 @@ describe('the product name (ED-100)', () => {
   it('is Axemtra: the name under the icon, the in-app name, and every language', () => {
     expect(appJson.expo.name).toBe('Axemtra');
     expect(APP_NAME).toBe('Axemtra');
-    // every language file of the native texts (ar, de, es, fr, hi, and bn once the phone has it)
+    // every language file of the native texts (ar, bn, de, es, fr, hi)
     const langs = readdirSync(join(__dirname, '../../locales'))
       .filter((f) => f.endsWith('.json'))
       .map((f) => f.replace(/\.json$/, ''));
-    expect(langs).toEqual(expect.arrayContaining(['ar', 'de', 'es', 'fr', 'hi']));
+    expect(langs).toEqual(expect.arrayContaining(['ar', 'bn', 'de', 'es', 'fr', 'hi']));
     for (const lang of langs) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const file = require(`../../locales/${lang}.json`) as {

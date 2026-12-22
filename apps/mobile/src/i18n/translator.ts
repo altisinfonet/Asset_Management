@@ -1,3 +1,4 @@
+import { intlLocale, LATIN_DIGIT_LANGUAGES, toLatinDigits } from '@assettracker/schemas';
 import { en, type TranslationKey } from './messages/en';
 import { pluralRule } from './plural';
 
@@ -46,6 +47,18 @@ export const defaultI18nConfig: I18nConfig = {
   currency: 'USD',
   dir: 'ltr',
 };
+
+/**
+ * Text `Intl` formatted for `locale`, with Latin digits (0-9) where the language writes them so (Bengali, ED-106).
+ * Hermes may ignore `-u-nu-latn` and print Bengali digits, so the output is converted again. Any other language is
+ * returned as it is (Hindi, Arabic and the rest keep what their regional format prints).
+ */
+export function latinDigitsFor(locale: string, text: string): string {
+  const language = (locale.split(/[-_]/)[0] ?? '').toLowerCase();
+  return (LATIN_DIGIT_LANGUAGES as readonly string[]).includes(language)
+    ? toLatinDigits(text)
+    : text;
+}
 
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const FIELDS = ['weekday', 'era', 'year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -118,27 +131,35 @@ export function createTranslator(
   ): Intl.DateTimeFormatOptions =>
     options && FIELDS.some((f) => f in options) ? { ...options } : { ...styles, ...options };
 
+  /** The tag handed to `Intl`: Latin digits for Bengali (`bn-IN-u-nu-latn`), the locale itself otherwise. */
+  const tag = intlLocale(cfg.locale);
+  const digits = (text: string) => latinDigitsFor(cfg.locale, text);
+
   return {
     ...cfg,
     t: (key, values) => find(key, values) ?? key,
     maybe: (key, values) => find(key, values),
-    formatNumber: (value, options) => new Intl.NumberFormat(cfg.locale, options).format(value),
+    formatNumber: (value, options) => digits(new Intl.NumberFormat(tag, options).format(value)),
     formatCurrency: (value, currency = cfg.currency) =>
-      new Intl.NumberFormat(cfg.locale, { style: 'currency', currency }).format(value),
+      digits(new Intl.NumberFormat(tag, { style: 'currency', currency }).format(value)),
     formatDate: (value, options) =>
-      dayOnly(value)
-        ? new Intl.DateTimeFormat(cfg.locale, {
-            ...styled(options, { dateStyle: 'medium' }),
-            timeZone: 'UTC',
-          }).format(new Date(`${String(value)}T00:00:00Z`))
-        : new Intl.DateTimeFormat(cfg.locale, {
-            ...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
-            ...styled(options, { dateStyle: 'medium' }),
-          }).format(toDate(value)),
+      digits(
+        dayOnly(value)
+          ? new Intl.DateTimeFormat(tag, {
+              ...styled(options, { dateStyle: 'medium' }),
+              timeZone: 'UTC',
+            }).format(new Date(`${String(value)}T00:00:00Z`))
+          : new Intl.DateTimeFormat(tag, {
+              ...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
+              ...styled(options, { dateStyle: 'medium' }),
+            }).format(toDate(value)),
+      ),
     formatDateTime: (value, options) =>
-      new Intl.DateTimeFormat(cfg.locale, {
-        ...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
-        ...styled(options, { dateStyle: 'medium', timeStyle: 'short' }),
-      }).format(toDate(value)),
+      digits(
+        new Intl.DateTimeFormat(tag, {
+          ...(cfg.timeZone ? { timeZone: cfg.timeZone } : {}),
+          ...styled(options, { dateStyle: 'medium', timeStyle: 'short' }),
+        }).format(toDate(value)),
+      ),
   };
 }

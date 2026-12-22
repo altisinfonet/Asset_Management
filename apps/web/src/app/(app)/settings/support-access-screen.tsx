@@ -356,7 +356,7 @@ function SessionsSection({ sessions }: { sessions: readonly SupportSessionSummar
   const { t, formatDateTime } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <section aria-labelledby="support-sessions" className="flex max-w-5xl flex-col gap-3">
+    <section aria-labelledby="support-sessions" className="mt-2 flex max-w-3xl flex-col gap-3">
       <h3 id="support-sessions" className="text-base font-semibold text-text">
         {t('support.access.sessionsTitle')}
       </h3>
@@ -453,16 +453,16 @@ function SessionActivity({ session }: { session: SupportSessionSummary }) {
           </caption>
           <thead>
             <tr className="border-b border-border text-muted">
-              <th scope="col" className="px-3 py-1.5 font-medium">
+              <th scope="col" className="px-3 py-1.5 text-start font-medium">
                 {t('support.access.activityColumns.when')}
               </th>
-              <th scope="col" className="px-3 py-1.5 font-medium">
+              <th scope="col" className="px-3 py-1.5 text-start font-medium">
                 {t('support.access.activityColumns.what')}
               </th>
-              <th scope="col" className="px-3 py-1.5 font-medium">
+              <th scope="col" className="px-3 py-1.5 text-start font-medium">
                 {t('support.access.activityColumns.request')}
               </th>
-              <th scope="col" className="px-3 py-1.5 font-medium">
+              <th scope="col" className="px-3 py-1.5 text-start font-medium">
                 {t('support.access.activityColumns.answer')}
               </th>
             </tr>
@@ -507,7 +507,7 @@ function SessionActivity({ session }: { session: SupportSessionSummary }) {
 function GrantsSection({ grants }: { grants: readonly SupportGrant[] }) {
   const { t, formatDateTime } = useI18n();
   return (
-    <section aria-labelledby="support-grants" className="flex max-w-5xl flex-col gap-3">
+    <section aria-labelledby="support-grants" className="mt-2 flex max-w-3xl flex-col gap-3">
       <h3 id="support-grants" className="text-base font-semibold text-text">
         {t('support.access.grantsTitle')}
       </h3>
@@ -515,26 +515,23 @@ function GrantsSection({ grants }: { grants: readonly SupportGrant[] }) {
         <p className="text-base text-muted">{t('support.access.grantsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[44rem] text-start text-base">
+          <table className="w-full min-w-[36rem] text-start text-sm">
             <caption className="sr-only">{t('support.access.grantsTable')}</caption>
             <thead>
               <tr className="border-b border-border text-sm text-muted">
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className="px-4 py-2 text-start font-medium">
                   {t('support.access.columns.granted')}
                 </th>
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className="px-4 py-2 text-start font-medium">
                   {t('support.access.columns.status')}
                 </th>
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className="px-4 py-2 text-start font-medium">
                   {t('support.access.columns.access')}
                 </th>
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className="px-4 py-2 text-start font-medium">
                   {t('support.access.columns.ends')}
                 </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  {t('support.access.columns.by')}
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className="px-4 py-2 text-start font-medium">
                   {t('support.access.columns.note')}
                 </th>
               </tr>
@@ -546,22 +543,24 @@ function GrantsSection({ grants }: { grants: readonly SupportGrant[] }) {
                   className="border-b border-border align-top last:border-b-0"
                   data-testid={`support-grant-${grant.id}`}
                 >
-                  <th scope="row" className="px-4 py-2 font-normal whitespace-nowrap">
+                  <th scope="row" className="px-4 py-2 text-start font-normal whitespace-nowrap">
                     {formatDateTime(grant.granted_at)}
+                    <span className="block text-muted">
+                      {grant.granted_by?.display_name ?? t('support.access.unknownPerson')}
+                    </span>
                   </th>
                   <td className="px-4 py-2">
                     <Badge tone={GRANT_TONE[grant.status]}>
                       {t(`support.access.grantStatus.${grant.status}`)}
                     </Badge>
                   </td>
-                  <td className="px-4 py-2">{t(`support.access.levelShort.${grant.level}`)}</td>
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    {t(`support.access.levelShort.${grant.level}`)}
+                  </td>
                   <td className="px-4 py-2 whitespace-nowrap">
                     {formatDateTime(grant.ended_at ?? grant.expires_at)}
                   </td>
-                  <td className="px-4 py-2">
-                    {grant.granted_by?.display_name ?? t('support.access.unknownPerson')}
-                  </td>
-                  <td className="px-4 py-2 break-words">{grant.note ?? '—'}</td>
+                  <td className="min-w-[10rem] px-4 py-2 break-words">{grant.note ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

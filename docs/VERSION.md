@@ -44,6 +44,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.11)
+
+### Fixed
+
+- **Settings > Support access lines up** (web): the support sessions and the earlier grants have the same width as
+  the boxes above them; the table headings sit over their columns (they were centred); the earlier grants show who
+  granted under the date, so the Note column has room and the table no longer scrolls sideways on a laptop screen.
+
+### Docs
+
+- **Getting started** has the operator console commands (`operator:create`, `operator:reset`, `operator:list`,
+  `operator:disable`) for the local stack.
+
 ## 0.8.10 - 2026-12-22 - A small shared server for testing, safer image uploads, the database image without its known weaknesses
 
 ### Added

@@ -183,8 +183,8 @@ describe('ReportsScreen', () => {
     expect(inventory.page.has_more).toBe(true);
     renderApp(<ReportsScreen />);
     await screen.findByTestId('report-range');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     const next = screen.getByRole('button', { name: 'Next' });
-    expect(next).toBeEnabled();
     await user.click(next);
     await waitFor(() =>
       expect(screen.getByTestId('report-range')).toHaveTextContent(/^Rows 51 to/),

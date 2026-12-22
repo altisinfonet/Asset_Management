@@ -315,7 +315,9 @@ describe('UsersScreen role assignment scope (M2-LOC-03)', () => {
       ).toBeNull(),
     );
     // the only access left cannot be removed
-    expect(within(dialog).getByRole('button', { name: 'Remove access: Viewer' })).toBeDisabled();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Remove access: Viewer' })).toBeDisabled(),
+    );
   });
 
   it('a refusal of the API is shown in the confirmation, and nothing is removed', async () => {

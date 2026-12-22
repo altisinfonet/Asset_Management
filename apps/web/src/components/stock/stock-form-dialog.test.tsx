@@ -67,7 +67,7 @@ describe('StockFormDialog: New category', () => {
     const create = vi.spyOn(categoriesApi, 'create');
     renderApp(<StockFormDialog open onOpenChange={() => {}} kind="consumable" />);
     const form = await screen.findByRole('dialog', { name: 'New consumable' });
-    await user.click(within(form).getByRole('button', { name: 'New category' }));
+    await user.click(await within(form).findByRole('button', { name: 'New category' }));
     const small = await screen.findByRole('dialog', { name: 'New consumable category' });
     await user.type(within(small).getByLabelText(/^Name/), 'Batteries');
     await user.click(within(small).getByRole('button', { name: 'Create category' }));

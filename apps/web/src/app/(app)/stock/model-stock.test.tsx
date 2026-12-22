@@ -400,8 +400,12 @@ describe('ReceiveScreen', () => {
     const user = userEvent.setup();
     seedSession(MOCK_ACCOUNTS.scopedAdmin);
     open();
-    const location = await screen.findByText(/Location/, { selector: 'label' });
-    expect(location).not.toHaveTextContent('(optional)');
+    await screen.findByText(/Location/, { selector: 'label' });
+    await waitFor(() =>
+      expect(screen.getByText(/Location/, { selector: 'label' })).not.toHaveTextContent(
+        '(optional)',
+      ),
+    );
     expect(screen.getByRole('combobox', { name: 'Location' })).toHaveAttribute(
       'aria-required',
       'true',

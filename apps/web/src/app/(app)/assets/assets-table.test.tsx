@@ -277,7 +277,10 @@ describe('AssetsTable: the model stock links (M2-REG-04, ED-42)', () => {
     );
     window.history.pushState({}, '', `/assets?receipt_id=${receipt.id}`);
     renderApp(<AssetsTable />, { workflows: true });
-    expect(await range()).toHaveTextContent('Showing 1-2 of 2');
+    await range();
+    await waitFor(() =>
+      expect(screen.getByTestId('assets-range')).toHaveTextContent('Showing 1-2 of 2'),
+    );
     expect(screen.getByTestId('receipt-filter')).toHaveTextContent('Received together');
     await user.click(screen.getByRole('button', { name: 'Remove the filter: received together' }));
     await waitFor(() => expect(screen.getByTestId('assets-range')).toHaveTextContent('of 197'));

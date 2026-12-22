@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { capabilitiesResponseSchema, normalizeServerUrl, versionAtLeast } from './mobile.js';
+import {
+  capabilitiesResponseSchema,
+  MOBILE_FEDERATED_RETURN_URL,
+  mobileFederatedReturnUrl,
+  normalizeServerUrl,
+  versionAtLeast,
+} from './mobile.js';
 
 describe('normalizeServerUrl', () => {
   it('adds https and drops the path, query and trailing slash', () => {
@@ -68,5 +74,21 @@ describe('capabilities', () => {
     };
     expect(capabilitiesResponseSchema.parse(doc).mobile.client_id).toBe('assettracker-mobile');
     expect(() => capabilitiesResponseSchema.parse({ ...doc, product: 'other' })).toThrow();
+  });
+});
+
+describe('mobileFederatedReturnUrl (ED-105)', () => {
+  it('hands only the code and the state (or the error) to the app', () => {
+    const params = new URLSearchParams('code=c%2B1&state=m.abc&scope=openid&authuser=0&iss=x');
+    expect(mobileFederatedReturnUrl(params)).toBe(
+      `${MOBILE_FEDERATED_RETURN_URL}?code=c%2B1&state=m.abc`,
+    );
+    expect(
+      mobileFederatedReturnUrl(
+        new URLSearchParams('error=access_denied&error_description=No+thanks&state=m.x'),
+      ),
+    ).toBe(
+      'assettracker://auth/federated?state=m.x&error=access_denied&error_description=No+thanks',
+    );
   });
 });

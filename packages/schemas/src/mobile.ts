@@ -78,3 +78,23 @@ export function versionAtLeast(version: string, minimum: string): boolean {
   }
   return true;
 }
+
+/**
+ * Sign in with Google / Microsoft in the phone app (ED-105). The provider sends the person back to the web app's
+ * callback page (`/auth/callback/<provider>/`, the website's registration); a `state` that starts with
+ * {@link MOBILE_FEDERATED_STATE_PREFIX} is a phone's sign-in, so the page does not finish it in the browser: it hands
+ * the provider's answer to the app at {@link MOBILE_FEDERATED_RETURN_URL} (the app's system browser window closes on
+ * that address). The API makes the state with the same marker.
+ */
+export const MOBILE_FEDERATED_STATE_PREFIX = 'm.';
+export const MOBILE_FEDERATED_RETURN_URL = 'assettracker://auth/federated';
+
+/** The app address the web callback page hands a phone's provider answer to (only these four parameters). */
+export function mobileFederatedReturnUrl(params: URLSearchParams): string {
+  const out = new URLSearchParams();
+  for (const key of ['code', 'state', 'error', 'error_description']) {
+    const value = params.get(key);
+    if (value !== null) out.set(key, value);
+  }
+  return `${MOBILE_FEDERATED_RETURN_URL}?${out.toString()}`;
+}

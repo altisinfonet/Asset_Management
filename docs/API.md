@@ -156,7 +156,7 @@ Generated from the root `x-problem-codes` of the contract: **88 codes**. Branch 
 | Status    | Code                             | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400       | `bad-request`                    | Malformed request: bad JSON, bad query parameter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| 400       | `federated-state-invalid`        | Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. Start again.                                                                                                                                                                                                                                                                          |
+| 400       | `federated-state-invalid`        | Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. The phone app (ED-105): the flow is not ours, was already used, or has another `state`. Start again.                                                                                                                                                                                  |
 | 400       | `idempotency-key-invalid`        | The Idempotency-Key header is not 8-255 visible ASCII characters.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 400       | `idempotency-key-required`       | The operation needs an Idempotency-Key header and none was sent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 400       | `invalid-client`                 | Mobile sign-in: unknown `client_id`, or a `redirect_uri` the client did not register.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -421,7 +421,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **404 operations on 299 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **407 operations on 302 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -429,51 +429,54 @@ Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **
 
 Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.
 
-| Method | Path                                             | Permission                  | Requires | Purpose                                                            |
-| ------ | ------------------------------------------------ | --------------------------- | -------- | ------------------------------------------------------------------ |
-| POST   | `/v1/auth/account-deletion/cancel`               | public                      | -        | Cancel the deletion of my account                                  |
-| POST   | `/v1/auth/account-deletion/confirm`              | public                      | -        | Confirm deleting a login in another organisation                   |
-| GET    | `/v1/auth/federated-identities`                  | signed in (browser session) | -        | My linked Google and Microsoft accounts                            |
-| POST   | `/v1/auth/federated-identities/{provider}`       | signed in (browser session) | -        | Link Google or Microsoft to my account                             |
-| DELETE | `/v1/auth/federated-identities/{provider}`       | signed in (browser session) | -        | Unlink Google or Microsoft from my account                         |
-| POST   | `/v1/auth/federated-identities/{provider}/start` | signed in (browser session) | -        | Start linking Google or Microsoft to my account                    |
-| POST   | `/v1/auth/federated/{provider}/start`            | public                      | -        | Start a sign-in with Google or Microsoft                           |
-| POST   | `/v1/auth/federated/callback`                    | public                      | -        | Finish a sign-in with Google or Microsoft                          |
-| POST   | `/v1/auth/federated/continue`                    | public                      | -        | Choose the organisation of a sign-in with Google or Microsoft      |
-| GET    | `/v1/auth/federated/providers`                   | public                      | -        | Sign-in providers offered (Google, Microsoft)                      |
-| GET    | `/v1/auth/invitations/{token}`                   | public                      | -        | Look up an invitation                                              |
-| POST   | `/v1/auth/invitations/accept`                    | public                      | -        | Accept an invitation and set a password                            |
-| POST   | `/v1/auth/login`                                 | public                      | -        | Sign in with email and password                                    |
-| POST   | `/v1/auth/logout`                                | signed in                   | -        | Sign out                                                           |
-| GET    | `/v1/auth/me`                                    | signed in                   | -        | Current principal                                                  |
-| PATCH  | `/v1/auth/me`                                    | signed in (browser session) | -        | Change your own preferences (time zone, language, regional format) |
-| GET    | `/v1/auth/me/deletion`                           | signed in (browser session) | -        | What deleting my account would do                                  |
-| POST   | `/v1/auth/me/deletion`                           | signed in (browser session) | -        | Delete my account                                                  |
-| DELETE | `/v1/auth/mfa`                                   | signed in (browser session) | -        | Disable MFA                                                        |
-| POST   | `/v1/auth/mfa/enrol`                             | signed in (browser session) | -        | Start TOTP enrolment                                               |
-| POST   | `/v1/auth/mfa/enrol/confirm`                     | signed in (browser session) | -        | Confirm TOTP enrolment                                             |
-| POST   | `/v1/auth/mfa/recovery-codes/regenerate`         | signed in (browser session) | -        | Regenerate recovery codes                                          |
-| POST   | `/v1/auth/mfa/verify`                            | public                      | -        | Complete an MFA challenge                                          |
-| POST   | `/v1/auth/mobile/authorize`                      | public                      | -        | Mobile sign-in: email and password                                 |
-| POST   | `/v1/auth/mobile/authorize/mfa`                  | public                      | -        | Mobile sign-in: second factor                                      |
-| POST   | `/v1/auth/mobile/revoke`                         | public                      | -        | Mobile sign-out with a token                                       |
-| POST   | `/v1/auth/mobile/switch`                         | signed in (browser session) | -        | Switch organisation (mobile app)                                   |
-| POST   | `/v1/auth/mobile/token`                          | public                      | -        | Mobile tokens: redeem a code or refresh                            |
-| GET    | `/v1/auth/new-organisation`                      | signed in (browser session) | -        | Create an organisation: the step                                   |
-| POST   | `/v1/auth/new-organisation`                      | signed in (browser session) | -        | Create an organisation and switch to it                            |
-| POST   | `/v1/auth/new-organisation/join`                 | signed in (browser session) | -        | Join an organisation that invited you, and switch to it            |
-| GET    | `/v1/auth/organisations`                         | signed in (browser session) | -        | List my organisations                                              |
-| GET    | `/v1/auth/password-policy`                       | public                      | -        | Password policy                                                    |
-| POST   | `/v1/auth/password/forgot`                       | public                      | -        | Request a password-reset email                                     |
-| POST   | `/v1/auth/password/reset`                        | public                      | -        | Set a new password with a reset token                              |
-| GET    | `/v1/auth/push-device`                           | signed in (browser session) | -        | Push notifications of this phone                                   |
-| PUT    | `/v1/auth/push-device`                           | signed in (browser session) | -        | Register this phone for push notifications                         |
-| DELETE | `/v1/auth/push-device`                           | signed in (browser session) | -        | Stop push notifications on this phone                              |
-| GET    | `/v1/auth/sessions`                              | signed in (browser session) | -        | List my active sessions                                            |
-| DELETE | `/v1/auth/sessions`                              | signed in (browser session) | -        | Sign out everywhere else                                           |
-| DELETE | `/v1/auth/sessions/{id}`                         | signed in (browser session) | -        | Revoke one of my sessions                                          |
-| POST   | `/v1/auth/switch`                                | signed in (browser session) | -        | Switch organisation (browser)                                      |
-| GET    | `/v1/languages`                                  | public                      | -        | The languages of the app                                           |
+| Method | Path                                             | Permission                  | Requires | Purpose                                                                  |
+| ------ | ------------------------------------------------ | --------------------------- | -------- | ------------------------------------------------------------------------ |
+| POST   | `/v1/auth/account-deletion/cancel`               | public                      | -        | Cancel the deletion of my account                                        |
+| POST   | `/v1/auth/account-deletion/confirm`              | public                      | -        | Confirm deleting a login in another organisation                         |
+| GET    | `/v1/auth/federated-identities`                  | signed in (browser session) | -        | My linked Google and Microsoft accounts                                  |
+| POST   | `/v1/auth/federated-identities/{provider}`       | signed in (browser session) | -        | Link Google or Microsoft to my account                                   |
+| DELETE | `/v1/auth/federated-identities/{provider}`       | signed in (browser session) | -        | Unlink Google or Microsoft from my account                               |
+| POST   | `/v1/auth/federated-identities/{provider}/start` | signed in (browser session) | -        | Start linking Google or Microsoft to my account                          |
+| POST   | `/v1/auth/federated/{provider}/start`            | public                      | -        | Start a sign-in with Google or Microsoft                                 |
+| POST   | `/v1/auth/federated/callback`                    | public                      | -        | Finish a sign-in with Google or Microsoft                                |
+| POST   | `/v1/auth/federated/continue`                    | public                      | -        | Choose the organisation of a sign-in with Google or Microsoft            |
+| GET    | `/v1/auth/federated/providers`                   | public                      | -        | Sign-in providers offered (Google, Microsoft)                            |
+| GET    | `/v1/auth/invitations/{token}`                   | public                      | -        | Look up an invitation                                                    |
+| POST   | `/v1/auth/invitations/accept`                    | public                      | -        | Accept an invitation and set a password                                  |
+| POST   | `/v1/auth/login`                                 | public                      | -        | Sign in with email and password                                          |
+| POST   | `/v1/auth/logout`                                | signed in                   | -        | Sign out                                                                 |
+| GET    | `/v1/auth/me`                                    | signed in                   | -        | Current principal                                                        |
+| PATCH  | `/v1/auth/me`                                    | signed in (browser session) | -        | Change your own preferences (time zone, language, regional format)       |
+| GET    | `/v1/auth/me/deletion`                           | signed in (browser session) | -        | What deleting my account would do                                        |
+| POST   | `/v1/auth/me/deletion`                           | signed in (browser session) | -        | Delete my account                                                        |
+| DELETE | `/v1/auth/mfa`                                   | signed in (browser session) | -        | Disable MFA                                                              |
+| POST   | `/v1/auth/mfa/enrol`                             | signed in (browser session) | -        | Start TOTP enrolment                                                     |
+| POST   | `/v1/auth/mfa/enrol/confirm`                     | signed in (browser session) | -        | Confirm TOTP enrolment                                                   |
+| POST   | `/v1/auth/mfa/recovery-codes/regenerate`         | signed in (browser session) | -        | Regenerate recovery codes                                                |
+| POST   | `/v1/auth/mfa/verify`                            | public                      | -        | Complete an MFA challenge                                                |
+| POST   | `/v1/auth/mobile/authorize`                      | public                      | -        | Mobile sign-in: email and password                                       |
+| POST   | `/v1/auth/mobile/authorize/mfa`                  | public                      | -        | Mobile sign-in: second factor                                            |
+| POST   | `/v1/auth/mobile/federated/{provider}/start`     | public                      | -        | Mobile sign-in: start with Google or Microsoft                           |
+| POST   | `/v1/auth/mobile/federated/callback`             | public                      | -        | Mobile sign-in: finish with Google or Microsoft                          |
+| POST   | `/v1/auth/mobile/federated/continue`             | public                      | -        | Mobile sign-in: choose the organisation of a Google or Microsoft sign-in |
+| POST   | `/v1/auth/mobile/revoke`                         | public                      | -        | Mobile sign-out with a token                                             |
+| POST   | `/v1/auth/mobile/switch`                         | signed in (browser session) | -        | Switch organisation (mobile app)                                         |
+| POST   | `/v1/auth/mobile/token`                          | public                      | -        | Mobile tokens: redeem a code or refresh                                  |
+| GET    | `/v1/auth/new-organisation`                      | signed in (browser session) | -        | Create an organisation: the step                                         |
+| POST   | `/v1/auth/new-organisation`                      | signed in (browser session) | -        | Create an organisation and switch to it                                  |
+| POST   | `/v1/auth/new-organisation/join`                 | signed in (browser session) | -        | Join an organisation that invited you, and switch to it                  |
+| GET    | `/v1/auth/organisations`                         | signed in (browser session) | -        | List my organisations                                                    |
+| GET    | `/v1/auth/password-policy`                       | public                      | -        | Password policy                                                          |
+| POST   | `/v1/auth/password/forgot`                       | public                      | -        | Request a password-reset email                                           |
+| POST   | `/v1/auth/password/reset`                        | public                      | -        | Set a new password with a reset token                                    |
+| GET    | `/v1/auth/push-device`                           | signed in (browser session) | -        | Push notifications of this phone                                         |
+| PUT    | `/v1/auth/push-device`                           | signed in (browser session) | -        | Register this phone for push notifications                               |
+| DELETE | `/v1/auth/push-device`                           | signed in (browser session) | -        | Stop push notifications on this phone                                    |
+| GET    | `/v1/auth/sessions`                              | signed in (browser session) | -        | List my active sessions                                                  |
+| DELETE | `/v1/auth/sessions`                              | signed in (browser session) | -        | Sign out everywhere else                                                 |
+| DELETE | `/v1/auth/sessions/{id}`                         | signed in (browser session) | -        | Revoke one of my sessions                                                |
+| POST   | `/v1/auth/switch`                                | signed in (browser session) | -        | Switch organisation (browser)                                            |
+| GET    | `/v1/languages`                                  | public                      | -        | The languages of the app                                                 |
 
 ### System
 

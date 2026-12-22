@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { loginSchema } from './auth.schemas.js';
+import { federatedContinueSchema, loginSchema } from './auth.schemas.js';
 
 /**
  * Request bodies of the mobile sign-in (M3-AUTH-01, ED-44; openapi `MobileAuthorizeRequest`,
@@ -33,6 +33,26 @@ export const mobileAuthorizeSchema = loginSchema.extend({
   device: mobileDeviceSchema,
 });
 export type MobileAuthorizeBody = z.infer<typeof mobileAuthorizeSchema>;
+
+/**
+ * ED-105: "Sign in with Google / Microsoft" on the phone. The start is the phone's request of
+ * `POST /v1/auth/mobile/authorize` without the email and the password (the provider is the first factor).
+ */
+export const mobileFederatedStartSchema = mobileAuthorizeSchema
+  .omit({ email: true, password: true })
+  .strict();
+export type MobileFederatedStartBody = z.infer<typeof mobileFederatedStartSchema>;
+
+/** The sealed flow of the start's answer, and the `code` and `state` the provider gave the web callback page. */
+export const mobileFederatedCallbackSchema = z.strictObject({
+  flow: z.string().regex(/^[A-Za-z0-9_-]{20,4000}$/, 'must be the flow of the start'),
+  code: z.string().min(1).max(4096),
+  state: z.string().min(16).max(200),
+});
+export type MobileFederatedCallbackBody = z.infer<typeof mobileFederatedCallbackSchema>;
+
+/** The organisation choice of a phone sign-in with a provider: the same body as the browser's. */
+export const mobileFederatedContinueSchema = federatedContinueSchema;
 
 export const mobileAuthorizeMfaSchema = z.strictObject({
   challenge_id: z.string().min(1).max(256),

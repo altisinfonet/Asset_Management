@@ -1,5 +1,6 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { MOBILE_FEDERATED_STATE_PREFIX } from '@assettracker/schemas';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { readSecret } from '../crypto/index.js';
@@ -29,9 +30,14 @@ import {
   verifyIdToken,
   endpointsOf,
 } from './federated/oidc.js';
+import type { MobileAuthRequest } from './mobile-auth.schemas.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { ThrottleService } from './throttle.service.js';
+
+/** ED-105: the used-flow record of a phone's flow (a hash of its state; the throttle table holds no secret). */
+const usedFlowBucket = (state: string): string =>
+  `federated-flow:${createHash('sha256').update(state).digest('hex').slice(0, 32)}`;
 
 export { type FederatedIdentity, type FederatedProvider, isFederatedProvider };
 
@@ -41,6 +47,11 @@ export const FLOW_COOKIE_INSECURE = 'at_oidc';
 /** How long the person has at the provider (the flow cookie's life). */
 const FLOW_TTL_MS = 10 * 60_000;
 const FLOW_CONTEXT = 'auth:oidc-flow';
+/**
+ * ED-105: the phone's flow is sealed under its own purpose, so a browser's flow cookie can never finish a phone
+ * sign-in and the phone's flow can never be sent as a cookie.
+ */
+const FLOW_CONTEXT_MOBILE = 'auth:oidc-flow-mobile';
 /** The ticket of a verified identity: the organisation choice, or the sign-up form that follows. */
 const TICKET_PREFIX = 'fx.';
 const TICKET_CONTEXT = 'auth:federated-ticket';
@@ -65,6 +76,8 @@ interface Flow {
   t?: string;
   /** link: the browser session that started it */
   sid?: string;
+  /** ED-105, the phone's flow: its authorization request (client, redirect, PKCE challenge, device) */
+  m?: MobileAuthRequest;
 }
 
 interface Ticket {
@@ -77,6 +90,8 @@ interface Ticket {
   nm: string | null;
   e: number;
   t?: string;
+  /** ED-105: the organisation choice of a phone's sign-in carries the phone's authorization request */
+  m?: MobileAuthRequest;
 }
 
 interface Candidate {
@@ -294,6 +309,7 @@ export class FederatedService {
     kind: Ticket['k'],
     id: FederatedIdentity,
     tenantSlug?: string,
+    mobile?: MobileAuthRequest,
   ): Promise<{ ticket: string; expiresAt: Date }> {
     const expiresAt = new Date(
       Date.now() + (kind === 'signup' ? TICKET_SIGNUP_MS : TICKET_SIGNIN_MS),
@@ -308,6 +324,7 @@ export class FederatedService {
       nm: id.name,
       e: expiresAt.getTime(),
       ...(tenantSlug ? { t: tenantSlug } : {}),
+      ...(mobile ? { m: mobile } : {}),
     };
     return { ticket: `${TICKET_PREFIX}${await this.seal(t, TICKET_CONTEXT)}`, expiresAt };
   }
@@ -344,6 +361,46 @@ export class FederatedService {
     client: ClientInfo,
     opts: { tenantSlug?: string; sessionId?: string } = {},
   ): Promise<{ body: { authorization_url: string; provider: FederatedProvider }; cookie: string }> {
+    const { flow, url } = await this.begin(providerInput, intent, client, opts);
+    return {
+      body: { authorization_url: url, provider: flow.p },
+      cookie: this.flowCookie(await this.seal(flow, FLOW_CONTEXT), FLOW_TTL_MS / 1000),
+    };
+  }
+
+  /**
+   * ED-105, the phone: the same start, with the phone's authorization request sealed into the flow. No cookie: the
+   * sealed flow is in the answer, and the app sends it back with the provider's code
+   * (`POST /v1/auth/mobile/federated/callback`). The `state` starts with `MOBILE_FEDERATED_STATE_PREFIX` (`m.`, shared with the web page and the app), so the web
+   * callback page hands the provider's answer to the app.
+   */
+  async startMobile(
+    providerInput: string,
+    mobile: MobileAuthRequest,
+    client: ClientInfo,
+    opts: { tenantSlug?: string } = {},
+  ): Promise<{
+    authorization_url: string;
+    provider: FederatedProvider;
+    flow: string;
+    expires_in: number;
+  }> {
+    const { flow, url } = await this.begin(providerInput, 'sign_in', client, { ...opts, mobile });
+    return {
+      authorization_url: url,
+      provider: flow.p,
+      flow: await this.seal(flow, FLOW_CONTEXT_MOBILE),
+      expires_in: FLOW_TTL_MS / 1000,
+    };
+  }
+
+  /** A new flow (state, nonce, PKCE verifier) and the provider's URL, after the throttle and the hostname check. */
+  private async begin(
+    providerInput: string,
+    intent: FederatedIntent,
+    client: ClientInfo,
+    opts: { tenantSlug?: string; sessionId?: string; mobile?: MobileAuthRequest },
+  ): Promise<{ flow: Flow; url: string }> {
     const s = this.settings(providerInput);
     const bucket = `federated-start:ip:${client.ip ?? 'unknown'}`;
     const wait = await this.throttle.blockedFor(bucket, START_MAX_PER_IP);
@@ -369,12 +426,13 @@ export class FederatedService {
       v: 1,
       p: s.provider,
       i: intent,
-      s: randomValue(),
+      s: `${opts.mobile ? MOBILE_FEDERATED_STATE_PREFIX : ''}${randomValue()}`,
       n: randomValue(),
       c: randomValue(),
       e: Date.now() + FLOW_TTL_MS,
       ...(slug && intent !== 'link' ? { t: slug } : {}),
       ...(intent === 'link' && opts.sessionId ? { sid: opts.sessionId } : {}),
+      ...(opts.mobile ? { m: opts.mobile } : {}),
     };
     const url = authorizationUrl(s, {
       redirectUri: this.redirectUri(s.provider),
@@ -382,10 +440,7 @@ export class FederatedService {
       nonce: flow.n,
       codeVerifier: flow.c,
     });
-    return {
-      body: { authorization_url: url, provider: s.provider },
-      cookie: this.flowCookie(await this.seal(flow, FLOW_CONTEXT), FLOW_TTL_MS / 1000),
-    };
+    return { flow, url };
   }
 
   /** Account > Security: link a provider to the signed-in login, after the password (or a TOTP code) again. */
@@ -410,16 +465,22 @@ export class FederatedService {
   // ---------------------------------------------------------------------------------- the callback
 
   /**
-   * Checks the callback against the flow cookie and the provider (code exchange, ID token), counting failures per
-   * address like failed sign-ins. Returns the verified identity and the flow.
+   * Checks the callback against the sealed flow (the browser's flow cookie, or the phone's `flow`, ED-105) and the
+   * provider (code exchange, ID token), counting failures per address like failed sign-ins. Returns the verified
+   * identity and the flow. A phone's flow names its provider itself (`provider` null) and is used once: a second
+   * callback with it is refused before anything reaches the provider (the browser's cookie is cleared instead).
    */
   private async verifyCallback(
-    body: { provider: string; code: string; state: string },
-    cookieHeader: string | undefined,
+    body: { provider: string | null; code: string; state: string },
+    sealed: { raw: string | null; mobile: boolean },
     client: ClientInfo,
     intents: readonly FederatedIntent[],
   ): Promise<{ identity: FederatedIdentity; flow: Flow; refund: () => Promise<void> }> {
-    const s = this.settings(body.provider);
+    const flow = sealed.raw
+      ? await this.unseal<Flow>(sealed.raw, sealed.mobile ? FLOW_CONTEXT_MOBILE : FLOW_CONTEXT)
+      : null;
+    const named = body.provider ?? (flow && isFederatedProvider(flow.p) ? flow.p : null);
+    const s = named ? this.settings(named) : null;
     const ipBucket = `federated:ip:${client.ip ?? 'unknown'}`;
     const reserved = await this.throttle.attempt([
       { bucket: ipBucket, max: this.config.LOGIN_MAX_FAILURES_PER_IP },
@@ -436,22 +497,30 @@ export class FederatedService {
         eventType: 'login_failed',
         ...(email ? { subject: email } : {}),
         client,
-        detail: { method: s.provider, reason },
+        detail: { method: s?.provider ?? 'unknown', reason },
       });
     };
-    const raw = this.flowFrom(cookieHeader);
-    const flow = raw ? await this.unseal<Flow>(raw, FLOW_CONTEXT) : null;
     const stateOk =
       flow !== null &&
+      s !== null &&
       flow.v === 1 &&
       flow.p === s.provider &&
+      Boolean(flow.m) === sealed.mobile &&
       intents.includes(flow.i) &&
       flow.e > Date.now() &&
       typeof flow.s === 'string' &&
       flow.s.length === body.state.length &&
       timingSafeEqual(Buffer.from(flow.s), Buffer.from(body.state));
-    if (!stateOk || !flow) {
+    if (!stateOk || !flow || !s) {
       await fail(!flow ? 'no-flow' : 'state');
+      throw federatedProblem.stateInvalid();
+    }
+    // ED-105: the phone's flow works once (a record that lives as long as the flow could)
+    if (
+      sealed.mobile &&
+      !(await this.throttle.lease(usedFlowBucket(flow.s), FLOW_TTL_MS + 60_000))
+    ) {
+      await fail('replay');
       throw federatedProblem.stateInvalid();
     }
     let identity: FederatedIdentity;
@@ -486,11 +555,33 @@ export class FederatedService {
     cookieHeader: string | undefined,
     client: ClientInfo,
   ): Promise<AuthResult<LoginResponseDto>> {
-    const { identity, flow, refund } = await this.verifyCallback(body, cookieHeader, client, [
-      'sign_in',
-      'sign_up',
-    ]);
-    return this.signInIdentity(identity, client, flow.t, refund, false, flow.i);
+    const { identity, flow, refund } = await this.verifyCallback(
+      body,
+      { raw: this.flowFrom(cookieHeader), mobile: false },
+      client,
+      ['sign_in', 'sign_up'],
+    );
+    return this.signInIdentity(identity, client, flow.t, refund, { intent: flow.i });
+  }
+
+  /**
+   * ED-105, the phone (`POST /v1/auth/mobile/federated/callback`): the sealed flow of {@link startMobile} with the
+   * provider's `code` and `state`, which the web callback page handed to the app. The same checks as the browser's
+   * callback; the flow works once. The answers are those of `POST /v1/auth/mobile/authorize`: the phone's one-time
+   * code, `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`) or the organisation choice (then
+   * `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone.
+   */
+  async callbackMobile(
+    body: { flow: string; code: string; state: string },
+    client: ClientInfo,
+  ): Promise<AuthResult<LoginResponseDto>> {
+    const { identity, flow, refund } = await this.verifyCallback(
+      { provider: null, code: body.code, state: body.state },
+      { raw: body.flow, mobile: true },
+      client,
+      ['sign_in'],
+    );
+    return this.signInIdentity(identity, client, flow.t, refund, { mobile: flow.m! });
   }
 
   /** `tenant_selection_required` answered with a ticket: the organisation chosen (`POST /v1/auth/federated/continue`). */
@@ -499,7 +590,28 @@ export class FederatedService {
     client: ClientInfo,
   ): Promise<AuthResult<LoginResponseDto>> {
     const t = await this.openTicket(body.ticket, 'signin');
-    if (t.t && t.t !== body.tenant_slug) {
+    // ED-105: a phone's ticket only finishes on the phone (`continueMobile`), and the other way round
+    if (t.m) throw federatedProblem.stateInvalid();
+    return this.continueTicket(t, body.tenant_slug, client);
+  }
+
+  /** ED-105: the organisation choice of a phone's sign-in (`POST /v1/auth/mobile/federated/continue`). */
+  async continueMobile(
+    body: { ticket: string; tenant_slug: string },
+    client: ClientInfo,
+  ): Promise<AuthResult<LoginResponseDto>> {
+    const t = await this.openTicket(body.ticket, 'signin');
+    if (!t.m) throw federatedProblem.stateInvalid();
+    return this.continueTicket(t, body.tenant_slug, client, t.m);
+  }
+
+  private async continueTicket(
+    t: Ticket,
+    tenantSlug: string,
+    client: ClientInfo,
+    mobile?: MobileAuthRequest,
+  ): Promise<AuthResult<LoginResponseDto>> {
+    if (t.t && t.t !== tenantSlug) {
       throw problem.forbidden('The hostname does not match the requested workspace.');
     }
     const identity: FederatedIdentity = {
@@ -509,7 +621,10 @@ export class FederatedService {
       emailVerified: t.ev,
       name: t.nm,
     };
-    return this.signInIdentity(identity, client, body.tenant_slug, async () => undefined, true);
+    return this.signInIdentity(identity, client, tenantSlug, async () => undefined, {
+      chosen: true,
+      ...(mobile ? { mobile } : {}),
+    });
   }
 
   private async signInIdentity(
@@ -517,9 +632,9 @@ export class FederatedService {
     client: ClientInfo,
     tenantSlug: string | undefined,
     succeeded: () => Promise<void>,
-    chosen = false,
-    intent: FederatedIntent = 'sign_in',
+    opts: { chosen?: boolean; intent?: FederatedIntent; mobile?: MobileAuthRequest } = {},
   ): Promise<AuthResult<LoginResponseDto>> {
+    const { chosen = false, intent = 'sign_in', mobile } = opts;
     let candidates = await this.candidates(identity);
     if (tenantSlug) candidates = candidates.filter((c) => c.tenantSlug === tenantSlug);
 
@@ -535,10 +650,12 @@ export class FederatedService {
       });
       // the right identity, but nothing to sign in to: not a guess, so not counted
       await succeeded();
+      // no sign-up on the phone (ED-105): it is offered on the website only
       if (
         identity.emailVerified &&
         identity.email &&
         !tenantSlug &&
+        !mobile &&
         this.serviceSettings.signupEnabled
       ) {
         const { ticket, expiresAt } = await this.ticketFor('signup', identity);
@@ -584,7 +701,7 @@ export class FederatedService {
             )?.name ?? c.tenantSlug,
         })),
       );
-      const { ticket, expiresAt } = await this.ticketFor('signin', identity, tenantSlug);
+      const { ticket, expiresAt } = await this.ticketFor('signin', identity, tenantSlug, mobile);
       return {
         body: {
           status: 'tenant_selection_required',
@@ -602,7 +719,7 @@ export class FederatedService {
     if (usable.length > 1) throw federatedProblem.stateInvalid();
     const login = usable[0]!;
     if (login.via === 'email') await this.linkVerifiedEmail(login, identity);
-    const signedIn = await this.auth.signInLogin(login, client, identity.provider);
+    const signedIn = await this.auth.signInLogin(login, client, identity.provider, mobile);
     if (signedIn === 'inactive') throw federatedProblem.notLinked(identity.provider);
     return signedIn;
   }
@@ -715,9 +832,12 @@ export class FederatedService {
     client: ClientInfo,
   ) {
     this.assertBrowserSession(auth);
-    const { identity, flow, refund } = await this.verifyCallback(body, cookieHeader, client, [
-      'link',
-    ]);
+    const { identity, flow, refund } = await this.verifyCallback(
+      body,
+      { raw: this.flowFrom(cookieHeader), mobile: false },
+      client,
+      ['link'],
+    );
     if (flow.sid !== auth.sessionId) {
       throw federatedProblem.stateInvalid();
     }

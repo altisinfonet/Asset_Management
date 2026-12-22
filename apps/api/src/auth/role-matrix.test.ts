@@ -99,6 +99,10 @@ describe('contract coverage', () => {
         'completeFederatedSignIn',
         'continueFederatedSignIn',
         'signUpFederated',
+        // ED-105: the same in the phone app (the sealed one-use flow, the provider's code or the sealed ticket)
+        'mobileStartFederatedSignIn',
+        'mobileCompleteFederatedSignIn',
+        'mobileContinueFederatedSignIn',
         // ED-79: Razorpay's webhook (the signature over the raw body is the credential; deprecated in ED-85)
         'receiveRazorpayWebhook',
         // ED-85: a payment provider's webhook (its signature over the raw body is the credential)

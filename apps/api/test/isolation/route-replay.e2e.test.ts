@@ -1453,6 +1453,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'pre-tenant: bound to the sealed flow cookie and the provider code of the caller (ED-98)',
     'post /v1/auth/federated/continue':
       'pre-tenant: bound to the sealed ticket of the caller, a choice among its own logins (ED-98)',
+    'post /v1/auth/mobile/federated/:provider/start':
+      'pre-tenant: starts a provider sign-in of the phone, the flow sealed in the answer (ED-105)',
+    'post /v1/auth/mobile/federated/callback':
+      'pre-tenant: bound to the sealed one-use flow and the provider code of the caller (ED-105)',
+    'post /v1/auth/mobile/federated/continue':
+      'pre-tenant: bound to the sealed ticket of the phone, a choice among its own logins (ED-105)',
     'get /v1/auth/federated-identities':
       "principal-scoped: lists the caller's own linked providers",
     'post /v1/auth/federated-identities/:provider/start':

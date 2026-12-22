@@ -28,6 +28,14 @@ import {
   type ReauthBody,
 } from './auth.schemas.js';
 import { FederatedService } from './federated.service.js';
+import {
+  mobileFederatedCallbackSchema,
+  mobileFederatedContinueSchema,
+  mobileFederatedStartSchema,
+  type MobileFederatedCallbackBody,
+  type MobileFederatedStartBody,
+} from './mobile-auth.schemas.js';
+import { MobileTokenService } from './mobile-token.service.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
@@ -40,11 +48,15 @@ function setCookies(reply: FastifyReply, cookies: Array<string | undefined>): vo
 /**
  * "Sign in with Google" and "Sign in with Microsoft" (ED-98), tag Auth. `/v1/auth/federated/*` signs in (public: the
  * flow cookie and the provider's code are the credential); `/v1/auth/federated-identities/*` links and unlinks a
- * provider of the signed-in person (Account > Security).
+ * provider of the signed-in person (Account > Security); `/v1/auth/mobile/federated/*` is the phone app's sign-in
+ * (ED-105: no cookie, the sealed flow travels in the body, the answers are those of `/v1/auth/mobile/authorize`).
  */
 @Controller('auth')
 export class FederatedController {
-  constructor(private readonly federated: FederatedService) {}
+  constructor(
+    private readonly federated: FederatedService,
+    private readonly mobileTokens: MobileTokenService,
+  ) {}
 
   @Get('federated/providers')
   @Public()
@@ -99,6 +111,60 @@ export class FederatedController {
     const result = await this.federated.continueWithTicket(body, client);
     setCookies(reply, [result.cookie, result.deviceCookie]);
     return result.body;
+  }
+
+  // -------------------------------------------------------------------- the phone app (ED-105)
+
+  @Post('mobile/federated/:provider/start')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  async startMobile(
+    @Param('provider', new ZodValidationPipe(federatedProviderParam, 'params')) provider: string,
+    @Body(new ZodValidationPipe(mobileFederatedStartSchema)) body: MobileFederatedStartBody,
+    @Client() client: ClientInfo,
+  ) {
+    this.mobileTokens.assertClient(body.client_id, body.redirect_uri);
+    return this.federated.startMobile(
+      provider,
+      {
+        client_id: body.client_id,
+        redirect_uri: body.redirect_uri,
+        code_challenge: body.code_challenge,
+        device: {
+          id: body.device.id,
+          name: body.device.name ?? null,
+          platform: body.device.platform,
+        },
+      },
+      client,
+      body.tenant_slug ? { tenantSlug: body.tenant_slug } : {},
+    );
+  }
+
+  @Post('mobile/federated/callback')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  async callbackMobile(
+    @Body(new ZodValidationPipe(mobileFederatedCallbackSchema)) body: MobileFederatedCallbackBody,
+    @Client() client: ClientInfo,
+  ) {
+    return (await this.federated.callbackMobile(body, client)).body;
+  }
+
+  @Post('mobile/federated/continue')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  async continueMobile(
+    @Body(new ZodValidationPipe(mobileFederatedContinueSchema)) body: FederatedContinueBody,
+    @Client() client: ClientInfo,
+  ) {
+    return (await this.federated.continueMobile(body, client)).body;
   }
 
   // -------------------------------------------------------------------- Account > Security

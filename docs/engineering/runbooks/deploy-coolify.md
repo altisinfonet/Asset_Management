@@ -657,10 +657,53 @@ Work **only inside the project "Axemtra"**. Never press, because each of these t
   "can't reach the server" for up to a minute. Never deploy an id whose Publish jobs are not green: older versions
   of Coolify stop the running app before they notice that an image is missing.
 - **Back:** the old id into `IMAGE_TAG`, Deploy. The database keeps its newer tables, which the older version can use.
-- **The database's `DB_IMAGE_TAG` stays** as it is until I tell you: changing it restarts the database.
+- **The database's `DB_IMAGE_TAG` stays** as it is until I tell you: changing it restarts the database. When I do (for
+  example for security fixes in the database image, AUDIT B.146), follow "A new database image" below.
 - **Disk:** each version is about 2 GB. Remove an old one by its exact name (Terminal):
   `docker image ls | grep asset_management`, then `docker image rm <name>:<old commit id>`.
 - **Stop everything:** first the app resource, then the database resource, **Stop**. The data stays.
+
+#### A new database image (`DB_IMAGE_TAG`)
+
+The database resource runs its own image (PostgreSQL 18 with pgBackRest). A new one keeps the data where it is: the same
+volume, the same PostgreSQL major version (18) and the same pgBackRest, so the data and every backup stay readable by the
+old and the new image alike. But **the database restarts**: for about a minute the app answers with errors.
+
+1. **When:** a quiet hour (tell the testers), and not within 15 minutes of a scheduled backup task. CI on `main` must be green
+   for the new commit id, including **Publish postgres image** (it scans the image and stops at a fixable serious finding).
+2. **A backup first** (Terminal of the server, with our id as in step 4), and write down the current `DB_IMAGE_TAG` (the way
+   back):
+
+   ```bash
+   DB=$(docker ps --format '{{.Names}}' | grep '^postgres-PUT_THE_ID_HERE')
+   echo "$DB"                          # exactly one name
+   docker exec "$DB" at-backup         # a full backup and the logical dump, about a minute
+   docker exec "$DB" pgbackrest info   # status: ok, a full backup from a minute ago
+   docker exec "$DB" pgbackrest check  # archiving works
+   ```
+
+   If any of the three fails: stop here and send me the output.
+3. **Change it:** the **database** resource (not the app) > Environment Variables > `DB_IMAGE_TAG` = the new commit id >
+   Save > **Deploy**. The log must say "Pulling"; the container turns green in about a minute.
+4. **The checks after.** The container has a new name after a deploy, so look it up again:
+
+   ```bash
+   DB=$(docker ps --format '{{.Names}}' | grep '^postgres-PUT_THE_ID_HERE')
+   docker inspect -f '{{.Config.Image}}' "$DB"         # ends with the new commit id
+   docker exec "$DB" psql -X -At -c 'show server_version'   # 18.something
+   docker exec "$DB" pgbackrest version                # the same as before, unless I told you otherwise
+   docker exec "$DB" pgbackrest info                   # status: ok, and the backup of step 2 is listed
+   docker exec "$DB" pgbackrest check                  # archiving works from the new image
+   ```
+
+   Then `smoke.sh` from your computer, as in step 5. If it still fails two minutes after the database turned green,
+   **Redeploy the app resource** (it joins the database's network again) and run `smoke.sh` once more.
+5. **Back**, if anything above fails: the written-down `DB_IMAGE_TAG`, Save, Deploy, and the checks of step 4 again. Nothing
+   is lost: both images read the same data and the same backups.
+
+Tested locally: `DB_IMAGE_FROM=<the old image> deploy/coolify/local-test.sh` starts the database on the old image, backs up
+with it, moves to the new image the same way and checks `pgbackrest info`, `archive-get` of WAL the old image archived,
+`pgbackrest verify` and a full restore from the old image's backup (AUDIT B.146).
 
 ### How much memory it needs
 

@@ -11,6 +11,8 @@ import {
   formatCurrencyText,
   formatDayForFile,
   formatNumberForFile,
+  LATIN_DIGIT_LANGUAGES,
+  intlLocale,
   languageDirection,
   localeFormats,
   normaliseLanguage,
@@ -18,6 +20,7 @@ import {
   regionalDefaults,
   regionalFormatSample,
   suggestedLocale,
+  toLatinDigits,
 } from './languages.js';
 
 describe('formatCurrencyText (0.8.2)', () => {
@@ -32,9 +35,62 @@ describe('formatCurrencyText (0.8.2)', () => {
   });
 });
 
+describe('Latin digits for Bengali (ED-106)', () => {
+  it('lists Bengali as the language that is shown with 0-9', () => {
+    expect(LATIN_DIGIT_LANGUAGES).toEqual(['bn']);
+    expect(REGIONAL_FORMATS).toContain('bn-IN');
+    expect(REGIONAL_FORMATS).toContain('bn-BD');
+  });
+
+  it('intlLocale adds -u-nu-latn for Bengali only and replaces an existing numbering system', () => {
+    expect(intlLocale('bn-IN')).toBe('bn-IN-u-nu-latn');
+    expect(intlLocale('bn-BD-u-nu-beng')).toBe('bn-BD-u-nu-latn');
+    expect(intlLocale('bn')).toBe('bn-u-nu-latn');
+    expect(intlLocale('hi-IN')).toBe('hi-IN');
+    expect(intlLocale('ar-EG')).toBe('ar-EG');
+    expect(intlLocale(null)).toBe('en-IN');
+    expect(intlLocale(undefined)).toBe('en-IN');
+    expect(intlLocale('')).toBe('en-IN');
+  });
+
+  it('formats numbers, dates and regional samples of bn with 0-9', () => {
+    expect(new Intl.NumberFormat(intlLocale('bn-IN')).format(1234.5)).toBe('1,234.5');
+    const date = new Intl.DateTimeFormat(intlLocale('bn-IN'), {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone: 'UTC',
+    }).format(Date.UTC(2026, 11, 22));
+    expect(date).not.toMatch(/[\u09E6-\u09EF]/);
+    expect(date).toMatch(/22/);
+    for (const tag of ['bn-IN', 'bn-BD']) {
+      const sample = regionalFormatSample(tag);
+      expect(`${sample.date} ${sample.number}`).not.toMatch(/[\u09E6-\u09EF]/);
+      expect(localeFormats(tag).date_order).toBe('dmy');
+    }
+  });
+
+  it('toLatinDigits maps Bengali, Devanagari, Arabic-Indic and Persian digits and leaves the rest', () => {
+    expect(toLatinDigits('১,২৩৪.৫০')).toBe('1,234.50');
+    expect(toLatinDigits('abc ১')).toBe('abc 1');
+    expect(toLatinDigits('০১২৩৪৫৬৭৮৯')).toBe('0123456789');
+    expect(toLatinDigits('०१२३४५६७८९')).toBe('0123456789');
+    expect(toLatinDigits('٠١٢٣٤٥٦٧٨٩')).toBe('0123456789');
+    expect(toLatinDigits('۰۱۲۳۴۵۶۷۸۹')).toBe('0123456789');
+    expect(toLatinDigits('12.5 €')).toBe('12.5 €');
+  });
+});
+
 describe('languages (ED-87)', () => {
-  it('has the six languages of plan decision 37, English first, Arabic right to left', () => {
-    expect(LANGUAGE_CODES).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar']);
+  it('has the seven languages (plan decision 37, Bengali added in 0.8.12), English first, Arabic right to left', () => {
+    expect(LANGUAGE_CODES).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn']);
+    expect(LANGUAGES[6]).toEqual({
+      code: 'bn',
+      name: 'বাংলা',
+      english_name: 'Bengali',
+      dir: 'ltr',
+      default_locale: 'bn-IN',
+    });
     expect(DEFAULT_LANGUAGE).toBe('en');
     expect(languageDirection('ar')).toBe('rtl');
     for (const l of LANGUAGES) {
@@ -144,6 +200,8 @@ describe('regional formats (ED-87)', () => {
     expect(suggestedLocale('CH', 'fr')).toBe('fr-CH');
     expect(suggestedLocale('AE', 'en')).toBe('en-AE');
     expect(suggestedLocale('in', null)).toBe('en-IN');
+    expect(suggestedLocale('IN', 'bn')).toBe('bn-IN');
+    expect(suggestedLocale('BD', null)).toBe('bn-BD');
     expect(suggestedLocale('IS', 'en')).toBeNull();
     expect(suggestedLocale('x', 'en')).toBeNull();
   });

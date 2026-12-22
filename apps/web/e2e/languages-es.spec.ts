@@ -18,7 +18,7 @@ async function shot(page: Page, name: string): Promise<void> {
 /** The mock's language state (src/mocks/language-handlers.ts): Spanish switched on as beta; `person` reads Spanish. */
 async function spanishOn(page: Page, person?: string): Promise<void> {
   await page.addInitScript((email) => {
-    const codes = ['en', 'hi', 'es', 'fr', 'de', 'ar'];
+    const codes = ['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn'];
     const switches = Object.fromEntries(
       codes.map((c) => [
         c,

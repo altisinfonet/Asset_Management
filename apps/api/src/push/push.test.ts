@@ -142,7 +142,7 @@ describe('ExpoPushClient', () => {
 describe('push texts', () => {
   it('every type has a generic title in every language, with no placeholder (no record data on a lock screen)', () => {
     for (const type of NOTIFICATION_TYPE_KEYS) {
-      for (const language of ['en', 'es', 'fr', 'de', 'hi', 'ar']) {
+      for (const language of ['en', 'es', 'fr', 'de', 'hi', 'ar', 'bn']) {
         const text = renderPush(type, language);
         expect(text.title.length, `${type} ${language}`).toBeGreaterThan(3);
         expect(text.title).not.toMatch(/[{}]/);

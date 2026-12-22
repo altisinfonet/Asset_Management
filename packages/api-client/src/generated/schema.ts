@@ -3025,7 +3025,7 @@ export interface paths {
         };
         /**
          * The languages of the app
-         * @description [ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
+         * @description [ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
          */
         get: operations["listLanguages"];
         put?: never;
@@ -4139,7 +4139,7 @@ export interface paths {
         };
         /**
          * Languages
-         * @description [ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.
+         * @description [ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change.
          */
         get: operations["listOperatorLanguages"];
         put?: never;
@@ -9553,7 +9553,7 @@ export interface components {
                  * @description [ED-87, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
                  * @enum {string}
                  */
-                language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+                language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
                 /**
                  * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
                  * @example en-IN
@@ -9608,7 +9608,7 @@ export interface components {
              * @description [ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
              * @enum {string}
              */
-            effective_language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            effective_language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
              * @description [ED-87, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
              * @example en-IN
@@ -12010,7 +12010,7 @@ export interface components {
              * @description [ED-87, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
              * @enum {string}
              */
-            language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
              * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
              * @example en-IN
@@ -15431,7 +15431,7 @@ export interface components {
              * @description ISO 639-1 code: the value stored and the name of the clients' message file.
              * @enum {string}
              */
-            code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            code: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
              * @description The language's name in itself (pickers show it, so a person finds their own language).
              * @example Deutsch
@@ -15462,7 +15462,7 @@ export interface components {
              * @description ISO 639-1 code: the value stored and the name of the clients' message file.
              * @enum {string}
              */
-            code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            code: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
              * @description The language's name in itself (pickers show it, so a person finds their own language).
              * @example Deutsch
@@ -40602,7 +40602,7 @@ export interface operations {
             };
             path: {
                 /** @description The language. */
-                code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+                code: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             };
             cookie?: never;
         };

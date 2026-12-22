@@ -127,6 +127,32 @@ not read. Anything beyond your own trusted network needs **HTTPS** instead: put 
 example Caddy with a local certificate, or `mkcert`) and keep `SESSION_COOKIE_SECURE=true`; browsers then accept the
 cookie from any address. To go back, remove the two lines and run `docker compose up -d` again.
 
+### The public website (3005) and the documentation site (3006)
+
+Two more sites, not in Docker: the public website (`apps/site`: home page, prices, legal pages, in five languages) and
+the documentation site (`apps/docs`: the user guides, the developer pages, the changelog and the API reference). Each
+runs on its own port next to the app, in its own terminal:
+
+```bash
+# hot reload, for day-to-day work (Ctrl+C stops it)
+pnpm --filter @assettracker/site dev      # http://localhost:3005  (/hi/, /es/, /fr/, /de/ for the other languages)
+pnpm --filter @assettracker/docs dev      # http://localhost:3006  (the search box needs the build below)
+
+# what ships: build through turbo (shared packages first), then serve the build
+pnpm turbo run build --filter=@assettracker/site
+pnpm --filter @assettracker/site serve    # http://localhost:3005
+pnpm turbo run build --filter=@assettracker/docs
+pnpm --filter @assettracker/docs serve    # http://localhost:3006, with search
+```
+
+`serve` takes the operator's logo, tab icon and name from the API at `http://localhost:3000` (Settings > Branding in the
+operator console); with the API stopped the sites show the built-in Axemtra look. Their links to the app point at
+`http://localhost:3001`. The website keeps its guides on its own `/help/` pages unless it is built with
+`NEXT_PUBLIC_SITE_DOCS_URL=http://localhost:3006`; then its "Docs" link and the guide links open the documentation site.
+After a change of a guide in `docs/guides` or `docs/developers`, the docs dev server shows it on reload; a served build
+needs the build step again. More: [developer guide](engineering/developer-guide.md), "Write or preview a documentation
+page".
+
 ## 5. Rebuilding after changes
 
 | What changed                                       | What to run                                                                                                        |
@@ -194,7 +220,9 @@ settings, recreate the containers: `docker compose up -d` and `docker compose re
 | Port | Service                                                                            |
 | ---- | ---------------------------------------------------------------------------------- |
 | 3000 | API (`/v1/health`, `/readyz`, `/v1/openapi.json`)                                  |
-| 3001 | Website                                                                            |
+| 3001 | Website (the app)                                                                  |
+| 3005 | Public website (`apps/site`), not in Docker (section 4)                            |
+| 3006 | Documentation site (`apps/docs`), not in Docker (section 4)                        |
 | 5433 | Postgres, direct (not 5432, which is often taken)                                  |
 | 6432 | PgBouncer                                                                          |
 | 8025 | Mailpit (emails); SMTP on 1025                                                     |

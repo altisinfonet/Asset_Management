@@ -87,6 +87,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **Getting started** has the operator console commands (`operator:create`, `operator:reset`, `operator:list`,
   `operator:disable`) for the local stack.
+- **Getting started** says how to run the public website (port 3005) and the documentation site (port 3006) on
+  your computer, with hot reload or as the build that ships.
 
 ### Security
 

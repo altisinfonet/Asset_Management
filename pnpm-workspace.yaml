@@ -47,6 +47,16 @@ overrides:
   # GHSA-f763-mv98-7rv9 (high: SQL injection under MySQL's NO_BACKSLASH_ESCAPES mode), fixed in mysql2 3.25.0. prisma
   # 7.10.1 pins 3.24.4 for its MySQL adapter; we use PostgreSQL only, so it never runs. Remove once prisma moves on.
   'mysql2@<3.25.0': 3.25.0
+  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (moderate: denial of service through brace patterns; escape() output
+  # that matches more than the literal), fixed in minimatch 11.0.8, and GHSA-3924-r96c-gp9w (low), fixed in 11.0.10.
+  # Development and build tooling only: jest's coverage (test-exclude, glob) and Expo's fingerprint (minimatch 9 and
+  # 10), typescript-eslint (11.0.8). The API they use (minimatch(), Minimatch) is the same in 11. Remove once they
+  # ask for minimatch 11.0.10 or newer themselves.
+  'minimatch@>=9.0.0 <11.0.10': 11.0.11
+  # GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c (moderate: a cancelled walk keeps reading the file system; `ignore`
+  # patterns without the brace-expansion limit), fixed in glob 14.0.6. Jest 30 (glob ^13) and test-exclude 7 (glob
+  # ^10), development only; glob(), glob.sync() and globSync() are unchanged in 14. Remove once jest moves on.
+  'glob@>=10.0.0 <14.0.6': 14.0.8
 
 minimumReleaseAgeExclude:
   - nestjs-pino@5.3.2

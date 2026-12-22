@@ -1,5 +1,6 @@
 import { docsConfig } from '@docs/config';
 import ar from './locales/ar.json';
+import bn from './locales/bn.json';
 import de from './locales/de.json';
 import es from './locales/es.json';
 import fr from './locales/fr.json';
@@ -15,7 +16,7 @@ export * from './languages';
  * client components get their texts as props. A new language: its file in locales/, one entry in CATALOGUES here
  * and in `./languages.ts` (docs/engineering/translations.md).
  */
-const CATALOGUES: Record<DocsLanguage, unknown> = { en, hi, es, fr, de, ar };
+const CATALOGUES: Record<DocsLanguage, unknown> = { en, hi, es, fr, de, ar, bn };
 
 export type Values = Record<string, string | number>;
 
@@ -49,7 +50,10 @@ export function getTranslator(lang: DocsLanguage): DocsTranslator {
       name in all ? String(all[name]) : match,
     );
   };
-  const locale = lang === 'ar' ? 'ar-AE' : lang === 'en' ? 'en-IN' : lang;
+  // Bengali with Latin digits (1,234, never ১,২৩৪), as `intlLocale('bn-IN')` of packages/schemas (the docs site does not
+  // depend on that package; a test keeps them equal)
+  const locale =
+    lang === 'ar' ? 'ar-AE' : lang === 'bn' ? 'bn-IN-u-nu-latn' : lang === 'en' ? 'en-IN' : lang;
   return {
     lang,
     t,

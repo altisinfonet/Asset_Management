@@ -203,7 +203,7 @@ test('skip link moves to the main content', async ({ page }) => {
 });
 
 /** The other languages (0.8.1): their headings, from the translation files. */
-const TRANSLATED = ['hi', 'es', 'fr', 'de'] as const;
+const TRANSLATED = ['hi', 'es', 'fr', 'de', 'bn'] as const;
 const catalogue = (lang: string) =>
   JSON.parse(
     readFileSync(path.resolve(process.cwd(), `src/i18n/locales/${lang}.json`), 'utf8'),

@@ -289,3 +289,124 @@ describe('AuthClient switch organisation', () => {
     expect(reasons).toEqual([]);
   });
 });
+
+describe('AuthClient sign-in with Google or Microsoft (ED-105)', () => {
+  /** The system's browser window: the person signs in at the provider and the web page hands back `answer`. */
+  function browser(answer: (authorizationUrl: string) => string | null) {
+    const opened: Array<{ url: string; returnUrl: string }> = [];
+    const open = jest.fn(async (url: string, returnUrl: string) => {
+      opened.push({ url, returnUrl });
+      const back = answer(url);
+      return back ? { type: 'success', url: back } : { type: 'cancel' };
+    });
+    return { open, opened };
+  }
+  const stateOf = (url: string) => /[?&]state=([^&]+)/.exec(url)![1]!;
+  const handBack = (url: string) =>
+    `assettracker://auth/federated?code=provider-code&state=${stateOf(url)}`;
+
+  it('lists the offered providers, and none when the server cannot say', async () => {
+    const { server, client } = setup();
+    expect(await client.signInProviders()).toEqual([{ id: 'google', name: 'Google' }]);
+    server.providers = null;
+    expect(await client.signInProviders()).toEqual([]);
+    const offline = new AuthClient({
+      server: { url: server.base, clientId: 'c', redirectUri: 'r' },
+      tokens: new TokenStore(memoryStore()),
+      device: { id: 'app-device-1', platform: 'ios' },
+      createPkce: createPkcePair,
+      fetch: (async () => {
+        throw new TypeError('Network request failed');
+      }) as typeof fetch,
+    });
+    expect(await offline.signInProviders()).toEqual([]);
+  });
+
+  it('opens the provider in the system window, finishes with the flow and redeems with its own verifier', async () => {
+    const { server, client, tokens } = setup();
+    const { open, opened } = browser(handBack);
+    expect(await client.signInWithProvider('google', open)).toEqual({ status: 'signed-in' });
+    expect(opened).toEqual([
+      {
+        url: 'https://accounts.example.test/authorize?state=m.state-1',
+        returnUrl: 'assettracker://auth/federated',
+      },
+    ]);
+    const start = server.calls.find((c) => c.path === '/v1/auth/mobile/federated/google/start')!;
+    expect(start.body).toMatchObject({
+      client_id: 'assettracker-mobile',
+      redirect_uri: 'assettracker://auth/callback',
+      code_challenge_method: 'S256',
+      device: { id: 'app-device-1', name: 'Test Phone', platform: 'android' },
+    });
+    expect(start.body!.email).toBeUndefined();
+    expect(start.body!.password).toBeUndefined();
+    const finish = server.calls.find((c) => c.path === '/v1/auth/mobile/federated/callback')!;
+    expect(finish.body).toEqual({ flow: 'flow-1', code: 'provider-code', state: 'm.state-1' });
+    const token = server.calls.find((c) => c.path === '/v1/auth/mobile/token')!;
+    expect(token.body!.code_verifier).toMatch(/^[A-Za-z0-9._~-]{43,128}$/);
+    expect(await tokens.load()).not.toBeNull();
+  });
+
+  it('a closed window, or "Cancel" at the provider, is a cancel: nothing is sent after the start', async () => {
+    const { server, client } = setup();
+    expect(await client.signInWithProvider('google', browser(() => null).open)).toEqual({
+      status: 'cancelled',
+    });
+    const denied = browser(
+      (url) => `assettracker://auth/federated?error=access_denied&state=${stateOf(url)}`,
+    );
+    expect(await client.signInWithProvider('google', denied.open)).toEqual({
+      status: 'cancelled',
+    });
+    expect(server.calls.filter((c) => c.path === '/v1/auth/mobile/federated/callback')).toEqual([]);
+    // another error of the provider is said
+    const refused = browser(
+      (url) => `assettracker://auth/federated?error=server_error&state=${stateOf(url)}`,
+    );
+    await expect(client.signInWithProvider('google', refused.open)).rejects.toMatchObject({
+      code: 'federated-provider-error',
+    });
+  });
+
+  it("the server's refusal is the problem detail on the screen", async () => {
+    const { client } = setup();
+    const unlinked = browser(
+      (url) => `assettracker://auth/federated?code=unlinked&state=${stateOf(url)}`,
+    );
+    const err = await client.signInWithProvider('google', unlinked.open).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AuthError);
+    expect((err as AuthError).code).toBe('federated-not-linked');
+    expect(signInMessage(err)).toBe('No account here is linked to this Google account.');
+  });
+
+  it('the second factor follows, then the code is redeemed with the same verifier', async () => {
+    const { server, client } = setup();
+    server.mfa = true;
+    expect(await client.signInWithProvider('google', browser(handBack).open)).toEqual({
+      status: 'mfa',
+      challengeId: 'ch1',
+    });
+    expect(await client.verifySecondFactor('ch1', 'totp', '123 456')).toEqual({
+      status: 'signed-in',
+    });
+  });
+
+  it('several organisations: the choice goes with the ticket, not a password', async () => {
+    const { server, client } = setup();
+    server.organisations = [
+      { slug: 'acme', name: 'Acme' },
+      { slug: 'globex', name: 'Globex' },
+    ];
+    expect(await client.signInWithProvider('google', browser(handBack).open)).toEqual({
+      status: 'choose-organisation',
+      organisations: server.organisations,
+      ticket: 'fx.ticket-1',
+    });
+    expect(await client.continueWithProvider('fx.ticket-1', 'globex')).toEqual({
+      status: 'signed-in',
+    });
+    const chosen = server.calls.find((c) => c.path === '/v1/auth/mobile/federated/continue')!;
+    expect(chosen.body).toEqual({ ticket: 'fx.ticket-1', tenant_slug: 'globex' });
+  });
+});

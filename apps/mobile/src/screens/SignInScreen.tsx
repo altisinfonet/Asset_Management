@@ -1,14 +1,34 @@
-import { useRef, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useRef, useState } from 'react';
 import { Text as RNText, View } from 'react-native';
 import { ltrIsolate, useI18n } from '@/i18n';
-import { type AuthClient, signInMessage, signInRestarts } from '@/lib/auth-client';
+import {
+  type AuthClient,
+  type AuthorizeResult,
+  type OpenAuthSession,
+  type SignInProvider,
+  signInMessage,
+  signInRestarts,
+} from '@/lib/auth-client';
 import { Banner, Button, Card, IconTile, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
 type Step =
   | { kind: 'credentials' }
-  | { kind: 'organisation'; organisations: Array<{ slug: string; name: string }> }
+  | {
+      kind: 'organisation';
+      organisations: Array<{ slug: string; name: string }>;
+      /** A sign-in with Google or Microsoft: the choice goes with this ticket (ED-105). */
+      ticket?: string;
+    }
   | { kind: 'code'; challengeId: string; recovery: boolean };
+
+/**
+ * The system's browser window for sign-ins (ASWebAuthenticationSession on iOS, Custom Tabs on Android): never a web
+ * view inside the app, so the app never sees the provider's page or password (RFC 8252).
+ */
+const systemAuthSession: OpenAuthSession = (url, returnUrl) =>
+  WebBrowser.openAuthSessionAsync(url, returnUrl);
 
 /** Stands for `{server}` in the sentence, so the address can be shown in its own (monospace) style. */
 const SERVER_MARK = '\u0001';
@@ -17,19 +37,24 @@ const SERVER_MARK = '\u0001';
  * MOB-01 (second half), M3-MOB-04: the app's first screen (the server address is built in, plan
  * decision 32): email and password, the organisation when the email belongs to several, then the
  * 6-digit code (sent by itself once six digits are in, as on the web since 0.2.15) or a recovery code.
- * Google/Microsoft sign-in is not offered (the server has no OIDC yet). `serverUrl` is shown only in
- * development runs, to tell which stack Expo Go talks to.
+ * Under the form, "Sign in with Google / Microsoft" for each provider the server offers (ED-105; no button when it
+ * offers none or cannot be reached): the provider's page opens in the system's browser window, and the same
+ * organisation and code steps follow. Closing that window goes back to the form without a message. `serverUrl` is
+ * shown only in development runs, to tell which stack Expo Go talks to.
  */
 export function SignInScreen({
   auth,
   serverUrl,
   notice,
   onSignedIn,
+  openAuthSession = systemAuthSession,
 }: {
   auth: AuthClient;
   serverUrl?: string;
   notice?: string | null;
   onSignedIn: () => Promise<void> | void;
+  /** Tests replace the system's browser window. */
+  openAuthSession?: OpenAuthSession;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -41,13 +66,34 @@ export function SignInScreen({
   const [busy, setBusy] = useState(false);
   /** The 6 digits last sent by themselves: the same code is never sent twice in a row. */
   const sentCode = useRef<string | null>(null);
+  /** The providers the server offers (none until it answered, or when it cannot be reached). */
+  const [providers, setProviders] = useState<SignInProvider[]>([]);
+  /** The provider of the sign-in under way (the code step names its account instead of an email). */
+  const [via, setVia] = useState<SignInProvider | null>(null);
 
-  async function run(action: () => ReturnType<AuthClient['signIn']>) {
+  useEffect(() => {
+    let live = true;
+    auth.signInProviders().then(
+      (list) => {
+        if (live) setProviders(list);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [auth]);
+
+  /** `provider`: a sign-in with Google or Microsoft, which cannot go on from a failed step. */
+  async function run(action: () => Promise<AuthorizeResult>, provider = false) {
     setBusy(true);
     setError(null);
     try {
       const result = await action();
-      if (result.status === 'signed-in') {
+      if (result.status === 'cancelled') {
+        setVia(null);
+        setStep({ kind: 'credentials' });
+      } else if (result.status === 'signed-in') {
         setPassword('');
         await onSignedIn();
       } else if (result.status === 'mfa') {
@@ -55,11 +101,17 @@ export function SignInScreen({
         sentCode.current = null;
         setStep({ kind: 'code', challengeId: result.challengeId, recovery: false });
       } else {
-        setStep({ kind: 'organisation', organisations: result.organisations });
+        setStep({
+          kind: 'organisation',
+          organisations: result.organisations,
+          ...(result.ticket ? { ticket: result.ticket } : {}),
+        });
       }
     } catch (err) {
       setError(signInMessage(err));
-      if (signInRestarts(err)) {
+      // a sign-in with a provider cannot be retried from where it failed: back to the form
+      if (signInRestarts(err) || provider) {
+        setVia(null);
         setStep({ kind: 'credentials' });
       }
     } finally {
@@ -67,7 +119,18 @@ export function SignInScreen({
     }
   }
 
-  const submitCredentials = (slug?: string) => run(() => auth.signIn(email.trim(), password, slug));
+  const submitCredentials = (slug?: string) => {
+    setVia(null);
+    return run(() => auth.signIn(email.trim(), password, slug));
+  };
+
+  const signInWith = (provider: SignInProvider) => {
+    setVia(provider);
+    return run(() => auth.signInWithProvider(provider.id, openAuthSession), true);
+  };
+
+  const chooseOrganisation = (slug: string, ticket?: string) =>
+    ticket ? run(() => auth.continueWithProvider(ticket, slug), true) : submitCredentials(slug);
 
   function onCodeChange(value: string, challengeId: string) {
     const digits = value.replace(/\D/g, '').slice(0, 6);
@@ -145,6 +208,33 @@ export function SignInScreen({
             disabled={!email.trim() || !password}
             testID="sign-in"
           />
+          {providers.length > 0 ? (
+            <>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}
+                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden
+              >
+                <View style={{ flex: 1, height: 1, backgroundColor: t.colors.border }} />
+                <Text muted variant="caption">
+                  {i18n.t('auth.signIn.or')}
+                </Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: t.colors.border }} />
+              </View>
+              {providers.map((p) => (
+                <Button
+                  key={p.id}
+                  label={i18n.t('auth.signIn.withProvider', { provider: p.name })}
+                  accessibilityHint={i18n.t('auth.signIn.withProviderHint', { provider: p.name })}
+                  variant="secondary"
+                  onPress={() => void signInWith(p)}
+                  loading={busy && via?.id === p.id}
+                  disabled={busy}
+                  testID={`sign-in-${p.id}`}
+                />
+              ))}
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -162,7 +252,7 @@ export function SignInScreen({
                 icon="briefcase"
                 iconColor={t.colors.violet.text}
                 last={i === step.organisations.length - 1}
-                onPress={() => void submitCredentials(o.slug)}
+                onPress={() => void chooseOrganisation(o.slug, step.ticket)}
                 testID={`org-${o.slug}`}
               />
             ))}
@@ -170,7 +260,10 @@ export function SignInScreen({
           <Button
             label={i18n.t('common.back')}
             variant="ghost"
-            onPress={() => setStep({ kind: 'credentials' })}
+            onPress={() => {
+              setVia(null);
+              setStep({ kind: 'credentials' });
+            }}
           />
         </Card>
       ) : null}
@@ -184,7 +277,9 @@ export function SignInScreen({
                 {i18n.t('auth.signIn.code.title')}
               </Text>
               <Text muted variant="caption">
-                {email.trim()}
+                {via
+                  ? i18n.t('auth.signIn.code.providerAccount', { provider: via.name })
+                  : email.trim()}
               </Text>
             </View>
           </View>
@@ -257,6 +352,7 @@ export function SignInScreen({
                 setPassword('');
                 setCode('');
                 setError(null);
+                setVia(null);
                 setStep({ kind: 'credentials' });
               }}
             />

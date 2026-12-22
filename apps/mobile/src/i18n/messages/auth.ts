@@ -12,6 +12,11 @@ export const authMessages = {
       /** Under the title, in development builds only: `{server}` is the server address ("https://api.example.com"). */
       toServer: 'Signing in to {server}',
       submit: 'Sign in',
+      or: 'or',
+      /** ED-105: a button under the password form for each provider the server offers (`{provider}`: Google, Microsoft). */
+      withProvider: 'Sign in with {provider}',
+      withProviderHint:
+        'Opens {provider} in a secure browser window. Sign in there, then you come back here.',
       organisation: {
         title: 'Choose your organisation',
         body: 'This email address belongs to more than one organisation.',
@@ -27,6 +32,7 @@ export const authMessages = {
         useTotp: 'Use the 6-digit code instead',
         useRecovery: 'Use a recovery code',
         startAgain: 'Not you? Start again',
+        providerAccount: 'Your {provider} account',
       },
     },
     /** The sentence the sign-in screen (and the account sheets) show for a failed step. */
@@ -40,6 +46,8 @@ export const authMessages = {
       tooManyAttemptsLater: 'Too many attempts. Try again later.',
       invalidCode: 'That code is not right, or it was already used. Enter the current code.',
       expired: 'The sign-in took too long. Start again.',
+      providerRefused:
+        'The sign-in was refused there. Try again, or sign in with your email and password.',
       invalidClient: 'This server does not accept this app. Check the server address.',
       tenantInactive: 'This workspace is not active. Contact your administrator.',
       failed: 'Sign-in failed. Try again.',

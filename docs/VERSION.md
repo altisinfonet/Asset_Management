@@ -74,6 +74,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   with an old Go) replaced by Debian's own `setpriv`. Same PostgreSQL (18.7) and pgBackRest (2.60.1): the data and every
   existing backup stay readable. **Upgrade** (Coolify, when told): the database's `DB_IMAGE_TAG`, with a backup first and
   the checks after ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17, "A new database image").
+- Three new dependency warnings of 2026-12-21/22 closed (the nightly audit failed on them): `plist` 5.1.2 for Expo's build
+  tooling (GHSA-rwwr-mcmf-whxp, only `expo prebuild` reads property lists), `mysql2` 3.25.0 under prisma (GHSA-f763-mv98-7rv9,
+  MySQL is never used), and an expiring exception for `parse5` in the phone app's test tools (GHSA-wp8c-jm64-5g84, until
+  2027-02-20). Nothing in the app or on the server changes.
 
 ---
 

@@ -28,6 +28,15 @@ overrides:
   # two days before the docs site was added (2026-12-16); new packages must be at least two weeks old. Remove once
   # 1.7.12 or newer is older than two weeks.
   'redoc>openapi-sampler': 1.7.11
+  # GHSA-rwwr-mcmf-whxp (high: a crafted binary property list makes the parser run out of memory), fixed in plist 5.0.1.
+  # Expo's build tooling (@expo/config-plugins > xcode > simple-plist 1.3.1, last released 2022) still asks for plist
+  # ^3.0.5. 5.x is an ES module; simple-plist require()s it, which Node 22.12+ and 24 allow. Only `expo prebuild` and
+  # config plugins read plist files (our own iOS project), never the app or the server. Remove once simple-plist or
+  # xcode moves on.
+  'simple-plist>plist': 5.1.2
+  # GHSA-f763-mv98-7rv9 (high: SQL injection under MySQL's NO_BACKSLASH_ESCAPES mode), fixed in mysql2 3.25.0. prisma
+  # 7.10.1 pins 3.24.4 for its MySQL adapter; we use PostgreSQL only, so it never runs. Remove once prisma moves on.
+  'mysql2@<3.25.0': 3.25.0
 
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.5.1'

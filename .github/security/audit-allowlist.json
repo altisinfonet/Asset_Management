@@ -1,4 +1,12 @@
 {
   "$comment": "Dependency-audit exceptions (M1-CI-03). Every entry MUST have a reason, an `added` date and an `expires` date (YYYY-MM-DD, at most 90 days after `added`) and the advisory id (GHSA-... or the numeric npm advisory id). scripts/ci/audit.mjs fails the build when an entry is expired, and warns when it no longer matches anything (delete it). Changes need CODEOWNERS review. See docs/engineering/ci.md.",
-  "entries": []
+  "entries": [
+    {
+      "id": "GHSA-wp8c-jm64-5g84",
+      "package": "parse5",
+      "added": "2026-12-22",
+      "expires": "2027-02-20",
+      "reason": "Development only: parse5 7.3.0 comes with jsdom 26 inside jest-expo 58 (the phone app's unit tests), which parse only our own test markup, never input from outside. The fix (parse5 8.1.1) is an ES module of a new major that jsdom 26 does not support. Remove when jest-expo moves to a jsdom with parse5 8 (the Expo SDK update)."
+    }
+  ]
 }

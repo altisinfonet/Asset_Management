@@ -58,6 +58,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - The virus scanner's daily update needs about 1.1 GB instead of 1.6 GB. On a server without swap it could end the scanner while the
   container still looked healthy; a scanner that has stopped is now restarted.
+- **Publishing the images is retried and checked** (AUDIT B.146): the first run that published them could not upload the web
+  and site images (CI run 50803342738; the other three arrived). A registry error that can pass is retried up to four
+  times with a growing wait, a failure names its likely cause on the job's page, and each tag must answer from the
+  registry with the pushed digest before the job is green.
 
 ### Security
 
@@ -65,6 +69,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   virus scanner and read our metrics without a password, and a service with the same name could receive our requests.
   **Upgrade** (Coolify): set `DATABASE_NETWORK` to the database resource's id (now required) and
   `POSTGRES_HOST=postgres`, and turn "Connect to predefined network" off in both resources.
+- **The database image is scanned like the others, and has no fixable serious finding left** (AUDIT B.146): Debian's
+  security updates (glibc, Kerberos, zstd, zlib, shadow) from a dated snapshot at least two weeks old, and `gosu` (built
+  with an old Go) replaced by Debian's own `setpriv`. Same PostgreSQL (18.7) and pgBackRest (2.60.1): the data and every
+  existing backup stay readable. **Upgrade** (Coolify, when told): the database's `DB_IMAGE_TAG`, with a backup first and
+  the checks after ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17, "A new database image").
 
 ---
 

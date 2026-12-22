@@ -1129,6 +1129,11 @@ external pen test wait on the founder.
   fixed on the way: the network shared with other projects, and the virus scanner's daily update.
 - **Not checked yet:** the real server and Coolify itself, the publish jobs on GitHub.
 - **Next:** the founder's steps in [FOUNDER-TODO.md](FOUNDER-TODO.md).
+- **Fixed after the first run on `main`** (AUDIT B.146; branch `publish-and-db-image`): the web and site images had not
+  been uploaded (cause not readable without the job logs); the uploads are now retried, explained and checked. The
+  database image has no fixable serious finding left (95 before) and CI scans it like the others; the same PostgreSQL
+  18.7 and pgBackRest 2.60.1, so the test server's backups stay readable (tested: a backup made by the running image,
+  restored by the new one). Moving the test server's database to it: section 17, "A new database image".
 
 ### 0.8.9 — Settings in the operator console, step 2: Storage ✅ (2026-12-21)
 

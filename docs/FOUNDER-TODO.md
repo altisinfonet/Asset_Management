@@ -201,11 +201,16 @@ The lawyer and the pictures take the longest.
   1. ~~Look, change nothing~~ (done 2026-12-21: Traefik, Coolify 4.7.13, 4.8 GB available with Ollama stopped; keep it stopped).
   2. **Change the Coolify password** that was sent in our chat, and turn on two-factor sign-in there.
   3. On GitHub: the five "Publish ..." jobs green, and the five packages **Public** (or tell me they must stay private).
+     The first run (2026-12-21) could not upload `web` and `site`; the next run on `main` publishes them again, and a failed
+     upload now says why on the job's page (AUDIT B.146). Use the commit id of a run where all five are green.
   4. ~~New secrets in the password manager; the R2 bucket `axemtra` with CORS and the clean-up rule~~ (done 2026-12-21; one token for
      files and backups during the test); the mail provider's `SMTP_URL`.
   5. The DNS addresses `app`, `@` and `docs` of axemtra.com to this server.
   6. The database resource, the first backup, then the app resource, then `smoke.sh`.
   7. Open the other projects on the server once: they must work as before.
+  8. **When I tell you** (after the database image without its security findings is on `main`, AUDIT B.146): move the
+     database resource to the new `DB_IMAGE_TAG`, in a quiet hour, with a backup first and the checks after: section 17,
+     "A new database image". About 10 minutes; the app is away for about one.
 - [ ] **Before the first real customer:** replace the R2 token (it was sent in our chat) with two new ones, files and backups;
       make the GitHub repository private (tell me first: Coolify and the images then need a sign-in); a server of our own.
 - [ ] **Set up the Cloud server** (F-16, ED-97): the configuration is ready and tested on my machine; these are the

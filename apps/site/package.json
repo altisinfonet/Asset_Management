@@ -2,7 +2,7 @@
   "name": "@assettracker/site",
   "version": "0.8.11",
   "private": true,
-  "description": "Public marketing website (Next.js 16 static export) in English, Hindi, Spanish, French and German: home, pricing, features, security, help, legal drafts, contact. Brand facts live in site.config.ts, texts in src/i18n",
+  "description": "Public marketing website (Next.js 16 static export) in English, Hindi, Spanish, French, German, Arabic and Bengali: home, pricing, features, security, help, legal drafts, contact. Brand facts live in site.config.ts, texts in src/i18n",
   "scripts": {
     "predev": "node scripts/copy-guide-images.mjs",
     "dev": "next dev --port 3005",

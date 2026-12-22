@@ -1,9 +1,9 @@
 /**
  * The languages of the public website (0.8.1, plan decision 37): English at `/`, every other language under its own
- * prefix (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`) with the same pages. No texts here (client components import this file;
+ * prefix (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`, `/bn/`) with the same pages. No texts here (client components import this file;
  * the catalogues stay on the server: `./index.ts`).
  */
-export const SITE_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de', 'ar'] as const;
+export const SITE_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn'] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
 /** The languages other than English: the `[lang]` routes. */
@@ -15,7 +15,7 @@ export const PREFIXED_LANGUAGES = SITE_LANGUAGES.filter(
  * Machine translations not yet reviewed by a native speaker: their pages say so and link to the English page.
  * Remove a language from this list once it is reviewed (docs/engineering/translations.md).
  */
-export const BETA_LANGUAGES: readonly SiteLanguage[] = ['hi', 'es', 'fr', 'de', 'ar'];
+export const BETA_LANGUAGES: readonly SiteLanguage[] = ['hi', 'es', 'fr', 'de', 'ar', 'bn'];
 
 /** Each language in its own name, for the language switcher. */
 export const LANGUAGE_NAMES: Record<SiteLanguage, string> = {
@@ -25,6 +25,7 @@ export const LANGUAGE_NAMES: Record<SiteLanguage, string> = {
   fr: 'Français',
   de: 'Deutsch',
   ar: 'العربية',
+  bn: 'বাংলা',
 };
 
 /**
@@ -39,6 +40,9 @@ export const NUMBER_LOCALES: Record<SiteLanguage, string> = {
   de: 'de',
   // Western digits, like the product's default Arabic format (ar-AE); plain `ar` may write ٣٬٤٩٩ elsewhere
   ar: 'ar-AE',
+  // Latin digits (1,234.50, never ১,২৩৪.৫০), as the product's Bengali format: `intlLocale('bn-IN')` of
+  // packages/schemas (a test keeps them equal; the site does not depend on that package)
+  bn: 'bn-IN-u-nu-latn',
 };
 
 /**

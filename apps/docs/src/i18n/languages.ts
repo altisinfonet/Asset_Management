@@ -1,11 +1,11 @@
 /**
- * The languages of the documentation site, the same six as the website (apps/site, plan decision 37): English at
- * `/`, every other language under its own prefix (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`) with the same pages. The
+ * The languages of the documentation site, the same seven as the website (apps/site, plan decision 37): English at
+ * `/`, every other language under its own prefix (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`, `/bn/`) with the same pages. The
  * menus, search and labels are translated (src/i18n/locales); the guide and developer texts stay in English until a
  * reviewed translation exists (src/lib/content.ts looks for `docs/guides/<lang>/<slug>.md` first). No texts here:
  * client components import this file.
  */
-export const DOCS_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de', 'ar'] as const;
+export const DOCS_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn'] as const;
 export type DocsLanguage = (typeof DOCS_LANGUAGES)[number];
 
 /** The languages other than English: the `[lang]` routes. */
@@ -21,6 +21,7 @@ export const LANGUAGE_NAMES: Record<DocsLanguage, string> = {
   fr: 'Français',
   de: 'Deutsch',
   ar: 'العربية',
+  bn: 'বাংলা',
 };
 
 /** Open Graph locales. */
@@ -31,6 +32,7 @@ export const OG_LOCALES: Record<DocsLanguage, string> = {
   fr: 'fr_FR',
   de: 'de_DE',
   ar: 'ar_AE',
+  bn: 'bn_IN',
 };
 
 /** The languages written right to left: `<html dir="rtl">` (the CSS uses logical directions only). */

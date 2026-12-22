@@ -13,7 +13,7 @@ const LOGOS = {
   'very wide': [480, 40],
   tall: [60, 160],
 } as const;
-const HOMES = ['/', '/hi/', '/es/', '/fr/', '/de/', '/ar/'];
+const HOMES = ['/', '/hi/', '/es/', '/fr/', '/de/', '/ar/', '/bn/'];
 
 let api: Awaited<ReturnType<typeof startFakeBrandingApi>>;
 let server: ChildProcess;

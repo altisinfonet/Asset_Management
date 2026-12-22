@@ -16,12 +16,13 @@ import { legalMetadata, PrivacyView, TermsView } from '@/views/legal';
 import { PricingView, pricingMetadata } from '@/views/pricing';
 import { SecurityView, securityMetadata } from '@/views/security';
 // the languages of the product (packages/schemas): the site offers each one it has a translation for
-import { LANGUAGES } from '../../../../packages/schemas/src/languages';
+import { intlLocale, LANGUAGES } from '../../../../packages/schemas/src/languages';
 import {
   BETA_LANGUAGES,
   getTranslator,
   LANGUAGE_NAMES,
   languageDirection,
+  NUMBER_LOCALES,
   RTL_LANGUAGES,
   localePath,
   pathInLanguage,
@@ -117,6 +118,7 @@ describe('the website in every language (0.8.1)', () => {
           fr: `${siteUrl}/fr${page.path}`,
           de: `${siteUrl}/de${page.path}`,
           ar: `${siteUrl}/ar${page.path}`,
+          bn: `${siteUrl}/bn${page.path}`,
           'x-default': `${siteUrl}${page.path}`,
         });
       },
@@ -150,6 +152,41 @@ describe('the website in every language (0.8.1)', () => {
     const html = renderToStaticMarkup(<HomeView lang="hi" />);
     expect(html).toMatch(/[ऀ-ॿ]{3,}/);
     expect(getTranslator('hi').t('home.lead')).toContain(siteConfig.productName);
+  });
+
+  it('Bengali pages are in Bengali script, keep the product name and are marked beta (0.8.12)', () => {
+    expect(SITE_LANGUAGES).toContain('bn');
+    expect(BETA_LANGUAGES).toContain('bn');
+    const html = renderToStaticMarkup(<HomeView lang="bn" />);
+    expect(html).toMatch(/[\u0980-\u09FF]{3,}/);
+    expect(getTranslator('bn').t('home.lead')).toContain(siteConfig.productName);
+    expect(getTranslator('bn').t('footer.copyright', { year: 2026 })).toContain(
+      siteConfig.companyName,
+    );
+    // plan names stay in Latin letters
+    expect(getTranslator('bn').t('plans.pro.name')).toBe('Pro');
+    expect(languageDirection('bn')).toBe('ltr');
+    const shell = renderToStaticMarkup(
+      <SiteShell lang="bn">
+        <p>page</p>
+      </SiteShell>,
+    );
+    expect(shell).toContain('<html lang="bn" dir="ltr"');
+    expect(shell).toContain('data-testid="beta-notice"');
+    expect(shell).toContain('বাংলা');
+  });
+
+  it('Bengali pages show no Bengali digits: numbers and the fallback prices are Latin', () => {
+    // the locale is the one of the product (packages/schemas)
+    expect(NUMBER_LOCALES.bn).toBe(intlLocale('bn-IN'));
+    expect(getTranslator('bn').number(1234567)).toBe('12,34,567');
+    expect(getTranslator('bn').inr(109990)).toMatch(/1,09,990/);
+    for (const View of [HomeView, PricingView, SecurityView, FeaturesView]) {
+      const html = renderToStaticMarkup(<View lang="bn" />);
+      expect(html).not.toMatch(/[\u09E6-\u09EF]/);
+    }
+    // the pricing fallback price (the build-time rupee price) has Latin digits
+    expect(renderToStaticMarkup(<PricingView lang="bn" />)).toMatch(/[₹][\s\u00a0]?\d/);
   });
 
   it('the help guides stay English only: their metadata has no other language', () => {

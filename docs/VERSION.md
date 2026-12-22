@@ -59,7 +59,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
     vitest 5.1.0 -> 5.1.2, Playwright 1.65.1 -> 1.65.2, @swc/core 1.16.22 -> 1.16.30, typescript-eslint 8.73.0 -> 8.75.0,
     Prettier 3.10.1 -> 3.10.2, Turborepo 2.11.11 -> 2.11.14, eslint-config-prettier 10.1.8 -> 10.2.0, globals 17.14.0 -> 17.15.0,
     and for the phone app's tests @react-native/jest-preset 0.88.1 -> 0.88.2 and @testing-library/react-native 14.1.0 -> 14.1.1.
-- **Not taken yet:** PgBouncer 1.26.2 (its image is from 2026-12-17; it fixes security issues, see AUDIT section C), the AWS
+- **Not taken yet:** the AWS
   SDK and pdfkit (their new dependencies are younger than two weeks), the OpenTelemetry trace SDK 2.12.2, file-type, jsdom,
   barcode-detector, zxing-wasm, and the Expo and React Native releases (younger than two weeks; react-native-svg stays at the
   15.16.0 Expo SDK 58 asks for). Four new pnpm overrides keep dependencies of pg-boss and MSW at releases older than two
@@ -79,6 +79,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Security
 
+- **PgBouncer 1.26.2** (the connection pooler in front of the database): nine security fixes, one of them in the
+  transaction pooling we use. Its image is from 2026-12-17, younger than our two-week rule; the founder made an
+  exception on 2026-12-22 (AUDIT B.147). Coolify: redeploy the app resource once it runs (the test server runs no app yet).
 - **Five dependency-audit findings closed** (AUDIT B.147): minimatch and glob in the development and build tools (jest,
   Expo's fingerprint, typescript-eslint) are moved to the fixed releases. Three findings in css-what remain: it comes with
   react-native-svg, the fix needs a new major css-select does not support, and the app never reads CSS from outside.

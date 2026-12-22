@@ -1161,7 +1161,7 @@ Rules: build once per commit; the immutable tag is the git SHA; deployments refe
 | NestJS and Fastify | NestJS 12 (ESM-first), Fastify 5 | Vitest for unit tests (Jest cannot load ESM-only packages before Node 24.9); ESM from day one; TypeScript 6 for schematics |
 | Next.js | 16.4.x | Static export only; Turbopack is the default bundler, which matters for any PWA plugin spike |
 | Expo | SDK 58 (React Native 0.88, React 19.3) | Minimum Xcode 26.4, iOS 16.4; EAS Production plan for update code signing |
-| PgBouncer | 1.26.1 or later | `max_prepared_statements` set; 1.25.1 fixed CVE-2025-12819 |
+| PgBouncer | 1.26.2 or later | `max_prepared_statements` set; 1.25.1 fixed CVE-2025-12819, 1.26.2 nine more (AUDIT B.147) |
 | pg-boss | 12.x | Behind the queue adapter (section 5.2) |
 | PostgreSQL | 18 (BYO 16-18) | CI matrix 16 and 18 |
 | cosign | v3, key-based | OCI 1.1 referrers (section 7.3) |

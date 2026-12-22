@@ -7327,10 +7327,14 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   written for, inside the app bundle; react-native-svg is pinned by Expo SDK 58. Not reachable: css-what parses only the
   CSS of SVG markup handed to `SvgXml`, `SvgCss` or `SvgUri`, and the app uses none of them (only drawn components). Below
   the audit gate (high); it goes with the Expo SDK update.
-- **Finding 3, open: PgBouncer 1.26.2 (2026-12-15) fixes nine CVEs**, among them one for transaction pooling (a client
+- **Finding 3, closed: PgBouncer 1.26.2 (2026-12-15) fixes nine CVEs**, among them one for transaction pooling (a client
   could send the rest of a packet into another user's server connection), one for `max_prepared_statements` (a double
   free), and several in SCRAM and `auth_query` handling. We run transaction pooling with prepared statements. Its image
-  (`edoburu/pgbouncer:v1.26.2-p0`, pushed 2026-12-17) is younger than two weeks, so it is not taken yet. See section C.
+  (`edoburu/pgbouncer:v1.26.2-p0`, pushed 2026-12-17) was younger than two weeks; **the founder made an exception to
+  the two-week rule on 2026-12-22** because of what it fixes. docker-compose.yml, the CI job, `deploy/coolify/docker-compose.yml`
+  and `small-server.yml` (by digest `sha256:001ba850...6f28c`) moved to it; before the push the whole API e2e suite ran
+  pooled through 1.26.2 with the repo's pgbouncer.ini (1462 passed, 21 skipped without S3, SMTP and ClamAV; isolation
+  negative control included), and CI runs it again with everything.
 - **MSW 3** (the web app's mock API) needed two changes: `onUnhandledRequest` is now `onUnhandledFrame`, and the mock
   builds alias `msw/browser` to the package's browser file, because MSW 3 exports it without a condition the server render
   of the client components can resolve. Nine unit tests asserted UI that appears after a second mocked request without
@@ -7361,7 +7365,6 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
-| PgBouncer 1.26.2 (B.147): nine CVEs fixed, one of them in transaction pooling, which we use; the image `edoburu/pgbouncer:v1.26.2-p0` is from 2026-12-17 | Until then a client with a valid login could, in theory, reach another user's server connection | Claude: on or after 2026-12-31 move docker-compose.yml, the CI job, `deploy/coolify/docker-compose.yml` and `small-server.yml` to v1.26.2-p0 by digest, `local-test.sh`; the founder redeploys (or the founder decides to take it earlier) |
 | Two Trivy exceptions for the database image (B.146: glibc CVE-2026-136270, shadow CVE-2026-150246) expire on 2027-01-05 | After that the database image's publish job fails until its Debian snapshot is moved | Claude: move `DEBIAN_SNAPSHOT` to 2026-12-30 or later, delete both entries, `local-test.sh` with `DB_IMAGE_FROM`; then the founder moves the server's `DB_IMAGE_TAG` |
 | The publish jobs' fix (B.146) is tested only locally; the cause of the web and site uploads of 2026-12-21 is not proven | A failed upload would block a deploy that needs that commit | Claude: read the next `main` run's five Publish jobs |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |

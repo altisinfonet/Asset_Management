@@ -1752,7 +1752,7 @@
                 "languages"
               ]
             },
-            "description": "[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).",
+            "description": "[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).",
             "auth": {
               "type": "noauth"
             }
@@ -12942,7 +12942,7 @@
                 "languages"
               ]
             },
-            "description": "[ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.",
+            "description": "[ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change.",
             "auth": {
               "type": "noauth"
             }

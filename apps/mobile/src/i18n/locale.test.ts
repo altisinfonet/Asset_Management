@@ -1,3 +1,4 @@
+import { LANGUAGE_CODES } from '@assettracker/schemas';
 import { availableLanguage, cataloguedLanguage, directionOf, LANGUAGES } from './languages';
 import { readMeLocale, resolveLocale, validLocale } from './locale';
 
@@ -88,8 +89,12 @@ describe('resolveLocale', () => {
 });
 
 describe('languages', () => {
-  it('has the six planned languages, each with its texts (Arabic since 0.8.2)', () => {
-    expect(LANGUAGES.map((l) => l.code)).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar']);
+  it('has the planned languages of the shared list in its order, each with its texts (Arabic since 0.8.2; Bengali is the seventh, ED-106)', () => {
+    // the phone carries a language only once its catalogue exists: the shared list (seven with Bengali) may be ahead
+    const phone = LANGUAGES.map((l) => l.code);
+    expect(LANGUAGE_CODES.slice(0, phone.length)).toEqual(phone);
+    expect(phone).toEqual(expect.arrayContaining(['en', 'hi', 'es', 'fr', 'de', 'ar']));
+    expect(LANGUAGE_CODES[6]).toBe('bn');
     expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toContain('hi');
     expect(availableLanguage('ar-AE')?.code).toBe('ar');
     expect(availableLanguage('en-GB')?.code).toBe('en');

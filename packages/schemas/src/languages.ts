@@ -4,7 +4,7 @@
  * Two separate settings, each kept by the organisation (its default) and by each person (their own choice, `null` =
  * the organisation's), like the time zone (ED-84):
  *
- *  - the LANGUAGE of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`): which message catalogue the apps, the mails and
+ *  - the LANGUAGE of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`, `bn`): which message catalogue the apps, the mails and
  *    the invoices use. A language is offered only when the operator switched it on (`available`); a missing text
  *    always falls back to English;
  *  - the REGIONAL FORMAT (a BCP 47 locale such as `en-IN`, `en-GB`, `de-DE`): how dates and numbers are written
@@ -37,10 +37,18 @@ export const LANGUAGES = [
   { code: 'fr', name: 'Français', english_name: 'French', dir: 'ltr', default_locale: 'fr-FR' },
   { code: 'de', name: 'Deutsch', english_name: 'German', dir: 'ltr', default_locale: 'de-DE' },
   { code: 'ar', name: 'العربية', english_name: 'Arabic', dir: 'rtl', default_locale: 'ar-AE' },
+  { code: 'bn', name: 'বাংলা', english_name: 'Bengali', dir: 'ltr', default_locale: 'bn-IN' },
 ] as const satisfies ReadonlyArray<Omit<LanguageInfo, 'code'> & { code: string }>;
 
 export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 export const LANGUAGE_CODES: readonly LanguageCode[] = LANGUAGES.map((l) => l.code);
+
+/**
+ * Languages whose regional formats write numbers and dates with Latin digits (0-9), never with their own digits
+ * (Bengali writes 1,234.50, not ১,২৩৪.৫০, in the product). Every `Intl` call that shows a value to a person goes
+ * through {@link intlLocale}, so this list is the one place that decides it.
+ */
+export const LATIN_DIGIT_LANGUAGES: readonly LanguageCode[] = ['bn'];
 
 /** The language every text exists in, and the one used when nothing else is known or available. */
 export const DEFAULT_LANGUAGE: LanguageCode = 'en';
@@ -62,6 +70,47 @@ export function languageInfo(code: string | null | undefined): LanguageInfo {
 /** The writing direction of a language (`rtl` for Arabic). */
 export function languageDirection(code: string | null | undefined): TextDirection {
   return languageInfo(code).dir;
+}
+
+/**
+ * The BCP 47 tag to hand to `Intl` for a regional format: unchanged for every language that is not in
+ * {@link LATIN_DIGIT_LANGUAGES}; for those, the tag with `-u-nu-latn` (an existing `-u-nu-*` is replaced), so the
+ * digits stay 0-9. `null`, empty or blank gives {@link DEFAULT_LOCALE}.
+ */
+export function intlLocale(tag: string | null | undefined): string {
+  const value = typeof tag === 'string' ? tag.trim().replace(/_/g, '-') : '';
+  if (!value) return DEFAULT_LOCALE;
+  const language = (value.split('-')[0] ?? '').toLowerCase();
+  if (!(LATIN_DIGIT_LANGUAGES as readonly string[]).includes(language)) return value;
+  // drop an existing numbering-system keyword (`-u-nu-beng`), keep any other Unicode extension keywords
+  const m = /^(.*?)-u-(.*)$/i.exec(value);
+  const base = m ? (m[1] as string) : value;
+  const keywords = (m ? (m[2] as string) : '').split('-');
+  const kept: string[] = [];
+  for (let i = 0; i < keywords.length; i++) {
+    const k = keywords[i] as string;
+    if (k.toLowerCase() === 'nu') {
+      i += 1; // skip its value
+      continue;
+    }
+    if (k) kept.push(k);
+  }
+  return `${base}-u-${['nu', 'latn', ...kept].join('-')}`;
+}
+
+/**
+ * Digits of another script written as Latin digits: Bengali (U+09E6-U+09EF), Devanagari (U+0966-U+096F),
+ * Arabic-Indic (U+0660-U+0669) and Persian (U+06F0-U+06F9) to 0-9. Everything else is unchanged. Typed amounts and
+ * the output of a runtime that ignores `-u-nu-latn` go through it.
+ */
+export function toLatinDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u09E6-\u09EF]/g, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x09e6) return String(code - 0x09e6);
+    if (code >= 0x0966) return String(code - 0x0966);
+    if (code >= 0x06f0) return String(code - 0x06f0);
+    return String(code - 0x0660);
+  });
 }
 
 /**
@@ -112,6 +161,8 @@ export const REGIONAL_FORMATS: readonly string[] = [
   'ar-AE',
   'ar-EG',
   'ar-SA',
+  'bn-BD',
+  'bn-IN',
   'da-DK',
   'de-AT',
   'de-CH',
@@ -183,8 +234,13 @@ export function suggestedLocale(
     if (exact) return exact;
   }
   const ofCountry = REGIONAL_FORMATS.filter((tag) => tag.endsWith(`-${region}`));
-  // the country's own language first (`en-IN` before `hi-IN`: the list is sorted by tag)
-  return ofCountry[0] ?? null;
+  // the country's own language first (`en-IN` before `hi-IN`: the list is sorted by tag); Bengali (`bn-IN` sorts
+  // before `en-IN`) is suggested only when the person's language is Bengali, or for a country with no other format
+  // (`bn-BD`)
+  const preferred = ofCountry.find(
+    (tag) => !(LATIN_DIGIT_LANGUAGES as readonly string[]).includes(tag.split('-')[0] as string),
+  );
+  return preferred ?? ofCountry[0] ?? null;
 }
 
 /** The regional format a person sees: their own, else the organisation's, else {@link DEFAULT_LOCALE}. */
@@ -319,12 +375,12 @@ export function regionalFormatSample(locale: string | null | undefined): {
 } {
   const tag = normaliseLocale(locale) ?? DEFAULT_LOCALE;
   return {
-    date: new Intl.DateTimeFormat(tag, {
+    date: new Intl.DateTimeFormat(intlLocale(tag), {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       timeZone: 'UTC',
     }).format(SAMPLE_DAY),
-    number: new Intl.NumberFormat(tag, { minimumFractionDigits: 2 }).format(1234.5),
+    number: new Intl.NumberFormat(intlLocale(tag), { minimumFractionDigits: 2 }).format(1234.5),
   };
 }

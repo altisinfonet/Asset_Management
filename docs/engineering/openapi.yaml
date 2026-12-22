@@ -19530,7 +19530,7 @@ paths:
         - Auth
       operationId: listLanguages
       summary: The languages of the app
-      description: "[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`)."
+      description: "[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`)."
       security: []
       responses:
         "200":
@@ -25785,7 +25785,7 @@ paths:
         - Operator
       operationId: listOperatorLanguages
       summary: Languages
-      description: "[ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change."
+      description: "[ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change."
       security:
         - operatorSession: []
       x-operator: true
@@ -25873,6 +25873,7 @@ paths:
               - fr
               - de
               - ar
+              - bn
           description: The language.
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -52079,6 +52080,7 @@ components:
                 - fr
                 - de
                 - ar
+                - bn
               description: "[ED-87, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available."
             locale:
               type: string
@@ -52193,6 +52195,7 @@ components:
             - fr
             - de
             - ar
+            - bn
           description: "[ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's."
         effective_locale:
           type: string
@@ -57707,6 +57710,7 @@ components:
             - fr
             - de
             - ar
+            - bn
           description: "[ED-87, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`."
         locale:
           type: string
@@ -64778,6 +64782,7 @@ components:
             - fr
             - de
             - ar
+            - bn
           description: "ISO 639-1 code: the value stored and the name of the clients' message file."
         name:
           type: string
@@ -64835,6 +64840,7 @@ components:
             - fr
             - de
             - ar
+            - bn
           description: "ISO 639-1 code: the value stored and the name of the clients' message file."
         name:
           type: string

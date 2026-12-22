@@ -595,7 +595,7 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
       `@axemtra/api-client`; a published name cannot be changed.
 - [ ] **Docs-site hosting**, at launch (ED-76).
 - [ ] **Turn on public sign-up** at launch (it stays off in production until you say so).
-- [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).
+- [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: needed only for **v1.1** (SAML moved there, founder decision 2026-12-22; F-18).
 - [ ] **SOC 2**: a compliance platform and an auditor, from the start of M5 (F-20).
 - [ ] **Penetration test**: choose a vendor and book a slot at the start of M5; queues are often 4-8 weeks (F-21).
 - [ ] **Marketing site and docs site**: domain and hosting; a legal check of any comparison page (F-25).

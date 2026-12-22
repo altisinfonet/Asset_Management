@@ -26,6 +26,9 @@
     "@assettracker/web#typecheck": {
       "dependsOn": ["^build", "@assettracker/web#build"]
     },
+    "@assettracker/docs#typecheck": {
+      "dependsOn": ["^build", "@assettracker/docs#build"]
+    },
     "test": {
       "dependsOn": ["^build", "db:generate"]
     },
@@ -57,7 +60,7 @@
       ]
     },
     "@assettracker/site#typecheck": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "@assettracker/site#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/api/src/control-plane/plans.ts",

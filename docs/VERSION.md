@@ -82,6 +82,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   stands on the right of the status and the form (above them on a narrow screen or a phone); the support sessions and
   the earlier grants use the full width; the table headings sit over their columns (they were centred); the earlier
   grants show who granted under the date, so the Note column has room and the table no longer scrolls sideways.
+- **CI: the type checks of the website and the documentation site wait for their own build**, as the web app's already
+  did; run at the same time, the build could remove a file the check was reading (the release commit's checks failed
+  once on this). Nothing changes in the product.
 
 ### Docs
 

@@ -56,6 +56,10 @@ next to the web build, `tsc` and ESLint, and on their own in `Mobile app (Expo)`
 first component test of a file renders React Native cold (about 3 s on an idle runner, over jest's default 5 s under
 the turbo run's load; B.42). The background transactions that issue password-reset links wait up to 30 s for a pool
 connection, so a busy PgBouncer pool in the pooled e2e step delays a link instead of dropping it (B.42).
+The type checks of the three Next.js apps (`apps/web`, `apps/site`, `apps/docs`) wait for the same app's build
+(`turbo.json`): `next typegen` and `next build` write the same `.next/types` folder, and run side by side the build
+can remove a file the check is reading ("Cannot find module './routes.js'"). The web app has had this since 0.1; the
+website and the docs site since 0.8.11, after the release commit's new version numbers made both run at once.
 
 ## 2. Required status checks (branch protection on `main`)
 

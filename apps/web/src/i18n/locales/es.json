@@ -7884,6 +7884,11 @@
     "backToLogin": "Volver a iniciar sesión",
     "backToSignup": "Volver al registro",
     "backToSecurity": "Volver a Seguridad de la cuenta",
+    "app": {
+      "title": "Volver a la aplicación",
+      "body": "Su inicio de sesión con {provider} continúa en la aplicación de este teléfono. Si la aplicación no se abrió sola, toque el botón.",
+      "open": "Volver a la aplicación"
+    },
     "errors": {
       "tooMany": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
       "notLinked": "Ninguna cuenta de aquí usa esta cuenta de {provider}. Inicia sesión con tu correo y contraseña y luego vincula {provider} en Cuenta > Seguridad.",

@@ -8755,6 +8755,12 @@ paths:
                 tenants:
                   - slug: oak-valley
                     name: Oak Valley School
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           description: "Unknown client or redirect URI, or a malformed body. Codes: `invalid-client`, `bad-request`."
           headers:
@@ -8903,6 +8909,12 @@ paths:
                 tenants:
                   - slug: oak-valley
                     name: Oak Valley School
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -8964,6 +8976,497 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/auth/mobile/authorize/mfa" \
               -H "Content-Type: application/json" \
               -d '{"challenge_id":"mfa_ch_example_only","method":"totp","code":"R12"}'
+  /v1/auth/mobile/federated/{provider}/start:
+    post:
+      tags:
+        - Auth
+      operationId: mobileStartFederatedSignIn
+      summary: "Mobile sign-in: start with Google or Microsoft"
+      description: "Public (ED-105). The phone's request (client, redirect URI, the app's PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website's. The phone's flow (ED-105, RFC 8252 \"OAuth 2.0 for Native Apps\"): the app opens `authorization_url` in the system's browser window; the provider sends the person to the web app's callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider's PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set."
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: "`google` or `microsoft`."
+          schema:
+            type: string
+            enum:
+              - google
+              - microsoft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileFederatedStartRequest"
+            example:
+              client_id: assettracker-mobile
+              redirect_uri: assettracker://auth/callback
+              code_challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              code_challenge_method: S256
+              device:
+                id: LAP-00042
+                platform: ios
+      responses:
+        "200":
+          description: Open `authorization_url`; keep `flow`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileFederatedStartResponse"
+              example:
+                provider: google
+                authorization_url: https://files.example.org/example
+                flow: b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+                expires_in: 1
+        "400":
+          description: "Unknown client or redirect URI, or a provider the product does not know. Codes: `invalid-client`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-client
+                title: invalid client
+                status: 400
+                code: invalid-client
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-client
+            - bad-request
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "The hostname names another organisation than `tenant_slug`. Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "404":
+          description: "The provider is not offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/mobile/federated/google/start" \
+              -H "Content-Type: application/json" \
+              -d '{"client_id":"assettracker-mobile","redirect_uri":"assettracker://auth/callback","code_challenge":"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM","code_challenge_method":"S256","device":{"id":"LAP-00042","platform":"ios"}}'
+  /v1/auth/mobile/federated/callback:
+    post:
+      tags:
+        - Auth
+      operationId: mobileCompleteFederatedSignIn
+      summary: "Mobile sign-in: finish with Google or Microsoft"
+      description: "Public (ED-105). The app sends the sealed `flow` with the `code` and `state` it got back. The same checks as `POST /v1/auth/federated/callback` (ED-98): the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow's PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app's verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider's own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileFederatedCallbackRequest"
+            example:
+              flow: sealed-flow-example-only-000000000000
+              code: code-from-the-provider
+              state: m.state-from-the-provider-00000000000000000
+      responses:
+        "200":
+          description: The result of the step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileAuthorizeResponse"
+              example:
+                status: authorization_code
+                code: R12
+                expires_in: 1
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+        "400":
+          description: "Not a flow of ours, another state, already used, or expired. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "401":
+          description: "The code or ID token did not verify, or no account is linked and the email cannot link one. Codes: `federated-token-invalid`, `federated-not-linked`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-token-invalid
+                title: federated token invalid
+                status: 401
+                code: federated-token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-token-invalid
+            - federated-not-linked
+        "403":
+          description: "The organisation is suspended or being deleted. Codes: `tenant-inactive`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+        "404":
+          description: "The provider of the flow is no longer offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+        "502":
+          description: "The provider could not be reached. Codes: `federated-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-provider-error
+                title: federated provider error
+                status: 502
+                code: federated-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-provider-error
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/mobile/federated/callback" \
+              -H "Content-Type: application/json" \
+              -d '{"flow":"sealed-flow-example-only-000000000000","code":"code-from-the-provider","state":"m.state-from-the-provider-00000000000000000"}'
+  /v1/auth/mobile/federated/continue:
+    post:
+      tags:
+        - Auth
+      operationId: mobileContinueFederatedSignIn
+      summary: "Mobile sign-in: choose the organisation of a Google or Microsoft sign-in"
+      description: "Public (ED-105). After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone's request the ticket carries. A website's ticket is refused here, and a phone's ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FederatedContinueRequest"
+            example:
+              ticket: fx.sealed-ticket-example-only
+              tenant_slug: acme
+      responses:
+        "200":
+          description: The result of the step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileAuthorizeResponse"
+              example:
+                status: authorization_code
+                code: R12
+                expires_in: 1
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+        "400":
+          description: "The ticket expired, is not ours, or is not a phone's. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "401":
+          description: "No account of this provider account in that organisation. Codes: `federated-not-linked`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-not-linked
+                title: federated not linked
+                status: 401
+                code: federated-not-linked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-not-linked
+        "403":
+          description: "The organisation is suspended, or another than the one the sign-in was started for. Codes: `tenant-inactive`, `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+            - forbidden
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/mobile/federated/continue" \
+              -H "Content-Type: application/json" \
+              -d '{"ticket":"fx.sealed-ticket-example-only","tenant_slug":"acme"}'
   /v1/auth/mobile/revoke:
     post:
       tags:
@@ -51415,7 +51918,7 @@ components:
           minLength: 16
           maxLength: 4000
           example: fx.example-only-sealed-ticket-0000000000000000
-          description: "The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session."
+          description: "The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`, ED-105). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session."
         ticket_expires_at:
           type: string
           format: date-time
@@ -55921,9 +56424,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TenantChoice"
-          description: "For `tenant_selection_required`: send the request again with `tenant_slug`."
+          description: "For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead, ED-105)."
+        federated:
+          $ref: "#/components/schemas/FederatedTicket"
       required:
         - status
+      description: "`federated` (ED-105) only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft."
     MobileAuthorizeMfaRequest:
       type: object
       properties:
@@ -57073,6 +57579,85 @@ components:
       required:
         - data
         - providers
+    MobileFederatedStartRequest:
+      type: object
+      properties:
+        tenant_slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: Needed when the email exists in several tenants (or when using a tenant vanity host).
+        client_id:
+          type: string
+          description: "The mobile client: `client_id` of `GET /v1/capabilities` (default `assettracker-mobile`)."
+        redirect_uri:
+          type: string
+          maxLength: 300
+          description: One of the client's `redirect_uris` (`GET /v1/capabilities`); it must be sent again, unchanged, with the code.
+        code_challenge:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+          description: BASE64URL(SHA-256(code_verifier)) without padding.
+        code_challenge_method:
+          type: string
+          enum:
+            - S256
+          description: "Only `S256`. `plain` or a missing challenge is refused (`422`): no PKCE downgrade."
+        device:
+          $ref: "#/components/schemas/MobileDevice"
+      required:
+        - client_id
+        - redirect_uri
+        - code_challenge
+        - code_challenge_method
+        - device
+      additionalProperties: false
+      description: "The phone's authorization request of `POST /v1/auth/mobile/authorize` without the email and the password: the provider is the first factor."
+    MobileFederatedStartResponse:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - google
+            - microsoft
+        authorization_url:
+          type: string
+          format: uri
+          description: "Open it in the system's browser window for sign-ins (iOS: ASWebAuthenticationSession; Android: Custom Tabs), never in a web view inside the app. The provider sends the person back to the web app's callback page (`<web>/auth/callback/<provider>/`, the same address as for the website), which hands `code` and `state` to `assettracker://auth/federated`."
+        flow:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{20,4000}$
+          description: "The flow, sealed by the server (opaque): send it back unchanged to `POST /v1/auth/mobile/federated/callback`. It works once and holds the state, the nonce, the server's PKCE verifier for the provider and the phone's request."
+        expires_in:
+          type: integer
+          description: Seconds the person has at the provider (600).
+      required:
+        - provider
+        - authorization_url
+        - flow
+        - expires_in
+    MobileFederatedCallbackRequest:
+      type: object
+      properties:
+        flow:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{20,4000}$
+          description: "`flow` of the start's answer."
+        code:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: "`code` the provider gave (from `assettracker://auth/federated?code=..&state=..`)."
+        state:
+          type: string
+          minLength: 16
+          maxLength: 200
+          description: "`state` the provider gave; it must be the flow's (it starts with `m.`)."
+      required:
+        - flow
+        - code
+        - state
+      additionalProperties: false
     OrganisationSettings:
       type: object
       properties:
@@ -66402,7 +66987,7 @@ x-problem-codes:
   federated-state-invalid:
     status:
       - 400
-    description: "Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. Start again."
+    description: "Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. The phone app (ED-105): the flow is not ours, was already used, or has another `state`. Start again."
     fix: Start the sign-in again from the same browser (`POST /v1/auth/federated/{provider}/start`), and finish it within 10 minutes. Cookies must be allowed.
   federated-token-invalid:
     status:

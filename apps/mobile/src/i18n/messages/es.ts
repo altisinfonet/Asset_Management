@@ -62,6 +62,10 @@ export const es: Catalogue = {
       title: 'Iniciar sesión',
       toServer: 'Iniciando sesión en {server}',
       submit: 'Iniciar sesión',
+      or: 'o',
+      withProvider: 'Iniciar sesión con {provider}',
+      withProviderHint:
+        'Abre {provider} en una ventana segura del navegador. Inicie sesión allí y después volverá aquí.',
       organisation: {
         title: 'Elija su organización',
         body: 'Esta dirección de correo electrónico pertenece a más de una organización.',
@@ -78,6 +82,7 @@ export const es: Catalogue = {
         useTotp: 'Usar el código de 6 dígitos',
         useRecovery: 'Usar un código de recuperación',
         startAgain: '¿No es usted? Empezar de nuevo',
+        providerAccount: 'Su cuenta de {provider}',
       },
     },
     problems: {
@@ -90,6 +95,8 @@ export const es: Catalogue = {
       tooManyAttemptsLater: 'Demasiados intentos. Vuelva a intentarlo más tarde.',
       invalidCode: 'Ese código no es correcto o ya se usó. Introduzca el código actual.',
       expired: 'El inicio de sesión tardó demasiado. Empiece de nuevo.',
+      providerRefused:
+        'El inicio de sesión se rechazó allí. Inténtelo de nuevo o inicie sesión con su correo y contraseña.',
       invalidClient:
         'Este servidor no acepta esta aplicación. Compruebe la dirección del servidor.',
       tenantInactive:

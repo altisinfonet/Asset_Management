@@ -7,13 +7,14 @@ import { AcceptTerms } from '@/components/auth/accept-terms';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LegalLinks } from '@/components/legal-links';
 import { useT } from '@/i18n';
 import { TENANT_INACTIVE, toUiError } from '@/lib/api';
+import { appReturnUrl, handOffToApp, isPhoneSignIn } from '@/lib/auth/app-handoff';
 import { authApi } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import {
@@ -35,6 +36,7 @@ type Ticket = NonNullable<LoginResponse['federated']>;
 
 type Step =
   | { kind: 'working' }
+  | { kind: 'app'; href: string }
   | { kind: 'error'; message: string; requestId?: string; back: 'login' | 'signup' | 'security' }
   | { kind: 'tenant'; tenants: TenantChoice[]; ticket: string }
   | { kind: 'mfa'; challengeId: string; methods: MfaMethod[] }
@@ -58,6 +60,10 @@ export function resetFederatedCallback(): void {
  * From Account > Security the same page finishes linking the provider to the signed-in person's account.
  *
  * The code and the state are removed from the address bar at once; the flow is read once (a reload cannot repeat it).
+ *
+ * A sign-in started in the phone app (ED-105: its `state` starts with `m.`) is not finished here: the page hands the
+ * provider's answer to the app (`assettracker://auth/federated`), which finishes it with its own sealed flow, and
+ * shows "Return to the app" in case the phone did not switch by itself.
  */
 export function FederatedCallback({ provider }: { provider: FederatedProviderId }) {
   const t = useT();
@@ -167,13 +173,21 @@ export function FederatedCallback({ provider }: { provider: FederatedProviderId 
     // the code and the state never stay in the address bar (history, screenshots, a shared link)
     window.history.replaceState(null, '', url.pathname);
 
+    if (isPhoneSignIn(state)) {
+      // ED-105: the phone app's sign-in; the browser's flow (if any) is left alone and the API is not called
+      const href = appReturnUrl(url.searchParams);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is read once, after the page loaded
+      setStep({ kind: 'app', href });
+      handOffToApp(href);
+      return;
+    }
+
     const flow = takeFlow();
     const mine = flow && flow.provider === provider ? flow : null;
     flowRef.current = mine;
     nextRef.current = safeNext(mine?.next);
 
     if (providerError || !code || !state) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is read once, after the page loaded
       setStep({
         kind: 'error',
         message:
@@ -224,6 +238,15 @@ export function FederatedCallback({ provider }: { provider: FederatedProviderId 
             <Skeleton className="h-9 w-full" />
             <span className="sr-only">{t('federated.working', { provider: name })}</span>
           </div>
+        </AuthCard>
+      ) : null}
+
+      {step.kind === 'app' ? (
+        <AuthCard title={t('federated.app.title')} focusHeading>
+          <p className="text-muted">{t('federated.app.body', { provider: name })}</p>
+          <a href={step.href} className={buttonVariants({ variant: 'primary' })}>
+            {t('federated.app.open')}
+          </a>
         </AuthCard>
       ) : null}
 

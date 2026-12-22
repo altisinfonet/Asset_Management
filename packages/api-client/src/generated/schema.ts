@@ -1327,6 +1327,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/mobile/federated/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in: start with Google or Microsoft
+         * @description Public (ED-105). The phone's request (client, redirect URI, the app's PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website's. The phone's flow (ED-105, RFC 8252 "OAuth 2.0 for Native Apps"): the app opens `authorization_url` in the system's browser window; the provider sends the person to the web app's callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider's PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.
+         */
+        post: operations["mobileStartFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mobile/federated/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in: finish with Google or Microsoft
+         * @description Public (ED-105). The app sends the sealed `flow` with the `code` and `state` it got back. The same checks as `POST /v1/auth/federated/callback` (ED-98): the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow's PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app's verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider's own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.
+         */
+        post: operations["mobileCompleteFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mobile/federated/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in: choose the organisation of a Google or Microsoft sign-in
+         * @description Public (ED-105). After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone's request the ticket carries. A website's ticket is refused here, and a phone's ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).
+         */
+        post: operations["mobileContinueFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/mobile/revoke": {
         parameters: {
             query?: never;
@@ -9411,7 +9471,7 @@ export interface components {
             /** @enum {string} */
             provider: "google" | "microsoft";
             /**
-             * @description The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.
+             * @description The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`, ED-105). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.
              * @example fx.example-only-sealed-ticket-0000000000000000
              */
             ticket: string;
@@ -11380,6 +11440,7 @@ export interface components {
             code_challenge_method: "S256";
             device: components["schemas"]["MobileDevice"];
         };
+        /** @description `federated` (ED-105) only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft. */
         MobileAuthorizeResponse: {
             /** @enum {string} */
             status: "authorization_code" | "mfa_required" | "tenant_selection_required";
@@ -11392,8 +11453,9 @@ export interface components {
                 challenge_id: string;
                 methods: ("totp" | "recovery_code")[];
             };
-            /** @description For `tenant_selection_required`: send the request again with `tenant_slug`. */
+            /** @description For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead, ED-105). */
             tenants?: components["schemas"]["TenantChoice"][];
+            federated?: components["schemas"]["FederatedTicket"];
         };
         MobileAuthorizeMfaRequest: {
             challenge_id: string;
@@ -11877,6 +11939,44 @@ export interface components {
             data: components["schemas"]["FederatedIdentity"][];
             /** @description The providers this server offers (the ones that can be linked). */
             providers: components["schemas"]["FederatedProvider"][];
+        };
+        /** @description The phone's authorization request of `POST /v1/auth/mobile/authorize` without the email and the password: the provider is the first factor. */
+        MobileFederatedStartRequest: {
+            /** @description Needed when the email exists in several tenants (or when using a tenant vanity host). */
+            tenant_slug?: string;
+            /** @description The mobile client: `client_id` of `GET /v1/capabilities` (default `assettracker-mobile`). */
+            client_id: string;
+            /** @description One of the client's `redirect_uris` (`GET /v1/capabilities`); it must be sent again, unchanged, with the code. */
+            redirect_uri: string;
+            /** @description BASE64URL(SHA-256(code_verifier)) without padding. */
+            code_challenge: string;
+            /**
+             * @description Only `S256`. `plain` or a missing challenge is refused (`422`): no PKCE downgrade.
+             * @enum {string}
+             */
+            code_challenge_method: "S256";
+            device: components["schemas"]["MobileDevice"];
+        };
+        MobileFederatedStartResponse: {
+            /** @enum {string} */
+            provider: "google" | "microsoft";
+            /**
+             * Format: uri
+             * @description Open it in the system's browser window for sign-ins (iOS: ASWebAuthenticationSession; Android: Custom Tabs), never in a web view inside the app. The provider sends the person back to the web app's callback page (`<web>/auth/callback/<provider>/`, the same address as for the website), which hands `code` and `state` to `assettracker://auth/federated`.
+             */
+            authorization_url: string;
+            /** @description The flow, sealed by the server (opaque): send it back unchanged to `POST /v1/auth/mobile/federated/callback`. It works once and holds the state, the nonce, the server's PKCE verifier for the provider and the phone's request. */
+            flow: string;
+            /** @description Seconds the person has at the provider (600). */
+            expires_in: number;
+        };
+        MobileFederatedCallbackRequest: {
+            /** @description `flow` of the start's answer. */
+            flow: string;
+            /** @description `code` the provider gave (from `assettracker://auth/federated?code=..&state=..`). */
+            code: string;
+            /** @description `state` the provider gave; it must be the flow's (it starts with `m.`). */
+            state: string;
         };
         OrganisationSettings: {
             /** @description Shown in the app, in mails and on printed labels. */
@@ -24808,7 +24908,14 @@ export interface operations {
                      *           "slug": "oak-valley",
                      *           "name": "Oak Valley School"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["MobileAuthorizeResponse"];
@@ -24961,7 +25068,14 @@ export interface operations {
                      *           "slug": "oak-valley",
                      *           "name": "Oak Valley School"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["MobileAuthorizeResponse"];
@@ -25008,6 +25122,512 @@ export interface operations {
                      *       "title": "account locked",
                      *       "status": 429,
                      *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileStartFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `google` or `microsoft`. */
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "client_id": "assettracker-mobile",
+                 *       "redirect_uri": "assettracker://auth/callback",
+                 *       "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *       "code_challenge_method": "S256",
+                 *       "device": {
+                 *         "id": "LAP-00042",
+                 *         "platform": "ios"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["MobileFederatedStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Open `authorization_url`; keep `flow`. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "provider": "google",
+                     *       "authorization_url": "https://files.example.org/example",
+                     *       "flow": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                     *       "expires_in": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MobileFederatedStartResponse"];
+                };
+            };
+            /** @description Unknown client or redirect URI, or a provider the product does not know. Codes: `invalid-client`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/invalid-client",
+                     *       "title": "invalid client",
+                     *       "status": 400,
+                     *       "code": "invalid-client",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The hostname names another organisation than `tenant_slug`. Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider is not offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileCompleteFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "flow": "sealed-flow-example-only-000000000000",
+                 *       "code": "code-from-the-provider",
+                 *       "state": "m.state-from-the-provider-00000000000000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MobileFederatedCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the step. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "authorization_code",
+                     *       "code": "R12",
+                     *       "expires_in": 1,
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MobileAuthorizeResponse"];
+                };
+            };
+            /** @description Not a flow of ours, another state, already used, or expired. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The code or ID token did not verify, or no account is linked and the email cannot link one. Codes: `federated-token-invalid`, `federated-not-linked`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-token-invalid",
+                     *       "title": "federated token invalid",
+                     *       "status": 401,
+                     *       "code": "federated-token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is suspended or being deleted. Codes: `tenant-inactive`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider of the flow is no longer offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider could not be reached. Codes: `federated-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-provider-error",
+                     *       "title": "federated provider error",
+                     *       "status": 502,
+                     *       "code": "federated-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileContinueFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ticket": "fx.sealed-ticket-example-only",
+                 *       "tenant_slug": "acme"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FederatedContinueRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the step. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "authorization_code",
+                     *       "code": "R12",
+                     *       "expires_in": 1,
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MobileAuthorizeResponse"];
+                };
+            };
+            /** @description The ticket expired, is not ours, or is not a phone's. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No account of this provider account in that organisation. Codes: `federated-not-linked`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-not-linked",
+                     *       "title": "federated not linked",
+                     *       "status": 401,
+                     *       "code": "federated-not-linked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is suspended, or another than the one the sign-in was started for. Codes: `tenant-inactive`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

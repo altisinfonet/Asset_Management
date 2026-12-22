@@ -176,6 +176,12 @@ emulator is needed.
     them (or discard what failed) first, so nothing goes to the wrong organisation. How to give one email logins in two
     organisations on the local stack: [the 0.4.0 checklist](../acceptance/m4-checklist.md#040-checklist-switch-organisation).
 14. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
+    **Sign in with Google / Microsoft** (from 0.8.11, ED-105): the buttons appear under the form only when the server
+    has the provider switched on, so on the local stack there are none. Test them on the test server with real accounts:
+    the provider sends the phone back to the server's web address, which a laptop on your Wi-Fi does not have. In
+    **Expo Go on Android** the window cannot come back to the app (Expo Go does not own the app's `assettracker://`
+    address): close it and you are back on the form. On an iPhone, in a development build or in the store app it comes
+    back.
 
 15. When you are done, stop Metro with **Ctrl+C** in the terminal.
 

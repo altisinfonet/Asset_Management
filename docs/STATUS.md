@@ -1121,6 +1121,16 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.11) — Sign in with Google and Microsoft in the phone app 🟡 (2026-12-22)
+
+- **Built** (founder 2026-12-22; ED-105, AUDIT B.148; V1-REMAINING A8; branch `mobile-federated-signin`): the buttons on
+  the phone's sign-in screen for the providers the service offers; the provider's page in the system's browser window
+  (`expo-web-browser`), the website's callback page hands the answer to the app, three new public API operations, the
+  same checks as the website's plus one use of a flow; the code step and the organisation choice as after the password.
+  No sign-up or linking on the phone. No migration; nothing new to register.
+- **Not checked yet:** real Google and Microsoft accounts on a real phone (the founder's test with the website's, FOUNDER-TODO);
+  in Expo Go on Android the window cannot come back to the app (a development build or the store app can).
+
 ### 0.8.10 — a small shared Coolify server for the testers ✅ (2026-12-22)
 
 - **Built** (founder 2026-12-21; ED-104, AUDIT B.145; branch `small-server`): compose files that only download images, limits of
@@ -1209,8 +1219,8 @@ external pen test wait on the founder.
   switched on. Tested against a stand-in provider; branch `social-signin`.
 - **Waiting for the founder:** the Google Cloud and Microsoft Entra registrations and their keys (FOUNDER-TODO
   section 4); then a check with real accounts on staging.
-- **Not built:** the phone's buttons (needs `expo-auth-session`), an organisation's "only Google / Microsoft" rule,
-  the operator-console form for the keys.
+- **Not built:** ~~the phone's buttons (needs `expo-auth-session`)~~ (built since, unreleased, in 0.8.11: ED-105), an
+  organisation's "only Google / Microsoft" rule, the operator-console form for the keys.
 
 ### 0.8.7 — leftovers of 0.8.6: the Terms for an old sign-up, the browser tests ✅ (2026-12-18)
 

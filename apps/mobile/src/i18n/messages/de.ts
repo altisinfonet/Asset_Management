@@ -61,6 +61,10 @@ export const de: Catalogue = {
       title: 'Anmelden',
       toServer: 'Anmeldung bei {server}',
       submit: 'Anmelden',
+      or: 'oder',
+      withProvider: 'Mit {provider} anmelden',
+      withProviderHint:
+        'Öffnet {provider} in einem sicheren Browserfenster. Melden Sie sich dort an, danach kommen Sie hierher zurück.',
       organisation: {
         title: 'Organisation auswählen',
         body: 'Diese E-Mail-Adresse gehört zu mehr als einer Organisation.',
@@ -77,6 +81,7 @@ export const de: Catalogue = {
         useTotp: 'Stattdessen den 6-stelligen Code verwenden',
         useRecovery: 'Wiederherstellungscode verwenden',
         startAgain: 'Nicht Sie? Neu beginnen',
+        providerAccount: 'Ihr {provider}-Konto',
       },
     },
     problems: {
@@ -90,6 +95,8 @@ export const de: Catalogue = {
       invalidCode:
         'Dieser Code ist falsch oder wurde bereits verwendet. Geben Sie den aktuellen Code ein.',
       expired: 'Die Anmeldung hat zu lange gedauert. Beginnen Sie neu.',
+      providerRefused:
+        'Die Anmeldung wurde dort abgelehnt. Versuchen Sie es erneut oder melden Sie sich mit E-Mail und Passwort an.',
       invalidClient: 'Dieser Server akzeptiert diese App nicht. Prüfen Sie die Serveradresse.',
       tenantInactive:
         'Dieser Arbeitsbereich ist nicht aktiv. Wenden Sie sich an Ihren Administrator.',

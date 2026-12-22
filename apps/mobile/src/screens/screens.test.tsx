@@ -100,6 +100,149 @@ describe('SignInScreen', () => {
   });
 });
 
+describe('SignInScreen: Google and Microsoft (ED-105)', () => {
+  function fakeAuth(overrides: Partial<AuthClient>): AuthClient {
+    return Object.assign(Object.create(AuthClient.prototype), overrides) as AuthClient;
+  }
+  const providers = jest.fn(async () => [
+    { id: 'google', name: 'Google' },
+    { id: 'microsoft', name: 'Microsoft' },
+  ]);
+  const open = jest.fn();
+
+  it('shows a button for each provider the server offers, with a hint for screen readers', async () => {
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({ signInProviders: providers })}
+        onSignedIn={jest.fn()}
+        openAuthSession={open}
+      />,
+    );
+    const google = await screen.findByRole('button', { name: 'Sign in with Google' });
+    expect(google.props.accessibilityHint).toBe(
+      'Opens Google in a secure browser window. Sign in there, then you come back here.',
+    );
+    expect(screen.getByRole('button', { name: 'Sign in with Microsoft' })).toBeTruthy();
+  });
+
+  it('shows no button when the server offers none (or cannot be reached)', async () => {
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({ signInProviders: jest.fn(async () => []) })}
+        onSignedIn={jest.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('sign-in')).toBeTruthy());
+    expect(screen.queryByTestId('sign-in-google')).toBeNull();
+  });
+
+  it('signs in with the provider and the system window of the screen', async () => {
+    const signInWithProvider = jest.fn(async () => ({ status: 'signed-in' as const }));
+    const onSignedIn = jest.fn();
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({ signInProviders: providers, signInWithProvider })}
+        onSignedIn={onSignedIn}
+        openAuthSession={open}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('sign-in-microsoft'));
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
+    expect(signInWithProvider).toHaveBeenCalledWith('microsoft', open);
+  });
+
+  it('a closed window goes back to the form without a message', async () => {
+    const signInWithProvider = jest.fn(async () => ({ status: 'cancelled' as const }));
+    const onSignedIn = jest.fn();
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({ signInProviders: providers, signInWithProvider })}
+        onSignedIn={onSignedIn}
+        openAuthSession={open}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('sign-in-google'));
+    await waitFor(() => expect(signInWithProvider).toHaveBeenCalled());
+    expect(screen.getByTestId('email')).toBeTruthy();
+    expect(screen.queryByTestId('sign-in-error')).toBeNull();
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's reason when the sign-in is refused", async () => {
+    const { AuthError } = jest.requireActual('@/lib/auth-client');
+    const signInWithProvider = jest.fn(async () => {
+      throw new AuthError(
+        401,
+        'federated-not-linked',
+        'No account here is linked to this Google account.',
+      );
+    });
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({ signInProviders: providers, signInWithProvider })}
+        onSignedIn={jest.fn()}
+        openAuthSession={open}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('sign-in-google'));
+    expect(
+      await screen.findByText(/No account here is linked to this Google account\./),
+    ).toBeTruthy();
+    expect(screen.getByTestId('sign-in-google')).toBeTruthy();
+  });
+
+  it('asks for the second factor, naming the provider account', async () => {
+    const verify = jest.fn(async () => ({ status: 'signed-in' as const }));
+    const onSignedIn = jest.fn();
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({
+          signInProviders: providers,
+          signInWithProvider: jest.fn(async () => ({ status: 'mfa' as const, challengeId: 'ch9' })),
+          verifySecondFactor: verify,
+        })}
+        onSignedIn={onSignedIn}
+        openAuthSession={open}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('sign-in-google'));
+    expect(await screen.findByText('Your Google account')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('totp'), '123456');
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
+    expect(verify).toHaveBeenCalledWith('ch9', 'totp', '123456');
+  });
+
+  it('the organisation choice of a provider sign-in goes with its ticket', async () => {
+    const continueWithProvider = jest.fn(async () => ({ status: 'signed-in' as const }));
+    const signIn = jest.fn();
+    const onSignedIn = jest.fn();
+    await wrap(
+      <SignInScreen
+        auth={fakeAuth({
+          signInProviders: providers,
+          signIn,
+          signInWithProvider: jest.fn(async () => ({
+            status: 'choose-organisation' as const,
+            organisations: [
+              { slug: 'acme', name: 'Acme' },
+              { slug: 'globex', name: 'Globex' },
+            ],
+            ticket: 'fx.t',
+          })),
+          continueWithProvider,
+        })}
+        onSignedIn={onSignedIn}
+        openAuthSession={open}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('sign-in-google'));
+    await fireEvent.press(await screen.findByTestId('org-globex'));
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
+    expect(continueWithProvider).toHaveBeenCalledWith('fx.t', 'globex');
+    expect(signIn).not.toHaveBeenCalled();
+  });
+});
+
 describe('HomeScreen', () => {
   const me = (permissions: string[]): Me =>
     ({

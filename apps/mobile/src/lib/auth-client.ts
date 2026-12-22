@@ -1,3 +1,4 @@
+import { MOBILE_FEDERATED_RETURN_URL } from '@assettracker/schemas';
 import { i18n } from '@/i18n';
 import { type AppVersionGate, versionedFetch } from './app-version';
 import type { PkcePair } from './pkce';
@@ -25,7 +26,29 @@ export interface AuthServer {
 export type AuthorizeResult =
   | { status: 'signed-in' }
   | { status: 'mfa'; challengeId: string }
-  | { status: 'choose-organisation'; organisations: Array<{ slug: string; name: string }> };
+  | {
+      status: 'choose-organisation';
+      organisations: Array<{ slug: string; name: string }>;
+      /** A sign-in with Google or Microsoft (ED-105): the choice goes to {@link AuthClient.continueWithProvider}. */
+      ticket?: string;
+    }
+  /** The person closed the provider's window (or said no at the provider): back to the form, no message. */
+  | { status: 'cancelled' };
+
+/** A sign-in provider the server offers (`GET /v1/auth/federated/providers`, ED-98). */
+export interface SignInProvider {
+  id: string;
+  name: string;
+}
+
+/**
+ * What the system's browser window for sign-ins answered (expo-web-browser `openAuthSessionAsync`): `success` with the
+ * address it closed on, or the person closed it.
+ */
+export type AuthSessionResult = { type: 'success'; url: string } | { type: string };
+
+/** Opens `url` in the system's browser window for sign-ins and waits until it reaches `returnUrl` or is closed. */
+export type OpenAuthSession = (url: string, returnUrl: string) => Promise<AuthSessionResult>;
 
 export type SignOutReason = 'user' | 'revoked' | 'expired' | 'reused';
 
@@ -148,7 +171,8 @@ export interface AuthClientDeps {
 export class AuthClient {
   private readonly fetchFn: typeof fetch;
   private readonly now: () => number;
-  private pending: { pkce: PkcePair; email: string; password: string } | null = null;
+  /** The sign-in under way: its PKCE pair (the verifier redeems the one-time code at the end). */
+  private pending: { pkce: PkcePair } | null = null;
   private refreshing: Promise<StoredTokens> | null = null;
   private readonly listeners = new Set<(reason: SignOutReason) => void>();
   private readonly inactiveListeners = new Set<() => void>();
@@ -188,13 +212,9 @@ export class AuthClient {
       redirect_uri: this.deps.server.redirectUri,
       code_challenge: pkce.challenge,
       code_challenge_method: 'S256',
-      device: {
-        id: this.deps.device.id,
-        platform: this.deps.device.platform,
-        ...(this.deps.device.name ? { name: this.deps.device.name.slice(0, 100) } : {}),
-      },
+      device: this.deviceBody(),
     });
-    this.pending = { pkce, email, password };
+    this.pending = { pkce };
     return this.next(body);
   }
 
@@ -223,11 +243,14 @@ export class AuthClient {
           status: 'mfa',
           challengeId: String((body.mfa as { challenge_id: string }).challenge_id),
         };
-      case 'tenant_selection_required':
+      case 'tenant_selection_required': {
+        const ticket = (body.federated as { ticket?: unknown } | undefined)?.ticket;
         return {
           status: 'choose-organisation',
           organisations: body.tenants as Array<{ slug: string; name: string }>,
+          ...(typeof ticket === 'string' ? { ticket } : {}),
         };
+      }
       default:
         throw new AuthError(0, 'unexpected', i18n().t('auth.errors.unexpected'));
     }
@@ -257,6 +280,98 @@ export class AuthClient {
     };
     await this.deps.tokens.save(tokens);
     return tokens;
+  }
+
+  // ------------------------------------------------------------------------ Google, Microsoft
+
+  /**
+   * The providers the server offers (ED-98). Never fails: an older server, no connection or any other answer is "none"
+   * (the sign-in screen then shows no button).
+   */
+  async signInProviders(): Promise<SignInProvider[]> {
+    try {
+      const res = await this.fetchFn(`${this.deps.server.url}/v1/auth/federated/providers`, {
+        headers: { accept: 'application/json' },
+      });
+      if (!res.ok) return [];
+      const json = await readJson(res);
+      const data = Array.isArray(json.data) ? (json.data as unknown[]) : [];
+      return data.filter(
+        (p): p is SignInProvider =>
+          typeof p === 'object' &&
+          p !== null &&
+          typeof (p as SignInProvider).id === 'string' &&
+          typeof (p as SignInProvider).name === 'string',
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * "Sign in with Google / Microsoft" (ED-105, RFC 8252): the server's start (our PKCE challenge, the device), the
+   * provider's page in the system's browser window (`open`), the web callback page hands the provider's answer back to
+   * `assettracker://auth/federated`, then the server's finish with the sealed flow. The answer continues like the
+   * password sign-in's: the one-time code (redeemed here with our verifier), the second factor, or the organisation.
+   */
+  async signInWithProvider(
+    provider: string,
+    open: OpenAuthSession,
+    organisation?: string,
+  ): Promise<AuthorizeResult> {
+    const pkce = await this.deps.createPkce();
+    const started = await this.post(
+      `/v1/auth/mobile/federated/${encodeURIComponent(provider)}/start`,
+      {
+        ...(organisation ? { tenant_slug: organisation } : {}),
+        client_id: this.deps.server.clientId,
+        redirect_uri: this.deps.server.redirectUri,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        device: this.deviceBody(),
+      },
+    );
+    this.pending = { pkce };
+    const result = await open(String(started.authorization_url), MOBILE_FEDERATED_RETURN_URL);
+    if (result.type !== 'success' || !('url' in result)) {
+      this.pending = null;
+      return { status: 'cancelled' };
+    }
+    const answer = queryOf(result.url);
+    if (answer.error) {
+      this.pending = null;
+      // "Cancel" at the provider is the person's choice, like closing the window
+      if (answer.error === 'access_denied') return { status: 'cancelled' };
+      throw new AuthError(0, 'federated-provider-error', i18n().t('auth.problems.providerRefused'));
+    }
+    if (!answer.code || !answer.state) {
+      this.pending = null;
+      throw new AuthError(0, 'federated-state-invalid', i18n().t('auth.problems.expired'));
+    }
+    const body = await this.post('/v1/auth/mobile/federated/callback', {
+      flow: started.flow,
+      code: answer.code,
+      state: answer.state,
+    });
+    return this.next(body);
+  }
+
+  /** The organisation chosen after a sign-in with Google or Microsoft (ED-105): the ticket of that answer. */
+  async continueWithProvider(ticket: string, organisation: string): Promise<AuthorizeResult> {
+    if (!this.pending) throw new AuthError(0, 'no-sign-in', i18n().t('auth.errors.startAgain'));
+    const body = await this.post('/v1/auth/mobile/federated/continue', {
+      ticket,
+      tenant_slug: organisation,
+    });
+    return this.next(body);
+  }
+
+  private deviceBody() {
+    return {
+      id: this.deps.device.id,
+      platform: this.deps.device.platform,
+      ...(this.deps.device.name ? { name: this.deps.device.name.slice(0, 100) } : {}),
+    };
   }
 
   // ------------------------------------------------------------------------------- tokens
@@ -546,6 +661,26 @@ export class AuthClient {
     if (!res.ok) throw problemError(res, json);
     return json;
   }
+}
+
+/** The query of the address the browser window closed on (`assettracker://auth/federated?code=..&state=..`). */
+function queryOf(url: string): Record<string, string> {
+  const query = url.split('#')[0]!.split('?')[1] ?? '';
+  const out: Record<string, string> = {};
+  for (const part of query.split('&')) {
+    if (!part) continue;
+    const eq = part.indexOf('=');
+    const key = eq < 0 ? part : part.slice(0, eq);
+    const value = eq < 0 ? '' : part.slice(eq + 1);
+    try {
+      out[decodeURIComponent(key.replace(/\+/g, ' '))] = decodeURIComponent(
+        value.replace(/\+/g, ' '),
+      );
+    } catch {
+      // a malformed part is ignored
+    }
+  }
+  return out;
 }
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {

@@ -143,3 +143,5 @@ Use a session for tools that act for a person who is signed in. Use an API key f
 
 The mobile app signs in through the browser with PKCE (`POST /v1/auth/mobile/authorize`, `.../token`) and then sends a
 short-lived access token as `Authorization: Bearer`. These tokens are for the app only; do not use them in scripts.
+Since 0.8.11 the app can also sign in with Google or Microsoft (`POST /v1/auth/mobile/federated/...`): the provider's
+page opens in the phone's system browser window, and the answers are those of `POST /v1/auth/mobile/authorize`.

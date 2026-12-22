@@ -364,6 +364,10 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
       a Gmail account and a Google Workspace account, a Microsoft work account and a personal Outlook.com account;
       sign up with each, sign out, sign in again; link and unlink from Account > Security; with two-step verification
       on, the code is still asked. On my machine everything is tested against a stand-in provider, without real keys.
+      **The phone app too** (from 0.8.11, ED-105; nothing more to register): on an iPhone, or on Android in a
+      development build or the store app (not Expo Go on Android), press **Sign in with Google** (and Microsoft) under
+      the sign-in form, sign in in the window that opens, and check that you land on Home; with two-step verification
+      the code is asked; closing the window goes back to the form.
 
 ### International product (plan decision 37, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md))
 

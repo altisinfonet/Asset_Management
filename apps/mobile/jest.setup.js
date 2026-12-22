@@ -241,3 +241,9 @@ jest.mock('expo-notifications', () => {
     clearLastNotificationResponse: jest.fn(),
   };
 });
+
+// The system's browser window for sign-ins (expo-web-browser, ED-105): a test passes its own `openAuthSession`; this
+// stand-in answers "closed by the person".
+jest.mock('expo-web-browser', () => ({
+  openAuthSessionAsync: jest.fn(async () => ({ type: 'cancel' })),
+}));

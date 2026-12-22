@@ -61,6 +61,10 @@ export const hi: Catalogue = {
       title: 'साइन इन',
       toServer: '{server} पर साइन इन',
       submit: 'साइन इन करें',
+      or: 'या',
+      withProvider: '{provider} से साइन इन करें',
+      withProviderHint:
+        '{provider} को एक सुरक्षित ब्राउज़र विंडो में खोलता है। वहाँ साइन इन करें, फिर आप यहाँ वापस आ जाएँगे।',
       organisation: {
         title: 'अपना संगठन चुनें',
         body: 'यह ईमेल पता एक से अधिक संगठनों का है।',
@@ -76,6 +80,7 @@ export const hi: Catalogue = {
         useTotp: 'इसके बजाय 6 अंकों का कोड उपयोग करें',
         useRecovery: 'रिकवरी कोड का उपयोग करें',
         startAgain: 'आप नहीं हैं? फिर से शुरू करें',
+        providerAccount: 'आपका {provider} खाता',
       },
     },
     problems: {
@@ -87,6 +92,8 @@ export const hi: Catalogue = {
       tooManyAttemptsLater: 'बहुत अधिक कोशिशें। बाद में फिर से कोशिश करें।',
       invalidCode: 'यह कोड सही नहीं है, या पहले ही उपयोग हो चुका है। मौजूदा कोड दर्ज करें।',
       expired: 'साइन इन में बहुत समय लगा। फिर से शुरू करें।',
+      providerRefused:
+        'वहाँ साइन इन अस्वीकार कर दिया गया। फिर से कोशिश करें, या अपने ईमेल और पासवर्ड से साइन इन करें।',
       invalidClient: 'यह सर्वर इस ऐप को स्वीकार नहीं करता। सर्वर का पता जाँचें।',
       tenantInactive: 'यह वर्कस्पेस सक्रिय नहीं है। अपने एडमिन से संपर्क करें।',
       failed: 'साइन इन विफल रहा। फिर से कोशिश करें।',

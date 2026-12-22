@@ -37,6 +37,10 @@ export class FakeServer {
   tenant = { id: 't', slug: 'acme', name: 'Acme' };
   /** Tokens of sign-ins ended by a switch: refused with `device-signed-out`. */
   ended = new Set<string>();
+  /** ED-105: the providers offered (`GET /v1/auth/federated/providers`); null answers 404 (an older server). */
+  providers: Array<{ id: string; name: string }> | null = [{ id: 'google', name: 'Google' }];
+  /** ED-105: the phone's provider flows: flow -> its state, the app's PKCE challenge, used once. */
+  flows = new Map<string, { state: string; challenge: string; used: boolean }>();
   private held: { path: string; gate: Promise<void>; arrived: () => void } | null = null;
   private codes = new Map<string, string>();
   private n = 0;
@@ -128,7 +132,73 @@ export class FakeServer {
       await held.gate;
     }
 
+    const federatedStart = /^\/v1\/auth\/mobile\/federated\/([a-z]+)\/start$/.exec(url.pathname);
+    if (federatedStart) {
+      if (!this.providers?.some((p) => p.id === federatedStart[1])) {
+        return this.json(404, {
+          code: 'not-found',
+          detail: 'This sign-in provider is not available.',
+        });
+      }
+      const n = ++this.n;
+      const state = `m.state-${n}`;
+      this.flows.set(`flow-${n}`, { state, challenge: String(body!.code_challenge), used: false });
+      return this.json(200, {
+        provider: federatedStart[1],
+        authorization_url: `https://accounts.example.test/authorize?state=${state}`,
+        flow: `flow-${n}`,
+        expires_in: 600,
+      });
+    }
+
     switch (url.pathname) {
+      case '/v1/auth/federated/providers':
+        return this.providers
+          ? this.json(200, { data: this.providers })
+          : this.json(404, { code: 'not-found' });
+      case '/v1/auth/mobile/federated/callback': {
+        const flow = this.flows.get(String(body!.flow));
+        if (!flow || flow.used || flow.state !== body!.state) {
+          return this.json(400, {
+            code: 'federated-state-invalid',
+            detail: 'This sign-in was not started here, or it took too long. Start again.',
+          });
+        }
+        flow.used = true;
+        if (body!.code === 'unlinked') {
+          return this.json(401, {
+            code: 'federated-not-linked',
+            detail: 'No account here is linked to this Google account.',
+          });
+        }
+        if (this.suspended) return this.inactive();
+        if (this.organisations) {
+          this.codes.set('ticket', flow.challenge);
+          return this.json(200, {
+            status: 'tenant_selection_required',
+            tenants: this.organisations,
+            federated: { provider: 'google', ticket: 'fx.ticket-1' },
+          });
+        }
+        if (this.mfa) {
+          this.codes.set('challenge', flow.challenge);
+          return this.json(200, {
+            status: 'mfa_required',
+            mfa: { challenge_id: 'ch1', methods: ['totp', 'recovery_code'] },
+          });
+        }
+        const code = `atc_${++this.n}`;
+        this.codes.set(code, flow.challenge);
+        return this.json(200, { status: 'authorization_code', code, expires_in: 60 });
+      }
+      case '/v1/auth/mobile/federated/continue': {
+        if (body!.ticket !== 'fx.ticket-1' || !this.codes.has('ticket')) {
+          return this.json(400, { code: 'federated-state-invalid', detail: 'Start again.' });
+        }
+        const code = `atc_${++this.n}`;
+        this.codes.set(code, this.codes.get('ticket')!);
+        return this.json(200, { status: 'authorization_code', code, expires_in: 60 });
+      }
       case '/v1/auth/organisations': {
         const token = auth?.replace(/^Bearer /, '') ?? '';
         if (!this.access.has(token) || this.ended.has(token)) {

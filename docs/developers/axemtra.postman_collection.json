@@ -1006,6 +1006,134 @@
           "response": []
         },
         {
+          "id": "6f179bfd-ee46-4cac-a87b-2438b4c4f336",
+          "name": "Mobile sign-in: start with Google or Microsoft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/mobile/federated/:provider/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "mobile",
+                "federated",
+                ":provider",
+                "start"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "`google` or `microsoft`."
+                }
+              ]
+            },
+            "description": "Public (ED-105). The phone's request (client, redirect URI, the app's PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website's. The phone's flow (ED-105, RFC 8252 \"OAuth 2.0 for Native Apps\"): the app opens `authorization_url` in the system's browser window; the provider sends the person to the web app's callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider's PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"assettracker-mobile\",\n  \"redirect_uri\": \"assettracker://auth/callback\",\n  \"code_challenge\": \"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\",\n  \"code_challenge_method\": \"S256\",\n  \"device\": {\n    \"id\": \"LAP-00042\",\n    \"platform\": \"ios\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "deb89925-c64a-4200-ae08-fc630253b9e2",
+          "name": "Mobile sign-in: finish with Google or Microsoft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/mobile/federated/callback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "mobile",
+                "federated",
+                "callback"
+              ]
+            },
+            "description": "Public (ED-105). The app sends the sealed `flow` with the `code` and `state` it got back. The same checks as `POST /v1/auth/federated/callback` (ED-98): the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow's PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app's verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider's own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flow\": \"sealed-flow-example-only-000000000000\",\n  \"code\": \"code-from-the-provider\",\n  \"state\": \"m.state-from-the-provider-00000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "ef618060-a045-42f1-a7c2-ac16602085de",
+          "name": "Mobile sign-in: choose the organisation of a Google or Microsoft sign-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/mobile/federated/continue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "mobile",
+                "federated",
+                "continue"
+              ]
+            },
+            "description": "Public (ED-105). After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone's request the ticket carries. A website's ticket is refused here, and a phone's ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"fx.sealed-ticket-example-only\",\n  \"tenant_slug\": \"acme\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "6f46df71-4063-41c8-a008-73800b2b7c63",
           "name": "Mobile sign-out with a token",
           "request": {

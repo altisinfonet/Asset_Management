@@ -290,7 +290,10 @@ below the form, after **or**. They replace typing the password; nothing else cha
   password once, then link it yourself (below).
 - **No account with that email yet?** When sign-ups are open, a verified email opens **Finish signing up** instead
   (see [Sign up with Google or Microsoft](22-sign-up.md#sign-up-with-google-or-microsoft)).
-- The phone app still signs in with the email and password.
+- **On the phone** (from 0.8.11): the sign-in screen shows the same buttons under the form. Google's or
+  Microsoft's page opens in a secure window of the phone; after it, the app continues with the code screen or the list
+  of organisations, as after the password. Closing that window takes you back to the form. Signing up and linking are
+  done on the website.
 
 **Link or unlink in Account > Security.** The section **Google and Microsoft** lists the accounts linked to your login.
 Press **Link** next to Google or Microsoft: the app asks for your **password** first, then opens Google's (or

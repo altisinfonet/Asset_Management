@@ -65,6 +65,10 @@ export const fr = {
       title: 'Connexion',
       toServer: 'Connexion à {server}',
       submit: 'Se connecter',
+      or: 'ou',
+      withProvider: 'Se connecter avec {provider}',
+      withProviderHint:
+        'Ouvre {provider} dans une fenêtre de navigateur sécurisée. Connectez-vous là-bas, puis vous revenez ici.',
       organisation: {
         title: 'Choisissez votre organisation',
         body: 'Cette adresse e-mail appartient à plusieurs organisations.',
@@ -81,6 +85,7 @@ export const fr = {
         useTotp: 'Utiliser plutôt le code à 6 chiffres',
         useRecovery: 'Utiliser un code de récupération',
         startAgain: "Ce n'est pas vous ? Recommencer",
+        providerAccount: 'Votre compte {provider}',
       },
     },
     problems: {
@@ -93,6 +98,8 @@ export const fr = {
       tooManyAttemptsLater: 'Trop de tentatives. Réessayez plus tard.',
       invalidCode: "Ce code n'est pas correct ou a déjà été utilisé. Saisissez le code actuel.",
       expired: 'La connexion a pris trop de temps. Recommencez.',
+      providerRefused:
+        'La connexion a été refusée là-bas. Réessayez, ou connectez-vous avec votre e-mail et votre mot de passe.',
       invalidClient: "Ce serveur n'accepte pas cette application. Vérifiez l'adresse du serveur.",
       tenantInactive: "Cet espace de travail n'est pas actif. Contactez votre administrateur.",
       failed: 'Échec de la connexion. Réessayez.',

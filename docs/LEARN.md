@@ -29,6 +29,7 @@ Lessons so far:
 21. [A static site that still shows something that changes](#21-a-static-site-that-still-shows-something-that-changes)
 22. [Sharing a small server: memory limits, and an image registry](#22-sharing-a-small-server-memory-limits-and-an-image-registry)
 23. [Security fixes without surprises: a dated package snapshot, retries, and checking what arrived](#23-security-fixes-without-surprises-a-dated-package-snapshot-retries-and-checking-what-arrived)
+24. [Sign in with Google in a phone app: the system browser window and a hand-off](#24-sign-in-with-google-in-a-phone-app-the-system-browser-window-and-a-hand-off)
 
 ---
 
@@ -752,3 +753,46 @@ number before you sign.
 
 **Where to look.** `docker/backup/Dockerfile` (the snapshot date and the `setpriv` helper `docker/backup/gosu`);
 `scripts/ci/push-image.sh`; [engineering/ci.md](engineering/ci.md) section 3; AUDIT B.146.
+
+## 24. Sign in with Google in a phone app: the system browser window and a hand-off
+
+**What it is.** The way a phone app lets people sign in with Google or Microsoft without ever touching their Google or
+Microsoft password. It is the same sign-in as on the website (lesson 17), with two new parts: **a browser window the app
+cannot look into**, and **a hand-off** from our web page back to the app.
+
+**Why not a page inside the app?** An app can show web pages inside itself (a *web view*). But then the app could read
+everything typed into that page, including the Google password. Google and Microsoft refuse sign-ins in web views for
+that reason. The rule for phone apps (RFC 8252, "OAuth 2.0 for Native Apps") is: open the **system's browser window**.
+On an iPhone it is *ASWebAuthenticationSession*, on Android *Custom Tabs*. It is the real browser, with the address
+bar and the person's saved Google sign-in, and the app cannot see inside it. We open it with `expo-web-browser`.
+
+**The way back: a hand-off.** Google sends the person back to the address we registered: our website's page
+`/auth/callback/google/`. We did not register anything new for the phone, so the phone's sign-in comes back to the same
+page. How does the page know it is a phone's sign-in? The random **state** value of a phone's sign-in starts with `m.`.
+For such a state the page does nothing itself: it passes Google's one-time code on to the app's own address,
+`assettracker://auth/federated?code=...&state=...`. The phone sees that address, closes the window and gives the address
+to our app. If the phone does not switch by itself, the page shows a **Return to the app** button with the same address.
+
+**Two locks (PKCE twice).** Lesson 17 explained PKCE: a secret *verifier* and its fingerprint. Here there are two pairs,
+each guarding one door. The **server's** pair guards Google's code: only our server, with its verifier and the client
+secret, can turn that code into an ID token. The **app's** pair guards *our* one-time code, the one that becomes the
+phone's tokens: only the app that started, with its own verifier, can use it. The app also holds a sealed **flow** (an
+encrypted note only our server can read) that it sends back with Google's code. Another app that grabbed the
+`assettracker://` address would get Google's code, but not the sealed flow and not the app's verifier, so it could do
+nothing with it.
+
+**Used once.** On the website a cookie carries the flow, and the server deletes the cookie after one use. The phone
+sends the flow in the request body, which the server cannot delete. So the server writes down "this flow is used"
+(a short record in a table it already has) before it asks Google, and refuses the same flow a second time.
+
+**A simple example.** A hotel key card. Reception (our server) prepares a card (the sealed flow) and gives it to you (the
+app). You walk to the security desk in the lobby (Google, in the system window), who checks your passport and gives
+you a stamp (the code). The lobby's porter (our web page) sees the colour of your card (the `m.` in the state) and
+sends you back up to your room (the app) instead of to the lobby bar. You show the stamp and the card together at
+reception, and the card is punched so it cannot be used again.
+
+**Where to look.** Decision ED-105 in [engineering/decisions.md](engineering/decisions.md); the app's side in
+`apps/mobile/src/lib/auth-client.ts` (`signInWithProvider`) and `apps/mobile/src/screens/SignInScreen.tsx`; the hand-off
+in `apps/web/src/app/auth/callback/federated-callback.tsx` and `apps/web/src/lib/auth/app-handoff.ts`; the server's side in
+`apps/api/src/auth/federated.service.ts` (`startMobile`, `callbackMobile`); the tests in
+`apps/api/test/auth/federated-mobile.e2e.test.ts`; AUDIT B.148.

@@ -12,6 +12,11 @@
 #                                           with their own limits; the images are built first, the stack only takes them
 #   KEEP=1 deploy/coolify/local-test.sh     leave it running (stop: docker compose -p atcoolify down -v)
 #   REMOVE_IMAGES=1 ...                     also delete the five images it built
+#   DB_IMAGE_FROM=<image> ...               start the database on an OLDER database image (for example the one a server
+#                                           runs: ghcr.io/altisinfonet/asset_management/postgres:<commit>), back up with
+#                                           it, then move to this build's image as the runbook's "a new version" does
+#                                           (deploy-coolify.md section 17): the new image must read the old backups and
+#                                           WAL (pgbackrest info, archive-get, verify) and restores from them
 #   PROJECT, LOCAL_HTTPS_PORT, LOCAL_HTTP_PORT, LOCAL_MINIO_PORT, LOCAL_MAILPIT_UI_PORT   another project / ports
 #
 # Every password and key is generated here at run time; nothing is written into the repository. Compose project
@@ -91,6 +96,7 @@ compose() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" "${LOCAL[@]}" "$
 cleanup() {
   if [ "${KEEP:-0}" != 1 ]; then
     compose down -v --remove-orphans >/dev/null 2>&1 || true
+    [ -z "${DB_IMAGE_FROM:-}" ] || docker image rm "$PROJECT/postgres:from" >/dev/null 2>&1 || true # the tag only
     if [ "${REMOVE_IMAGES:-0}" = 1 ]; then
       docker image rm "$PROJECT/api:local" "$PROJECT/web:local" "$PROJECT/site:local" "$PROJECT/docs:local" \
         "$PROJECT/postgres:18" >/dev/null 2>&1 || true
@@ -124,6 +130,13 @@ echo "== build (api once, web, site, docs, the database with pgBackRest)"
 # always from the full files: the small server's have nothing to build
 docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f deploy/coolify/docker-compose.yml -f deploy/coolify/database.yml \
   build postgres migrate web site docs
+
+if [ -n "${DB_IMAGE_FROM:-}" ]; then
+  echo "== the database starts on the older image $DB_IMAGE_FROM"
+  docker image inspect "$DB_IMAGE_FROM" >/dev/null 2>&1 || docker pull -q "$DB_IMAGE_FROM" >/dev/null
+  docker tag "$DB_IMAGE_FROM" "$PROJECT/postgres:from"
+  sed -i 's/^DB_IMAGE_TAG=.*/DB_IMAGE_TAG=from/' "$ENV_FILE"
+fi
 
 echo "== start"
 compose up -d --no-build --wait --wait-timeout 900
@@ -216,6 +229,43 @@ for _ in $(seq 1 120); do
   sleep 1
 done
 [[ "$last" > "$wal" || "$last" == "$wal" ]] && ok "WAL $wal archived to the bucket ($(secs "$t" "$(now)") s after the switch)" || bad "WAL $wal not archived (last: $last)"
+
+if [ -n "${DB_IMAGE_FROM:-}" ]; then
+  echo "== a new version of the database image (deploy-coolify.md section 17, step 6): $DB_IMAGE_FROM -> this build"
+  old_version="$(dbx pgbackrest version)"
+  old_label="$(dbx pgbackrest info | sed -n 's/^ *full backup: \([0-9A-Z-]*\)$/\1/p' | tail -n 1)"
+  sed -i 's/^DB_IMAGE_TAG=.*/DB_IMAGE_TAG=18/' "$ENV_FILE"
+  t="$(now)"
+  compose up -d --no-build --no-deps --wait --wait-timeout 300 postgres >/dev/null 2>&1 || bad "the database did not come back on the new image"
+  DB="$(compose ps -q postgres)"
+  [ "$(docker inspect -f '{{.Config.Image}}' "$DB")" = "$PROJECT/postgres:18" ] &&
+    ok "the database runs this build's image on the same volume ($(secs "$t" "$(now)") s; $old_version -> $(dbx pgbackrest version), $(psql_ "show server_version"))" ||
+    bad "the database runs $(docker inspect -f '{{.Config.Image}}' "$DB")"
+  dbx pgbackrest info | sed -n '1,8p'
+  new_label="$(dbx pgbackrest info | sed -n 's/^ *full backup: \([0-9A-Z-]*\)$/\1/p' | tail -n 1)"
+  [ -n "$old_label" ] && [ "$new_label" = "$old_label" ] && grep -q 'status: ok' <<<"$(dbx pgbackrest info)" &&
+    ok "pgbackrest info on the new image lists the old image's full backup ($old_label), status ok" ||
+    bad "pgbackrest info: '$new_label', expected '$old_label'"
+  # inside one sh -c: Git Bash on Windows would rewrite a lone /tmp/... argument into a Windows path
+  if dbx sh -c 'pgbackrest archive-get "$1" /tmp/wal-check && stat -c %s /tmp/wal-check && rm -f /tmp/wal-check' \
+    sh "$wal" >"$WORK/archive-get.log" 2>&1 && [ "$(tail -n 1 "$WORK/archive-get.log")" = 16777216 ]; then
+    ok "archive-get on the new image reads WAL $wal archived by the old one (16 MiB, decrypted)"
+  else
+    bad "archive-get $wal: $(tail -5 "$WORK/archive-get.log")"
+  fi
+  if dbx pgbackrest verify >"$WORK/verify.log" 2>&1; then
+    ok "pgbackrest verify on the new image: every backup file and WAL file of the repository checks out"
+  else
+    bad "pgbackrest verify: $(tail -3 "$WORK/verify.log")"
+  fi
+  dbx pgbackrest check >/dev/null 2>&1 && ok "archiving continues from the new image (pgbackrest check)" || bad "pgbackrest check on the new image"
+  for _ in $(seq 1 60); do
+    [ "$(readyz)" = 200 ] && break
+    sleep 1
+  done
+  [ "$(readyz)" = 200 ] && ok "the app answers /readyz 200 after the database's restart" || bad "/readyz $(readyz) after the move"
+  [ "$(orgs)" = "$ORGS_BEFORE" ] && ok "no organisation lost in the move ($ORGS_BEFORE)" || bad "organisations after the move: $(orgs)"
+fi
 
 echo "== disaster: the database's volume is deleted; restore into a NEW volume with db-restore.sh"
 T0="$(now)"

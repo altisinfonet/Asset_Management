@@ -1,7 +1,7 @@
 import { SITE_URL } from '@/lib/site-url';
 
 /** The public website's languages with their own pages (`/<lang>/terms/`); English has none (`/terms/`). */
-const SITE_PREFIXED = new Set(['hi', 'es', 'fr', 'de', 'ar']);
+const SITE_PREFIXED = new Set(['hi', 'es', 'fr', 'de', 'ar', 'bn']);
 
 export type LegalPage = 'terms' | 'privacy';
 

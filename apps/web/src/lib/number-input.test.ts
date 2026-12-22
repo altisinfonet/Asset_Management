@@ -77,3 +77,20 @@ describe('number input (0.8.2: the regional format)', () => {
     expect(numberExample('hi-IN', 2)).toBe('1,234.50');
   });
 });
+
+describe('Bengali (ED-106)', () => {
+  it('reads Bengali digits as 0-9, with the Latin or the Bengali separators', () => {
+    expect(readNumber('১২৩৪.৫০', 'bn-IN', 2)).toEqual({ kind: 'ok', scaled: 123450 });
+    expect(readNumber('১,২৩৪.৫০', 'bn-IN', 2)).toEqual({ kind: 'ok', scaled: 123450 });
+    expect(readNumber('১২,৩৪,৫৬৭', 'bn-BD', 2)).toEqual({ kind: 'ok', scaled: 123456700 });
+    expect(readNumber('1,234.50', 'bn-IN', 2)).toEqual({ kind: 'ok', scaled: 123450 });
+    expect(parseDecimal('৭.৫', 'bn-IN', 2)).toBe(7.5);
+  });
+
+  it('takes its separators from a Latin-digit locale and shows Latin digits', () => {
+    expect(separators('bn-IN')).toEqual({ group: ',', decimal: '.' });
+    expect(numberInputValue(1234.5, 'bn-IN', 2)).toBe('1234.50');
+    expect(numberExample('bn-IN', 2)).toBe('1,234.50');
+    expect(numberExample('bn-IN', 2)).not.toMatch(/[\u09e6-\u09ef]/);
+  });
+});

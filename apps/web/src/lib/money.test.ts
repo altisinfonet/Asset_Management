@@ -6,6 +6,7 @@ import {
   moneyExample,
   moneyInputValue,
   moneyMajor,
+  formatPrice,
   moneyReading,
   parseMoney,
   sumMoney,
@@ -145,5 +146,27 @@ describe('money', () => {
       { amount_minor: 250, currency: 'EUR' },
     ]);
     expect(sumMoney([])).toEqual([]);
+  });
+});
+
+describe('Bengali (ED-106)', () => {
+  it('reads a typed amount with Bengali digits as the same amount in minor units', () => {
+    expect(minor('১,২৩৪.৫০', 'bn-IN', 'INR')).toBe(123450);
+    expect(minor('১২৩৪.৫০', 'bn-BD', 'BDT')).toBe(123450);
+    expect(minor('1,234.50', 'bn-IN', 'INR')).toBe(123450);
+  });
+
+  it('shows prices with Latin digits', () => {
+    for (const locale of ['bn', 'bn-IN', 'bn-BD']) {
+      for (const [amount, currency] of [
+        [349900, 'INR'],
+        [28900, 'USD'],
+        [250050, 'BDT'],
+      ] as const) {
+        const text = formatPrice(amount, currency, locale);
+        expect(text).not.toMatch(/[\u09e6-\u09ef]/);
+        expect(text).toMatch(/[0-9]/);
+      }
+    }
   });
 });

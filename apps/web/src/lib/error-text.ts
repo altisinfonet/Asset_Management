@@ -1,3 +1,4 @@
+import { intlLocale } from '@assettracker/schemas';
 import type { Translator } from '@/i18n';
 import type { UiError } from '@/lib/api';
 import { formatByteUnit } from '@/lib/bytes';
@@ -89,7 +90,7 @@ export function planLimitText(t: Translator['t'], error: UiError): string | null
 /** A count in the reader's regional format ("2,500", "2.500"); English when the format is unknown. */
 function countText(value: number, locale = 'en'): string {
   try {
-    return new Intl.NumberFormat(locale).format(value);
+    return new Intl.NumberFormat(intlLocale(locale)).format(value);
   } catch {
     return new Intl.NumberFormat('en').format(value);
   }

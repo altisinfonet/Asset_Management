@@ -1,4 +1,4 @@
-import { formatCurrencyText, languageDirection } from '@assettracker/schemas';
+import { formatCurrencyText, intlLocale, languageDirection } from '@assettracker/schemas';
 import { en, type TranslationKey } from './messages/en';
 
 export type Messages = typeof en;
@@ -96,6 +96,8 @@ export function createTranslator(
   const plurals = pluralRules(language);
   const englishPlurals = pluralRules('en');
   const rtl = languageDirection(language) === 'rtl';
+  // what every `Intl` constructor below gets: Latin digits for a Bengali regional format (ED-106)
+  const tag = intlLocale(cfg.locale);
 
   const text = (key: TranslationKey, values?: TranslationValues): string => {
     const count = values?.count;
@@ -120,27 +122,27 @@ export function createTranslator(
     ...cfg,
     language,
     t,
-    formatNumber: (value, options) => new Intl.NumberFormat(cfg.locale, options).format(value),
+    formatNumber: (value, options) => new Intl.NumberFormat(tag, options).format(value),
     formatCurrency: (value, currency = cfg.currency) =>
       formatCurrencyText(
-        new Intl.NumberFormat(cfg.locale, { style: 'currency', currency }),
+        new Intl.NumberFormat(tag, { style: 'currency', currency }),
         value,
         cfg.locale,
       ),
     formatDate: (value, options) =>
       dayOnly(value)
-        ? new Intl.DateTimeFormat(cfg.locale, {
+        ? new Intl.DateTimeFormat(tag, {
             dateStyle: 'medium',
             ...options,
             timeZone: 'UTC',
           }).format(new Date(`${String(value)}T00:00:00Z`))
-        : new Intl.DateTimeFormat(cfg.locale, {
+        : new Intl.DateTimeFormat(tag, {
             dateStyle: 'medium',
             timeZone: cfg.timeZone,
             ...options,
           }).format(toDate(value)),
     formatDateTime: (value, options) =>
-      new Intl.DateTimeFormat(cfg.locale, {
+      new Intl.DateTimeFormat(tag, {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: cfg.timeZone,

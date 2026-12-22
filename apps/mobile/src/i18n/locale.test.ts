@@ -74,6 +74,15 @@ describe('resolveLocale', () => {
     ).toEqual({ language: 'en', locale: 'en-IN', dir: 'ltr' });
   });
 
+  it('Bengali (beta): shown when the server chose it, never from the phone alone', () => {
+    expect(
+      resolveLocale({ effective_language: 'bn', effective_locale: 'bn-BD' }, ['en-IN']),
+    ).toEqual({ language: 'bn', locale: 'bn-BD', dir: 'ltr' });
+    // signed out: English texts, whatever the phone's language
+    expect(resolveLocale(null, ['bn-IN'])).toEqual({ language: 'en', locale: 'en-IN', dir: 'ltr' });
+    expect(availableLanguage('bn-IN')?.code).toBe('bn');
+  });
+
   it('German (beta): shown when the server chose it, never from the phone alone', () => {
     // the server only answers a language the operator switched on
     expect(
@@ -89,12 +98,10 @@ describe('resolveLocale', () => {
 });
 
 describe('languages', () => {
-  it('has the planned languages of the shared list in its order, each with its texts (Arabic since 0.8.2; Bengali is the seventh, ED-106)', () => {
-    // the phone carries a language only once its catalogue exists: the shared list (seven with Bengali) may be ahead
+  it('has the planned languages of the shared list in its order, each with its texts (Bengali is the seventh, ED-106)', () => {
     const phone = LANGUAGES.map((l) => l.code);
-    expect(LANGUAGE_CODES.slice(0, phone.length)).toEqual(phone);
-    expect(phone).toEqual(expect.arrayContaining(['en', 'hi', 'es', 'fr', 'de', 'ar']));
-    expect(LANGUAGE_CODES[6]).toBe('bn');
+    expect(phone).toEqual([...LANGUAGE_CODES]);
+    expect(phone).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn']);
     expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toContain('hi');
     expect(availableLanguage('ar-AE')?.code).toBe('ar');
     expect(availableLanguage('en-GB')?.code).toBe('en');

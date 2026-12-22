@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { applyMe, i18n, resetI18nForTests, t, useI18n } from './index';
 import { setDeviceLocalesForTests } from './locale';
 import { en } from './messages/en';
-import { fallbackPluralRule } from './plural';
+import { fallbackPluralRule, pluralRule } from './plural';
 import { createTranslator } from './translator';
 
 function leafKeys(node: unknown, prefix = ''): string[] {
@@ -86,13 +86,112 @@ describe('translator', () => {
 
 describe('the plural rules Hermes uses (no Intl.PluralRules)', () => {
   it('agrees with Intl.PluralRules for the planned languages', () => {
-    for (const locale of ['en', 'hi', 'es', 'fr', 'de', 'ar']) {
+    for (const locale of ['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn']) {
       const intl = new Intl.PluralRules(locale);
       const own = fallbackPluralRule(locale);
-      for (const n of [0, 1, 2, 3, 5, 10, 11, 21, 99, 100, 101, 102, 111, 1000, 1_000_000, 1.5]) {
+      for (const n of [
+        0, 1, 2, 3, 5, 10, 11, 21, 99, 100, 101, 102, 111, 1000, 1_000_000, 0.5, 1.5,
+      ]) {
         expect(`${locale} ${n} ${own(n)}`).toBe(`${locale} ${n} ${intl.select(n)}`);
       }
     }
+  });
+});
+
+describe('Bengali (ED-106): the plural rule and Latin digits', () => {
+  const intl = Intl as { PluralRules?: unknown; NumberFormat: typeof Intl.NumberFormat };
+
+  it('one covers 0 and 1, other starts at 2 (without Intl.PluralRules, as on Hermes)', () => {
+    const original = intl.PluralRules;
+    delete intl.PluralRules;
+    try {
+      const rule = pluralRule('bn-IN');
+      expect([rule(0), rule(1), rule(2), rule(5), rule(100)]).toEqual([
+        'one',
+        'one',
+        'other',
+        'other',
+        'other',
+      ]);
+      const bn = createTranslator(
+        { language: 'bn', locale: 'bn-IN' },
+        {
+          queue: { waiting_one: 'one {count}', waiting_other: 'other {count}' },
+        },
+      );
+      expect([0, 1, 2].map((count) => bn.t('queue.waiting', { count }))).toEqual([
+        'one 0',
+        'one 1',
+        'other 2',
+      ]);
+    } finally {
+      intl.PluralRules = original;
+    }
+  });
+
+  it('formats numbers, money and dates for bn-IN and bn-BD without Bengali digits', () => {
+    const short = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+    for (const locale of ['bn-IN', 'bn-BD']) {
+      const tr = createTranslator({
+        language: 'bn',
+        locale,
+        currency: 'INR',
+        timeZone: 'Asia/Kolkata',
+      });
+      const out = [
+        tr.formatNumber(1234567.5),
+        tr.formatCurrency(1234.5),
+        tr.formatDate('2026-12-18', short),
+        tr.formatDate('2026-12-18T10:30:00Z', short),
+        tr.formatDateTime('2026-12-18T10:30:00Z'),
+      ];
+      for (const text of out) expect(text).not.toMatch(/[\u09e6-\u09ef]/);
+      expect(out[0]).toMatch(/12,34,567\.5|1,234,567\.5/);
+      expect(out[2]).toMatch(/18/);
+    }
+    // another language's digits are left alone
+    expect(createTranslator({ locale: 'ar-EG' }).formatNumber(12)).toMatch(/[\u0660-\u0669]/);
+  });
+
+  it('converts again when the engine ignores -u-nu-latn (Hermes) and prints Bengali digits', () => {
+    const numberFormat = Intl.NumberFormat;
+    const dateTimeFormat = Intl.DateTimeFormat;
+    const fake = (text: string) =>
+      function () {
+        return { format: () => text, resolvedOptions: () => ({ locale: 'bn-IN' }) };
+      };
+    try {
+      Intl.NumberFormat = fake('১,২৩৪.৫') as unknown as typeof Intl.NumberFormat;
+      Intl.DateTimeFormat = fake('১৮ ডিসেম্বর, ২০২৬') as unknown as typeof Intl.DateTimeFormat;
+      const tr = createTranslator({ language: 'bn', locale: 'bn-IN', currency: 'INR' });
+      expect(tr.formatNumber(1234.5)).toBe('1,234.5');
+      expect(tr.formatCurrency(1234.5)).toBe('1,234.5');
+      expect(tr.formatDate('2026-12-18')).toBe('18 ডিসেম্বর, 2026');
+      expect(tr.formatDateTime('2026-12-18T10:30:00Z')).toBe('18 ডিসেম্বর, 2026');
+      // Hindi keeps what its regional format prints
+      const hi = createTranslator({ language: 'hi', locale: 'hi-IN' });
+      expect(hi.formatNumber(1234.5)).toBe('১,২৩৪.৫');
+    } finally {
+      Intl.NumberFormat = numberFormat;
+      Intl.DateTimeFormat = dateTimeFormat;
+    }
+  });
+
+  it('asks Intl for -u-nu-latn for Bengali only', () => {
+    const seen: string[] = [];
+    const numberFormat = Intl.NumberFormat;
+    try {
+      Intl.NumberFormat = function (locale?: string | string[]) {
+        seen.push(String(locale));
+        return { format: () => '1' };
+      } as unknown as typeof Intl.NumberFormat;
+      createTranslator({ locale: 'bn-IN' }).formatNumber(1);
+      createTranslator({ locale: 'en-IN' }).formatNumber(1);
+      createTranslator({ locale: 'hi-IN' }).formatNumber(1);
+    } finally {
+      Intl.NumberFormat = numberFormat;
+    }
+    expect(seen).toEqual(['bn-IN-u-nu-latn', 'en-IN', 'hi-IN']);
   });
 });
 

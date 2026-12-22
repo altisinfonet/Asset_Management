@@ -28,6 +28,7 @@ Lessons so far:
 20. [Where files live: buckets, signed links and CORS, and moving them safely](#20-where-files-live-buckets-signed-links-and-cors-and-moving-them-safely)
 21. [A static site that still shows something that changes](#21-a-static-site-that-still-shows-something-that-changes)
 22. [Sharing a small server: memory limits, and an image registry](#22-sharing-a-small-server-memory-limits-and-an-image-registry)
+23. [Security fixes without surprises: a dated package snapshot, retries, and checking what arrived](#23-security-fixes-without-surprises-a-dated-package-snapshot-retries-and-checking-what-arrived)
 
 ---
 
@@ -725,3 +726,29 @@ labelled boxes (image and tag) and only warm them up there (the server pulls). Y
 **Where to look.** Decision ED-104 in [engineering/decisions.md](engineering/decisions.md); the steps and the measured numbers in
 [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17; the limits in
 `deploy/coolify/small-server.mjs`.
+
+## 23. Security fixes without surprises: a dated package snapshot, retries, and checking what arrived
+
+**What it is.** Three small habits that keep an image both safe and predictable.
+
+**A dated snapshot of the packages.** Our database image is built on Debian Linux. Debian publishes security fixes almost
+every day. If the build simply took "the newest", two builds a day apart could contain different programs, and a fix
+released an hour ago would go in untested by anybody. So the build reads Debian's archive **as it stood on a fixed date**
+(`snapshot.debian.org`, the date in `DEBIAN_SNAPSHOT`), at least two weeks back, the same rule as for every new
+package of ours. Every build then has exactly the same packages, and we move the date forward on purpose. A fix younger
+than the date waits, with a written, expiring exception that says why it cannot hurt us meanwhile.
+
+**Fewer programs, fewer findings.** The scanner (Trivy) found 30 problems in one tiny helper, `gosu`, which only switches
+from the administrator to the `postgres` user at start-up. Debian already contains a program that does the same,
+`setpriv`, and Debian keeps it updated. So we deleted the helper and use Debian's. Same behaviour, nothing extra to watch.
+
+**Retry, explain, check.** Uploading an image to the registry can fail for a moment, like a phone call that drops. The upload
+now tries again (after 15, 30 and 60 seconds), and if it still fails it writes **why** on the job's page. When it says it
+succeeded, we ask the registry "do you really have it?" and compare the fingerprint (*digest*) of what we sent with what it holds.
+
+**A simple example.** Ordering spare parts: you order from the catalogue of a fixed date, so every order is the same part;
+when a delivery fails the courier comes back later and leaves a note why; and when the parcel arrives you check the part
+number before you sign.
+
+**Where to look.** `docker/backup/Dockerfile` (the snapshot date and the `setpriv` helper `docker/backup/gosu`);
+`scripts/ci/push-image.sh`; [engineering/ci.md](engineering/ci.md) section 3; AUDIT B.146.

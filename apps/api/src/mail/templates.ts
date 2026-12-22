@@ -172,7 +172,7 @@ export interface RenderedEmail {
 }
 
 /** The website's languages with their own pages (`/<lang>/terms/`), as in the web app's `legalUrl`; English has none. */
-const SITE_PREFIXED = new Set(['hi', 'es', 'fr', 'de', 'ar']);
+const SITE_PREFIXED = new Set(['hi', 'es', 'fr', 'de', 'ar', 'bn']);
 
 /**
  * The Terms of Service or the Privacy policy on the public website in the mail's language when the website has it

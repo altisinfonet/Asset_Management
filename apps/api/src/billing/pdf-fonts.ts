@@ -10,11 +10,12 @@ const bidiFactory = bidiJs.default as unknown as () => Bidi;
 
 /**
  * The fonts of our PDFs (invoices and credit notes, 0.8.1): Noto Sans (Latin, Greek, Cyrillic), Noto Sans
- * Devanagari (Hindi) and Noto Sans Arabic (Arabic), SIL Open Font License, embedded and subset by pdfkit. pdfkit
- * shapes text with fontkit, whose Indic shaper reorders the vowel signs and forms the conjuncts and the reph of
- * Devanagari and whose Arabic shaper joins the letters (both checked against a browser's HarfBuzz rendering,
- * docs/engineering/translations.md). A pdfkit text run has one font and neither Noto Sans Devanagari nor Noto Sans
- * Arabic has Latin letters, so a text is cut into runs by script and each run is written in its font.
+ * Devanagari (Hindi), Noto Sans Arabic (Arabic) and Noto Sans Bengali (Bengali, ED-106), SIL Open Font License,
+ * embedded and subset by pdfkit. pdfkit shapes text with fontkit, whose Indic shaper reorders the vowel signs and forms
+ * the conjuncts and the reph of Devanagari and Bengali and whose Arabic shaper joins the letters (all checked against
+ * a browser's HarfBuzz rendering, docs/engineering/translations.md). A pdfkit text run has one font and none of the
+ * Devanagari, Arabic and Bengali fonts has Latin letters, so a text is cut into runs by script and each run is written
+ * in its font.
  *
  * Right to left (Arabic): nothing in pdfkit reorders a line, so a text with Arabic letters, and every text of a
  * right-to-left document, goes through the Unicode bidi algorithm (`bidi-js`): the embedding levels of the whole
@@ -34,9 +35,11 @@ export const PDF_FONTS = {
   'deva-bold': 'NotoSansDevanagari-Bold.ttf',
   arab: 'NotoSansArabic-Regular.ttf',
   'arab-bold': 'NotoSansArabic-Bold.ttf',
+  beng: 'NotoSansBengali-Regular.ttf',
+  'beng-bold': 'NotoSansBengali-Bold.ttf',
 } as const;
 
-export type Script = 'latin' | 'deva' | 'arab';
+export type Script = 'latin' | 'deva' | 'arab' | 'beng';
 export type Direction = 'ltr' | 'rtl';
 
 /** The minimal pdfkit surface used here (pdfkit's own typings vary between versions). */
@@ -52,23 +55,35 @@ interface Doc {
   currentLineHeight(includeGap?: boolean): number;
 }
 
-/** Registers the six faces on a document (names: `latin`, `latin-bold`, `deva`, `deva-bold`, `arab`, `arab-bold`). */
+/**
+ * Registers the eight faces on a document (names: `latin`, `latin-bold`, `deva`, `deva-bold`, `arab`, `arab-bold`,
+ * `beng`, `beng-bold`).
+ */
 export function registerPdfFonts(doc: Doc): void {
   for (const [name, file] of Object.entries(PDF_FONTS)) doc.registerFont(name, FONT_DIR + file);
 }
 
 /**
  * The script a document's language is written in: its base font for text with no letters (digits, dashes). Arabic
- * keeps the Latin font for those: Noto Sans Arabic has the digits but not ₹, brackets, % or /.
+ * keeps the Latin font for those: Noto Sans Arabic has the digits but not ₹, brackets, % or /. Bengali (ED-106) is
+ * `beng`, but Noto Sans Bengali has no Latin digits and little punctuation, so a text without letters that has any
+ * character outside {@link NEUTRAL_IN_BENGALI} (an amount, a date, a number) is still written in Noto Sans.
  */
 export function scriptOfLanguage(language: string | null | undefined): Script {
-  return (language ?? '').toLowerCase().startsWith('hi') ? 'deva' : 'latin';
+  const code = (language ?? '').toLowerCase();
+  if (code.startsWith('hi')) return 'deva';
+  if (code.startsWith('bn')) return 'beng';
+  return 'latin';
 }
 
 /* eslint-disable no-misleading-character-class -- ranges of whole Unicode blocks, not combined characters */
 const DEVANAGARI = /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/u;
 /** Arabic, Arabic Supplement, Arabic Extended-A, Arabic Presentation Forms-A and -B. */
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u;
+/** The Bengali block (Bengali and Assamese letters, vowel signs, the hasanta, the Bengali digits). */
+const BENGALI = /[\u0980-\u09FF]/u;
+/** The danda and double danda (U+0964, U+0965, in the Devanagari block) end a Bengali sentence too: Noto Sans Bengali has them. */
+const DANDA = /[\u0964\u0965]/u;
 /**
  * Characters Noto Sans and Noto Sans Devanagari both have (spaces, digits, punctuation, ₹, joiners): they stay in the
  * run around them (in an Arabic run only those of {@link NEUTRAL_IN_ARABIC}).
@@ -77,19 +92,52 @@ const NEUTRAL =
   /[\s0-9!"#%'()*+,\-./:;<=>?[\\\]^_{|}~\u00A0\u2013\u2014\u2018\u2019\u201C\u201D\u20B9\u200C\u200D]/u;
 /** The neutral characters Noto Sans Arabic has; any other one next to Arabic is written in the Latin font. */
 const NEUTRAL_IN_ARABIC = /[ 0-9!,\-.:\u00A0\u200C\u200D]/u;
+/**
+ * The neutral characters Noto Sans Bengali has (no Latin digits, no comma, colon, dash, slash, % or brackets): any
+ * other one next to Bengali is written in the Latin font, like those next to Arabic.
+ */
+const NEUTRAL_IN_BENGALI = /[ !?[\]{}\u00A0\u2018\u2019\u201C\u201D\u20B9\u200C\u200D]/u;
+/** The scripts whose font has only some of the {@link NEUTRAL} characters: those it has. */
+const LIMITED_NEUTRALS: Partial<Record<Script, RegExp>> = {
+  arab: NEUTRAL_IN_ARABIC,
+  beng: NEUTRAL_IN_BENGALI,
+};
+/** Whether every character of `text` can stay in a run of `script` (always, for a script with every neutral). */
+function fitsScript(text: string, script: Script): boolean {
+  const limited = LIMITED_NEUTRALS[script];
+  return !limited || [...text].every((c) => limited.test(c));
+}
 /** What the fonts can draw; anything else (another script, emoji) is printed as `?`, never as a box. */
 const PRINTABLE =
-  /[\x20-\x7E\u00A0-\u024F\u0300-\u036F\u0370-\u03FF\u0400-\u04FF\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u;
+  /[\x20-\x7E\u00A0-\u024F\u0300-\u036F\u0370-\u03FF\u0400-\u04FF\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF\u0980-\u09FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u;
 /* eslint-enable no-misleading-character-class */
 /** A string fontkit shapes right to left (it detects the script from the first letter of a script): it reverses it. */
 const FONTKIT_RTL = /\p{Script=Arabic}/u;
+
+/**
+ * The text of a run as fontkit is given it. Bengali: the nukta letters য়, ড়, ঢ় typed as a letter and a nukta (U+09AF,
+ * U+09A1, U+09A2 + U+09BC, the normalised form) become the single characters U+09DF, U+09DC, U+09DD. fontkit 2.0.4
+ * shapes both, but once a font object has shaped the single character it leaves a following vowel sign of the
+ * two-character form unordered, with a dotted circle (`হয়েছে`, found for ED-106); with only one form it never does.
+ * Every other run is unchanged.
+ */
+export function fontkitText(script: Script, text: string): string {
+  if (script !== 'beng') return text;
+  return text
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/\u09A1\u09BC/g, '\u09DC')
+    .replace(/\u09A2\u09BC/g, '\u09DD');
+}
 
 /** The text with every character no font has replaced by `?`. */
 export function printable(text: string | null | undefined): string {
   return [...(text ?? '')].map((c) => (PRINTABLE.test(c) ? c : '?')).join('');
 }
 
-/** Cuts a text into runs of one script: `Bill to: राज्य 19` -> [latin "Bill to: ", deva "राज्य 19"]. */
+/**
+ * Cuts a text into runs of one script: `Bill to: राज्य 19` -> [latin "Bill to: ", deva "राज्य 19"]; a neutral character
+ * the font of an Arabic or Bengali run lacks goes into a Latin run (`চালান INV-12` -> [beng "চালান ", latin "INV-12"]).
+ */
 export function scriptRuns(
   text: string,
   base: Script = 'latin',
@@ -100,14 +148,24 @@ export function scriptRuns(
     const last = runs[runs.length - 1];
     if (NEUTRAL.test(char)) {
       if (!last) pending += char;
-      else if (last.script !== 'arab' || NEUTRAL_IN_ARABIC.test(char)) last.text += char;
+      else if (fitsScript(char, last.script)) last.text += char;
       else runs.push({ script: 'latin', text: char });
       continue;
     }
-    const script: Script = DEVANAGARI.test(char) ? 'deva' : ARABIC.test(char) ? 'arab' : 'latin';
+    if (last?.script === 'beng' && DANDA.test(char)) {
+      last.text += char;
+      continue;
+    }
+    const script: Script = DEVANAGARI.test(char)
+      ? 'deva'
+      : ARABIC.test(char)
+        ? 'arab'
+        : BENGALI.test(char)
+          ? 'beng'
+          : 'latin';
     if (last?.script === script) last.text += char;
     else {
-      if (script === 'arab' && pending && ![...pending].every((c) => NEUTRAL_IN_ARABIC.test(c))) {
+      if (pending && !fitsScript(pending, script)) {
         runs.push({ script: 'latin', text: pending });
         pending = '';
       }
@@ -115,7 +173,7 @@ export function scriptRuns(
       pending = '';
     }
   }
-  if (pending) runs.push({ script: base, text: pending });
+  if (pending) runs.push({ script: fitsScript(pending, base) ? base : 'latin', text: pending });
   return runs;
 }
 
@@ -235,7 +293,7 @@ export function writeText(doc: Doc, text: string, base: Script, options: WriteOp
     return;
   }
   const face = (script: Script) => (bold ? `${script}-bold` : script);
-  const runs = scriptRuns(text, base);
+  const runs = scriptRuns(text, base).map((r) => ({ ...r, text: fontkitText(r.script, r.text) }));
   if (runs.length === 0) return;
   const drop = baselineOffset(doc, bold);
   const top = y ?? doc.y;
@@ -295,7 +353,8 @@ function writeBidi(
   const shaping = { features: [] };
   const measure = (from: number, to: number) =>
     scriptRuns(text.slice(from, to), base).reduce(
-      (sum, r) => sum + doc.font(face(r.script)).widthOfString(r.text, shaping),
+      (sum, r) =>
+        sum + doc.font(face(r.script)).widthOfString(fontkitText(r.script, r.text), shaping),
       0,
     );
   // lines: [start, end) in logical order, without the spaces they were broken at
@@ -322,7 +381,7 @@ function writeBidi(
   for (const [s, e] of lines) {
     const runs = visualRuns(text, levels, base, s, e).map((r) => ({
       face: face(r.script),
-      text: pdfString(r),
+      text: fontkitText(r.script, pdfString(r)),
     }));
     const heightFaces = heightFace(runs.map((r) => r.face));
     const widths = runs.map((r) => doc.font(r.face).widthOfString(r.text, shaping));

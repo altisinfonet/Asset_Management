@@ -1,6 +1,8 @@
 import ar from './locales/ar.json' with { type: 'json' };
+import bn from './locales/bn.json' with { type: 'json' };
 import de from './locales/de.json' with { type: 'json' };
 
+import { intlLocale } from '@assettracker/schemas';
 import type { NotificationType } from './types.js';
 import es from './locales/es.json' with { type: 'json' };
 import fr from './locales/fr.json' with { type: 'json' };
@@ -188,10 +190,15 @@ export const en: Catalogue = {
   'notification.fallback.notice_end': 'the end of the notice period',
 };
 
-export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de, ar };
+export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de, ar, bn };
 export const DEFAULT_LOCALE = 'en';
 
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
+/** The tag to hand to `Intl` for a recipient's regional format: through `intlLocale` (ED-106: Bengali keeps 0-9). */
+function intlTag(locale: string | null | undefined): string {
+  return locale && LOCALE.test(locale) ? intlLocale(locale) : DEFAULT_LOCALE;
+}
 
 function catalogueFor(locale: string | null | undefined): Catalogue {
   if (!locale || !LOCALE.test(locale)) return en;
@@ -237,7 +244,7 @@ export function formatDay(day: string, locale: string | null | undefined): strin
   if (!ISO_DAY.test(day)) return day;
   const date = new Date(`${day}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
-  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  const tag = intlTag(locale);
   try {
     return new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
   } catch {
@@ -255,7 +262,7 @@ export type Recipient = { language: string; locale: string } | string | null | u
 
 /** A number in a regional format ("1,234" in `en-IN`, "1.234" in `de-DE`), always with Latin digits. */
 export function formatNumber(value: number, locale: string | null | undefined): string {
-  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  const tag = intlTag(locale);
   try {
     return new Intl.NumberFormat(tag, { numberingSystem: 'latn' }).format(value);
   } catch {
@@ -275,10 +282,7 @@ function byteUnit(value: number, unit: ByteUnit, locale: string, fractionDigits:
     numberingSystem: 'latn',
   };
   try {
-    return new Intl.NumberFormat(
-      locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE,
-      options,
-    ).format(value);
+    return new Intl.NumberFormat(intlTag(locale), options).format(value);
   } catch {
     return new Intl.NumberFormat(DEFAULT_LOCALE, options).format(value);
   }
@@ -327,7 +331,7 @@ export function formatInstantUtc(iso: string, locale: string | null | undefined)
     hourCycle: 'h23',
     timeZone: 'UTC',
   };
-  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  const tag = intlTag(locale);
   let text: string;
   try {
     text = new Intl.DateTimeFormat(tag, options).format(date);

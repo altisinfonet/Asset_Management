@@ -1,13 +1,16 @@
 import { inflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import PDFDocument from 'pdfkit';
 import { en, INVOICE_CATALOGUES, type InvoiceCatalogue } from './invoice-texts.js';
 import { renderInvoicePdf, type InvoiceRow } from './invoices.js';
 import {
   bidiLevels,
+  fontkitText,
   paragraphDirection,
   pdfString,
   printable,
+  registerPdfFonts,
   scriptOfLanguage,
   scriptRuns,
   visualRuns,
@@ -320,5 +323,123 @@ describe('Arabic, right to left (step 3)', () => {
     const items = await pageItems(pdf);
     expect(items.find((i) => i.str.includes('INR 4,128.82'))!.x).toBeGreaterThan(400);
     expect(items.map((i) => i.str).join(' ')).not.toContain('?');
+  });
+});
+
+/** The fontkit font pdfkit uses for a registered face (pdfkit's long-standing `_font.font` field). */
+function fontkitFace(face: string): {
+  hasGlyphForCodePoint(cp: number): boolean;
+  layout(text: string): { glyphs: Array<{ id: number; name: string }> };
+} {
+  const doc = new PDFDocument({ autoFirstPage: false });
+  registerPdfFonts(doc);
+  doc.font(face);
+  return (doc as unknown as { _font: { font: ReturnType<typeof fontkitFace> } })._font.font;
+}
+
+describe('Bengali (ED-106)', () => {
+  const BN = INVOICE_CATALOGUES.bn!;
+
+  it('has the Bengali texts registered, every key of the English catalogue', () => {
+    expect(Object.keys(BN).sort()).toEqual(Object.keys(en).sort());
+    expect(BN['title.invoice']).toBe('ট্যাক্স ইনভয়েস');
+  });
+
+  it('cuts Bengali into beng runs; digits and punctuation Noto Sans Bengali lacks go to Latin runs', () => {
+    expect(scriptRuns('চালান INV-12 ক্ষ')).toEqual([
+      { script: 'beng', text: 'চালান ' },
+      { script: 'latin', text: 'INV-12 ' },
+      { script: 'beng', text: 'ক্ষ' },
+    ]);
+    expect(scriptRuns('ইনভয়েস নম্বর: AT/2026-27/42')).toEqual([
+      { script: 'beng', text: 'ইনভয়েস নম্বর' },
+      { script: 'latin', text: ': AT/2026-27/42' },
+    ]);
+    // the danda (U+0964, Devanagari block) ends a Bengali sentence in the Bengali font
+    expect(scriptRuns('এটি কম্পিউটারে তৈরি ইনভয়েস।')).toEqual([
+      { script: 'beng', text: 'এটি কম্পিউটারে তৈরি ইনভয়েস।' },
+    ]);
+    expect(printable('বাংলা ৳')).toBe('বাংলা ৳');
+  });
+
+  it('a Bengali document writes text without letters in Noto Sans unless Noto Sans Bengali has every character', () => {
+    expect(scriptOfLanguage('bn')).toBe('beng');
+    expect(scriptRuns('INR 4,128.82', 'beng')).toEqual([{ script: 'latin', text: 'INR 4,128.82' }]);
+    expect(scriptRuns('4,128.82', 'beng')).toEqual([{ script: 'latin', text: '4,128.82' }]);
+    expect(scriptRuns('₹ ', 'beng')).toEqual([{ script: 'beng', text: '₹ ' }]);
+  });
+
+  it('every character of the Bengali texts has a glyph in the font of its run (no ? and no box)', () => {
+    const faces = { beng: fontkitFace('beng'), latin: fontkitFace('latin') } as const;
+    for (const [key, value] of Object.entries(BN)) {
+      for (const run of scriptRuns(value.replace(/\{\w+\}/g, 'X'), 'beng')) {
+        expect(['beng', 'latin'], key).toContain(run.script);
+        const font = faces[run.script as keyof typeof faces];
+        for (const char of run.text)
+          expect(font.hasGlyphForCodePoint(char.codePointAt(0)!), `${key}: ${char}`).toBe(true);
+        const glyphs = font.layout(run.text).glyphs;
+        expect(
+          glyphs.filter((g) => g.id === 0 || g.name === 'dottedCircle'),
+          key,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it('shapes the conjuncts and vowel signs as Chrome does with the same font (AUDIT B.149)', () => {
+    // glyph sequences recorded from Chrome (HarfBuzz) printing the same words in Noto Sans Bengali 3.011
+    const font = fontkitFace('beng');
+    const names = (word: string) => font.layout(word).glyphs.map((g) => g.name);
+    expect(names('ক্ষ')).toEqual(['k_ssa-beng']);
+    expect(names('কি')).toEqual(['iMatra-beng', 'ka-beng']); // ি before its consonant
+    expect(names('কো')).toEqual(['eMatra-beng.init', 'ka-beng', 'aaMatra-beng']); // ো around it
+    expect(names('র্ক')).toEqual(['ka-beng', 'reph-beng']);
+    expect(names('জ্ঞ')).toEqual(['j_nya-beng']);
+    expect(names('ত্র')).toEqual(['t_ra-beng']);
+  });
+
+  it('a Bengali invoice embeds Noto Sans Bengali and prints amounts and codes in Noto Sans', async () => {
+    const pdf = await renderInvoicePdf(
+      invoice({ customer: { ...invoice().customer, legal_name: 'সরস্বতী বিদ্যা মন্দির' } }),
+      { language: 'bn', locale: 'bn-IN' },
+    );
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(baseFonts(pdf)).toEqual(
+      expect.arrayContaining([
+        'NotoSansBengali-Bold',
+        'NotoSansBengali-Regular',
+        'NotoSans-Regular',
+      ]),
+    );
+    const text = await pageText(pdf);
+    // the text layer is in glyph order, as for Hindi: words without a left vowel sign extract exactly
+    for (const word of [
+      'রাজ্য',
+      'না',
+      'AT/2026-27/000042',
+      'INR 4,128.82',
+      '19ABCDE1234F1Z5',
+      'GSTIN',
+    ]) {
+      expect(text).toContain(word);
+    }
+    expect(text).not.toContain('?');
+    expect(text).not.toMatch(/[০-৯]/);
+  });
+});
+
+describe('Bengali nukta letters (ED-106)', () => {
+  it('hands fontkit one form of য়, ড়, ঢ়, so a vowel sign never gets a dotted circle', () => {
+    expect(fontkitText('beng', 'হয়েছে বড়ো আষাঢ়ে')).toBe('হয়েছে বড়ো আষাঢ়ে');
+    expect(fontkitText('deva', 'क़')).toBe('क़');
+    // a font that first shaped the single character, then the two-character form (a customer name, then our texts)
+    for (const face of ['beng', 'beng-bold']) {
+      const font = fontkitFace(face);
+      font.layout('হয়ে');
+      for (const word of ['হয়েছে', 'ইনভয়েস', 'পড়ে']) {
+        const names = font.layout(fontkitText('beng', word)).glyphs.map((g) => g.name);
+        expect(names, word).not.toContain('dottedCircle');
+      }
+    }
   });
 });

@@ -7307,10 +7307,10 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** the publish jobs on GitHub (they run only on `main`), so the fix of finding 1 is proven only locally;
   the move on the real server; R2 as the repository.
 
-### B.147 Dependency updates and five audit findings - 2026-12-22 (unreleased, in 0.8.11)
+### B.147 Dependency updates and five audit findings - 2026-12-22 (released in 0.8.11)
 
 - **The open Dependabot pull requests** (#11, #13, #18, #19, #23, #26, #31, #32, #33) were brought in by hand, one group per
-  commit, each package at the newest release at least two weeks old (VERSION.md, "Unreleased (in 0.8.11)"). Every new
+  commit, each package at the newest release at least two weeks old (VERSION.md, 0.8.11). Every new
   package in the lockfile, the ones underneath included, was checked against the npm registry's publish time; where a
   dependency's range picked a younger release, a parent-scoped override keeps the older one (pg-boss: cron-parser,
   rrule-temporal; msw: @mswjs/interceptors, yargs-parser), and the AWS SDK and pdfkit were left at their versions
@@ -7350,7 +7350,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   trace exporter to a local receiver gave the same body as before.
 - **Not tested:** Postgres 16 (CI runs it), the real servers, a phone build.
 
-### B.148 Sign in with Google and Microsoft in the phone app - 2026-12-22 (unreleased, in 0.8.11)
+### B.148 Sign in with Google and Microsoft in the phone app - 2026-12-22 (released in 0.8.11)
 
 - **Asked:** the founder asked for "Sign in with Google" and "Sign in with Microsoft" in the phone app (design
   `docs/superpowers/specs/2026-12-22-mobile-federated-sign-in-design.md`, approved 2026-12-22). Until now the phone kept

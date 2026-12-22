@@ -12,12 +12,14 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## Unreleased, in 0.8.11
+## 0.8.11 (22 December 2026)
 
 - **Sign in with Google or Microsoft on the phone.** When your service has them switched on, the phone app's sign-in
   screen shows **Sign in with Google** and **Sign in with Microsoft** under the form, as on the website. Your
   two-step verification is still asked. The Google or Microsoft account must already be linked to your login, or have the
   same verified email; a new account is still made on the website.
+- **Support access uses the whole screen.** On a wide screen, Settings > Support access shows what support can and
+  cannot do on the right of the form, and the list of earlier grants has room for your notes.
 
 ## 0.8.9 (21 December 2026)
 

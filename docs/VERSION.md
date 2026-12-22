@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.10** (the full product on a small server shared with other projects, for testers; Coolify without the shared network; image uploads retried and checked; the database image without known weaknesses; SAML moved to v1.1). Tag `v0.8.10`; see the entry below for the commit.
+**Current version: 0.8.11** (Sign in with Google and Microsoft in the phone app; PgBouncer 1.26.2 with nine security fixes; libraries brought up to date; Settings > Support access uses the width of the screen). Tag `v0.8.11`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.11)
+## 0.8.11 - 2026-12-22 - Sign in with Google and Microsoft in the phone app, PgBouncer 1.26.2, libraries brought up to date
 
 ### Added
 

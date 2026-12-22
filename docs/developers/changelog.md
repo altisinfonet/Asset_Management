@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.11) - Sign in with Google and Microsoft in the phone app
+## 0.8.11 - 2026-12-22 - Sign in with Google and Microsoft in the phone app
 
 407 operations (3 added). Additive.
 

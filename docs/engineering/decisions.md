@@ -6183,7 +6183,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 
 - **Context** (founder 2026-12-22: "start google and microsoft sign in in phone app"; design
   [2026-12-22-mobile-federated-sign-in-design.md](../superpowers/specs/2026-12-22-mobile-federated-sign-in-design.md),
-  approved the same day; V1-REMAINING A8; AUDIT B.148; unreleased, in 0.8.11). The website has Google and Microsoft since
+  approved the same day; V1-REMAINING A8; AUDIT B.148; released in 0.8.11). The website has Google and Microsoft since
   0.8.7 (ED-98); the phone kept the email and password. People who sign in with Google or Microsoft on the website must
   be able to do the same on the phone before version 1.
 - **Decision.**
@@ -6255,4 +6255,4 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   but not the sealed flow that only our app holds, and without the flow the code is useless.
 - **Consequences.** Nothing new for the founder to register or configure: the buttons appear on the phone when they appear
   on the website. The founder's real-account test (FOUNDER-TODO) now includes the phone.
-- **Milestone.** V1 (V1-REMAINING A8); unreleased, in 0.8.11.
+- **Milestone.** V1 (V1-REMAINING A8); released in 0.8.11.

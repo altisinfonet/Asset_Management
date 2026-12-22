@@ -4,7 +4,7 @@ _Written 2026-12-17 (M6-LAUNCH-01). One page that decides whether the Cloud serv
 must be ✅ or **accepted in writing by the founder** (the "Accepted risk" column, with the date) before public sign-up
 is turned on. Update the status column as items close; the details live in the linked documents._
 
-**Last checked: 2026-12-22** (against v0.8.9, released 2026-12-21, and v0.8.10, released 2026-12-22: the small shared
+**Last checked: 2026-12-22** (against v0.8.10 and v0.8.11, both released 2026-12-22; 0.8.10: the small shared
 server for testing, ED-104). Sources: STATUS.md, FEATURES.md, VERSION.md, AUDIT.md, decisions.md, FOUNDER-TODO.md,
 05_backlog.md and the code.
 

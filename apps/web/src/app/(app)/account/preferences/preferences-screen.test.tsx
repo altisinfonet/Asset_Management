@@ -36,7 +36,7 @@ describe('Account > Preferences (0.8.1)', () => {
     const scope = await screen.findByTestId('preferences-scope');
     expect(scope).toHaveTextContent(/^These apply only to you\./);
     expect(
-      within(scope).getByRole('link', { name: "Change the organisation's settings" }),
+      await within(scope).findByRole('link', { name: "Change the organisation's settings" }),
     ).toHaveAttribute('href', '/settings/organisation');
   });
 

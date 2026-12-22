@@ -114,7 +114,7 @@ describe('Operator console: Prices (0.8.0, ED-88)', () => {
   it('an increase: the notices are sent and existing subscriptions keep their price for 30 days', async () => {
     renderScreen();
     await screen.findByRole('table', { name: 'Price list' });
-    await userEvent.click(screen.getByRole('button', { name: 'Edit the prices in INR' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit the prices in INR' }));
     const dialog = await screen.findByRole('dialog', { name: 'Prices in INR' });
     const starter = within(dialog).getByLabelText(/^Starter, monthly/);
     expect(starter).toHaveValue('3499.00');

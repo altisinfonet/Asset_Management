@@ -55,7 +55,7 @@ describe('LicenseFormDialog: New publisher', () => {
     const user = userEvent.setup();
     renderApp(<LicenseFormDialog open onOpenChange={() => {}} />);
     const form = await screen.findByRole('dialog', { name: 'New licence' });
-    await user.click(within(form).getByRole('button', { name: 'New publisher' }));
+    await user.click(await within(form).findByRole('button', { name: 'New publisher' }));
     const small = await screen.findByRole('dialog', { name: 'New publisher' });
     await user.type(within(small).getByLabelText(/^Name/), 'dell');
     await user.click(within(small).getByRole('button', { name: 'Create publisher' }));

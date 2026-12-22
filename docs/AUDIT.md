@@ -7307,6 +7307,45 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** the publish jobs on GitHub (they run only on `main`), so the fix of finding 1 is proven only locally;
   the move on the real server; R2 as the repository.
 
+### B.147 Dependency updates and five audit findings - 2026-12-22 (unreleased, in 0.8.11)
+
+- **The open Dependabot pull requests** (#11, #13, #18, #19, #23, #26, #31, #32, #33) were brought in by hand, one group per
+  commit, each package at the newest release at least two weeks old (VERSION.md, "Unreleased (in 0.8.11)"). Every new
+  package in the lockfile, the ones underneath included, was checked against the npm registry's publish time; where a
+  dependency's range picked a younger release, a parent-scoped override keeps the older one (pg-boss: cron-parser,
+  rrule-temporal; msw: @mswjs/interceptors, yargs-parser), and the AWS SDK and pdfkit were left at their versions
+  because their new dependencies are too young. `minimumReleaseAge` and its exclusion list are not raised or widened;
+  the exclusions for NestJS 12.5.1 and typescript-eslint 8.73.0 went with those versions.
+- **Finding 1, fixed: five advisories in development and build tools.** minimatch 9.0.9 and 10.2.6 (GHSA-g3hv-75wg-m249,
+  GHSA-c859-jr93-m5j4, moderate), minimatch 11.0.8 (GHSA-3924-r96c-gp9w, low), glob 10.5.0 and 13.0.7 (GHSA-3g3m-2fjr-6pw4,
+  GHSA-qxr8-q827-836c, moderate), through jest 30 and its coverage (test-exclude), Expo's project fingerprint and
+  typescript-eslint. Overrides to minimatch 11.0.11 and glob 14.0.8 (`pnpm-workspace.yaml`, each with its removal
+  condition); the calls these tools make (`minimatch()`, `Minimatch`, `glob()`, `glob.sync()`) are unchanged. Expo's
+  fingerprint of the phone app is the same hash with minimatch 10.2.6 and 11.0.11; the phone app's tests pass with coverage.
+- **Finding 2, open: css-what 6.2.2** (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff, moderate), through
+  react-native-svg 15.16.0 > css-select 5. The fix is css-what 8.1.0, an ES-module-only major that css-select 5 was not
+  written for, inside the app bundle; react-native-svg is pinned by Expo SDK 58. Not reachable: css-what parses only the
+  CSS of SVG markup handed to `SvgXml`, `SvgCss` or `SvgUri`, and the app uses none of them (only drawn components). Below
+  the audit gate (high); it goes with the Expo SDK update.
+- **Finding 3, open: PgBouncer 1.26.2 (2026-12-15) fixes nine CVEs**, among them one for transaction pooling (a client
+  could send the rest of a packet into another user's server connection), one for `max_prepared_statements` (a double
+  free), and several in SCRAM and `auth_query` handling. We run transaction pooling with prepared statements. Its image
+  (`edoburu/pgbouncer:v1.26.2-p0`, pushed 2026-12-17) is younger than two weeks, so it is not taken yet. See section C.
+- **MSW 3** (the web app's mock API) needed two changes: `onUnhandledRequest` is now `onUnhandledFrame`, and the mock
+  builds alias `msw/browser` to the package's browser file, because MSW 3 exports it without a condition the server render
+  of the client components can resolve. Nine unit tests asserted UI that appears after a second mocked request without
+  waiting for it; MSW 3 answers a little later, so they now wait.
+- **Tested** after each group: `pnpm install --frozen-lockfile`, typecheck and lint of every workspace, unit tests (api
+  1388, web 1764, phone app 558, website 217, documentation 22, schemas 69, api-client 16, ui-tokens 22). After all groups:
+  the API e2e suite on Postgres 18 with MinIO, a second MinIO in `ap-south-1`, ClamAV and Mailpit, DIRECT and THROUGH
+  PgBouncer 1.26.1 (1564 of 1564 each, no skipped test; migrations twice, schema lint, the suite's own pg-boss schema at
+  version 48, bootstrap CLI and seed twice); the web app's Playwright suite on the mock build (1289), website (80) and
+  documentation (52); `local-test.sh` with `SMALL=1` (160 checks); `pnpm audit --prod --audit-level high`,
+  `scripts/ci/audit.mjs`, `format:check`, `gen-api-md.mjs --check`, `gen-dev-docs.mjs --check`, `ui-api-parity.mjs`,
+  `small-server.mjs --check`, `expo install --check` (offline) and `expo-versions.mjs`. An OTLP round trip through the new
+  trace exporter to a local receiver gave the same body as before.
+- **Not tested:** Postgres 16 (CI runs it), the real servers, a phone build.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7322,6 +7361,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| PgBouncer 1.26.2 (B.147): nine CVEs fixed, one of them in transaction pooling, which we use; the image `edoburu/pgbouncer:v1.26.2-p0` is from 2026-12-17 | Until then a client with a valid login could, in theory, reach another user's server connection | Claude: on or after 2026-12-31 move docker-compose.yml, the CI job, `deploy/coolify/docker-compose.yml` and `small-server.yml` to v1.26.2-p0 by digest, `local-test.sh`; the founder redeploys (or the founder decides to take it earlier) |
 | Two Trivy exceptions for the database image (B.146: glibc CVE-2026-136270, shadow CVE-2026-150246) expire on 2027-01-05 | After that the database image's publish job fails until its Debian snapshot is moved | Claude: move `DEBIAN_SNAPSHOT` to 2026-12-30 or later, delete both entries, `local-test.sh` with `DB_IMAGE_FROM`; then the founder moves the server's `DB_IMAGE_TAG` |
 | The publish jobs' fix (B.146) is tested only locally; the cause of the web and site uploads of 2026-12-21 is not proven | A failed upload would block a deploy that needs that commit | Claude: read the next `main` run's five Publish jobs |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |

@@ -16,7 +16,7 @@ configure({ asyncUtilTimeout: 5000 });
 // Mock API for every test (MSW, handlers derived from docs/engineering/openapi.yaml). Tests that
 // need a different answer override it with `server.use(...)`; state resets after each test.
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'bypass' });
+  server.listen({ onUnhandledFrame: 'bypass' });
   // ED-79: Razorpay Checkout is the mock's stand-in in every test; nothing loads razorpay.com
   setCheckoutOpener(mockRazorpayOpener);
 });

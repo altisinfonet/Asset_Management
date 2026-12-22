@@ -35,7 +35,7 @@ export function startMockWorker(): Promise<unknown> {
     setFormSubmitter(mockPayuSubmitter);
   }
   started ??= setupWorker(...handlers).start({
-    onUnhandledRequest: 'bypass',
+    onUnhandledFrame: 'bypass',
     quiet: true,
     serviceWorker: { url: '/mockServiceWorker.js' },
   });

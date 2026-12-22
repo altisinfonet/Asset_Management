@@ -46,6 +46,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.11)
 
+### Changed
+
+- **Libraries brought up to date** (Dependabot's open pull requests of 2026-12-22), each at the newest version that is at
+  least two weeks old; where Dependabot proposed a younger one, the older one is taken and Dependabot proposes the rest again:
+  - Server: NestJS 12.5.1 -> 12.6.3, pg-boss 12.38.2 -> 12.41.0 (its job tables get two columns, added by the migrate step
+    as before), the OpenTelemetry trace exporter 0.223.2 -> 0.302.0, nodemailer 10.6.0 -> 10.6.4, sharp 0.35.5 -> 0.35.6,
+    @napi-rs/canvas 1.1.1 -> 1.2.1, fflate 0.8.3 -> 0.8.4.
+  - Web app, website and documentation: Radix UI components, TanStack Query 5.107.1 -> 5.108.7, lucide-react 1.73.0 -> 1.89.0,
+    tailwind-merge 3.7.0 -> 3.7.3, marked 18.2.1 -> 18.4.1, the Inter and JetBrains Mono fonts 5.3.0 -> 5.3.1.
+  - Tools: MSW 2 -> 3 (the web app's mock API; the mock builds point `msw/browser` at its browser file), jest-dom 7 -> 8,
+    vitest 5.1.0 -> 5.1.2, Playwright 1.65.1 -> 1.65.2, @swc/core 1.16.22 -> 1.16.30, typescript-eslint 8.73.0 -> 8.75.0,
+    Prettier 3.10.1 -> 3.10.2, Turborepo 2.11.11 -> 2.11.14, eslint-config-prettier 10.1.8 -> 10.2.0, globals 17.14.0 -> 17.15.0,
+    and for the phone app's tests @react-native/jest-preset 0.88.1 -> 0.88.2 and @testing-library/react-native 14.1.0 -> 14.1.1.
+- **Not taken yet:** PgBouncer 1.26.2 (its image is from 2026-12-17; it fixes security issues, see AUDIT section C), the AWS
+  SDK and pdfkit (their new dependencies are younger than two weeks), the OpenTelemetry trace SDK 2.12.2, file-type, jsdom,
+  barcode-detector, zxing-wasm, and the Expo and React Native releases (younger than two weeks; react-native-svg stays at the
+  15.16.0 Expo SDK 58 asks for). Four new pnpm overrides keep dependencies of pg-boss and MSW at releases older than two
+  weeks; each says when to remove it.
+
 ### Fixed
 
 - **Settings > Support access lines up** (web): the support sessions and the earlier grants have the same width as
@@ -56,6 +75,14 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **Getting started** has the operator console commands (`operator:create`, `operator:reset`, `operator:list`,
   `operator:disable`) for the local stack.
+
+### Security
+
+- **Five dependency-audit findings closed** (AUDIT B.147): minimatch and glob in the development and build tools (jest,
+  Expo's fingerprint, typescript-eslint) are moved to the fixed releases. Three findings in css-what remain: it comes with
+  react-native-svg, the fix needs a new major css-select does not support, and the app never reads CSS from outside.
+
+---
 
 ## 0.8.10 - 2026-12-22 - A small shared server for testing, safer image uploads, the database image without its known weaknesses
 

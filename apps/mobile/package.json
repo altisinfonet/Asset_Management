@@ -54,8 +54,8 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
-    "@react-native/jest-preset": "0.88.1",
-    "@testing-library/react-native": "14.1.0",
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "14.1.1",
     "@types/jest": "30.0.0",
     "@types/node": "24.19.2",
     "@types/react": "19.3.3",

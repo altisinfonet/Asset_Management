@@ -15,7 +15,16 @@ export default function config(phase: string): NextConfig {
     reactStrictMode: true,
     images: { unoptimized: true },
     trailingSlash: true,
-    turbopack: { root: path.resolve(__dirname, '../..') },
+    turbopack: {
+      root: path.resolve(__dirname, '../..'),
+      // MSW 3 exports `msw/browser` with `"node": null` and no `import` or `browser` condition, so the
+      // server-side render of the client components (which still bundles the mock worker's dynamic import)
+      // cannot resolve it and `build:mock` fails. Mock builds only: point it at the package's browser
+      // file. It never runs on the server (MockBoundary starts it in an effect).
+      ...(process.env.NEXT_PUBLIC_API_MOCKS === '1'
+        ? { resolveAlias: { 'msw/browser': './node_modules/msw/lib/browser/index.js' } }
+        : {}),
+    },
     // The mock API (MSW) is compiled in only for `dev:mock` and `build:mock`. Always defining the
     // flag makes it a build-time constant, so the production build drops the mock import as dead
     // code (verified by the `--built` check: no msw or mock code in out/).

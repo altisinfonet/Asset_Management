@@ -289,9 +289,9 @@ describe('one pool', () => {
     const user = userEvent.setup();
     renderApp(<PoolView />);
     await screen.findByRole('table', { name: /Devices in/ });
-    const removeOut = screen
-      .getAllByRole('button', { name: /^Remove .* from the pool$/ })
-      .find((b) => b.hasAttribute('disabled'));
+    const removeOut = (
+      await screen.findAllByRole('button', { name: /^Remove .* from the pool$/ })
+    ).find((b) => b.hasAttribute('disabled'));
     expect(removeOut).toBeDefined();
 
     await user.click(screen.getByRole('button', { name: 'Add device' }));

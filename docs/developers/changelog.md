@@ -10,6 +10,20 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased, in 0.8.12 - Bengali as the seventh language
+
+Operations unchanged. Additive.
+
+- **New enum value `bn`** (Bengali) in the language fields: `language` of the organisation (`tenant.language` of
+  `GET /v1/auth/me` and the organisation settings), `effective_language` of `GET /v1/auth/me`, the `code` of
+  `GET /v1/languages` and the language operations of the operator console (`PATCH /v1/operator/languages/{code}`).
+  Adding an enum value is additive under the [deprecation policy](deprecation-policy.md): a client with a strict list of
+  the six languages should accept `bn` (a language is offered only when `available` is true, and `bn` starts off).
+- **New regional formats** `bn-IN` and `bn-BD` in `locale` (any BCP 47 tag is accepted; these two are in the list). The
+  API's dates, numbers and amounts in mails, notifications and CSV or Excel exports in these formats use the digits 0-9.
+- Mails, notifications and invoice PDFs take the recipient's language `bn` like the other languages (Noto Sans Bengali in
+  the PDFs).
+
 ## 0.8.11 - 2026-12-22 - Sign in with Google and Microsoft in the phone app
 
 407 operations (3 added). Additive.

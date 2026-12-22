@@ -11,7 +11,7 @@
   Chromebooks, projectors, software licences) and record who has which device, loans, repairs and stocktakes. Name:
   "Axemtra" (decided 2026-12-18; trademark not yet checked); the domain is axemtra.com (app.axemtra.com for the app).
 - **Who the customers are.** Organisations, not consumers: schools (K-12), nonprofits, small and mid-size companies.
-  India first, then worldwide. The service is in six languages (English, Hindi, Spanish, French, German, Arabic).
+  India first, then worldwide. The service is in six languages (English, Hindi, Spanish, French, German, Arabic) and, from 0.8.12, a seventh, Bengali (a machine draft, beta).
 - **Who uses it.** The organisation's staff sign in (Administrators, Asset managers, Technicians, Auditors, Viewers).
   The people who **hold** devices are recorded by the organisation and often never sign in; in schools these include
   **students (minors)**.

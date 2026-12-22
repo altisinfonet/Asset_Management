@@ -6256,3 +6256,52 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** Nothing new for the founder to register or configure: the buttons appear on the phone when they appear
   on the website. The founder's real-account test (FOUNDER-TODO) now includes the phone.
 - **Milestone.** V1 (V1-REMAINING A8); released in 0.8.11.
+
+## ED-106. Bengali as the seventh language: everywhere, Latin digits, live with the deploy
+
+- **Context** (founder 2026-12-22; design
+  [2026-12-22-bengali-language-design.md](../superpowers/specs/2026-12-22-bengali-language-design.md) and plan
+  [2026-12-22-bengali-language.md](../superpowers/plans/2026-12-22-bengali-language.md), approved the same day; AUDIT
+  B.149; unreleased, in 0.8.12). The first customers are in India, and Kolkata is a Bengali-speaking market: a person who
+  chooses Bengali should not meet an English website, English mails or an English invoice.
+- **Decision.**
+  - **Bengali (`bn`, বাংলা) everywhere the other five languages are** (founder's choice "a"): the web app, the e-mails,
+    notifications, invoice and credit note texts, the phone app with its iOS permission texts, the public website with
+    its legal drafts, the documentation site's menus and labels, and a glossary
+    ([glossary-bn.md](../translations/glossary-bn.md)). The help guides stay English, as for every language.
+  - **A machine draft, beta, off in the app.** Migration **1040** inserts `('bn', false, true)` into
+    `identity.platform_language`: not offered, shown as beta. The operator ticks **Offered** in the operator console's
+    **Languages** page (a seventh row, nothing to build there); until a native speaker has reviewed the texts it stays
+    beta. A missing text is shown in English.
+  - **The website's and the documentation site's Bengali pages go live with the deploy**, with the beta note and a link to
+    the English page, as the other languages' did (founder 2026-12-22). The founder ticks **Offered** on the day of the
+    deploy, so a visitor who signs up from a Bengali page finds Bengali in the app.
+  - **Latin digits (0-9) in every Bengali date and number** (founder's choice "a"), never the Bengali digits ০-৯ that
+    `Intl` writes for `bn-IN`. One list (`LATIN_DIGIT_LANGUAGES`) and one helper (`intlLocale`, which adds `-u-nu-latn`)
+    in `packages/schemas`, and every `Intl` call that shows a value to a person goes through it. Typed Bengali digits are
+    read as 0-9 (`toLatinDigits`). The phone converts the output again because Hermes may ignore `-u-nu-latn`. Why Latin
+    digits: amounts, dates, tags and serial numbers read the same in every language, can be compared and copied, and an
+    invoice stays readable for an accountant who does not read Bengali. Arabic keeps what it does today (no change for the
+    other five languages).
+  - **Regional formats** `bn-IN` and `bn-BD` are added; **English (India) stays the default for India** (`bn-IN` is the
+    default of the language, suggested only to a person who writes Bengali, and `bn-BD` for Bangladesh).
+  - **Invoice PDFs embed Noto Sans Bengali** 3.011 (Regular and Bold, SIL OFL, release of 2026-01-09), with a script run
+    for U+0980-U+09FF. fontkit shapes it like Chrome for our own texts; for names typed by customers it has limits (ra-phala
+    after a conjunct, u-kar under a stacked conjunct), and a worked-around state bug with the nukta letters
+    (`fontkitText`). Rejected: harfbuzzjs (a new package, not wanted for the limit of typed names).
+  - **Contract (additive):** the language enums (`language`, `effective_language`, the `code` of the language operations)
+    gain `bn`; the client and API.md are regenerated; developer changelog entry. Adding an enum value is additive under
+    the [deprecation policy](../developers/deprecation-policy.md). **Paddle's checkout has no Bengali**: it shows English
+    (`PADDLE_LOCALES` unchanged).
+  - **Hindi's phone plural fallback** for 0 < n < 1 was fixed to CLDR (`one`), the same rule as Bengali's; found while
+    adding Bengali's.
+- **Not in this change:** no human translation and no review (Bengali ships as a draft, beta); no Bangladesh-specific
+  product (no BDT prices, tax or payment provider: `bn-BD` is only a regional format); no change to how the other five
+  languages show digits.
+- **Native review.** The agents flagged literal choices for the reviewer: the webhook "Health" is স্বাস্থ্য, the Loaners
+  tab ধারের অ্যাসেট, "approx." is অপ্র., the "{count}টি" wording, "Total charged" is "মোট নেওয়া হয়েছে", "Original for
+  recipient" is "প্রাপকের জন্য মূল কপি" and read-only is "শুধু দেখা".
+- **Consequences.** The founder ticks **Offered** on the deploy day, finds a native Bengali reviewer, and checks the
+  digits on a real phone after the next store build (FOUNDER-TODO). The phone's Bengali texts reach phones only with a new
+  app build; the web, the API, the website and the documentation site with a deploy.
+- **Milestone.** V1 (plan decision 37, more languages as translation files); unreleased, in 0.8.12.

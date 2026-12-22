@@ -14,7 +14,7 @@ and what the founder has to provide.
 | Topic | Decision |
 | --- | --- |
 | Market | Global. India stays a first-class market (GST, UPI, Indian providers), but nothing assumes India. |
-| Languages | English, **Hindi**, **Spanish**, **French**, **German** and **Arabic** (right to left). More languages are added as translation files, without code changes. |
+| Languages | English, **Hindi**, **Spanish**, **French**, **German** and **Arabic** (right to left); **Bengali** since 0.8.12 (founder 2026-12-22, ED-106; Latin digits). More languages are added as translation files, without code changes. |
 | Taxes outside India | A **Merchant of Record** (for example Paddle) sells to customers outside India on our behalf: it charges the right VAT or sales tax in every country, files it, and issues the invoice. In India we keep our own GST invoices (0.7.0). |
 | Payment provider at checkout | The **customer chooses** from the providers the operator enabled for their country and currency; the operator's preferred one is listed first and preselected. This replaces "the customer never chooses" (0.7.0 routing rules). |
 | Prices | A **price list in the operator console**: a fixed price per plan and billing period in each currency (for example INR, USD, EUR, GBP). The customer pays in their country's currency. A price change needs no release. |

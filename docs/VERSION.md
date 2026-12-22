@@ -44,6 +44,47 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.12)
+
+### Added
+
+- **Bengali (বাংলা, `bn`) as the seventh language** (founder 2026-12-22; ED-106, AUDIT B.149): the web app, the e-mails,
+  notifications, invoice and credit note texts, the phone app (with its iOS permission texts), the public website
+  (`/bn/` pages, legal drafts with their banner, the beta note) and the documentation site's menus, as machine drafts
+  with a glossary ([glossary-bn.md](translations/glossary-bn.md)). Beta, and off in the app until the operator ticks
+  **Offered** on the operator console's **Languages** page; the website's and the documentation site's Bengali pages go
+  live with the deploy. A missing text is shown in English. Help guides stay English.
+- **Latin digits (0-9) in every Bengali date and number**, never ০-৯: one helper `intlLocale` (`-u-nu-latn`) in
+  `packages/schemas` that every `Intl` call goes through, in the web app, the phone app (which converts the output again,
+  because Hermes may ignore the setting), mails, notifications, invoices, exports and the website's prices. Bengali digits
+  typed into an amount or number field are read as 0-9 (`toLatinDigits`, web and phone).
+- **Regional formats `bn-IN` and `bn-BD`.** English (India) stays the default for India.
+- **Invoice and credit note PDFs embed Noto Sans Bengali** 3.011 (Regular and Bold, SIL OFL), with conjuncts, vowel signs
+  and reph checked against Chrome (AUDIT B.149). Limits: in names typed by customers, ra-phala after a conjunct and u-kar
+  under a stacked conjunct can sit slightly wrong (fontkit); text copied out of the PDF is in glyph order.
+- API: migration **1040** (one row, `bn`, not offered, beta). The language enums (`language`, `effective_language`, the
+  `code` of the language operations) gain `bn` (additive).
+
+### Changed
+
+- **Paddle's checkout shows English for Bengali** (Paddle has no Bengali).
+- The API's mail and notification formatters write dates and numbers through the same `intlLocale` helper; for every other
+  language the output is unchanged.
+
+### Fixed
+
+- **The phone's plural rule for Hindi** now follows CLDR for a fraction below 1 (0.5 takes the `one` form, as in Bengali);
+  it took `other`.
+
+### Docs
+
+- `docs/engineering/translations.md` had its main sections twice (a faulty edit of 0.8.2 had pasted the first part of the
+  file into the middle of a line, and the tail of that line, `$`, was lost): the duplicate is removed.
+- New: "Latin digits in Bengali" and the Bengali PDF font in `translations.md`; ED-106; AUDIT B.149; lesson 25 of
+  [LEARN.md](LEARN.md) (numbering systems).
+
+---
+
 ## 0.8.11 - 2026-12-22 - Sign in with Google and Microsoft in the phone app, PgBouncer 1.26.2, libraries brought up to date
 
 ### Added

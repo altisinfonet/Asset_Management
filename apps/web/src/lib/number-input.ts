@@ -10,9 +10,12 @@
  *   de-DE and 1.234 in en-US; `1,234` is 1234 in en-US and 1,234 in de-DE);
  * - input that contradicts the locale (`1.234,5` in en-US) or that cannot be told apart (`1.234` in fr-FR, whose
  *   groups are spaces and decimals a comma) is refused rather than guessed;
+ * - digits of another script are read as 0-9 (Bengali ০-৯, Devanagari, Arabic-Indic, Persian: `toLatinDigits`), and a
+ *   Bengali regional format shows Latin digits (`intlLocale`, ED-106);
  * - never more decimals than allowed; the result is an integer of the smallest unit (no floating point).
  */
 
+import { intlLocale, toLatinDigits } from '@assettracker/schemas';
 import type { Translator } from '@/i18n/translator';
 
 export interface Separators {
@@ -28,28 +31,13 @@ export type NumberReading =
   | { kind: 'error'; reason: 'format' | 'ambiguous' | 'decimals' };
 
 const SPACES = /[\s\u00a0\u202f\u2007\u2009]/g;
-const NATIVE_DIGIT = /[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g;
-const NATIVE_RANGES: Array<[number, number]> = [
-  [0x0660, 0x0669],
-  [0x06f0, 0x06f9],
-  [0x0966, 0x096f],
-];
 
 const normaliseSpace = (s: string) => s.replace(SPACES, ' ');
-
-/** Native digits (Arabic-Indic, Persian, Devanagari) as ASCII. */
-function asciiDigits(text: string): string {
-  return text.replace(NATIVE_DIGIT, (c) => {
-    const code = c.charCodeAt(0);
-    const range = NATIVE_RANGES.find(([from, to]) => code >= from && code <= to)!;
-    return String(code - range[0]);
-  });
-}
 
 /** The locale's grouping and decimal separators (`Intl.NumberFormat(locale).formatToParts`). */
 export function separators(locale: string): Separators {
   try {
-    const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+    const parts = new Intl.NumberFormat(intlLocale(locale)).formatToParts(12345.6);
     const decimal = parts.find((p) => p.type === 'decimal')?.value;
     const group = parts.find((p) => p.type === 'group')?.value;
     if (decimal) return { decimal, group: normaliseSpace(group ?? (decimal === ',' ? '.' : ',')) };
@@ -75,7 +63,7 @@ function validGroups(groups: string[]): boolean {
 /** Reads `input` as a non-negative number with at most `decimals` decimals in `locale`'s format. */
 export function readNumber(input: string, locale: string, decimals: number): NumberReading {
   const sep = separators(locale);
-  let text = normaliseSpace(asciiDigits(input.trim()));
+  let text = normaliseSpace(toLatinDigits(input.trim()));
   // a grouping mark other than a space, dot or comma (de-CH's apostrophe) reads as a space
   if (!/^[ .,]$/.test(sep.group)) text = text.split(sep.group).join(' ');
   if (!text) return { kind: 'empty' };
@@ -147,7 +135,7 @@ export function parseDecimal(
 /** The editable text of a number in the locale, without grouping ("1234,5" in de-DE), for a field being edited. */
 export function numberInputValue(value: number, locale: string, decimals: number): string {
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(intlLocale(locale), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
       useGrouping: false,
@@ -189,7 +177,7 @@ export function numberProblemText(
 /** An example number in the locale's format, with grouping ("1,234.50", "1.234,50", "1 234,50"). */
 export function numberExample(locale: string, decimals: number): string {
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(intlLocale(locale), {
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
       numberingSystem: 'latn',

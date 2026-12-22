@@ -83,7 +83,11 @@ export function paddlePaymentOf(checkout: ProviderCheckout): CheckoutPayment {
   return { checkout_id: checkout.checkout_id };
 }
 
-/** Paddle's checkout locales we use (its `settings.locale`); others fall back to English. */
+/**
+ * Paddle's checkout locales we use (its `settings.locale`); others fall back to English. Paddle's documented list
+ * (developer.paddle.com, `Paddle.Checkout.open()`, checked 2026-12-22) has no Bengali (`bn`), so Paddle shows English
+ * for it.
+ */
 const PADDLE_LOCALES = new Set(['en', 'hi', 'es', 'fr', 'de', 'ar']);
 
 /** Opens Paddle's overlay checkout with the transaction and waits for it to complete or close. */

@@ -32,7 +32,7 @@ describe('Operator console: Languages (ED-87)', () => {
     signIn();
   });
 
-  it('lists the six languages; switching one on offers it to customers at once, audited', async () => {
+  it('lists the seven languages; switching one on offers it to customers at once, audited', async () => {
     const user = userEvent.setup();
     const { container } = renderApp(
       <OperatorSessionProvider>
@@ -40,10 +40,11 @@ describe('Operator console: Languages (ED-87)', () => {
       </OperatorSessionProvider>,
     );
     const table = await screen.findByRole('table', { name: 'Languages' });
-    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(7));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(8));
     expect(within(table).getByText('Source language: always on')).toBeVisible();
     expect(within(table).getByText('Deutsch')).toBeVisible();
     expect(within(table).getByText('العربية')).toHaveAttribute('dir', 'rtl');
+    expect(within(table).getByText('বাংলা')).toBeVisible();
     await expectNoA11yViolations(container);
     expect((await languagesApi.list()).find((l) => l.code === 'de')?.available).toBe(false);
 

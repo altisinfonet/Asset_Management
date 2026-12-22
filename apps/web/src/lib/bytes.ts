@@ -1,3 +1,5 @@
+import { intlLocale } from '@assettracker/schemas';
+
 /** A unit of file size `Intl.NumberFormat` knows (ECMA-402 sanctioned units). */
 export type ByteUnit = 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte';
 
@@ -19,7 +21,7 @@ export function formatByteUnit(
     maximumFractionDigits: fractionDigits,
   };
   try {
-    return new Intl.NumberFormat(locale, options).format(value);
+    return new Intl.NumberFormat(intlLocale(locale), options).format(value);
   } catch {
     return new Intl.NumberFormat('en', options).format(value);
   }

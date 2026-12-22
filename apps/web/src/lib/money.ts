@@ -1,5 +1,5 @@
 import type { components } from '@axemtra/api-client';
-import { formatCurrencyText } from '@assettracker/schemas';
+import { formatCurrencyText, intlLocale } from '@assettracker/schemas';
 import type { Translator } from '@/i18n/translator';
 import {
   numberExample,
@@ -113,7 +113,7 @@ export function formatPrice(amountMinor: number, currency: string, locale = 'en'
   const whole = amountMinor % 10 ** digits === 0;
   const tag = currency === 'INR' ? 'en-IN' : locale;
   try {
-    const format = new Intl.NumberFormat(tag, {
+    const format = new Intl.NumberFormat(intlLocale(tag), {
       style: 'currency',
       currency,
       minimumFractionDigits: whole ? 0 : digits,

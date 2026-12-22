@@ -170,7 +170,7 @@ services:
       start_period: 10s
 
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.1-p0 # >= 1.26.1 (CVE-2025-12819 fixed in 1.25.1)
+    image: edoburu/pgbouncer:v1.26.2-p0 # >= 1.26.2 (nine CVEs fixed in 1.26.2, AUDIT B.147; CVE-2025-12819 in 1.25.1)
     # Config is a mounted file (not env-generated) because it defines the `app_one` pool_size=1 alias
     # used only by the isolation suite's negative control. Settings: transaction pooling,
     # max_prepared_statements=100 (at 0, named prepared statements break), empty server_reset_query,

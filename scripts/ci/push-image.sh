@@ -28,7 +28,7 @@ cause() {
       echo "retry the registry is rate-limiting this runner (429 Too Many Requests)" ;;
     *"500 Internal"* | *"502 Bad Gateway"* | *"503 Service"* | *"504 Gateway"* | *"received unexpected HTTP status: 5"* | *"status: 5"* | *unavailable* | *UNAVAILABLE*)
       echo "retry the registry answered with a server error (5xx): a problem on its side" ;;
-    *"blob upload unknown"* | *"BLOB_UPLOAD_UNKNOWN"* | *"blob unknown"* | *"BLOB_UNKNOWN"* | *"manifest blob unknown"*)
+    *"blob upload unknown"* | *"BLOB_UPLOAD_UNKNOWN"* | *"blob unknown"* | *"BLOB_UNKNOWN"*)
       echo "retry the registry lost a layer during the upload (blob unknown), seen on the first push into a new package and with cross-repository mounts" ;;
     *"unexpected EOF"* | *"connection reset"* | *"broken pipe"* | *"i/o timeout"* | *"TLS handshake timeout"* | *"context deadline exceeded"* | *"no such host"* | *"connection refused"*)
       echo "retry the connection to the registry broke during the push" ;;

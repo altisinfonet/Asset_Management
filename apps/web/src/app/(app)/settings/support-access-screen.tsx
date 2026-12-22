@@ -72,47 +72,57 @@ export function SupportAccessScreen() {
   const active = access.data?.active ?? null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex max-w-6xl flex-col gap-4">
       <SectionHeader
         title={t('support.access.title')}
         description={t('support.access.description')}
         section="support-access"
       />
 
-      <section
-        aria-labelledby="support-can"
-        className="flex max-w-3xl flex-col gap-2 rounded-lg border border-border bg-surface p-4"
-      >
-        <h3 id="support-can" className="text-base font-semibold text-text">
-          {t('support.access.canTitle')}
-        </h3>
-        <p className="text-base text-text">{t('support.access.can')}</p>
-        <p className="text-base text-text">{t('support.access.never')}</p>
-        <p className="text-sm text-muted">{t('support.access.notified')}</p>
-      </section>
-
-      {access.isLoading ? (
-        <div role="status" className="flex max-w-3xl flex-col gap-2">
-          <Skeleton className="h-24 w-full" />
-          <span className="sr-only">{t('common.loading')}</span>
-        </div>
-      ) : access.isError ? (
-        <Banner
-          tone="danger"
-          action={<Button onClick={() => void access.refetch()}>{t('common.retry')}</Button>}
+      {/* wide screens: the explanation on the right of the status and the form; narrow: above them */}
+      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+        <section
+          aria-labelledby="support-can"
+          className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1"
         >
-          {t('support.access.loadFailed')}
-        </Banner>
-      ) : access.data ? (
-        <>
-          <div className="max-w-3xl" aria-live="polite">
-            {active ? (
-              <ActiveGrant grant={active} onRevoke={() => setRevoking(true)} />
-            ) : (
-              <Banner tone="info">{t('support.access.off')}</Banner>
-            )}
+          <h3 id="support-can" className="text-base font-semibold text-text">
+            {t('support.access.canTitle')}
+          </h3>
+          <p className="text-sm text-text">{t('support.access.can')}</p>
+          <p className="text-sm text-text">{t('support.access.never')}</p>
+          <p className="text-sm text-muted">{t('support.access.notified')}</p>
+        </section>
+
+        {access.isLoading ? (
+          <div role="status" className="flex flex-col gap-2 @4xl:col-start-1 @4xl:row-start-1">
+            <Skeleton className="h-24 w-full" />
+            <span className="sr-only">{t('common.loading')}</span>
           </div>
-          <GrantForm replacing={!!active} />
+        ) : access.isError ? (
+          <div className="@4xl:col-start-1 @4xl:row-start-1">
+            <Banner
+              tone="danger"
+              action={<Button onClick={() => void access.refetch()}>{t('common.retry')}</Button>}
+            >
+              {t('support.access.loadFailed')}
+            </Banner>
+          </div>
+        ) : access.data ? (
+          <div className="flex min-w-0 flex-col gap-4 @4xl:col-start-1 @4xl:row-start-1">
+            <div aria-live="polite">
+              {active ? (
+                <ActiveGrant grant={active} onRevoke={() => setRevoking(true)} />
+              ) : (
+                <Banner tone="info">{t('support.access.off')}</Banner>
+              )}
+            </div>
+            <GrantForm replacing={!!active} />
+          </div>
+        ) : null}
+      </div>
+
+      {access.data ? (
+        <>
           <SessionsSection sessions={access.data.sessions} />
           <GrantsSection grants={access.data.grants} />
         </>
@@ -199,7 +209,7 @@ function GrantForm({ replacing }: { replacing: boolean }) {
     <form
       onSubmit={(event) => void submit(event)}
       aria-labelledby="support-grant-title"
-      className="flex max-w-3xl flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
     >
       <div>
         <h3 id="support-grant-title" className="text-base font-semibold text-text">
@@ -356,7 +366,7 @@ function SessionsSection({ sessions }: { sessions: readonly SupportSessionSummar
   const { t, formatDateTime } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <section aria-labelledby="support-sessions" className="mt-2 flex max-w-3xl flex-col gap-3">
+    <section aria-labelledby="support-sessions" className="mt-2 flex flex-col gap-3">
       <h3 id="support-sessions" className="text-base font-semibold text-text">
         {t('support.access.sessionsTitle')}
       </h3>
@@ -507,7 +517,7 @@ function SessionActivity({ session }: { session: SupportSessionSummary }) {
 function GrantsSection({ grants }: { grants: readonly SupportGrant[] }) {
   const { t, formatDateTime } = useI18n();
   return (
-    <section aria-labelledby="support-grants" className="mt-2 flex max-w-3xl flex-col gap-3">
+    <section aria-labelledby="support-grants" className="mt-2 flex flex-col gap-3">
       <h3 id="support-grants" className="text-base font-semibold text-text">
         {t('support.access.grantsTitle')}
       </h3>

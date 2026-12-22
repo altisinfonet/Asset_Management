@@ -67,9 +67,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
-- **Settings > Support access lines up** (web): the support sessions and the earlier grants have the same width as
-  the boxes above them; the table headings sit over their columns (they were centred); the earlier grants show who
-  granted under the date, so the Note column has room and the table no longer scrolls sideways on a laptop screen.
+- **Settings > Support access uses the width of the screen** (web): on a wide screen "What support can and cannot do"
+  stands on the right of the status and the form (above them on a narrow screen or a phone); the support sessions and
+  the earlier grants use the full width; the table headings sit over their columns (they were centred); the earlier
+  grants show who granted under the date, so the Note column has room and the table no longer scrolls sideways.
 
 ### Docs
 

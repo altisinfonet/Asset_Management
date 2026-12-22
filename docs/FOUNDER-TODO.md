@@ -376,7 +376,7 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
       language lists as "Deutsch (beta)" and so on. The website needs nothing: its `/hi/`, `/es/`, `/fr/` and `/de/`
       pages are part of the build and say they are machine translations until each language is reviewed.
 
-- [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2) and Arabic (step 3): each reviews the
+- [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2), Arabic (step 3) and Bengali (0.8.12): each reviews the
       machine draft of the app, the e-mails and the website before that language is switched on (a freelancer or a
       partner school or company in that country).
 - [ ] **A native Hindi reviewer** (the Hindi draft is released in 0.8.1). What to review, in this order: (1)
@@ -452,6 +452,25 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
       notifications and one invoice PDF in Arabic (ask your accountant whether the Arabic GST invoice should also carry
       the English title); (5) the phone app; (6) the website's `/ar/` pages and the legal drafts. Corrections as a list
       of "screen, current text, better text"; then untick **Beta** for Arabic.
+- [ ] **Bengali on the deploy day** (unreleased, in 0.8.12; ED-106, AUDIT B.149): the website's and the documentation
+      site's `/bn/` pages go live with the deploy (with the beta note), but the app's Bengali is off. On the day of the
+      deploy: operator console, **Languages**, tick **Offered** for **বাংলা / Bengali** (leave **Beta** ticked), so a
+      visitor who signs up from a Bengali page finds Bengali in the app. The phone shows it only after a new store build.
+- [ ] **A native Bengali reviewer** (0.8.12; the Bengali draft is in; ideally someone from Kolkata or West Bengal who uses
+      business software at work). What to review, in this order: (1) the glossary
+      [translations/glossary-bn.md](translations/glossary-bn.md) and its points for the reviewer; a change there I apply
+      everywhere at once; (2) the wording choices the machine draft made literally: the webhook "Health" (স্বাস্থ্য), the
+      Loaners tab (ধারের অ্যাসেট), "approx." (অপ্র.), the "{count}টি" wording, "Total charged" (মোট নেওয়া হয়েছে), "Original
+      for recipient" (প্রাপকের জন্য মূল কপি), read-only (শুধু দেখা); (3) the web app with Bengali switched on as beta
+      (dashboard, assets, an asset, check-out, Settings > Organisation, Plan and billing, sign-in); (4) the e-mails, the
+      notifications and one invoice PDF in Bengali (ask your accountant whether the Bengali GST invoice should also carry
+      the English title); (5) the phone app; (6) the website's `/bn/` pages and the legal drafts. Corrections as a list of
+      "screen, current text, better text"; then untick **Beta** for Bengali.
+- [ ] **Check the digits on a real phone after the next store build** (0.8.12, ED-106): choose বাংলা on Account >
+      Preferences (web), open the phone app signed in as that person, and look at a date, an amount and a count on Home,
+      an asset and a stocktake: they must all be 0-9, never ০-৯ (Hermes, the phone's JavaScript engine, may ignore the
+      Latin-digit setting; the app converts the output again, a unit test pins it, a real phone has not been tried). Send
+      a screenshot of anything that shows Bengali digits.
 - [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
       public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
       online. **Paddle is built (unreleased, in 0.8.4; ED-89) without an account**; what to do, step by step, is in

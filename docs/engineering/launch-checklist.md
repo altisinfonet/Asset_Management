@@ -17,7 +17,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | P1 | Every v1 feature built and released | ✅ every v1 feature built and released up to 0.8.9; SAML single sign-on moved to v1.1 (row P7) | [FEATURES.md](../FEATURES.md) (SAML row ⏳) |
 | P2 | Founder acceptance runs: M2 walk-through hardware steps, M5 checklist, payments in test mode with a refund | ⬜ 👤 | [acceptance/](../acceptance/) |
 | P3 | The final run as a new customer, end to end, with a real payment and a refund (M6-LAUNCH-02) | ⬜ 👤 | backlog M6-LAUNCH-02 |
-| P4 | Six languages: native-speaker reviews (Hindi, Spanish, French, German, Arabic); unreviewed ones stay "beta" | ⬜ 👤 | FOUNDER-TODO |
+| P4 | Seven languages: native-speaker reviews (Hindi, Spanish, French, German, Arabic, Bengali); unreviewed ones stay "beta" | ⬜ 👤 | FOUNDER-TODO |
 | P5 | Plans and features per plan decided | ⬜ 👤 | [PLAN-FEATURES-PROPOSAL.md](../PLAN-FEATURES-PROPOSAL.md) |
 | P6 | Sign in with Google / Microsoft (M4-SHA-01): the Google and Microsoft apps registered (Google published and brand-verified, Microsoft with the `xms_edov` claim), the keys in Coolify (Locked), a check with real accounts; a calendar reminder before the Microsoft client secret expires (24 months at most) | 🟡 built in 0.8.7 and tested against a stand-in provider (ED-98, B.130); the keys can also be entered in the operator console > Settings > General since 0.8.8 (ED-101, B.137); the phone app has no Google/Microsoft buttons yet; registration 👤 | [FOUNDER-TODO](../FOUNDER-TODO.md) section 4 |
 | P7 | SAML single sign-on (M6-SSO-01..03), or moved to v1.1 in writing | ✅ moved to **v1.1** (founder decision 2026-12-22); not built, not a launch blocker | [FEATURES.md](../FEATURES.md), backlog M6-SSO-01..03 |

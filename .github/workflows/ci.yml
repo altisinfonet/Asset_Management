@@ -584,6 +584,10 @@ jobs:
       contents: read
       packages: write
     steps:
+      # the push script only (scripts/ci/push-image.sh)
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: api-image
@@ -594,14 +598,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Retries a registry failure that can pass, names the cause of one that cannot, and checks that the registry
+      # answers each tag with the pushed digest.
       - name: Tag and push
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY,,}/api"
           docker tag "$API_IMAGE" "$repo:$GITHUB_SHA"
           docker tag "$API_IMAGE" "$repo:main"
-          docker push "$repo:$GITHUB_SHA"
-          docker push "$repo:main"
-          echo "Pushed \`$repo:$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          scripts/ci/push-image.sh "$repo:$GITHUB_SHA" "$repo:main"
 
   publish-more:
     # ED-104: the other images of deploy/coolify, for a server that pulls instead of building. Built with our public
@@ -644,13 +648,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # as in `publish`: retries, a named cause, and the check that the registry holds each tag
       - name: Tag and push
         run: |
           repo="$IMAGE_NAMESPACE/$SERVICE"
           docker tag "$repo:$IMAGE_TAG" "$repo:main"
-          docker push "$repo:$IMAGE_TAG"
-          docker push "$repo:main"
-          echo "Pushed \`$repo:$IMAGE_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          scripts/ci/push-image.sh "$repo:$IMAGE_TAG" "$repo:main"
 
   # ------------------------------------------------------------------ gate + timing
   # ONE stable required check for branch protection (matrix and optional jobs make per-job lists brittle),

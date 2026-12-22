@@ -6146,7 +6146,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 ## ED-104. A small shared Coolify server for testing: ready images, small limits, no shared network
 
 - **Context** (founder 2026-12-21: "for testing we have only this server", "we have live like a full version"; AUDIT B.145;
-  unreleased, in 0.8.10). A small group of invited testers gets the full product on a Coolify server with 4 CPUs and
+  released in 0.8.10). A small group of invited testers gets the full product on a Coolify server with 4 CPUs and
   7.8 GB of memory (about 4.2 GB free) that runs other people's live projects.
 - **Decision.**
   - **GitHub builds, the server pulls.** CI publishes the web, site, docs and database images next to the api, named by

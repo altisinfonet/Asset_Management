@@ -4,7 +4,7 @@ _Written 2026-12-17 (M6-LAUNCH-01). One page that decides whether the Cloud serv
 must be ✅ or **accepted in writing by the founder** (the "Accepted risk" column, with the date) before public sign-up
 is turned on. Update the status column as items close; the details live in the linked documents._
 
-**Last checked: 2026-12-22** (against v0.8.9, released 2026-12-21, and 0.8.10 unreleased on `main`: the small shared
+**Last checked: 2026-12-22** (against v0.8.9, released 2026-12-21, and v0.8.10, released 2026-12-22: the small shared
 server for testing, ED-104). Sources: STATUS.md, FEATURES.md, VERSION.md, AUDIT.md, decisions.md, FOUNDER-TODO.md,
 05_backlog.md and the code.
 
@@ -39,7 +39,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 
 | # | Item | Status | Where |
 | - | --- | --- | --- |
-| O1 | Servers set up (Coolify, India region) with the production configuration | 🟡 the configuration, runbook and smoke check are written and tested locally (ED-97, B.126); the database on the server as its own Coolify resource (founder 2026-12-18, B.128); a small variant for a shared server (0.8.10 unreleased, ED-104, B.145). **Test server (2026-12-22):** a shared Coolify server, for testing only, never for real customers; the database resource runs there; the app is on hold until the client adds the DNS (`axemtra.com`, `app`, `docs`) and the e-mail service. The production server (8 vCPU / 16 GB recommended) 👤 | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) sections 5, 17 |
+| O1 | Servers set up (Coolify, India region) with the production configuration | 🟡 the configuration, runbook and smoke check are written and tested locally (ED-97, B.126); the database on the server as its own Coolify resource (founder 2026-12-18, B.128); a small variant for a shared server (0.8.10, ED-104, B.145). **Test server (2026-12-22):** a shared Coolify server, for testing only, never for real customers; the database resource runs there; the app is on hold until the client adds the DNS (`axemtra.com`, `app`, `docs`) and the e-mail service. The production server (8 vCPU / 16 GB recommended) 👤 | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) sections 5, 17 |
 | O2 | Backups switched on to R2 (continuous WAL + nightly), encryption passphrase kept off the server | 🟡 built and drilled locally (B.117); in the Coolify database file with its scheduled tasks, backup and restore into a new volume tested locally (B.128); one R2 bucket shared with the files (B.135), created 2026-12-21 (FOUNDER-TODO); **on the shared test server** the database backs up to R2: first full backup OK 2026-12-21, the nightly, midday and metrics tasks set; ⬜ on the production server, with the server provider's automatic backups on too | [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md) |
 | O3 | **Timed restore drill on the real servers**, recorded against RPO 15 min / RTO 4 h (never cut) | ⬜ needs the production server: `deploy/coolify/db-restore.sh` there before the first pilot customer (deploy-coolify.md section 12); can be rehearsed on the test server | same |
 | O4 | Error tracking, uptime checks, status page and alerts live; on-call phone set | 🟡 built, off until the accounts exist (B.117) | [monitoring.md](monitoring.md) |

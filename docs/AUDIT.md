@@ -7230,7 +7230,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** a real iPhone. It takes the icon when somebody adds the app to the home screen; an app already there may
   keep its old icon. The website and the documentation site have no icon for the home screen.
 
-### B.145 A small shared Coolify server, and what was reachable on Coolify's shared network - 2026-12-21 (unreleased, in 0.8.10)
+### B.145 A small shared Coolify server, and what was reachable on Coolify's shared network - 2026-12-21 (released in 0.8.10)
 
 - **Change** (founder 2026-12-21; ED-104): compose files that only pull (`deploy/coolify/small-server*.yml`, made and checked by
   `small-server.mjs`), four more images published by CI, limits of 3,968 MiB in all, `SEARCH_NOINDEX`.
@@ -7266,7 +7266,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** Coolify itself and the real server; the publish jobs on GitHub and a pull from `ghcr.io`; Let's Encrypt;
   R2; more than 100 seconds of load; the site and docs images with Trivy locally (CI's gate scans them).
 
-### B.146 The images that were not uploaded, and the database image's findings - 2026-12-22 (unreleased, in 0.8.10)
+### B.146 The images that were not uploaded, and the database image's findings - 2026-12-22 (released in 0.8.10)
 
 - **Finding 1: the first run on `main` did not upload the web and site images** (CI run 50803342738, commit `f0eb17d7`):
   "Tag and push" failed after 4 seconds in both, with build, Trivy and sign-in green; api, docs and postgres arrived. The

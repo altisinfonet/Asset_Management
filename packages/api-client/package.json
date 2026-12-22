@@ -1,6 +1,6 @@
 {
   "name": "@axemtra/api-client",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "private": true,
   "description": "Typed fetch client for the Axemtra REST API; types are generated from docs/engineering/openapi.yaml",
   "keywords": [

@@ -36,8 +36,8 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `Compose smoke`                                        | `docker compose up` with the image, `/readyz` becomes ready (database reachable, every migration applied), `GET /v1/health` is ok, unauthenticated `/v1/auth/me` is 401, the seeded demo Viewer signs in and reads `/v1/assets` (one authenticated call), `/metrics` is not served publicly and ops port 9464 is not published, worker and scheduler become healthy, `down -v` |
 | `Web e2e (real stack)`                                 | The production static export against the compose stack of the same image (`/v1` proxied to the API): sign in with password and TOTP, category + custom field + model, asset with a generated tag, edit and a 412, list filter, bulk edit / archive / restore, palette search, tag numbering template, 409 with usage counts, the other tenant gets 404, invitation mail in Mailpit, sign out. Playwright project `real`, `apps/web/e2e-real/`; traces are uploaded on failure |
 | `Image scan (Trivy) and SBOM`                          | No fixable HIGH or CRITICAL vulnerability in the runtime image (Debian packages and Node packages) with no exceptions (the bundled npm is removed from the image); the CycloneDX SBOM is stored as an artifact (90 days) |
-| `Publish image to GHCR (main only)`                    | On merge to `main`, pushes `ghcr.io/<owner>/<repo>/api:<sha>` and `:main` after everything above passed                                                                               |
-| `Publish web / site / docs / postgres image to GHCR (main only)` | Job `publish-more` (unreleased, in 0.8.10, ED-104), after the same checks: builds each image with `deploy/coolify/build-images.sh` (the addresses of `deploy/coolify/.env.example` are built into web, site and docs), scans web, site and docs with Trivy (the database image is built on Debian's PostgreSQL image and is not gated, AUDIT B.145), signs in and pushes `:<sha>` and `:main`. Permissions: `contents: read`, `packages: write`. Like `publish` not part of `CI gate` |
+| `Publish image to GHCR (main only)`                    | On merge to `main`, pushes `ghcr.io/<owner>/<repo>/api:<sha>` and `:main` after everything above passed, with `scripts/ci/push-image.sh` (below)                                       |
+| `Publish web / site / docs / postgres image to GHCR (main only)` | Job `publish-more` (unreleased, in 0.8.10, ED-104), after the same checks: builds each image with `deploy/coolify/build-images.sh` (the addresses of `deploy/coolify/.env.example` are built into web, site and docs), scans every one of them with the same Trivy gate as the api image (the database image too since AUDIT B.146), signs in and pushes `:<sha>` and `:main` with `scripts/ci/push-image.sh`. Permissions: `contents: read`, `packages: write`. Like `publish` not part of `CI gate` |
 | `CI gate`                                              | All of the above succeeded (one stable name for branch protection) and reports the total pipeline time (target: under 15 minutes; a warning above that)                                |
 | `Dependency audit`                                     | `pnpm audit --prod` is clean (no exceptions for what ships); `scripts/ci/audit.mjs` finds no unlisted high or critical advisory and no expired exception                                |
 | `Secret scan (gitleaks)`                               | No secret in the PR's commits (or the whole history on `main`) and none in the working tree                                                                                             |
@@ -88,10 +88,21 @@ picker after it has run once, so open a first PR before configuring the rule.
 | ----------------------------- | --------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
 | SCA                           | `pnpm audit` via `scripts/ci/audit.mjs` | high and critical fail; production deps never excepted | `.github/security/audit-allowlist.json`                           |
 | Secret scanning               | gitleaks 8.30.1 (docker)          | any finding fails                                       | `.gitleaks.toml` (documented allow-list) and `.gitleaks-baseline.json` |
-| Image vulnerabilities         | Trivy 0.76.2 (docker)             | fixable HIGH and CRITICAL fail (`--ignore-unfixed`)     | `.github/security/trivy-ignore.yaml` (empty: none needed today)   |
+| Image vulnerabilities         | Trivy 0.76.2 (docker)             | fixable HIGH and CRITICAL fail (`--ignore-unfixed`); api, web, site, docs and the database image | `.github/security/trivy-ignore.yaml` (two entries for the database image until 2027-01-05, AUDIT B.146) |
 | SBOM                          | Trivy, CycloneDX 1.7              | n/a (artifact `sbom-api-image-cyclonedx`, 90 days)      | n/a                                                               |
 | SAST                          | CodeQL, `security-extended`       | new alerts fail the PR check                            | dismiss in the Security tab with a reason                         |
 | Dependency and Action updates | Dependabot                        | n/a (PRs, grouped weekly)                               | n/a                                                               |
+
+**Pushing to the registry** (`scripts/ci/push-image.sh`, AUDIT B.146): each tag is pushed with `docker push`; a failure that
+can pass (a 5xx, a rate limit, a broken connection, a layer the registry lost) is retried up to four times with a wait of 15,
+30 and 60 seconds; one that cannot (no such image on the runner, a refused manifest) stops at once. Every failure ends with
+an `::error::` line on the job's page that names the likely cause and quotes docker's last words. Then the registry is asked
+for the tag (`docker buildx imagetools inspect`) and must answer with the digest the push printed; otherwise the job fails.
+`PUSH_ATTEMPTS` and `PUSH_BACKOFF` change the numbers.
+
+**The database image's Debian packages** come from `snapshot.debian.org` at the time `DEBIAN_SNAPSHOT` in
+`docker/backup/Dockerfile` names (at least two weeks back), so a build never takes a package younger than that. When a
+fix is younger, it waits for the next move of the snapshot with an expiring Trivy exception, as on 2026-12-22.
 
 **Exceptions expire.** Every allow-list entry carries a reason and an expiry date at most 90 days out.
 `scripts/ci/audit.mjs` fails on an expired entry or one that no longer matches anything to remove; Trivy

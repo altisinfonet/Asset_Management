@@ -1,0 +1,20 @@
+#!/bin/sh
+# `gosu USER[:GROUP] COMMAND [ARG]...` done with Debian's setpriv (util-linux) instead of the gosu binary (AUDIT B.146):
+# the official postgres image's entrypoint calls `gosu postgres ...` to step down from root. Like gosu: the user's
+# uid, its primary group (or GROUP) and its supplementary groups (none with GROUP), HOME from the user's entry, then
+# exec, so the command keeps the PID and the signals. Only root can step down; anything else is refused.
+set -eu
+if [ $# -lt 2 ]; then
+  echo "usage: gosu user-spec command [args]" >&2
+  exit 1
+fi
+spec="$1"
+shift
+user="${spec%%:*}"
+entry="$(getent passwd "$user")" || { echo "gosu: unknown user '$user'" >&2; exit 1; }
+HOME="$(printf '%s\n' "$entry" | cut -d: -f6)"
+export HOME
+case "$spec" in
+  *:*) exec setpriv --reuid="$user" --regid="${spec#*:}" --clear-groups -- "$@" ;;
+  *) exec setpriv --reuid="$user" --regid="$(printf '%s\n' "$entry" | cut -d: -f4)" --init-groups -- "$@" ;;
+esac

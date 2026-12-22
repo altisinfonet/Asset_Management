@@ -7266,6 +7266,47 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** Coolify itself and the real server; the publish jobs on GitHub and a pull from `ghcr.io`; Let's Encrypt;
   R2; more than 100 seconds of load; the site and docs images with Trivy locally (CI's gate scans them).
 
+### B.146 The images that were not uploaded, and the database image's findings - 2026-12-22 (unreleased, in 0.8.10)
+
+- **Finding 1: the first run on `main` did not upload the web and site images** (CI run 50803342738, commit `f0eb17d7`):
+  "Tag and push" failed after 4 seconds in both, with build, Trivy and sign-in green; api, docs and postgres arrived. The
+  job logs need a signed-in GitHub user and were not read, so **the cause is not proven**. What the public registry and
+  API show: both packages were created and are public, and each holds exactly the five layers of the `node:24-slim`
+  base and none of its own (no tag at all), so the job could sign in, create the package and upload; it stopped in the
+  middle of the first `docker push`. Ruled out: a wrong image name (the Trivy step saved the image under that exact name;
+  the same script and push commands against a local `registry:2` pushed web, site and docs, the published docs image has
+  the same layout), permissions (the packages were created by the push itself), size (web and site are smaller than
+  docs), two jobs on one package (each package has one job; the site push ran alone, 13:12:02-06). **Most likely** a
+  registry error during the upload of the first push into a new package, which nothing retried. **Changed:**
+  `scripts/ci/push-image.sh`, used by both publish jobs: errors that can pass (5xx, 429, broken connections, a lost
+  layer) are retried four times with 15, 30 and 60 s between; a missing image or a refused manifest stops at once; every
+  failure ends with an `::error::` naming the likely cause and quoting docker; each tag must then answer from the
+  registry with the pushed digest. Tested against a local registry and a proxy in front of it that answered 500 to the
+  first six manifest uploads (three retries, then verified), an unreachable registry, and a missing image. Same images,
+  names, tags, permissions and pinned actions.
+- **Finding 2, fixed: the database image had 95 fixable HIGH and CRITICAL findings and was published without the gate**
+  (B.145; Trivy 0.76.2 with CI's flags on the image the test server runs, `postgres:f0eb17d7`): 65 HIGH in Debian packages
+  (glibc, krb5, zstd, zlib, shadow) and 30 in `gosu` 1.20 (Go 1.24.6's standard library, 29 HIGH and 1 CRITICAL). A newer
+  `postgres:18` digest at least two weeks old (2026-11-24) still has the same `gosu` and 14 Debian findings, so it was not
+  taken. **Changed** (`docker/backup/Dockerfile`): Debian's security updates on top of the same pinned base, from
+  `snapshot.debian.org` at `DEBIAN_SNAPSHOT=20261208T000000Z` (no package younger than two weeks, the same packages on every
+  build), with PostgreSQL and pgBackRest held so that the upgrade never moves them; `gosu` deleted and replaced by a
+  10-line script that does the same step down with Debian's `setpriv` (the entrypoint calls it only when the container
+  starts as root, the local drill; the server's database runs as `postgres`). **After:** 0 findings with the gate; without
+  the two exceptions 6 HIGH remain, two fixes younger than the snapshot (glibc CVE-2026-136270, fixed 2026-12-08 17:36;
+  shadow CVE-2026-150246, fixed 2026-12-15), excepted in `.github/security/trivy-ignore.yaml` until 2027-01-05 with the
+  reason (not reachable: no capabilities, no-new-privileges, no logins). CI's Trivy gate now runs on the database image.
+- **Backups stay readable:** the same PostgreSQL 18.7 (`18.7-1.pgdg13+2`) and pgBackRest 2.60.1 (`2.60.1-1.pgdg13+1`), the
+  same stanza, repository and cipher settings. **Tested** with `DB_IMAGE_FROM=<the server's image> local-test.sh` (new): the
+  stanza, a full backup and WAL made by `postgres:f0eb17d7`, then the database moved to the new image on the same volume
+  (7.4 s): `pgbackrest info` lists the old full backup with status ok, `archive-get` of a WAL file the old image archived
+  (16 MiB, decrypted), `pgbackrest verify` of the whole repository, `pgbackrest check`; then the volume deleted and
+  `db-restore.sh` restored the old image's full backup set with the new image (WAL replayed, every organisation back).
+- **Tested:** `local-test.sh` with the normal files and with `SMALL=1`, each with and without `DB_IMAGE_FROM`: all checks
+  passed (with `DB_IMAGE_FROM` 167 checks each, without 160 each). `small-server.mjs --check`, `format:check`. The root start of the new image (the drill's way): PID 1 is `postgres` as `postgres`.
+- **Not tested:** the publish jobs on GitHub (they run only on `main`), so the fix of finding 1 is proven only locally;
+  the move on the real server; R2 as the repository.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7281,7 +7322,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
-| The database image has fixable HIGH findings in Debian packages and in `gosu` (B.145), and CI publishes it without a gate | The base image is a pinned digest of 2026-11-12; not reachable from the internet | Claude: move the pinned `postgres:18` digest forward everywhere, repeat the restore drill, then add the gate |
+| Two Trivy exceptions for the database image (B.146: glibc CVE-2026-136270, shadow CVE-2026-150246) expire on 2027-01-05 | After that the database image's publish job fails until its Debian snapshot is moved | Claude: move `DEBIAN_SNAPSHOT` to 2026-12-30 or later, delete both entries, `local-test.sh` with `DB_IMAGE_FROM`; then the founder moves the server's `DB_IMAGE_TAG` |
+| The publish jobs' fix (B.146) is tested only locally; the cause of the web and site uploads of 2026-12-21 is not proven | A failed upload would block a deploy that needs that commit | Claude: read the next `main` run's five Publish jobs |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
 | Storage in the console (B.140): real R2 and S3 accounts, and the `rclone` commands of the move runbook, never run | A provider's error code or CORS detail can differ from the stand-ins; a wrong command in the runbook could cost files | Founder 👤 (FOUNDER-TODO section 4: a second key for the bucket in use, a test bucket at S3), then Claude: a rehearsal of the move with two test buckets |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |

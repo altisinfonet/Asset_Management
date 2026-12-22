@@ -12,6 +12,13 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Unreleased, in 0.8.11
+
+- **Sign in with Google or Microsoft on the phone.** When your service has them switched on, the phone app's sign-in
+  screen shows **Sign in with Google** and **Sign in with Microsoft** under the form, as on the website. Your
+  two-step verification is still asked. The Google or Microsoft account must already be linked to your login, or have the
+  same verified email; a new account is still made on the website.
+
 ## 0.8.9 (21 December 2026)
 
 - **Your provider's tab icon stays.** When the people who run the service for you set their own browser tab icon, it now

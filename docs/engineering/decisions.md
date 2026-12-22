@@ -5825,8 +5825,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     issuers, exchanges codes once with the client secret and the PKCE verifier, and can rotate keys, fail, or tamper
     (a foreign key, `HS256`, `none`).
 - **Not built (later).** An organisation's "only sign in with Google / Microsoft" rule (needs its own policy, the
-  password invariant above and an admin screen; noted for M6-SSO). The phone app's buttons: they need
-  `expo-auth-session` and `expo-web-browser`, which are not dependencies; the phone keeps email and password.
+  password invariant above and an admin screen; noted for M6-SSO). ~~The phone app's buttons: they need
+  `expo-auth-session` and `expo-web-browser`, which are not dependencies; the phone keeps email and password.~~
+  Amended 2026-12-22: the phone has the buttons since ED-105 (only `expo-web-browser`, the same registrations).
   SAML and SCIM stay M6-SSO-01..03. Generic OIDC providers (self-hosted) stay with the self-hosted edition.
 - **Consequences.** Two more external services in the sign-in path (subprocessors list: identity providers the person
   chooses). A login can be reached by its password or a linked account, so "Sign out everywhere" and a password change
@@ -6177,3 +6178,81 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   the predefined network off in both resources. Another address for the test server needs its own images, because the
   addresses are built in. The shared server has no spare capacity: the first paying customer needs the own server of
   ED-97.
+
+## ED-105. Sign in with Google and Microsoft in the phone app: the system browser window, our hand-off and PKCE
+
+- **Context** (founder 2026-12-22: "start google and microsoft sign in in phone app"; design
+  [2026-12-22-mobile-federated-sign-in-design.md](../superpowers/specs/2026-12-22-mobile-federated-sign-in-design.md),
+  approved the same day; V1-REMAINING A8; AUDIT B.148; unreleased, in 0.8.11). The website has Google and Microsoft since
+  0.8.7 (ED-98); the phone kept the email and password. People who sign in with Google or Microsoft on the website must
+  be able to do the same on the phone before version 1.
+- **Decision.**
+  - **The system browser window, as RFC 8252 ("OAuth 2.0 for Native Apps") says.** The app opens the provider's page with
+    `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android), never a web
+    view inside the app: the app never sees the provider's page, password or cookies. **The same registrations as the
+    website:** the provider sends the person back to `<WEB_BASE_URL>/auth/callback/{provider}/`. Nothing new to register
+    at Google or Microsoft, and the client secret stays on the server.
+  - **Start:** `POST /v1/auth/mobile/federated/{provider}/start` (public) with the phone's request of
+    `POST /v1/auth/mobile/authorize` without the email and the password (`client_id`, `redirect_uri`, the app's PKCE
+    `code_challenge` with `S256`, `device`; optional `tenant_slug`). `assertClient` first (`400 invalid-client`), then
+    the website's start: the provider must be offered, 60 starts a window per address. The answer is
+    `{ authorization_url, provider, flow, expires_in: 600 }` and **no cookie**: `flow` is what the browser's cookie
+    holds (state, nonce, the server's own PKCE verifier for the provider, provider, 10 minutes, the organisation named)
+    plus the phone's request, sealed with the secret box under **its own purpose** `auth:oidc-flow-mobile`, so a
+    browser's cookie never opens as a phone's flow and the other way round. The `state` starts with **`m.`**
+    (`MOBILE_FEDERATED_STATE_PREFIX` in `@assettracker/schemas`).
+  - **Two PKCE pairs, each in its place.** The server's pair protects the provider's code (the verifier never leaves the
+    server). The app's pair protects our one-time code, exactly as for the password sign-in: whoever finishes without
+    the app's verifier gets a code nobody can redeem.
+  - **The web callback page hands over.** When `state` starts with `m.` the page does not call the API: it removes the
+    code from the address bar, replaces the location with `assettracker://auth/federated?` plus `code` and `state` (or
+    `error` and `error_description`; nothing else of the address) and shows **Return to the app** with that link in
+    case the phone did not switch. The browser's own flow in that tab is left alone. The app's window closes on that
+    address (`MOBILE_FEDERATED_RETURN_URL`).
+  - **Finish:** `POST /v1/auth/mobile/federated/callback` (public) with `{ flow, code, state }`. The browser callback's
+    checks (ED-98) unchanged, in one function: the flow must open under the phone's purpose and carry a phone request,
+    same provider, not expired, the state compared in constant time, the code exchanged with the client secret and the
+    flow's verifier, the ID token verified, the linking rules. Failures count in the per-address budget and are in the
+    security log (`reason`: `no-flow`, `state`, `replay`, the token checks).
+  - **One use of a flow.** The browser's cookie is cleared by the answer; a body cannot be. Once the state checked out,
+    the flow is recorded as used **before** the provider is asked: a lease of `identity.auth_throttle`
+    (`ThrottleService.lease`, bucket `federated-flow:` plus 32 hex characters of the SHA-256 of the state, so the table
+    holds no secret) that lasts 11 minutes, longer than the flow. A second callback with the same flow, whatever the
+    first one's outcome, is `400 federated-state-invalid` (`reason: replay`). **No migration:** the table and its
+    clean-up exist (rows older than 3 days are deleted). Rejected: a new table (migration 1040) for a record that lives
+    11 minutes.
+  - **The answers are the phone's.** The sign-in goes through `AuthService.signInLogin(login, client, provider,
+    mobile)`, the path of `POST /v1/auth/mobile/authorize`: `authorization_code` (60 s, bound to the client, the
+    redirect URI, the app's challenge and the device), `mfa_required` (then the existing
+    `POST /v1/auth/mobile/authorize/mfa`; the challenge carries the phone's request and remembers the provider, so the
+    audit says `google+mfa`), or `tenant_selection_required` with `federated.ticket`. Audited
+    `auth.federated_signin` with `client: mobile` and the device's platform.
+  - **The organisation choice: a twin endpoint**, `POST /v1/auth/mobile/federated/continue` (public), with the body of
+    `POST /v1/auth/federated/continue`. The ticket (10 minutes) carries the phone's request. A phone's ticket is refused
+    by the website's continue and a website's ticket by the phone's (`400 federated-state-invalid`): a ticket never turns
+    into the other kind of sign-in (a browser session, or a phone code bound to another request). Rejected: a field on
+    the website's endpoint (one operation with two kinds of answer and a cookie only sometimes).
+  - **No sign-up and no linking on the phone.** A verified email without an account is `401 federated-not-linked` on the
+    phone (the website offers the sign-up); linking and unlinking stay in the website's Account > Security.
+  - **The app.** Under the password form, after **or**, a button **Sign in with Google** / **Sign in with Microsoft** for
+    each provider of `GET /v1/auth/federated/providers`; none when the list is empty or the server cannot be reached.
+    Each button has an accessibility hint ("Opens Google in a secure browser window..."). A closed window, or **Cancel**
+    at the provider (`error=access_denied`), goes back to the form without a message; any other refusal shows the
+    problem's `detail`. Then the existing steps: the 6-digit code (it names "Your Google account" instead of an email), the
+    organisation list (sent with the ticket), the token. Six languages. New dependency **`expo-web-browser` 58.1.0**
+    (the version Expo SDK 58 expects, `~58.1.0`; published 2026-11-17, five weeks old; no dependencies of its own, so no
+    new transitive package); it is in Expo Go.
+  - **Contract:** 3 operations (`mobileStartFederatedSignIn`, `mobileCompleteFederatedSignIn`,
+    `mobileContinueFederatedSignIn`), schemas `MobileFederatedStartRequest`, `MobileFederatedStartResponse`,
+    `MobileFederatedCallbackRequest`, the optional `federated` member on `MobileAuthorizeResponse`. Additive.
+    `GET /v1/capabilities` is unchanged: its `sign_in_methods` stays `password` (older apps validate that list strictly;
+    the providers come from `GET /v1/auth/federated/providers`).
+- **Limits.** In **Expo Go on Android** the window cannot come back: Expo Go does not own the `assettracker://` address, so
+  Android has no app to give it to (close the window: back to the form). A development build or the store app owns it;
+  on iOS the system window catches the address itself. A real test needs a server whose web address is registered at
+  the provider (the test server), so it is not possible against a laptop. As for every custom address on Android
+  (RFC 8252 section 8.1), another app could also claim `assettracker://`; it would get the provider's code and state,
+  but not the sealed flow that only our app holds, and without the flow the code is useless.
+- **Consequences.** Nothing new for the founder to register or configure: the buttons appear on the phone when they appear
+  on the website. The founder's real-account test (FOUNDER-TODO) now includes the phone.
+- **Milestone.** V1 (V1-REMAINING A8); unreleased, in 0.8.11.

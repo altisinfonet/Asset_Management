@@ -7307,6 +7307,42 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** the publish jobs on GitHub (they run only on `main`), so the fix of finding 1 is proven only locally;
   the move on the real server; R2 as the repository.
 
+### B.148 Sign in with Google and Microsoft in the phone app - 2026-12-22 (unreleased, in 0.8.11)
+
+- **Asked:** the founder asked for "Sign in with Google" and "Sign in with Microsoft" in the phone app (design
+  `docs/superpowers/specs/2026-12-22-mobile-federated-sign-in-design.md`, approved 2026-12-22). Until now the phone kept
+  email and password only (ED-98, "Not built"). Decision **ED-105**; ED-98's note is amended.
+- **Built (API, 3 public operations, 404 to 407):** `POST /v1/auth/mobile/federated/{provider}/start` (the phone's
+  authorization request without email and password; answers the provider's URL and a sealed `flow`, no cookie),
+  `POST /v1/auth/mobile/federated/callback` (`flow`, `code`, `state`; answers like `POST /v1/auth/mobile/authorize`: a
+  one-time code, `mfa_required`, or the organisation choice with a `federated.ticket`) and
+  `POST /v1/auth/mobile/federated/continue` (the organisation choice). The provider sends the browser back to the same
+  web callback page as before; the page sees the `m.` state and hands the answer to `assettracker://auth/federated`. The
+  app opens the provider in the system browser window (`expo-web-browser` 58.1.0, the version SDK 58 expects, 35 days
+  old, no new transitive packages, bundled in Expo Go).
+- **Security notes:** the same checks as the browser's sign-in (state, nonce, PKCE, ID token, verified email, failures
+  counted per address). The phone's flow is sealed under its own purpose (`auth:oidc-flow-mobile`), so a browser's flow
+  cookie cannot finish a phone sign-in and the other way round. A phone's flow works **once**: a record in
+  `identity.auth_throttle` (a hash of the state, no secret) is taken before the code goes to the provider, so a replay is
+  refused even when the provider failed the first time. Our one-time code is protected by the app's own PKCE pair, as
+  with email and password; a stolen hand-off (for example another Android app that claims the scheme) cannot turn the
+  provider's code into tokens without the sealed flow, which never leaves the app. Phone and website organisation-choice
+  tickets are refused at each other's endpoint. No sign-up on the phone: a Google or Microsoft account that is not linked
+  answers `401 federated-not-linked`. MFA is asked on the phone as before.
+- **Decided differently from the design:** the "used once" record uses the existing throttle lease, not a new table
+  (no migration 1040); the organisation choice has its own phone endpoint instead of a flag on the web one; the callback
+  body has no `provider` (the sealed flow names it). Capabilities are unchanged.
+- **Tested:** API unit 113 files, 1392 tests pass; API e2e (direct) 142 files pass (2 skipped), 1470 tests pass (21 skipped), of which 8 new in
+  `test/auth/federated-mobile.e2e.test.ts` (start, one-time code and wrong verifier, replay and spent after a provider
+  error, another state, a forged flow, a browser cookie as the flow, the phone's answer at the browser callback, client
+  checks, provider not configured, unverified and unknown email, MFA, several organisations with both ticket kinds); web
+  unit 179 files, 1766 tests pass; web mock e2e 1290 pass (one new: the hand-off); mobile 63 suites, 571 tests pass, and tsc; lint and typecheck
+  of api, web, mobile, schemas and api-client; `gen-api-md --check`, `gen-dev-docs --check`, `ui-api-parity`,
+  `small-server --check`, `format:check`, redocly lint (valid).
+- **Not tested:** a real phone with real Google and Microsoft accounts (needs the test server, see FOUNDER-TODO). Expo
+  Go on Android cannot come back to the app after the browser window (the `assettracker://` scheme belongs to the
+  development build); iPhone Expo Go and the development build can.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

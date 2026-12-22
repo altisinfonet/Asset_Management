@@ -46,6 +46,17 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.11)
 
+### Added
+
+- **Sign in with Google and Sign in with Microsoft in the phone app** (founder 2026-12-22; ED-105, AUDIT B.148): under the
+  password form, a button for each provider the service has switched on. The provider's page opens in the phone's
+  secure browser window; the website's callback page hands the answer back to the app; two-step verification and the
+  organisation choice follow as after the password. Closing the window goes back to the form. No sign-up and no linking
+  on the phone (they stay on the website). Nothing new to register at Google or Microsoft. Six languages.
+- API: `POST /v1/auth/mobile/federated/{provider}/start`, `POST /v1/auth/mobile/federated/callback` and
+  `POST /v1/auth/mobile/federated/continue` (public; the phone's answers of `POST /v1/auth/mobile/authorize`; a flow
+  works once). The app's new dependency `expo-web-browser` 58.1.0 (in Expo Go). No migration.
+
 ### Fixed
 
 - **Settings > Support access lines up** (web): the support sessions and the earlier grants have the same width as

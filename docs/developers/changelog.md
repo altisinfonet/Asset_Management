@@ -10,6 +10,22 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.11) - Sign in with Google and Microsoft in the phone app
+
+407 operations (3 added). Additive.
+
+- **New, public:** `POST /v1/auth/mobile/federated/{provider}/start`, `POST /v1/auth/mobile/federated/callback` and
+  `POST /v1/auth/mobile/federated/continue` (ED-105): the mobile sign-in with Google or Microsoft for a native app. The
+  start takes the request of `POST /v1/auth/mobile/authorize` without the email and the password and answers the
+  provider's URL and a sealed `flow` (no cookie); open the URL in the system's browser window; the provider returns to
+  the web app's `/auth/callback/<provider>/`, which hands `code` and `state` to `assettracker://auth/federated`; send
+  them with the `flow` to the callback. The answers are those of `POST /v1/auth/mobile/authorize`. A flow works once
+  (`400 federated-state-invalid` after).
+- **New optional field:** `federated` on `MobileAuthorizeResponse`, only with `tenant_selection_required` from the
+  phone's callback (send its `ticket` to `POST /v1/auth/mobile/federated/continue`).
+- `POST /v1/auth/federated/continue` refuses a phone's ticket (`400 federated-state-invalid`), and the phone's continue a
+  website's ticket.
+
 ## 0.8.9 - 2026-12-21 - The file storage in the operator console; an icon for the home screen
 
 404 operations (6 added). Additive.

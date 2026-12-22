@@ -643,3 +643,41 @@ describe('phrases with a number or a day are written per recipient (0.8.1)', () 
     );
   });
 });
+
+describe('Bengali notifications (ED-106): Latin digits in every value', () => {
+  const bn = { language: 'bn', locale: 'bn-IN' };
+  const BENGALI_DIGIT = /[০-৯]/;
+
+  it('writes days, numbers, sizes and instants of a Bengali regional format with 0-9', () => {
+    for (const locale of ['bn-IN', 'bn-BD']) {
+      const day = formatDay('2026-12-17', locale);
+      expect(day).toContain('2026');
+      expect(day).toContain('17');
+      expect(day).not.toMatch(BENGALI_DIGIT);
+      expect(fileSizeText(2_400_000, locale)).not.toMatch(BENGALI_DIGIT);
+      expect(storageText(5 * 1024 ** 3, locale)).toContain('5');
+      expect(storageText(5 * 1024 ** 3, locale)).not.toMatch(BENGALI_DIGIT);
+      const instant = formatInstantUtc('2026-12-17T14:30:00Z', locale);
+      expect(instant).toContain('14:30');
+      expect(instant).not.toMatch(BENGALI_DIGIT);
+    }
+    // other languages unchanged
+    expect(formatDay('2026-12-17', 'en')).toBe('Dec 17, 2026');
+  });
+
+  it('renders a Bengali notification with its plural forms and Latin digits', () => {
+    const lic = renderNotification('license.expiring', bn, {
+      name: 'Zoom Pro',
+      date: '2026-12-17',
+      days_left: 10,
+      seats_used: 0,
+      seats_total: 5,
+    });
+    expect(lic.title).toBe('লাইসেন্সের মেয়াদ শেষ হচ্ছে: Zoom Pro');
+    expect(lic.body).toContain('10 দিনের মধ্যে');
+    expect(lic.body).toContain('5টি সিটের মধ্যে 0টি');
+    expect(lic.body).toContain('2026');
+    expect(`${lic.title} ${lic.body}`).not.toMatch(BENGALI_DIGIT);
+    expect(renderMore(bn, 1234)).toContain('1,234');
+  });
+});

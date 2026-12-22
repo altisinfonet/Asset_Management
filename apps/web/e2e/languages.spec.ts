@@ -103,7 +103,7 @@ test.describe('language and regional format', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
       await page.getByRole('link', { name: 'Languages' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
-      await expect(page.getByRole('table', { name: 'Languages' }).getByRole('row')).toHaveCount(7);
+      await expect(page.getByRole('table', { name: 'Languages' }).getByRole('row')).toHaveCount(8);
       await settled(page);
       expect(await violations(page)).toEqual([]);
       await page.getByRole('checkbox', { name: 'Offer German' }).click();

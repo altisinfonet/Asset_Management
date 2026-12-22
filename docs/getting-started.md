@@ -148,6 +148,28 @@ docker compose down                   # remove containers, keep data
 docker compose down -v                # remove everything including the database
 ```
 
+### Your operator console account (`/operator`)
+
+Operator accounts exist only through the command line, never through a screen. On the local stack the `migrate`
+service has the database owner URL and the master key, so run the commands there (`-p assettracker` is the
+founder's stack; leave it out if your folder is already called `assettracker`):
+
+```bash
+# the first account: prints a password and an authenticator (TOTP) key ONCE
+docker compose -p assettracker run --rm --entrypoint node migrate dist/cli/main.js operator:create --email you@example.com --name "Your Name"
+
+# forgot the password or lost the phone: a NEW password AND a NEW authenticator key, all sessions ended
+docker compose -p assettracker run --rm --entrypoint node migrate dist/cli/main.js operator:reset --email you@example.com
+
+# who can sign in / stop someone signing in
+docker compose -p assettracker run --rm --entrypoint node migrate dist/cli/main.js operator:list
+docker compose -p assettracker run --rm --entrypoint node migrate dist/cli/main.js operator:disable --email you@example.com
+```
+
+After `operator:reset`, put the new password in your password manager and replace the account in the authenticator
+app with the new key (the old codes stop working). Then clear the terminal: the password and key are shown only once.
+Everything else about the console: [operator-console.md](engineering/operator-console.md).
+
 ## 7. Checks and tests
 
 ```bash

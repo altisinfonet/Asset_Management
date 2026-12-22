@@ -7718,6 +7718,11 @@
     "backToLogin": "Zurück zur Anmeldung",
     "backToSignup": "Zurück zur Registrierung",
     "backToSecurity": "Zurück zur Kontosicherheit",
+    "app": {
+      "title": "Zurück zur App",
+      "body": "Ihre Anmeldung mit {provider} geht in der App auf diesem Telefon weiter. Wenn sich die App nicht von selbst geöffnet hat, tippen Sie auf die Schaltfläche.",
+      "open": "Zurück zur App"
+    },
     "errors": {
       "tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es dann erneut.",
       "notLinked": "Kein Konto hier verwendet dieses {provider}-Konto. Melden Sie sich mit E-Mail und Passwort an und verknüpfen Sie {provider} dann unter Konto > Sicherheit.",

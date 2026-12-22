@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { handOffToApp } from '@/lib/auth/app-handoff';
 import { rememberFlow } from '@/lib/auth/federated';
 import { MOCK_FEDERATED } from '@/mocks/federated-handlers';
 import { MOCK_ACCOUNTS, MOCK_TOTP_CODE } from '@/mocks/fixtures';
@@ -13,6 +14,10 @@ import { renderApp, seedSession } from '@/test/render';
 import { FederatedCallback, resetFederatedCallback } from './federated-callback';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
+vi.mock('@/lib/auth/app-handoff', async (original) => ({
+  ...(await original<typeof import('@/lib/auth/app-handoff')>()),
+  handOffToApp: vi.fn(),
+}));
 
 const problem = (status: number, code: string) =>
   HttpResponse.json(
@@ -29,6 +34,40 @@ describe('FederatedCallback (ED-98)', () => {
     resetRouter();
     resetFederatedCallback();
     window.sessionStorage.clear();
+    vi.mocked(handOffToApp).mockClear();
+  });
+
+  it('hands a sign-in started in the phone app to the app, without calling the API (ED-105)', async () => {
+    const calls: string[] = [];
+    server.events.on('request:start', ({ request }) => void calls.push(request.url));
+    // a browser flow of this tab is left alone
+    rememberFlow({ provider: 'google', intent: 'sign_in', next: '/assets' });
+    arrive('google', 'code=phone-code%2B1&state=m.phone-state-1&scope=openid&authuser=0');
+    const { container } = renderApp(<FederatedCallback provider="google" />);
+    const link = await screen.findByRole('link', { name: 'Return to the app' });
+    const href = 'assettracker://auth/federated?code=phone-code%2B1&state=m.phone-state-1';
+    expect(link).toHaveAttribute('href', href);
+    expect(handOffToApp).toHaveBeenCalledWith(href);
+    expect(screen.getByRole('heading', { level: 1, name: 'Return to the app' })).toBeVisible();
+    expect(window.location.search).toBe('');
+    expect(calls.filter((u) => u.includes('/v1/auth/federated'))).toEqual([]);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(1);
+    server.events.removeAllListeners();
+    await expectNoA11yViolations(container);
+  });
+
+  it('hands a provider error of a phone sign-in to the app too', async () => {
+    arrive(
+      'microsoft',
+      'error=access_denied&error_description=The+user+said+no&state=m.phone-state-2',
+    );
+    renderApp(<FederatedCallback provider="microsoft" />);
+    expect(await screen.findByRole('link', { name: 'Return to the app' })).toHaveAttribute(
+      'href',
+      'assettracker://auth/federated?state=m.phone-state-2&error=access_denied&error_description=The+user+said+no',
+    );
+    expect(handOffToApp).toHaveBeenCalledTimes(1);
   });
 
   it('signs in with Google, goes to the page the person came for and clears the code from the address bar', async () => {

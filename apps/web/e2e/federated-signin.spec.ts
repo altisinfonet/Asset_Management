@@ -32,6 +32,24 @@ test.describe('signed out', () => {
       page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
     ).toBeVisible();
   });
+
+  test('a sign-in started in the phone app is handed to the app, not finished here (ED-105)', async ({
+    page,
+  }) => {
+    const api: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/v1/auth/federated')) api.push(request.url());
+    });
+    await page.goto('/auth/callback/google/?code=phone-code&state=m.phone-state');
+    const link = page.getByRole('link', { name: 'Return to the app' });
+    await expect(link).toHaveAttribute(
+      'href',
+      'assettracker://auth/federated?code=phone-code&state=m.phone-state',
+    );
+    await expect(page.getByRole('heading', { level: 1, name: 'Return to the app' })).toBeVisible();
+    await expect(page).not.toHaveURL(/code=/);
+    expect(api).toEqual([]);
+  });
 });
 
 test.describe('signed in', () => {

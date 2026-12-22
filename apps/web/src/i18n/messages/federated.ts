@@ -14,6 +14,12 @@ export const federatedMessages = {
     backToLogin: 'Back to sign in',
     backToSignup: 'Back to sign up',
     backToSecurity: 'Back to Account security',
+    /** ED-105: the page hands a sign-in started in the phone app back to the app. */
+    app: {
+      title: 'Return to the app',
+      body: 'Your sign-in with {provider} continues in the app on this phone. If the app did not open by itself, tap the button.',
+      open: 'Return to the app',
+    },
     errors: {
       tooMany: 'Too many attempts. Wait a few minutes, then try again.',
       notLinked:

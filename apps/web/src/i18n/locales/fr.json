@@ -7884,6 +7884,11 @@
     "backToLogin": "Retour à la connexion",
     "backToSignup": "Retour à l'inscription",
     "backToSecurity": "Retour à la sécurité du compte",
+    "app": {
+      "title": "Revenir à l'application",
+      "body": "Votre connexion avec {provider} se poursuit dans l'application de ce téléphone. Si l'application ne s'est pas ouverte d'elle-même, touchez le bouton.",
+      "open": "Revenir à l'application"
+    },
     "errors": {
       "tooMany": "Trop de tentatives. Attendez quelques minutes, puis réessayez.",
       "notLinked": "Aucun compte ici n'utilise ce compte {provider}. Connectez-vous avec votre e-mail et votre mot de passe, puis liez {provider} dans Compte > Sécurité.",

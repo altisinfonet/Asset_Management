@@ -19,8 +19,8 @@ export function languageAlternates(path: string): Record<string, string> {
 /**
  * Per-page metadata: title (the layout adds " | <product> Docs"), description, canonical URL and Open Graph / Twitter
  * card. A page whose text exists in English only (`translated: false`) names the English page as canonical, so the
- * same text in six languages' menus counts once; a page whose own words are translated (home, the guide list) lists
- * its six languages as alternates.
+ * same text in seven languages' menus counts once; a page whose own words are translated (home, the guide list) lists
+ * its seven languages as alternates.
  */
 export function pageMetadata({
   lang,

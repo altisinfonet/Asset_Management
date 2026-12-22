@@ -2,11 +2,13 @@ import {
   dayInZone,
   effectiveTimeZone,
   hourInZone,
+  intlLocale,
   normaliseTimeZone,
   startOfDayInZone,
   utcOffsetMinutes,
 } from '@assettracker/schemas';
 import { i18n, t } from '@/i18n';
+import { latinDigitsFor } from '@/i18n/translator';
 
 /**
  * The zones the phone reads times in (ED-84), set from `GET /v1/auth/me` by the session:
@@ -78,12 +80,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export function instantTime(at: Date | number, zone: string | null = effective): string {
   const d = typeof at === 'number' ? new Date(at) : at;
   try {
-    return new Intl.DateTimeFormat(i18n().locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      ...(zone ? { timeZone: zone } : {}),
-    }).format(d);
+    const locale = i18n().locale;
+    return latinDigitsFor(
+      locale,
+      new Intl.DateTimeFormat(intlLocale(locale), {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        ...(zone ? { timeZone: zone } : {}),
+      }).format(d),
+    );
   } catch {
     // an engine without `hourCycle` or the zone: the arithmetic of 0.6.9
     if (!zone) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;

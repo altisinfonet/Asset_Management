@@ -3,6 +3,7 @@ import fr from './locales/fr.json' with { type: 'json' };
 import hi from './locales/hi.json' with { type: 'json' };
 import de from './locales/de.json' with { type: 'json' };
 import ar from './locales/ar.json' with { type: 'json' };
+import bn from './locales/bn.json' with { type: 'json' };
 
 /**
  * ED-87: the texts of our GST tax invoice and credit note PDFs, a catalogue per language like the mails'
@@ -50,7 +51,7 @@ export const en: InvoiceCatalogue = {
 };
 
 /** Language code -> catalogue. */
-export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en, es, fr, hi, de, ar };
+export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en, es, fr, hi, de, ar, bn };
 
 /** The invoice texts in `language` (falls back to English key by key, then to the key itself). */
 export function invoiceTexts(

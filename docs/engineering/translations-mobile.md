@@ -103,7 +103,7 @@ are shown to people only where a screen displays them.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
 
-Hindi, Spanish, French and German (0.8.1) are the first, Arabic (0.8.2, right to left, six plural forms) the fifth:
+Hindi, Spanish, French and German (0.8.1) are the first, Arabic (0.8.2, right to left, six plural forms) the fifth and Bengali (0.8.12, ED-106) the sixth (`messages/bn.ts`; plural rule `one` for 0 and 1 in `plural.ts`; Hermes has no `Intl.PluralRules`; every formatted date and number goes through `latinDigitsFor` of `translator.ts`, because Hermes may ignore `-u-nu-latn`, see [translations.md](translations.md), "Latin digits in Bengali"):
 `messages/<code>.ts`, their tests, `available: true` in `languages.ts` and `locales/<code>.json` (section 6). A language shows only when the server's `Me` names it, so it is
 offered exactly when the operator switched it on; signed out, the phone is in English.
 

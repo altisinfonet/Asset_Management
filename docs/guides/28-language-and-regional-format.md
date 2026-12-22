@@ -6,7 +6,7 @@ or 12/15/2026, 1,234.50 or 1.234,50. The organisation has a default for both, an
 guide explains both, with examples.
 
 - Written for **version 0.8.0** (ED-87, plan decision 37).
-- **For now everything is in English.** Hindi, Spanish, French, German and Arabic follow; each one appears in the
+- **For now everything is in English.** Hindi, Spanish, French, German, Arabic and Bengali follow; each one appears in the
   language lists as soon as it is ready, without an app update. Until then the regional format is what you can change.
 - The organisation's settings are changed by an Administrator; everybody can choose their own.
 - The labels of **Settings**, **Organisation** below are those of version 0.8.2.
@@ -61,6 +61,7 @@ changes until you press it and save.
 | German (Germany) | 15.12.2026 | 1.234,50 |
 | French (France) | 15/12/2026 | 1 234,50 |
 | Chinese (China) | 2026/12/15 | 1,234.50 |
+| Bengali (India) | 15/12/2026 | 1,234.50 |
 
 ## Your own language and regional format
 
@@ -107,6 +108,9 @@ organisation's applies.
 - **Dates without a time** (a due date, a purchase date) stay the same calendar day in every format.
 - **Codes stay as written**: asset tags, serial numbers and order numbers are text and are never reformatted, even when
   they look like numbers.
+- **Bengali always uses the digits 0-9.** In Bengali (and in the Bengali date and number formats, Bengali (India) and
+  Bengali (Bangladesh)) dates, times, amounts and numbers are written with 0 to 9, never ০ to ৯, so amounts and dates
+  read the same as in every other language. If you type Bengali digits into an amount, the app reads them as 0-9.
 - **Prices in Indian rupees** keep the Indian digit grouping (1,09,990) whatever the format, as on the plan page.
 - **API error messages** stay in English with a stable code; the apps show their own words for each code.
 

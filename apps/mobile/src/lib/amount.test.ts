@@ -6,12 +6,39 @@ const NBSP = '\u00a0';
 const NNBSP = '\u202f';
 
 describe('amounts typed in the person regional format (integer minor units)', () => {
+  it('bn: Bengali digits typed are read as 0-9 (ED-106)', () => {
+    expect(parseAmount('১২৩৪.৫০', 2, 'bn-IN')).toEqual(ok(123450));
+    expect(parseAmount('১২,৩৪,৫৬৭.৮৯', 2, 'bn-IN')).toEqual(ok(123456789));
+    expect(parseAmount('১২৩৪.৫০', 2, 'bn-BD')).toEqual(ok(123450));
+    expect(parseAmount('৬৪', 2, 'bn-IN')).toEqual(ok(6400));
+    expect(parseAmount('১২৩৪.৫০', 2, 'en-IN')).toEqual(ok(123450));
+    expect(parseAmount('১২৩৪.৫৬৭', 2, 'bn-IN')).toEqual(error('decimals'));
+  });
+
+  it('bn: finds the separators from Bengali-digit output too (Hermes, no -u-nu-latn)', () => {
+    const numberFormat = Intl.NumberFormat;
+    const original = Intl.NumberFormat.prototype.formatToParts;
+    // @ts-expect-error: removed on purpose
+    delete Intl.NumberFormat.prototype.formatToParts;
+    try {
+      Intl.NumberFormat = function () {
+        return { format: () => '১২,৩৪৫.৬' };
+      } as unknown as typeof Intl.NumberFormat;
+      expect(separators('bn-IN')).toEqual({ group: ',', decimal: '.' });
+    } finally {
+      Intl.NumberFormat = numberFormat;
+      Intl.NumberFormat.prototype.formatToParts = original;
+    }
+  });
+
   it('finds the separators of a locale', () => {
     expect(separators('en-US')).toEqual({ group: ',', decimal: '.' });
     expect(separators('de-DE')).toEqual({ group: '.', decimal: ',' });
     expect(separators('fr-FR')).toEqual({ group: ' ', decimal: ',' });
     expect(separators('es-ES')).toEqual({ group: '.', decimal: ',' });
     expect(separators('hi-IN')).toEqual({ group: ',', decimal: '.' });
+    expect(separators('bn-IN')).toEqual({ group: ',', decimal: '.' });
+    expect(separators('bn-BD')).toEqual({ group: ',', decimal: '.' });
   });
 
   it('falls back to format() when formatToParts is missing (Hermes)', () => {

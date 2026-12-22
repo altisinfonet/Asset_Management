@@ -55,3 +55,6 @@ apps/api/data/
 
 # OWASP ZAP reports of scripts/ci/dast.sh (AUDIT B.119); never committed
 dast-report/
+
+# Google / Microsoft OAuth client downloads (secrets: enter them in the operator console or Coolify, never commit)
+client_secret_*.json

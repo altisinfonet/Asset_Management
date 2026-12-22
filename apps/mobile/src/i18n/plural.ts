@@ -18,6 +18,8 @@ const FALLBACK_RULES: Record<string, Rule> = {
   es: (n) => (n === 1 ? 'one' : n !== 0 && n % 1_000_000 === 0 ? 'many' : 'other'),
   fr: (n) => (n === 0 || n === 1 ? 'one' : n !== 0 && n % 1_000_000 === 0 ? 'many' : 'other'),
   hi: (n) => (n === 0 || n === 1 ? 'one' : 'other'),
+  // Bengali: `one` covers 0 and 1, like Hindi
+  bn: (n) => (n === 0 || n === 1 ? 'one' : 'other'),
   ar: (n) => {
     const mod100 = n % 100;
     if (n === 0) return 'zero';
@@ -48,10 +50,14 @@ export function pluralRule(locale: string): Rule {
 export function fallbackPluralRule(locale: string): Rule {
   const language = locale.toLowerCase().split(/[-_]/)[0] ?? 'en';
   const rule = FALLBACK_RULES[language] ?? english;
-  // CLDR: a non-integer (1.5) is `other` in every planned language except French (`one` for 0 <= n < 2).
+  // CLDR: a non-integer (1.5) is `other` in every planned language except French (`one` for 0 <= n < 2) and
+  // Hindi and Bengali (`one` for 0 <= n < 1: the integer part is 0).
   return (n) => {
     const abs = Math.abs(n);
-    if (!Number.isInteger(abs)) return language === 'fr' && abs < 2 ? 'one' : 'other';
+    if (!Number.isInteger(abs)) {
+      if (language === 'fr' && abs < 2) return 'one';
+      return (language === 'hi' || language === 'bn') && abs < 1 ? 'one' : 'other';
+    }
     return rule(abs);
   };
 }

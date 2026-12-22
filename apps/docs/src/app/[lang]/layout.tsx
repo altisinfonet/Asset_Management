@@ -3,7 +3,7 @@ import { DocsShell, docsViewport, layoutMetadata } from '@/components/shell';
 import { asLanguage, langStaticParams, type LangParams } from '@/i18n/route';
 
 /**
- * The root layout of the pages in a language other than English (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`): the same
+ * The root layout of the pages in a language other than English (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`, `/bn/`): the same
  * pages as app/(en), with `<html lang dir>` of the language. Only the site's languages are built (static export).
  */
 export const dynamicParams = false;

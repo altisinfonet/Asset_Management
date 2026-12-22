@@ -71,3 +71,12 @@ describe('uiErrorText', () => {
     );
   });
 });
+
+describe('storageSize in Bengali (ED-106)', () => {
+  it('keeps Latin digits', async () => {
+    const { storageSize } = await import('./error-text');
+    for (const bytes of [512, 1536, 5 * 1024 ** 2, 1.5 * 1024 ** 3]) {
+      expect(storageSize(bytes, 'bn-IN')).not.toMatch(/[০-৯]/);
+    }
+  });
+});

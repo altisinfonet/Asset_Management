@@ -1,3 +1,5 @@
+import { intlLocale, toLatinDigits } from '@assettracker/schemas';
+
 /**
  * Amounts typed on the phone (a repair's cost), read in the person's regional format (`effective_locale`, the
  * locale the i18n formats with), the same rules as the web (0.8.1):
@@ -10,7 +12,8 @@
  *   de-DE, `1,234` is 1234 in en-US, `1,234` is 1,234 with three decimals in de-DE, so too many decimals);
  * - input that contradicts the locale (`1.234,5` in en-US) or cannot be told apart (`1.234` in fr-FR) is refused
  *   rather than guessed;
- * - never more decimals than the currency has; the result is integer minor units (no floating point).
+ * - never more decimals than the currency has; the result is integer minor units (no floating point);
+ * - digits of other scripts are read as 0-9 (Bengali ০-৯, Devanagari, Arabic-Indic, Persian: `toLatinDigits`).
  */
 
 export interface Separators {
@@ -26,23 +29,8 @@ export type AmountReading =
   | { kind: 'error'; reason: 'format' | 'ambiguous' | 'decimals' };
 
 const SPACES = /[\s\u00a0\u202f\u2007\u2009]/g;
-const DIGITS = /[0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g;
-/** Native digits (Arabic-Indic, Persian, Devanagari) as ASCII. */
-const NATIVE_DIGITS: Array<[number, number]> = [
-  [0x0660, 0x0669],
-  [0x06f0, 0x06f9],
-  [0x0966, 0x096f],
-];
-
+const DIGITS = /[0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef]/g;
 const normaliseSpace = (s: string) => s.replace(SPACES, ' ');
-
-function asciiDigits(text: string): string {
-  return text.replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g, (c) => {
-    const code = c.charCodeAt(0);
-    const range = NATIVE_DIGITS.find(([from, to]) => code >= from && code <= to)!;
-    return String(code - range[0]);
-  });
-}
 
 /**
  * The locale's grouping and decimal separators, from `formatToParts(12345.6)`; Hermes may lack `formatToParts`,
@@ -50,7 +38,7 @@ function asciiDigits(text: string): string {
  */
 export function separators(locale: string): Separators {
   try {
-    const format = new Intl.NumberFormat(locale);
+    const format = new Intl.NumberFormat(intlLocale(locale));
     if (typeof format.formatToParts === 'function') {
       const parts = format.formatToParts(12345.6);
       const decimal = parts.find((p) => p.type === 'decimal')?.value;
@@ -89,7 +77,7 @@ function validGroups(groups: string[]): boolean {
 /** Reads `input` as an amount with at most `decimals` decimals in `locale`'s format (integer minor units). */
 export function parseAmount(input: string, decimals: number, locale: string): AmountReading {
   const sep = separators(locale);
-  let text = normaliseSpace(asciiDigits(input.trim()));
+  let text = normaliseSpace(toLatinDigits(input.trim()));
   // a grouping mark other than a space, dot or comma (de-CH's apostrophe) reads as a space
   if (!/^[ .,]$/.test(sep.group)) text = text.split(sep.group).join(' ');
   if (!text) return { kind: 'empty' };

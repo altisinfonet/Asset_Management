@@ -7386,6 +7386,84 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Go on Android cannot come back to the app after the browser window (the `assettracker://` scheme belongs to the
   development build); iPhone Expo Go and the development build can.
 
+### B.149 Bengali as the seventh language, with Latin digits - 2026-12-22 (unreleased, in 0.8.12)
+
+- **Asked:** the founder asked for Bengali (বাংলা, `bn`) everywhere the other five languages are, written with Latin
+  digits (design `docs/superpowers/specs/2026-12-22-bengali-language-design.md`, plan
+  `docs/superpowers/plans/2026-12-22-bengali-language.md`, approved 2026-12-22). Decision **ED-106**. The website's and the
+  documentation site's Bengali pages go live with the deploy, with the beta note; the app's Bengali stays off until the
+  operator ticks **Offered**.
+- **Built:**
+  - **The language and its rules (`packages/schemas`):** `bn` in `LANGUAGES` (বাংলা, `ltr`, default `bn-IN`); regional
+    formats `bn-IN` and `bn-BD`; `LATIN_DIGIT_LANGUAGES`, `intlLocale(tag)` (adds `-u-nu-latn`, replaces another
+    numbering system, keeps other keywords) and `toLatinDigits(text)` (Bengali, Devanagari, Arabic-Indic and Persian
+    digits to 0-9). `suggestedLocale` does not suggest `bn-IN` to an Indian organisation (English (India) stays the
+    default). Migration **1040**: one row `('bn', false, true)` in `identity.platform_language` (off, beta; expand-only,
+    no new grant). Contract: the language enums gain `bn` (additive, regenerated client and API.md).
+  - **Texts:** `apps/web/src/i18n/locales/bn.json` (drafted in four parts, then joined), the API's mail, notification and
+    invoice catalogues, the phone's `messages/bn.ts` and `locales/bn.json` (iOS permission texts, `app.json`), the
+    website's and the documentation site's catalogues (`/bn/` pages, sitemap, `hreflang`, the beta note, the legal drafts
+    with their banner), and the glossary `docs/translations/glossary-bn.md`. Machine drafts from the English sources with
+    the Hindi files as models, glossary first so the terms agree.
+  - **Latin digits everywhere:** the web's money, bytes, number input and error text; the phone's translator
+    (`latinDigitsFor` after `Intl`, because Hermes may ignore `-u-nu-latn`), its amounts and time zones; the API's mails
+    (`formatTag`, money with `numberingSystem: 'latn'`), notifications (`intlTag()`) and exports; the website's live
+    prices (`bn-IN-u-nu-latn`) and the documentation site's dates. Typed Bengali digits are read as 0-9 in the web's and
+    the phone's number inputs.
+  - **Invoice PDFs:** Noto Sans Bengali 3.011 Regular and Bold with its licence (`apps/api/assets/fonts`, release
+    `NotoSansBengali-v3.011` of github.com/notofonts/bengali, published 2026-01-09, 11 months old; SHA-256 Regular
+    `5dceda02816fece18ea6796f474f5d3170f1d862f21b1e809cdc94b1caa4b6ec`, Bold
+    `2fe8d779e0f19576d1fc11e39f9154b4326a17b693215017dd1f5a8898c3f2c3`, OFL
+    `754f0e221aa7d5a915489f3bf1f20fe53ddc35ab2834a4d91656d78f9622de70`; downloaded into an empty folder and checked there).
+    `pdf-fonts.ts` gets the script `beng` (U+0980-U+09FF, a danda stays with the Bengali), eight registered faces, and the
+    rule that text without letters goes to Noto Sans unless the Bengali font has every character (it has no Latin
+    digits, comma, colon, dash, slash, `%` or brackets).
+  - **Smaller changes:** `bn` in `SITE_PREFIXED` (the legal links of the invitation mail go to `/bn/terms/`); Paddle's
+    checkout has no Bengali (its documented list, checked 2026-12-22), so Paddle shows English; the phone's plural rule
+    for Bengali (`one` for 0 and 1) and, found on the way, **Hindi's fallback for 0 < n < 1 fixed to CLDR** (`one`; it
+    gave `other`).
+- **Shaping check (Bengali in the PDFs).** Method: the same font files in pdfkit 0.20.2 (fontkit 2.0.4) and in Chrome
+  (Playwright chromium 1.65.2, the font as a data-URL `@font-face`; a file URL silently fell back to a system font).
+  Chrome's PDF keeps the font's glyph ids, so fontkit's ids were compared with Chrome's word by word for both weights,
+  and then bitmaps: the real Bengali invoice rendered by pdfkit and rasterised with pdf.js and @napi-rs/canvas next to
+  Chrome printing the same lines.
+  - **The six sample words** ক্ষ, কি, কো, র্ক, জ্ঞ, ত্র give **identical glyph sequences in Regular and Bold** (k_ssa; iMatra
+    before ka; eMatra.init ka aaMatra; ka reph; j_nya; t_ra); ন্ত্র, কৌ, ক্ষ্ম and হ্ম too.
+  - **All 51 words of the Bengali invoice texts** look the same as in Chrome; the glyph ids differ only in alternates that
+    look the same (fontkit uses the word-initial e-kar `eMatra.init` inside words; `এটি` takes another `tta.flag`).
+  - **Limits, for names typed by customers (not in our texts):** (1) ra-phala after a conjunct (ট্রাস্ট, সুরেন্দ্রনাথ, রাষ্ট্র):
+    fontkit takes the default ra-phala glyph instead of the contextual one, so the ্র sits under the wrong letter;
+    (2) u-kar under a stacked conjunct (স্কুল): a contextual glyph is dropped, so the ু overlaps; (3) reph with ি (মূর্তি,
+    আর্থিক): fontkit adds a second zero-width reph exactly over the first, the printed page looks the same; (4) the PDF's
+    text layer is in glyph order (as for Hindi), so copied text moves ি, ে and ো. Fixing (1) and (2) needs HarfBuzz
+    (harfbuzzjs, a new package) or a fontkit patch; not done.
+  - **A fontkit state bug found and worked around:** once a font object has shaped য়, ড় or ঢ় typed as one character
+    (U+09DF, U+09DC, U+09DD), it no longer reorders the vowel sign after the two-character form (য + ়, the form our texts
+    have) and prints a dotted circle: `হয়◌েছে`. A customer name in the one-character form printed before our own texts would
+    have broken "হয়েছে" and "ইনভয়েস" on the same invoice. `fontkitText()` now hands fontkit only the single-character
+    forms for Bengali runs; a test pins it for both weights.
+- **Decided differently from the plan:** the Bengali font has no Latin digits or punctuation, so a text without letters
+  stays in the Bengali font only when the font has every character of it (an amount, a date or a code is written in Noto
+  Sans); the API's `billing/gst.ts`, `plan.service.ts`, `exports/csv.ts`, `export-runner.ts`, `stocktakes.service.ts` and the
+  importer were left unchanged because their `Intl` calls use fixed `en` / `en-GB` for English messages, the invoice's
+  fixed `INR 1,234.50` grouping or currency digits, not a person's regional format (a test pins the export values).
+- **Tested:** `node scripts/ci/i18n-check.mjs` 0 problems in all six sets (web, api-mail, api-notifications,
+  api-invoices, site, docs; ar, bn, de, es, fr, hi). API unit: 115 files, 1407 tests pass (new: every Bengali key present;
+  `mailMoney(123450,'INR','bn-IN') === 'INR 1,234.50'`; no ০-৯ in `bn-IN` / `bn-BD` dates, times, notification values and
+  exports; a Bengali mail with `/bn/terms/`; the script runs of a Bengali text; every character of the Bengali invoice
+  texts has a glyph in the font of its run, with no glyph 0 and no `dottedCircle`; the six sample words' glyph names; a
+  Bengali invoice PDF embeds NotoSansBengali-Regular and -Bold and NotoSans-Regular, with no `?` and no ০-৯; the nukta
+  letters), API typecheck, lint and Prettier. New unit tests also in the schemas (`languages.test.ts`), the web (money,
+  bytes, number input, error text, legal links, translator), the phone (translator, `amount`, `locale`, `config`,
+  `messages/bn.test.ts`, plural rule), the website and the documentation site (`site-languages.test.tsx`,
+  `docs-languages.test.tsx`: Bengali script, product name untouched, the number locale equal to `intlLocale('bn-IN')`);
+  and a web e2e `languages-bn.spec.ts` (an organisation switched to Bengali). The counts of those suites and the e2e run
+  belong to the release checks of 0.8.12.
+- **Not tested:** a native Bengali read of any text (every Bengali text is a machine draft; the agents flagged literal
+  choices for the reviewer, listed in ED-106 and FOUNDER-TODO); Latin digits on a real phone (Hermes may ignore
+  `-u-nu-latn`: the output is converted again and a unit test pins it, a device check is the founder's); a Bengali
+  invoice PDF opened in a printer or an accounting program; Paddle's real checkout (English).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7403,6 +7481,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
 | Two Trivy exceptions for the database image (B.146: glibc CVE-2026-136270, shadow CVE-2026-150246) expire on 2027-01-05 | After that the database image's publish job fails until its Debian snapshot is moved | Claude: move `DEBIAN_SNAPSHOT` to 2026-12-30 or later, delete both entries, `local-test.sh` with `DB_IMAGE_FROM`; then the founder moves the server's `DB_IMAGE_TAG` |
 | The publish jobs' fix (B.146) is tested only locally; the cause of the web and site uploads of 2026-12-21 is not proven | A failed upload would block a deploy that needs that commit | Claude: read the next `main` run's five Publish jobs |
+| Bengali (B.149): every text is a machine draft, off until the operator ticks Offered; fontkit misplaces ra-phala after a conjunct and u-kar under a stacked conjunct in names typed by customers; Latin digits not yet seen on a real phone | A wrong word, a misplaced sign on an invoice name or a Bengali digit on a phone would be seen by customers | Founder 👤 (a native Bengali reviewer, the phone check; FOUNDER-TODO), then Claude: the corrections |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
 | Storage in the console (B.140): real R2 and S3 accounts, and the `rclone` commands of the move runbook, never run | A provider's error code or CORS detail can differ from the stand-ins; a wrong command in the runbook could cost files | Founder 👤 (FOUNDER-TODO section 4: a second key for the bucket in use, a test bucket at S3), then Claude: a rehearsal of the move with two test buckets |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |

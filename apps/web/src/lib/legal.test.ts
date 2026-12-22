@@ -10,6 +10,9 @@ describe('legalUrl (0.8.5, F-6)', () => {
     expect(legalUrl('privacy', 'ar-EG', 'https://site.example')).toBe(
       'https://site.example/ar/privacy/',
     );
+    expect(legalUrl('terms', 'bn-IN', 'https://site.example')).toBe(
+      'https://site.example/bn/terms/',
+    );
     expect(legalUrl('terms', 'pt', 'https://site.example')).toBe('https://site.example/terms/');
   });
 });

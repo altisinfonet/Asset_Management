@@ -1,10 +1,15 @@
-import { dayInZone } from '@assettracker/schemas';
+import { dayInZone, intlLocale } from '@assettracker/schemas';
 
-/** The locale tag to format with: the given one when Intl knows it, else `en-GB` (the style mails had before 0.8.0). */
+/**
+ * The locale tag to format with: the given one when Intl knows it, else `en-GB` (the style mails had before 0.8.0),
+ * through `intlLocale` (ED-106: a Bengali format keeps Latin digits, `bn-IN-u-nu-latn`).
+ */
 function formatTag(locale: string | null | undefined): string {
   if (!locale) return 'en-GB';
   try {
-    return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0 ? locale : 'en-GB';
+    return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0
+      ? intlLocale(locale)
+      : 'en-GB';
   } catch {
     return 'en-GB';
   }
@@ -49,7 +54,8 @@ export function mailMoney(amountMinor: number, currency: string, locale?: string
     // an unknown code: two decimals
   }
   const major = Math.abs(amountMinor) / 10 ** digits;
-  const text = new Intl.NumberFormat(`${formatTag(locale ?? 'en-IN')}-u-nu-latn`, {
+  const text = new Intl.NumberFormat(formatTag(locale ?? 'en-IN'), {
+    numberingSystem: 'latn',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(major);

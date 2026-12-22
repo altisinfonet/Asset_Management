@@ -30,6 +30,7 @@ Lessons so far:
 22. [Sharing a small server: memory limits, and an image registry](#22-sharing-a-small-server-memory-limits-and-an-image-registry)
 23. [Security fixes without surprises: a dated package snapshot, retries, and checking what arrived](#23-security-fixes-without-surprises-a-dated-package-snapshot-retries-and-checking-what-arrived)
 24. [Sign in with Google in a phone app: the system browser window and a hand-off](#24-sign-in-with-google-in-a-phone-app-the-system-browser-window-and-a-hand-off)
+25. [Numbering systems: why Bengali needs -u-nu-latn](#25-numbering-systems-why-bengali-needs--u-nu-latn)
 
 ---
 
@@ -796,3 +797,49 @@ reception, and the card is punched so it cannot be used again.
 in `apps/web/src/app/auth/callback/federated-callback.tsx` and `apps/web/src/lib/auth/app-handoff.ts`; the server's side in
 `apps/api/src/auth/federated.service.ts` (`startMobile`, `callbackMobile`); the tests in
 `apps/api/test/auth/federated-mobile.e2e.test.ts`; AUDIT B.148.
+
+## 25. Numbering systems: why Bengali needs -u-nu-latn
+
+**What it is.** A *numbering system* is the set of symbols a language uses for the numbers. English uses the digits
+0 1 2 3 4 5 6 7 8 9, called **Latin** (or "Western") digits. Bengali has its own ten digits, ০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯. Hindi
+(Devanagari) has ० १ २ ३, Arabic has ٠ ١ ٢ ٣. They are different *characters* in Unicode, not different fonts: in
+Unicode the Bengali digits live in their own block (U+09E6 to U+09EF), next to the Bengali letters, just as the Latin
+digits are U+0030 to U+0039. The number is the same (১২ and 12 are both "twelve"), only the symbols differ.
+
+**Why we need to care.** The browser's `Intl` library formats dates and numbers for a language and a country. For
+`bn-IN` (Bengali, India) it picks the Bengali digits by itself: 1,234.50 becomes `১,২৩৪.৫০`. Many Bengali readers are
+used to both. The founder decided that the product writes **Latin digits in Bengali too**, so that amounts, dates, asset
+tags and serial numbers look the same in every language, can be compared and copied into a spreadsheet, and an
+accountant who does not read Bengali can still read an invoice. A page that mixed `১২` and `12` would be the worst
+result, so the rule must hold everywhere.
+
+**How we do it: `-u-nu-latn`.** A language tag can carry extra wishes after `-u-` (the "Unicode extension"). `nu` means
+*numbering system* and `latn` means Latin digits. So `bn-IN-u-nu-latn` says: "Bengali as written in India, but with
+Latin digits". The month and day names stay Bengali; only the digits change. We keep this in **one place**: the function
+`intlLocale('bn-IN')` in `packages/schemas` returns `bn-IN-u-nu-latn`, and every place that formats a date or a number
+for a person asks it first. Other languages come back unchanged, so nothing changes for them. A short list,
+`LATIN_DIGIT_LANGUAGES`, says which languages get the rule, so a future language is one more word in that list.
+
+**Two more doors.** *Typing:* a Bengali keyboard types ০-৯. Our number fields turn any native digits into 0-9 before
+they read the amount (`toLatinDigits`), so a person who types ১২৫০ gets 1250, not an error or a wrong number. *The
+phone:* the phone runs its own JavaScript engine, Hermes, which is smaller than a browser's and may ignore
+`-u-nu-latn`. So the phone also converts the finished text again (`latinDigitsFor`); on an engine that already did it
+right, this changes nothing. Whether a real phone behaves is on the founder's list (FOUNDER-TODO).
+
+**A simple example.** A shop sign-writer who is asked for a price list "in Bengali". The customer's wish: the words in
+Bengali, the prices in the numbers the accountant uses. The writer's habit (the default) is to also write the prices in
+Bengali digits. Adding `-u-nu-latn` is a note on the order: "words yes, digits no". And the writer who takes down a
+phone order spoken in Bengali digits writes it down in the shop's usual digits (`toLatinDigits`).
+
+**A related lesson from the PDFs.** Bengali letters are not just placed side by side: a vowel sign such as ি is written
+*before* its consonant but typed *after* it, and consonants join into conjunct shapes (ক + ষ = ক্ষ). The program that
+lays out the text (*shaping*) has to know these rules. Our PDF library does it well for our own texts (checked against
+Chrome) but not for a few rare combinations in typed names, which is why AUDIT B.149 lists limits. Also, the Bengali
+font has no Latin digits at all, so the numbers on a Bengali invoice are written in the Latin font (Noto Sans) next to
+the Bengali words.
+
+**Where to look.** Decision ED-106 in [engineering/decisions.md](engineering/decisions.md); `intlLocale`,
+`toLatinDigits` and `LATIN_DIGIT_LANGUAGES` in `packages/schemas/src/languages.ts`; the phone's `latinDigitsFor` in
+`apps/mobile/src/i18n/translator.ts`; the typed digits in `apps/web/src/lib/number-input.ts` and
+`apps/mobile/src/lib/amount.ts`; the PDF font in `apps/api/src/billing/pdf-fonts.ts`; "Latin digits in Bengali" in
+[engineering/translations.md](engineering/translations.md); AUDIT B.149.

@@ -12,6 +12,22 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Unreleased, in 0.8.12
+
+- **Bengali (বাংলা) as a seventh language.** The app, the emails, the notifications, the invoices and credit notes, the
+  phone app, the website and these documentation pages' menus can now be in Bengali. It is a first machine translation,
+  marked **beta**, and it appears in the language lists once the people who run the service for you switch it on; a text
+  that is missing is shown in English. The help guides stay in English.
+- **Bengali dates and numbers use the digits 0-9.** In Bengali, dates, times, amounts and numbers are always written with
+  the digits 0 to 9 (never ০ to ৯), so amounts and dates read the same as in every other language. If you type Bengali
+  digits into an amount, the app reads them as 0-9.
+- **Two new date and number formats:** Bengali (India) and Bengali (Bangladesh). English (India) stays the usual choice
+  for India.
+- **Bengali on invoices.** Invoices and credit notes in Bengali show Bengali letters correctly. A name that someone typed
+  in Bengali can in rare cases show one small sign slightly out of place; the letters stay readable.
+- **Card and UPI payment pages.** The payment page of Paddle (for customers outside India) has no Bengali yet and shows
+  English.
+
 ## 0.8.11 (22 December 2026)
 
 - **Sign in with Google or Microsoft on the phone.** When your service has them switched on, the phone app's sign-in

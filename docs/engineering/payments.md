@@ -411,7 +411,7 @@ customer in India.
 
 **Renewals.** A saved card (mandate) reported as Indian (`payment_mandate.international = false`) on a subscription not
 in INR is **never charged**: the renewal becomes an approval (`pending_approval`, section 5) and the "Approve your
-renewal" mail says why (mail key `billing.approve.why.location`, in the six languages). The subscription answers
+renewal" mail says why (mail key `billing.approve.why.location`, in the seven languages since 0.8.12). The subscription answers
 `location_action: card_issued_in_india`, which drives a banner on the plan page. The customer either sets India in
 Billing details and chooses the plan again (INR with GST), or approves the renewal with a card issued outside India. A
 renewal or approval that is still paid with an Indian card in another currency is refused like a first payment

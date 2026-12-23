@@ -81,6 +81,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Docs
 
+- **getting-started.md: the phone app** (Expo Go, Metro on port 8081): the `.env` with the PC's address, the three
+  commands, the QR code, the tunnel, rebuilding after a change, and the port in the table.
 - **The shared test server's checklist** for the founder, step by step with placeholders for the server's own values:
   [coolify-shared-server-checklist.md](engineering/runbooks/coolify-shared-server-checklist.md), linked from
   deploy-coolify.md section 17; the filled-in local copy is git-ignored.

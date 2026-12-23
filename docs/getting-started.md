@@ -33,6 +33,7 @@ cp .env.example .env        # optional; only needed to change ports or settings
 | **minio** (9000 / 9001)                   | S3-compatible file storage                                       | Docker                          |
 | **clamav** (3310)                         | Virus scanner (clamd) for uploaded files; first start downloads its signatures (a minute or two) | Docker |
 | **web** (3001)                            | Next.js website (static export)                                  | Your machine, or Docker (4b)    |
+| **mobile** (8081)                         | The phone app's development server (Metro), opened in Expo Go     | Your machine (section 4)        |
 
 ## 3. Start everything (the normal way)
 
@@ -78,7 +79,7 @@ never changes what you edited. The scheduler raises the expiry and warranty aler
 once a day; to run the job now:
 `docker compose run --rm --entrypoint node scheduler dist/cli/main.js alerts:expiry --slug acme`.
 
-## 4. Three ways to run the website
+## 4. Three ways to run the website, and the other apps
 
 | Mode                                   | Command                                                                                     | Use it for                                                                                   |
 | -------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -153,6 +154,28 @@ After a change of a guide in `docs/guides` or `docs/developers`, the docs dev se
 needs the build step again. More: [developer guide](engineering/developer-guide.md), "Write or preview a documentation
 page".
 
+### The phone app (Expo Go, port 8081)
+
+The phone app (`apps/mobile`) runs from this PC on your phone in **Expo Go**, Expo's free test app (for SDK 58), with
+the phone and the PC on the same Wi-Fi. Once, copy `apps/mobile/.env.example` to `apps/mobile/.env` (never committed)
+and set your PC's LAN address in `EXPO_PUBLIC_API_URL=http://192.168.1.101:3001` (the web app's `/v1` proxy; port 3000,
+the API itself, works too). Without `.env` the app talks to the Cloud address. Then, with the backend running
+(section 3):
+
+```bash
+pnpm install                                            # after every git pull
+pnpm --filter "@assettracker/mobile^..." run build      # the shared packages the app uses, once after each update
+pnpm --filter @assettracker/mobile start                # Metro on port 8081 (LAN); prints a QR code. Ctrl+C stops it
+```
+
+Scan the QR code: on an iPhone with the **Camera** app, on Android inside **Expo Go** (**Scan QR code**); or type the
+`exp://192.168.1.101:8081` address it prints in Expo Go. The first load takes up to a minute. After a change of
+`apps/mobile/.env`, restart with `pnpm --filter @assettracker/mobile start --clear`. When the phone cannot reach the PC
+(another network, a strict firewall), `pnpm --filter @assettracker/mobile start:tunnel` goes through Expo's tunnel
+instead. Sign in with the demo users above. Step by step, with what to try and what to do when something goes wrong:
+[guide 10](guides/10-mobile-app-testing.md). The phone app's checks: `pnpm --filter @assettracker/mobile test`
+(also part of `pnpm turbo run lint typecheck test build`, section 7).
+
 ## 5. Rebuilding after changes
 
 | What changed                                       | What to run                                                                                                        |
@@ -162,6 +185,7 @@ page".
 | **Website code**                                   | Dev mode (4b): nothing, it reloads. Production build: rerun `pnpm turbo run build --filter=@assettracker/web`, stop the running server (Ctrl+C) and start it again with `node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000` |
 | **API contract** (`docs/engineering/openapi.yaml`) | `pnpm --filter @axemtra/api-client generate`, then rebuild the website                                        |
 | **After `git pull`**                               | `pnpm install` → `docker compose up -d --build` → `pnpm turbo run build --filter=@assettracker/web`                |
+| **Phone app code** (`apps/mobile`)                 | Nothing: Expo Go reloads when you save. A change in `packages/*`: `pnpm --filter "@assettracker/mobile^..." run build`, then press `r` in the Metro terminal |
 | **Want fresh demo data**                           | `docker compose down -v` then `docker compose up -d --build` (**wipes your local database**)                       |
 
 ## 6. Everyday Docker commands
@@ -223,6 +247,7 @@ settings, recreate the containers: `docker compose up -d` and `docker compose re
 | 3001 | Website (the app)                                                                  |
 | 3005 | Public website (`apps/site`), not in Docker (section 4)                            |
 | 3006 | Documentation site (`apps/docs`), not in Docker (section 4)                        |
+| 8081 | The phone app's development server (Metro, Expo Go), not in Docker (section 4)     |
 | 5433 | Postgres, direct (not 5432, which is often taken)                                  |
 | 6432 | PgBouncer                                                                          |
 | 8025 | Mailpit (emails); SMTP on 1025                                                     |

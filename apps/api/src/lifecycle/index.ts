@@ -5,6 +5,9 @@ export {
   type CustodySettings,
   CustodySettingsService,
   DEFAULT_CUSTODY_SETTINGS,
+  RECEIVER_CONFIRMATION_MODES,
+  type ReceiverConfirmationSetting,
+  asksConfirmation,
   parseCustodySettings,
 } from './custody-settings.js';
 export {

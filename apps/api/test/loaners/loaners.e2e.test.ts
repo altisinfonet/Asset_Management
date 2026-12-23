@@ -1470,10 +1470,15 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
   describe('the custody settings (M2-LIFE-09)', () => {
     it('reads the defaults, replaces with If-Match, audits, and is writable by catalogue managers only', async () => {
       const s = await createTenant(app, tenancy, 'loanset');
+      const notAsked = { mode: 'off', category_ids: [] };
       const admin = s.admin;
       const got = await admin.get('/v1/settings/custody');
       expect(got.status).toBe(200);
-      expect(got.body).toEqual({ default_expected_return_days: null, loan_reminder_days: 2 });
+      expect(got.body).toEqual({
+        default_expected_return_days: null,
+        loan_reminder_days: 2,
+        receiver_confirmation: notAsked,
+      });
       const etag = String(got.headers.etag);
       expect(etag).toMatch(/^W\/"\d+"$/);
       expect(
@@ -1494,7 +1499,11 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
         ifMatch(etag),
       );
       expect(put.status).toBe(200);
-      expect(put.body).toEqual({ default_expected_return_days: 14, loan_reminder_days: 2 });
+      expect(put.body).toEqual({
+        default_expected_return_days: 14,
+        loan_reminder_days: 2,
+        receiver_confirmation: notAsked,
+      });
       expect(put.headers.etag).not.toBe(etag);
       expect((await admin.get('/v1/settings/custody')).body).toEqual(put.body);
       // PUT replaces: an omitted member is back to its default
@@ -1503,7 +1512,11 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
         { loan_reminder_days: 5 },
         ifMatch(put.headers.etag),
       );
-      expect(reset.body).toEqual({ default_expected_return_days: null, loan_reminder_days: 5 });
+      expect(reset.body).toEqual({
+        default_expected_return_days: null,
+        loan_reminder_days: 5,
+        receiver_confirmation: notAsked,
+      });
       for (const bad of [
         { default_expected_return_days: 0 },
         { default_expected_return_days: 400 },
@@ -1556,6 +1569,7 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
       expect((await other.admin.get('/v1/settings/custody')).body).toEqual({
         default_expected_return_days: null,
         loan_reminder_days: 2,
+        receiver_confirmation: notAsked,
       });
     });
   });

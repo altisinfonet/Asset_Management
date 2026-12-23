@@ -201,6 +201,13 @@ function hookTypeScript() {
           if (existsSync(fileURLToPath(url))) return next(url.href, context);
         }
       }
+      // a workspace package (`@assettracker/schemas`) from its source, so the check needs no build first (CI runs it
+      // before any build; the notifications import `intlLocale`, ED-106)
+      const workspace = /^@assettracker\/([a-z0-9-]+)$/.exec(specifier);
+      if (workspace && context.parentURL?.endsWith('.ts')) {
+        const entry = path.join(ROOT, 'packages', workspace[1], 'src', 'index.ts');
+        if (existsSync(entry)) return next(pathToFileURL(entry).href, context);
+      }
       return next(specifier, context);
     },
     // an ES module also in a package without `"type": "module"` (apps/site), without Node's reparse warning

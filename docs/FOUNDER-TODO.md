@@ -85,6 +85,10 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
       `MAIL_FROM`). DNS records: `axemtra.com`, `app.` and `docs.` now; `status.` at launch (Better Stack);
       `files.` reserved, no record yet (runbook section 7). Apple asks for a website and a domain email.
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
+      Partly done (2026-12-23): the website footer and contact page now show **Altis Infonet Private Limited**,
+      7/A, Dakshinpara Road, Ground Floor, Pubali Apartment, Dumdum, Kolkata 700028 (the "Reg. Unit" on
+      altisinfonet.com). Still to do: confirm this is the registered office (not the Salt Lake "Dev Unit"), and send
+      the CIN and GSTIN.
 - [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
 - [x] **Apple Developer Program**, organisation account (F-06): **exists** (founder 2026-12-16). Still to do: add me
       (or the Expo account) to App Store Connect with the App Manager role when the first iPhone build is made.

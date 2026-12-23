@@ -22,8 +22,10 @@
   agreement. In India we sell directly through Indian payment providers (Razorpay; Cashfree and PayU optional) in
   rupees with 18 % GST. Outside India **Paddle is the Merchant of Record**: Paddle sells to the customer, adds and files
   local tax and invoices.
-- **Company.** [Company name], [registered address] (to be supplied by the founder, F-04). One founder; engineering is
-  done by the founder with an AI assistant (Claude) working on the code, with no access to production data.
+- **Company.** Altis Infonet Private Limited, 7/A, Dakshinpara Road, Ground Floor, Pubali Apartment, Dumdum,
+  Kolkata 700028, West Bengal, India (from the company's website, founder 2026-12-23; the CIN is still to be added,
+  F-04). One founder; engineering is done by the founder with an AI assistant (Claude) working on the code, with no
+  access to production data.
 
 ## 2. Our roles (working assumption for you to confirm)
 

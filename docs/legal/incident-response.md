@@ -163,7 +163,7 @@ the final versions.
 >
 > **Contact.** [Founder name], [email], [phone]. Please quote [reference].
 >
-> [Company name]
+> Altis Infonet Private Limited
 
 ### 7.2 Status page notice (no personal data, no organisation names)
 

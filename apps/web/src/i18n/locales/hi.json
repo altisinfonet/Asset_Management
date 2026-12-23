@@ -2540,7 +2540,89 @@
       "plan_payment_failed": "प्लान भुगतान विफल",
       "plan_audit_retention_reduced": "ऑडिट लॉग रखने की अवधि घटाई गई",
       "plan_storage_over_limit": "फ़ाइल स्टोरेज प्लान की सीमा से अधिक",
-      "plan_storage_cleanup_warning": "सबसे पुरानी फ़ाइलें हटाई जाएँगी"
+      "plan_storage_cleanup_warning": "सबसे पुरानी फ़ाइलें हटाई जाएँगी",
+      "notification_channel_paused": "Slack या Teams चैनल रोका गया"
+    },
+    "channels": {
+      "title": "चैनल",
+      "description": "जिन अलर्ट पर आपकी टीम कार्रवाई करती है, उन्हें Slack या Microsoft Teams पर भेजें।",
+      "add": "चैनल जोड़ें",
+      "empty": "अभी कोई चैनल नहीं है।",
+      "loadFailed": "चैनल लोड नहीं हो सके।",
+      "locked": "Slack और Microsoft Teams के अलर्ट Starter और उससे ऊँचे प्लान में हैं",
+      "seePlans": "प्लान देखें",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "सक्रिय",
+        "pausedManual": "आपने रोका",
+        "pausedFailures": "विफलताओं के बाद रोका गया"
+      },
+      "lastPost": "आखिरी पोस्ट: {time}",
+      "lastPostFailed": "आखिरी पोस्ट विफल रही: {time}",
+      "neverPosted": "अभी तक कुछ पोस्ट नहीं हुआ।",
+      "edit": "बदलें",
+      "editNamed": "{name} को बदलें",
+      "pause": "रोकें",
+      "pauseNamed": "{name} को रोकें",
+      "resume": "फिर शुरू करें",
+      "resumeNamed": "{name} को फिर शुरू करें",
+      "delete": "हटाएँ",
+      "deleteNamed": "{name} को हटाएँ",
+      "deleteTitle": "यह चैनल हटाएँ?",
+      "deleteBody": "{name} पर अब कुछ पोस्ट नहीं होगा। सहेजा गया लिंक हटा दिया जाता है।",
+      "added": "चैनल जोड़ दिया गया।",
+      "saved": "चैनल सहेज लिया गया।",
+      "deleted": "चैनल हटा दिया गया।",
+      "paused": "{name} रोक दिया गया है।",
+      "resumed": "{name} फिर चालू है।",
+      "changeFailed": "चैनल बदला नहीं जा सका।",
+      "form": {
+        "addTitle": "चैनल जोड़ें",
+        "editTitle": "चैनल बदलें",
+        "intro": "अलर्ट में एसेट टैग और वस्तुओं के नाम होते हैं, लोगों के कभी नहीं।",
+        "name": "नाम",
+        "nameRequired": "नाम लिखें।",
+        "app": "ऐप",
+        "link": "लिंक",
+        "linkHint": "ऐप से कॉपी किया गया लिंक चिपकाएँ। यह एन्क्रिप्ट करके रखा जाता है और दोबारा नहीं दिखाया जाता।",
+        "linkKeep": "सहेजा गया लिंक ({hint}) रखने के लिए खाली छोड़ें।",
+        "linkRequired": "लिंक चिपकाएँ।",
+        "alerts": "अलर्ट",
+        "atOnce": "तुरंत",
+        "summary": "सुबह का सारांश",
+        "alertsRequired": "कम से कम एक अलर्ट चुनें।",
+        "create": "चैनल जोड़ें",
+        "save": "बदलाव सहेजें"
+      },
+      "types": {
+        "loan_overdue": "उधार समय-सीमा पार",
+        "consumable_low_stock": "उपभोग्य वस्तु का स्टॉक कम",
+        "accessory_low_stock": "एक्सेसरी का स्टॉक कम",
+        "asset_model_low_stock": "मॉडल का स्टॉक कम",
+        "license_expiring": "लाइसेंस समाप्त होने वाला है",
+        "asset_warranty_expiring": "वारंटी समाप्त होने वाली है",
+        "attachment_infected": "वायरस जाँच ने फ़ाइल ब्लॉक की",
+        "webhook_endpoint_paused": "वेबहुक रोका गया"
+      },
+      "steps": {
+        "slackTitle": "Slack में लिंक कैसे पाएँ",
+        "slack1": "api.slack.com/apps पर एक ऐप बनाएँ (या अपना कोई मौजूदा ऐप खोलें)।",
+        "slack2": "Incoming Webhooks खोलें और उसे चालू करें।",
+        "slack3": "Add New Webhook to Workspace चुनें और चैनल चुनें।",
+        "slack4": "वेबहुक लिंक कॉपी करके यहाँ चिपकाएँ।",
+        "teamsTitle": "Microsoft Teams में लिंक कैसे पाएँ",
+        "teams1": "चैनल खोलें और Workflows चुनें।",
+        "teams2": "\"Post to a channel when a webhook request is received\" चुनें।",
+        "teams3": "बाकी चरण पूरे करें और टीम व चैनल जाँचें।",
+        "teams4": "लिंक कॉपी करके यहाँ चिपकाएँ।"
+      },
+      "test": {
+        "send": "टेस्ट भेजें",
+        "arrived": "पहुँच गया।"
+      }
     }
   },
   "savedViews": {
@@ -6673,7 +6755,8 @@
       "auditRetention_other": "ऑडिट लॉग {count} महीने तक रखा जाता है",
       "switchInterval": "इसके बजाय {interval} भुगतान करें",
       "taxNotePaddle": "भारत के बाहर के ग्राहकों के लिए हमारा पुनर्विक्रेता Paddle चेकआउट पर आपका स्थानीय VAT या सेल्स टैक्स जोड़ता है और इनवॉइस जारी करता है।",
-      "taxNoteStripe": "{currency} में भुगतान भारत के बाहर जारी कार्ड से, बिना GST के होता है; इसका हमारा इनवॉइस इनवॉइस में है। जहाँ आपका देश कर लगाता है, वहाँ कर चेकआउट पर जुड़ता है और इनवॉइस पर दिखता है।"
+      "taxNoteStripe": "{currency} में भुगतान भारत के बाहर जारी कार्ड से, बिना GST के होता है; इसका हमारा इनवॉइस इनवॉइस में है। जहाँ आपका देश कर लगाता है, वहाँ कर चेकआउट पर जुड़ता है और इनवॉइस पर दिखता है।",
+      "chatAlerts": "Slack और Microsoft Teams में अलर्ट"
     },
     "interval": {
       "label": "बिलिंग अवधि",

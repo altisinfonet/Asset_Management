@@ -2540,7 +2540,89 @@
       "plan_payment_failed": "প্ল্যানের পেমেন্ট ব্যর্থ",
       "plan_audit_retention_reduced": "অডিট লগ সংরক্ষণের সময় কমানো হয়েছে",
       "plan_storage_over_limit": "ফাইল স্টোরেজ প্ল্যানের সীমা ছাড়িয়েছে",
-      "plan_storage_cleanup_warning": "সবচেয়ে পুরোনো ফাইল সরানো হবে"
+      "plan_storage_cleanup_warning": "সবচেয়ে পুরোনো ফাইল সরানো হবে",
+      "notification_channel_paused": "Slack বা Teams চ্যানেলে বিরতি"
+    },
+    "channels": {
+      "title": "চ্যানেল",
+      "description": "আপনার দল যে সতর্কতাগুলোতে ব্যবস্থা নেয় সেগুলো Slack বা Microsoft Teams-এ পোস্ট করুন।",
+      "add": "চ্যানেল যোগ করুন",
+      "empty": "এখনও কোনো চ্যানেল নেই।",
+      "loadFailed": "চ্যানেলগুলো লোড করা যায়নি।",
+      "locked": "Slack ও Microsoft Teams সতর্কতা Starter ও তার উপরের প্ল্যানে পাওয়া যায়",
+      "seePlans": "প্ল্যানগুলো দেখুন",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "সক্রিয়",
+        "pausedManual": "আপনি বিরতি দিয়েছেন",
+        "pausedFailures": "ব্যর্থতার পর বিরতি দেওয়া হয়েছে"
+      },
+      "lastPost": "সর্বশেষ পোস্ট: {time}",
+      "lastPostFailed": "সর্বশেষ পোস্ট ব্যর্থ হয়েছে: {time}",
+      "neverPosted": "এখনও কিছু পোস্ট করা হয়নি।",
+      "edit": "সম্পাদনা",
+      "editNamed": "{name} সম্পাদনা করুন",
+      "pause": "বিরতি দিন",
+      "pauseNamed": "{name}-এ বিরতি দিন",
+      "resume": "আবার চালু করুন",
+      "resumeNamed": "{name} আবার চালু করুন",
+      "delete": "মুছুন",
+      "deleteNamed": "{name} মুছুন",
+      "deleteTitle": "এই চ্যানেলটি মুছবেন?",
+      "deleteBody": "{name}-এ আর কিছু পোস্ট করা হবে না। সংরক্ষিত লিংকটি সরিয়ে ফেলা হয়।",
+      "added": "চ্যানেল যোগ করা হয়েছে।",
+      "saved": "চ্যানেল সংরক্ষণ করা হয়েছে।",
+      "deleted": "চ্যানেল মোছা হয়েছে।",
+      "paused": "{name}-এ বিরতি দেওয়া হয়েছে।",
+      "resumed": "{name} আবার চালু হয়েছে।",
+      "changeFailed": "চ্যানেলটি পরিবর্তন করা যায়নি।",
+      "form": {
+        "addTitle": "চ্যানেল যোগ করুন",
+        "editTitle": "চ্যানেল সম্পাদনা",
+        "intro": "সতর্কতায় অ্যাসেট ট্যাগ ও আইটেমের উল্লেখ থাকে, কোনো ব্যক্তির নাম কখনও থাকে না।",
+        "name": "নাম",
+        "nameRequired": "একটি নাম লিখুন।",
+        "app": "অ্যাপ",
+        "link": "লিংক",
+        "linkHint": "অ্যাপ থেকে কপি করা লিংকটি পেস্ট করুন। এটি এনক্রিপ্ট করে রাখা হয় এবং আর দেখানো হয় না।",
+        "linkKeep": "সংরক্ষিত লিংক ({hint}) রাখতে ফাঁকা রাখুন।",
+        "linkRequired": "লিংকটি পেস্ট করুন।",
+        "alerts": "সতর্কতা",
+        "atOnce": "সঙ্গে সঙ্গে",
+        "summary": "সকালের সারসংক্ষেপ",
+        "alertsRequired": "অন্তত একটি সতর্কতা বেছে নিন।",
+        "create": "চ্যানেল যোগ করুন",
+        "save": "পরিবর্তন সংরক্ষণ করুন"
+      },
+      "types": {
+        "loan_overdue": "ধারের সময়সীমা পার",
+        "consumable_low_stock": "ব্যবহার্য সামগ্রীর স্টক কম",
+        "accessory_low_stock": "অ্যাক্সেসরির স্টক কম",
+        "asset_model_low_stock": "মডেলের স্টক কম",
+        "license_expiring": "লাইসেন্সের মেয়াদ শেষ হচ্ছে",
+        "asset_warranty_expiring": "ওয়ারেন্টি শেষ হচ্ছে",
+        "attachment_infected": "ভাইরাস স্ক্যানে ফাইল আটকানো হয়েছে",
+        "webhook_endpoint_paused": "ওয়েবহুক থামানো হয়েছে"
+      },
+      "steps": {
+        "slackTitle": "Slack-এ লিংক কীভাবে পাবেন",
+        "slack1": "api.slack.com/apps-এ একটি অ্যাপ তৈরি করুন (অথবা আপনার আগের কোনো অ্যাপ খুলুন)।",
+        "slack2": "Incoming Webhooks খুলে চালু করুন।",
+        "slack3": "Add New Webhook to Workspace বেছে নিয়ে চ্যানেল নির্বাচন করুন।",
+        "slack4": "ওয়েবহুক লিংকটি কপি করে এখানে পেস্ট করুন।",
+        "teamsTitle": "Microsoft Teams-এ লিংক কীভাবে পাবেন",
+        "teams1": "চ্যানেলটি খুলে Workflows বেছে নিন।",
+        "teams2": "\"Post to a channel when a webhook request is received\" বেছে নিন।",
+        "teams3": "বাকি ধাপগুলো শেষ করে দল ও চ্যানেল যাচাই করুন।",
+        "teams4": "লিংকটি কপি করে এখানে পেস্ট করুন।"
+      },
+      "test": {
+        "send": "পরীক্ষামূলক বার্তা পাঠান",
+        "arrived": "পৌঁছে গেছে।"
+      }
     }
   },
   "savedViews": {
@@ -6679,7 +6761,8 @@
       "storageUnlimited": "ফাইল ও ছবির কোনো সীমা নেই",
       "auditRetention_one": "অডিট লগ {count} মাস রাখা হয়",
       "auditRetention_other": "অডিট লগ {count} মাস রাখা হয়",
-      "switchInterval": "বরং {interval} পরিশোধ করুন"
+      "switchInterval": "বরং {interval} পরিশোধ করুন",
+      "chatAlerts": "Slack ও Microsoft Teams-এ সতর্কতা"
     },
     "interval": {
       "label": "বিলিং সময়কাল",

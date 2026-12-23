@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ChannelsSection } from '@/components/notifications/channels-section';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Banner } from '@/components/ui/banner';
@@ -122,6 +123,9 @@ export function NotificationRulesScreen() {
             </table>
           </div>
         ) : null}
+      </div>
+      <div className="mt-8">
+        <ChannelsSection />
       </div>
     </>
   );

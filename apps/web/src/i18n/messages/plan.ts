@@ -81,6 +81,7 @@ export const planMessages = {
       users: 'Up to {count} users',
       usersUnlimited: 'Unlimited users',
       siteRoles: 'Limit a person to a site',
+      chatAlerts: 'Alerts in Slack and Microsoft Teams',
       samlIncluded: 'SAML single sign-on included (coming soon)',
       samlAddon: 'SAML single sign-on as an add-on (coming soon)',
       api: 'API: {count} requests a minute',

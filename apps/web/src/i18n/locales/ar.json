@@ -2816,7 +2816,89 @@
       "plan_payment_failed": "فشل دفع الخطة",
       "plan_audit_retention_reduced": "تم تقليص مدة الاحتفاظ بسجل التدقيق",
       "plan_storage_over_limit": "مساحة تخزين الملفات تتجاوز حد الخطة",
-      "plan_storage_cleanup_warning": "أقدم الملفات التي ستُزال"
+      "plan_storage_cleanup_warning": "أقدم الملفات التي ستُزال",
+      "notification_channel_paused": "تم إيقاف قناة Slack أو Teams مؤقتًا"
+    },
+    "channels": {
+      "title": "القنوات",
+      "description": "انشر في Slack أو Microsoft Teams التنبيهات التي يتصرف فريقك بناءً عليها.",
+      "add": "إضافة قناة",
+      "empty": "لا توجد قنوات بعد.",
+      "loadFailed": "تعذر تحميل القنوات.",
+      "locked": "تنبيهات Slack وMicrosoft Teams متاحة في خطة Starter وما فوقها",
+      "seePlans": "عرض الخطط",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "نشطة",
+        "pausedManual": "أوقفتها مؤقتًا",
+        "pausedFailures": "متوقفة مؤقتًا بعد إخفاقات"
+      },
+      "lastPost": "آخر نشر: {time}",
+      "lastPostFailed": "فشل آخر نشر: {time}",
+      "neverPosted": "لم يُنشر شيء بعد.",
+      "edit": "تعديل",
+      "editNamed": "تعديل {name}",
+      "pause": "إيقاف مؤقت",
+      "pauseNamed": "إيقاف مؤقت: {name}",
+      "resume": "استئناف",
+      "resumeNamed": "استئناف {name}",
+      "delete": "حذف",
+      "deleteNamed": "حذف {name}",
+      "deleteTitle": "حذف هذه القناة؟",
+      "deleteBody": "لن يُنشر أي شيء آخر في {name}. يُزال الرابط المحفوظ.",
+      "added": "أُضيفت القناة.",
+      "saved": "حُفظت القناة.",
+      "deleted": "حُذفت القناة.",
+      "paused": "أُوقفت {name} مؤقتًا.",
+      "resumed": "عادت {name} إلى العمل.",
+      "changeFailed": "تعذر تغيير القناة.",
+      "form": {
+        "addTitle": "إضافة قناة",
+        "editTitle": "تعديل القناة",
+        "intro": "تذكر التنبيهات وسوم الأصول والأصناف، ولا تذكر الأشخاص أبدًا.",
+        "name": "الاسم",
+        "nameRequired": "أدخل اسمًا.",
+        "app": "التطبيق",
+        "link": "الرابط",
+        "linkHint": "الصق الرابط الذي نسخته من التطبيق. يُخزَّن مشفرًا ولا يُعرض مرة أخرى.",
+        "linkKeep": "اتركه فارغًا للإبقاء على الرابط المحفوظ ({hint}).",
+        "linkRequired": "الصق الرابط.",
+        "alerts": "التنبيهات",
+        "atOnce": "فورًا",
+        "summary": "ملخص الصباح",
+        "alertsRequired": "اختر تنبيهًا واحدًا على الأقل.",
+        "create": "إضافة القناة",
+        "save": "حفظ التغييرات"
+      },
+      "types": {
+        "loan_overdue": "إعارة متأخرة",
+        "consumable_low_stock": "مخزون منخفض لمادة استهلاكية",
+        "accessory_low_stock": "مخزون منخفض لملحق",
+        "asset_model_low_stock": "مخزون طراز منخفض",
+        "license_expiring": "ترخيص يقترب من الانتهاء",
+        "asset_warranty_expiring": "ضمان يقترب من الانتهاء",
+        "attachment_infected": "ملف حظره فحص الفيروسات",
+        "webhook_endpoint_paused": "تم إيقاف Webhook مؤقتًا"
+      },
+      "steps": {
+        "slackTitle": "كيفية الحصول على الرابط في Slack",
+        "slack1": "أنشئ تطبيقًا في api.slack.com/apps (أو افتح تطبيقًا لديك).",
+        "slack2": "افتح Incoming Webhooks وشغّله.",
+        "slack3": "اختر Add New Webhook to Workspace ثم اختر القناة.",
+        "slack4": "انسخ رابط الـ webhook والصقه هنا.",
+        "teamsTitle": "كيفية الحصول على الرابط في Microsoft Teams",
+        "teams1": "افتح القناة واختر Workflows (سير العمل).",
+        "teams2": "اختر \"Post to a channel when a webhook request is received\".",
+        "teams3": "أكمل الخطوات وتحقق من الفريق والقناة.",
+        "teams4": "انسخ الرابط والصقه هنا."
+      },
+      "test": {
+        "send": "إرسال رسالة تجريبية",
+        "arrived": "وصلت الرسالة."
+      }
     }
   },
   "savedViews": {
@@ -7301,7 +7383,8 @@
       "auditRetention_few": "الاحتفاظ بسجل التدقيق لمدة {count} أشهر",
       "auditRetention_many": "الاحتفاظ بسجل التدقيق لمدة {count} شهرًا",
       "taxNotePaddle": "تضيف Paddle، الموزّع الذي نعتمده للعملاء خارج الهند، ضريبة القيمة المضافة أو ضريبة المبيعات المحلية عند الدفع وتُصدر الفاتورة.",
-      "taxNoteStripe": "يتم الدفع بعملة {currency} ببطاقة صادرة خارج الهند، دون GST؛ وفاتورتنا له في الفواتير. حيث يفرض بلدك ضريبة عليه، تُضاف الضريبة عند الدفع وتظهر في الفاتورة."
+      "taxNoteStripe": "يتم الدفع بعملة {currency} ببطاقة صادرة خارج الهند، دون GST؛ وفاتورتنا له في الفواتير. حيث يفرض بلدك ضريبة عليه، تُضاف الضريبة عند الدفع وتظهر في الفاتورة.",
+      "chatAlerts": "تنبيهات في Slack وMicrosoft Teams"
     },
     "interval": {
       "label": "فترة الفوترة",

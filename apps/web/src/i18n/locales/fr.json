@@ -2609,7 +2609,89 @@
       "plan_payment_failed": "Échec du paiement de la formule",
       "plan_audit_retention_reduced": "Durée de conservation du journal d'audit réduite",
       "plan_storage_over_limit": "Stockage de fichiers au-delà de la formule",
-      "plan_storage_cleanup_warning": "Fichiers les plus anciens à supprimer"
+      "plan_storage_cleanup_warning": "Fichiers les plus anciens à supprimer",
+      "notification_channel_paused": "Canal Slack ou Teams suspendu"
+    },
+    "channels": {
+      "title": "Canaux",
+      "description": "Publiez dans Slack ou Microsoft Teams les alertes que votre équipe doit traiter.",
+      "add": "Ajouter un canal",
+      "empty": "Aucun canal pour le moment.",
+      "loadFailed": "Impossible de charger les canaux.",
+      "locked": "Les alertes Slack et Microsoft Teams sont incluses à partir de l’offre Starter",
+      "seePlans": "Voir les offres",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "Actif",
+        "pausedManual": "Suspendu par vous",
+        "pausedFailures": "Suspendu après des échecs"
+      },
+      "lastPost": "Dernière publication : {time}",
+      "lastPostFailed": "La dernière publication a échoué : {time}",
+      "neverPosted": "Rien n’a encore été publié.",
+      "edit": "Modifier",
+      "editNamed": "Modifier {name}",
+      "pause": "Suspendre",
+      "pauseNamed": "Suspendre {name}",
+      "resume": "Réactiver",
+      "resumeNamed": "Réactiver {name}",
+      "delete": "Supprimer",
+      "deleteNamed": "Supprimer {name}",
+      "deleteTitle": "Supprimer ce canal ?",
+      "deleteBody": "Plus rien ne sera publié dans {name}. Le lien enregistré est supprimé.",
+      "added": "Canal ajouté.",
+      "saved": "Canal enregistré.",
+      "deleted": "Canal supprimé.",
+      "paused": "{name} est suspendu.",
+      "resumed": "{name} est de nouveau actif.",
+      "changeFailed": "Impossible de modifier le canal.",
+      "form": {
+        "addTitle": "Ajouter un canal",
+        "editTitle": "Modifier le canal",
+        "intro": "Les alertes citent des numéros d’inventaire et des articles, jamais des personnes.",
+        "name": "Nom",
+        "nameRequired": "Saisissez un nom.",
+        "app": "Application",
+        "link": "Lien",
+        "linkHint": "Collez le lien copié dans l’application. Il est enregistré chiffré et n’est plus affiché.",
+        "linkKeep": "Laissez vide pour conserver le lien enregistré ({hint}).",
+        "linkRequired": "Collez le lien.",
+        "alerts": "Alertes",
+        "atOnce": "Immédiatement",
+        "summary": "Résumé du matin",
+        "alertsRequired": "Choisissez au moins une alerte.",
+        "create": "Ajouter le canal",
+        "save": "Enregistrer les modifications"
+      },
+      "types": {
+        "loan_overdue": "Prêt en retard",
+        "consumable_low_stock": "Stock bas d’un consommable",
+        "accessory_low_stock": "Stock bas d’un accessoire",
+        "asset_model_low_stock": "Stock bas d’un modèle",
+        "license_expiring": "Licence bientôt expirée",
+        "asset_warranty_expiring": "Fin de garantie proche",
+        "attachment_infected": "Fichier bloqué par l’antivirus",
+        "webhook_endpoint_paused": "Webhook suspendu"
+      },
+      "steps": {
+        "slackTitle": "Comment obtenir le lien dans Slack",
+        "slack1": "Créez une application sur api.slack.com/apps (ou ouvrez-en une existante).",
+        "slack2": "Ouvrez Incoming Webhooks et activez-le.",
+        "slack3": "Choisissez Add New Webhook to Workspace et sélectionnez le canal.",
+        "slack4": "Copiez le lien du webhook et collez-le ici.",
+        "teamsTitle": "Comment obtenir le lien dans Microsoft Teams",
+        "teams1": "Ouvrez le canal et choisissez Workflows (Flux de travail).",
+        "teams2": "Choisissez « Post to a channel when a webhook request is received ».",
+        "teams3": "Terminez les étapes et vérifiez l’équipe et le canal.",
+        "teams4": "Copiez le lien et collez-le ici."
+      },
+      "test": {
+        "send": "Envoyer un test",
+        "arrived": "Message bien arrivé."
+      }
     }
   },
   "savedViews": {
@@ -6830,7 +6912,8 @@
       "switchInterval": "Opter plutôt pour un paiement {interval}",
       "auditRetention_many": "Journal d'audit conservé pendant {count} de mois",
       "taxNotePaddle": "Paddle, notre revendeur pour les clients hors d’Inde, ajoute votre TVA ou taxe de vente locale lors du paiement et émet la facture.",
-      "taxNoteStripe": "Un paiement en {currency} se fait avec une carte émise hors d'Inde, sans GST ; notre facture se trouve dans Factures. Si votre pays le taxe, la taxe est ajoutée au paiement et indiquée sur la facture."
+      "taxNoteStripe": "Un paiement en {currency} se fait avec une carte émise hors d'Inde, sans GST ; notre facture se trouve dans Factures. Si votre pays le taxe, la taxe est ajoutée au paiement et indiquée sur la facture.",
+      "chatAlerts": "Alertes dans Slack et Microsoft Teams"
     },
     "interval": {
       "label": "Période de facturation",

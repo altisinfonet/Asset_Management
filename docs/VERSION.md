@@ -81,6 +81,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Docs
 
+- **Over-the-air fixes decided** (founder 2026-12-23, ED-107): EAS Update, unsigned, on Expo's free plan; built
+  with the store builds once the Expo account exists. FEATURES, STATUS and FOUNDER-TODO updated.
 - **Runbooks: never Delete the database resource.** Coolify's Delete removes the data volume; a new empty database
   then makes every backup fail (`[051] system-id ... do not match`). backup-failed.md section 1a has the rehearsed fix
   (seen on the shared test server 2026-12-22, fixed there 2026-12-23).

@@ -427,7 +427,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   (laptop webcam on `http://localhost:3001`, a printed label, permission denied then allowed, stocktake counting, the
   timings; an iPhone and an Android browser over https when one is available).
 - **M3 remaining:** store builds (M3-MOB-02, needs F-06 / F-07 / F-08 / F-30), the device test matrix (M3-QA-01),
-  the founder's field acceptance (M3-QA-04); EAS Update and its signing decide at M6 (F-08). Web camera scanning is
+  the founder's field acceptance (M3-QA-04); EAS Update decided (2026-12-23, ED-107: unsigned, free plan), built with the store builds. Web camera scanning is
   built (above), its real-device check is open.
 
 ## 3b. M4 — Cloud beta 🟡

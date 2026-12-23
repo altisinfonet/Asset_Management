@@ -150,13 +150,11 @@ The lawyer and the pictures take the longest.
      `EXPO_ACCESS_TOKEN_FILE`) on the API and worker;
   4. set `PUSH_ENABLED=true` on the API and the worker; then turn on **Notifications on this phone** in Me and send
      yourself a checkout to confirm a real notification arrives and opens the asset.
-- [ ] **Over-the-air updates** (F-08), a decision at M6. Pick one:
-  1. unsigned updates on Expo's free or Starter plan ($19/month);
-  2. signed updates on Expo's Production plan (about **$199/month**);
-  3. our own signed update server (hosting cost only);
-  4. no over-the-air updates (every fix goes through store review).
-
-  The "please update" screen works without any of these and costs nothing.
+- [x] **Over-the-air updates** (F-08): **decided 2026-12-23: EAS Update, unsigned, on Expo's free plan** (option 1 of
+  four; ED-107). Built with the store builds once the Expo account exists. Can be switched off with the next store
+  build. Signed updates (Expo's Production plan, about $199/month) can be added later.
+- [ ] **Turn on two-step login on the Expo account** as soon as it exists: with over-the-air updates, that account can
+  change the app on people's phones.
 - [ ] **After the app is live**: send me the App Store and Play page links, so Update required opens the right page.
 
 ## 4. Before the Cloud beta (M4: the first real organisations)

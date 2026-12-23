@@ -6305,3 +6305,25 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   digits on a real phone after the next store build (FOUNDER-TODO). The phone's Bengali texts reach phones only with a new
   app build; the web, the API, the website and the documentation site with a deploy.
 - **Milestone.** V1 (plan decision 37, more languages as translation files); unreleased, in 0.8.12.
+
+## ED-107. Over-the-air fixes for the phone app: EAS Update, unsigned, on Expo's free plan
+
+- **Context** (founder 2026-12-23; V1 item A12, founder account item F-08). A fix that changes only the app's JavaScript
+  (texts, screens, logic) otherwise waits for a new store version and 1 to 3 days of review, and then for each person to
+  update. FOUNDER-TODO listed four options: unsigned EAS Update on the free or Starter plan, signed EAS Update on the
+  Production plan (about $199/month), our own signed update server, or none.
+- **Decision.**
+  - **EAS Update, unsigned, on Expo's free plan** (option 1). Delivered over HTTPS from Expo's servers to the builds of
+    the same runtime version only; a bad update is rolled back by republishing the previous one.
+  - Not signed for now: code signing protects against someone who takes over our Expo account or Expo's servers, and
+    costs the Production plan. Revisit before the user count or the risk justifies it (a later decision, not a launch
+    blocker).
+  - Native changes (permissions, native libraries, an Expo SDK upgrade) still go through a store version; the "please
+    update" screen (ED-56) stays the fallback.
+  - Reversible: `updates.enabled: false` in the next store build turns it off; older builds simply receive no more
+    updates.
+- **Consequences.** Built with the store builds (A10), once the Expo account exists (C1 in the client report): the
+  `expo-updates` package, the update URL and runtime version in `app.json`, the channels (preview, production), and a
+  release runbook with the rollback steps. Two-step login on the Expo account matters more, since it can now change the
+  app on people's phones.
+- **Milestone.** V1 (A12).

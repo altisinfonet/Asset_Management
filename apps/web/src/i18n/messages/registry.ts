@@ -165,7 +165,6 @@ export const registryMessages = {
     copyTag: 'Copy tag',
     clone: 'Clone',
     /** The header's menu of the less frequent actions (copy tag, clone, lost, dispose, archive). */
-    more: 'More',
     restore: 'Restore',
     restored: 'Asset restored.',
     archived: 'Asset archived.',

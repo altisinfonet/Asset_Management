@@ -14,6 +14,7 @@
     "skipToContent": "الانتقال إلى المحتوى الرئيسي",
     "comingSoon": "قريبًا",
     "placeholderData": "بيانات توضيحية",
+    "more": "المزيد",
     "moreActions": "مزيد من الإجراءات",
     "openFullPage": "فتح الصفحة كاملة",
     "notAvailableYet": "متاح في مرحلة لاحقة",
@@ -821,7 +822,6 @@
     "addThem": "أضِفها",
     "copyTag": "نسخ رمز الأصل",
     "clone": "استنساخ",
-    "more": "المزيد",
     "restore": "استعادة",
     "restored": "تمت استعادة الأصل.",
     "archived": "تمت أرشفة الأصل.",
@@ -1582,6 +1582,7 @@
       "assets": "الأصول في عهدته",
       "history": "السجل"
     },
+    "details": "التفاصيل",
     "heldLabel": "الأصول في عهدة {name}",
     "holdsNothing": "لا يوجد شيء في عهدة {name} حاليًا",
     "checkInNamed": "إرجاع {tag}",
@@ -2242,6 +2243,7 @@
     "notFoundHint": "ربما تمت أرشفته، أو ربما لا تملك صلاحية الوصول إليه.",
     "loadFailed": "تعذّر تحميل هذا الصنف.",
     "archivedBadge": "مؤرشف",
+    "adjustCount": "تعديل الجرد",
     "tabsLabel": "الأقسام",
     "tabs": {
       "holders": "المُسلَّم",

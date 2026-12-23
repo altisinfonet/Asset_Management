@@ -123,7 +123,8 @@ test.describe('consumables', () => {
     await dialog.getByRole('button', { name: 'Use', exact: true }).click();
     await expect(page.getByTestId('figure-on-hand')).toHaveText('3 each');
 
-    await page.getByRole('button', { name: 'Save count' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Adjust count' }).click();
     dialog = page.getByRole('dialog', { name: 'Count Toner HP 26A' });
     await dialog.getByRole('spinbutton', { name: /^Counted on hand/ }).fill('4');
     await expect(dialog.getByTestId('count-delta')).toHaveText('Change: +1');

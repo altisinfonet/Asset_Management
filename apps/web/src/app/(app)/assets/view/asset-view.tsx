@@ -4,7 +4,6 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import {
   Archive,
   ArrowRightLeft,
-  ChevronDown,
   CopyPlus,
   Copy,
   LogIn,
@@ -22,6 +21,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useCustody } from '@/components/custody/custody-provider';
+import { DetailColumns } from '@/components/detail/detail-columns';
+import { MoreMenu, type MoreMenuEntry, type MoreMenuItem } from '@/components/detail/more-menu';
 import { AttachmentsPanel } from '@/components/files/attachments-panel';
 import { LicenseSeatsCard } from '@/components/licenses/license-seats-card';
 import { CustodyPhotosSection } from '@/components/files/custody-photos';
@@ -51,13 +52,6 @@ import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -69,7 +63,7 @@ import { assetsApi } from '@/lib/registry/api';
 import { useLookups } from '@/lib/registry/queries';
 import { availableActions, type CustodyAction } from '@/lib/custody/helpers';
 import { lifecycleActions, type LifecycleAction } from '@/lib/registry/lifecycle';
-import { moreMenuItems } from '@/lib/registry/asset-menu';
+import { moreMenuItems, type MoreMenuItem as AssetMenuItem } from '@/lib/registry/asset-menu';
 import { routes } from '@/lib/routes';
 import { uiErrorText } from '@/lib/error-text';
 import { copyText } from '@/lib/clipboard';
@@ -274,6 +268,37 @@ function AssetById({ id }: { id: string }) {
     );
   };
   const disposal = value.disposal;
+  const MENU_ITEM: Record<Exclude<AssetMenuItem, 'separator'>, MoreMenuItem> = {
+    copy_tag: { id: 'copy_tag', label: t('assetView.copyTag'), icon: Copy, onSelect: copyTag },
+    clone: {
+      id: 'clone',
+      label: t('assetView.clone'),
+      icon: CopyPlus,
+      href: routes.assetClone(id),
+    },
+    mark_lost: {
+      id: 'mark_lost',
+      label: t('lifecycle.actions.mark_lost'),
+      icon: SearchX,
+      onSelect: () => setLifecycle('mark_lost'),
+    },
+    dispose: {
+      id: 'dispose',
+      label: t('lifecycle.actions.dispose'),
+      icon: Trash2,
+      danger: true,
+      onSelect: () => setLifecycle('dispose'),
+    },
+    archive: {
+      id: 'archive',
+      label: t('common.archive'),
+      icon: Archive,
+      danger: true,
+      onSelect: () => setArchiveOpen(true),
+    },
+  };
+  const moreEntry = (item: AssetMenuItem): MoreMenuEntry =>
+    item === 'separator' ? 'separator' : MENU_ITEM[item];
 
   const setTab = (next: string) => {
     const query = new URLSearchParams(params.toString());
@@ -376,69 +401,7 @@ function AssetById({ id }: { id: string }) {
                   {t('assetView.restore')}
                 </Button>
               ) : null}
-              {more.length > 0 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button data-testid="asset-more">
-                      {t('assetView.more')}
-                      <ChevronDown aria-hidden className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {more.map((item) => {
-                      switch (item) {
-                        case 'separator':
-                          return <DropdownMenuSeparator key={item} />;
-                        case 'copy_tag':
-                          return (
-                            <DropdownMenuItem key={item} onSelect={copyTag}>
-                              <Copy aria-hidden className="size-4" />
-                              {t('assetView.copyTag')}
-                            </DropdownMenuItem>
-                          );
-                        case 'clone':
-                          return (
-                            <DropdownMenuItem key={item} asChild>
-                              <Link href={routes.assetClone(id)}>
-                                <CopyPlus aria-hidden className="size-4" />
-                                {t('assetView.clone')}
-                              </Link>
-                            </DropdownMenuItem>
-                          );
-                        case 'mark_lost':
-                          return (
-                            <DropdownMenuItem key={item} onSelect={() => setLifecycle('mark_lost')}>
-                              <SearchX aria-hidden className="size-4" />
-                              {t('lifecycle.actions.mark_lost')}
-                            </DropdownMenuItem>
-                          );
-                        case 'dispose':
-                          return (
-                            <DropdownMenuItem
-                              key={item}
-                              className="text-danger-text"
-                              onSelect={() => setLifecycle('dispose')}
-                            >
-                              <Trash2 aria-hidden className="size-4" />
-                              {t('lifecycle.actions.dispose')}
-                            </DropdownMenuItem>
-                          );
-                        case 'archive':
-                          return (
-                            <DropdownMenuItem
-                              key={item}
-                              className="text-danger-text"
-                              onSelect={() => setArchiveOpen(true)}
-                            >
-                              <Archive aria-hidden className="size-4" />
-                              {t('common.archive')}
-                            </DropdownMenuItem>
-                          );
-                      }
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
+              <MoreMenu entries={more.map(moreEntry)} testId="asset-more" singleAsButton={false} />
             </>
           }
         />
@@ -477,29 +440,23 @@ function AssetById({ id }: { id: string }) {
         </TabsList>
         <TabsContent value="overview">
           {/* 2026-12-23 layout: one column below lg (Where and who first), two from lg: the
-              details in the main column, Where and who, Book value and Licences beside them.
-              The grid places them, so the reading order is the same at every width. */}
-          <div
-            data-testid="asset-overview"
-            className="grid max-w-3xl grid-cols-1 items-start gap-4 lg:max-w-none lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_auto_1fr]"
-          >
-            <div className="lg:col-start-2 lg:row-start-1">
-              <AssetWhereAndWho asset={value} lookups={lookups} />
-            </div>
-            <div className="flex flex-col gap-4 lg:col-start-1 lg:row-span-4 lg:row-start-1">
+              details in the main column, Where and who, Book value and Licences beside them. */}
+          <DetailColumns
+            testId="asset-overview"
+            sideBefore={1}
+            main={
               <AssetDetailCards
                 asset={value}
                 lookups={lookups}
                 editHref={canEdit ? routes.assetEdit(id) : undefined}
               />
-            </div>
-            <div className="lg:col-start-2 lg:row-start-2">
-              <DepreciationCard assetId={value.id} />
-            </div>
-            <div className="empty:hidden lg:col-start-2 lg:row-start-3">
-              <LicenseSeatsCard holder="asset" id={value.id} />
-            </div>
-          </div>
+            }
+            side={[
+              <AssetWhereAndWho key="where" asset={value} lookups={lookups} />,
+              <DepreciationCard key="book-value" assetId={value.id} />,
+              <LicenseSeatsCard key="licences" holder="asset" id={value.id} />,
+            ]}
+          />
         </TabsContent>
         <TabsContent value="history">
           <HistoryTimeline

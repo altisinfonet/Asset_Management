@@ -1,11 +1,15 @@
 'use client';
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Eraser, KeyRound, LogIn, Pencil, UserX } from 'lucide-react';
+import { Archive, Eraser, IdCard, KeyRound, LogIn, Pencil, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useCustody } from '@/components/custody/custody-provider';
+import { DetailCard } from '@/components/detail/detail-card';
+import { DetailColumns } from '@/components/detail/detail-columns';
+import { DetailList, type DetailRow } from '@/components/detail/detail-list';
+import { MoreMenu } from '@/components/detail/more-menu';
 import { AssetStatusBadge } from '@/components/registry/asset-details';
 import { LinkLoginDialog, UnlinkDialog } from '@/components/registry/login-link-dialogs';
 import { HistoryEventItem } from '@/components/registry/history-timeline';
@@ -166,6 +170,7 @@ function PersonById({ id }: { id: string }) {
   const manageLogins = can('user:manage') && !value.archived_at;
   // 0.8.5 (F-8): an Administrator erases a person without a login (one with a login: Users > Delete account)
   const erasable = can('organisation:manage') && !value.user_id;
+  const editable = manage && !value.archived_at;
 
   return (
     <>
@@ -197,26 +202,42 @@ function PersonById({ id }: { id: string }) {
           </span>
         }
         actions={
-          (manage && !value.archived_at) || erasable ? (
+          editable || erasable ? (
             <>
-              {manage && !value.archived_at ? (
-                <>
-                  <Button onClick={() => setEditing(true)}>
-                    <Pencil aria-hidden className="size-4" />
-                    {t('common.edit')}
-                  </Button>
-                  <Button onClick={() => setArchiving(true)}>
-                    <Archive aria-hidden className="size-4" />
-                    {t('common.archive')}
-                  </Button>
-                </>
-              ) : null}
-              {erasable ? (
-                <Button variant="danger" onClick={() => setErasing(true)}>
-                  <Eraser aria-hidden className="size-4" />
-                  {t('personErase.action')}
+              {editable ? (
+                <Button onClick={() => setEditing(true)}>
+                  <Pencil aria-hidden className="size-4" />
+                  {t('common.edit')}
                 </Button>
               ) : null}
+              {/* 2026-12-23 layout: Archive and Erase, both destructive, in More (Erase last) */}
+              <MoreMenu
+                testId="person-more"
+                entries={[
+                  ...(editable
+                    ? [
+                        {
+                          id: 'archive',
+                          label: t('common.archive'),
+                          icon: Archive,
+                          danger: true,
+                          onSelect: () => setArchiving(true),
+                        },
+                      ]
+                    : []),
+                  ...(erasable
+                    ? [
+                        {
+                          id: 'erase',
+                          label: t('personErase.action'),
+                          icon: Eraser,
+                          danger: true,
+                          onSelect: () => setErasing(true),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </>
           ) : null
         }
@@ -231,6 +252,8 @@ function PersonById({ id }: { id: string }) {
           <TabsTrigger value="history">{t('personView.tabs.history')}</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
+          {/* 2026-12-23 layout: what the person holds in the main column (the licence seats; the
+              assets have their own tab), their details beside it, first on a narrow screen */}
           <Overview
             person={value}
             locationLabel={lookups.locationLabel(value.location_id)}
@@ -241,9 +264,6 @@ function PersonById({ id }: { id: string }) {
             }
             loginEmail={loginEmail}
           />
-          <div className="mt-4">
-            <LicenseSeatsCard holder="person" id={value.id} />
-          </div>
         </TabsContent>
         <TabsContent value="assets">
           <HeldAssets
@@ -356,32 +376,33 @@ function Overview({
 }) {
   const { t } = useI18n();
   const { can } = useAuth();
-  const rows: Array<[string, ReactNode]> = [
-    [t('people.form.email'), person.email],
-    [t('people.form.phone'), person.phone],
-    [
-      t('people.form.employeeRef'),
-      person.employee_ref ? <span className="font-tag">{person.employee_ref}</span> : null,
-    ],
-    [
-      t('people.form.department'),
-      person.department_id && person.department ? (
-        <Link
-          href={routes.peopleInDepartment(person.department_id)}
-          className="rounded-sm text-primary-text underline underline-offset-2"
-        >
-          {person.department}
-        </Link>
-      ) : null,
-    ],
-    [t('people.form.jobTitle'), person.job_title],
-    [t('people.form.location'), locationLabel],
-    [
-      t('people.columns.login'),
-      person.user_id ? (
+  const rows: DetailRow[] = [
+    { label: t('people.form.email'), value: person.email },
+    { label: t('people.form.phone'), value: person.phone },
+    {
+      label: t('people.form.employeeRef'),
+      value: person.employee_ref ? <span className="font-tag">{person.employee_ref}</span> : null,
+    },
+    {
+      label: t('people.form.department'),
+      value:
+        person.department_id && person.department ? (
+          <Link
+            href={routes.peopleInDepartment(person.department_id)}
+            className="rounded-sm text-primary-text underline underline-offset-2"
+          >
+            {person.department}
+          </Link>
+        ) : null,
+    },
+    { label: t('people.form.jobTitle'), value: person.job_title },
+    { label: t('people.form.location'), value: locationLabel },
+    {
+      label: t('people.columns.login'),
+      value: person.user_id ? (
         <span className="flex flex-wrap items-center gap-2">
           {t('people.login.canSignIn')}
-          {loginEmail ? <span className="font-tag text-muted">{loginEmail}</span> : null}
+          {loginEmail ? <span className="font-tag break-all text-muted">{loginEmail}</span> : null}
           {can('user:read') ? (
             <Link
               href={routes.settings('users')}
@@ -413,20 +434,23 @@ function Overview({
           ) : null}
         </span>
       ),
-    ],
-    [t('people.form.notes'), person.notes],
+    },
+    { label: t('people.form.notes'), value: person.notes },
   ];
+  const details = (
+    <DetailCard title={t('personView.details')} icon={IdCard} testId="person-details-card">
+      <DetailList rows={rows} />
+    </DetailCard>
+  );
+  // without `license:read` the Licences card is not shown: the details alone, in one column
+  if (!can('license:read')) return <div className="max-w-3xl">{details}</div>;
   return (
-    <dl className="grid max-w-3xl grid-cols-[minmax(7rem,10rem)_1fr] gap-x-3 gap-y-2 text-base">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted">{label}</dt>
-          <dd className="min-w-0 break-words">
-            {value || <span className="text-muted">{'-'}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <DetailColumns
+      testId="person-overview"
+      sideBefore={1}
+      main={<LicenseSeatsCard holder="person" id={person.id} />}
+      side={[details]}
+    />
   );
 }
 

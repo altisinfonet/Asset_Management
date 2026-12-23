@@ -234,6 +234,7 @@ export const m2Messages = {
     archivedBadge: 'Archived',
     tabsLabel: 'Person sections',
     tabs: { overview: 'Overview', assets: 'Assets held', history: 'History' },
+    details: 'Details',
     heldLabel: 'Assets held by {name}',
     holdsNothing: '{name} holds nothing right now',
     checkInNamed: 'Check in {tag}',

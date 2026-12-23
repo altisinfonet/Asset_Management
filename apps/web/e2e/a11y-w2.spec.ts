@@ -77,12 +77,16 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
-    name: 'stock: details and files tabs',
+    name: 'stock: details card and files tab',
     open: async (p) => {
       await p.goto('/stock');
-      await accessoryLink(p, 'HDMI cable 2 m').click();
-      await p.getByRole('tab', { name: 'Details' }).click();
-      await expect(p.getByText('Model number')).toBeVisible();
+      await accessoryLink(p, 'USB-C charger 65 W').click();
+      // 2026-12-23 layout: the details are a card beside the tabs, no longer a tab
+      await expect(
+        p.getByRole('region', { name: 'Details' }).getByText('Model number'),
+      ).toBeVisible();
+      await p.getByRole('tab', { name: 'Files' }).click();
+      await settled(p);
     },
   },
   {
@@ -142,7 +146,8 @@ const SCENARIOS: Scenario[] = [
     open: async (p) => {
       await p.goto('/stock?kind=consumable');
       await accessoryLink(p, 'Printer paper A4').click();
-      await p.getByRole('button', { name: 'Save count' }).click();
+      await p.getByRole('button', { name: 'More', exact: true }).click();
+      await p.getByRole('menuitem', { name: 'Adjust count' }).click();
       const dialog = p.getByRole('dialog', { name: 'Count Printer paper A4' });
       await dialog.getByRole('spinbutton', { name: /^Counted on hand/ }).fill('20');
       await expect(dialog.getByTestId('count-delta')).toBeVisible();

@@ -68,6 +68,7 @@ export const en = {
     skipToContent: 'Skip to main content',
     comingSoon: 'Coming soon',
     placeholderData: 'Placeholder data',
+    more: 'More',
     moreActions: 'More actions',
     openFullPage: 'Open full page',
     notAvailableYet: 'Available in a later milestone',

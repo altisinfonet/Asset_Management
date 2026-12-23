@@ -39,7 +39,11 @@ backup and every WAL push failed from then on. pgBackRest refuses on purpose. On
 old cluster's backups are not needed (they can never be restored onto the new cluster), delete the stanza from inside
 the container (no storage console needed; only the repository path is removed, `tenants/` and the logical dumps stay):
 
+In Coolify → Servers → the server → Terminal, one line at a time (the database resource's id is on its Coolify page):
+
 ```bash
+DB=$(docker ps --format '{{.Names}}' | grep '^postgres-PUT_THE_ID_HERE')
+echo "$DB"                                                       # exactly one name; stop if none or two
 docker exec -u postgres "$DB" pgbackrest stop
 docker exec -u postgres "$DB" pgbackrest stanza-delete --force   # the old stanza's backups and WAL, for good
 docker exec -u postgres "$DB" pgbackrest start
@@ -47,6 +51,15 @@ docker exec -u postgres "$DB" at-stanza-init
 docker exec -u postgres "$DB" at-backup
 docker exec -u postgres "$DB" pgbackrest info                    # status: ok, one full backup
 ```
+
+What each step should print:
+
+- `stop`, `stanza-delete` and `start`: each ends with `completed successfully`.
+- `at-stanza-init`: `stanza app ready: WAL archiving reaches the repository`.
+- `at-backup`: `done in …s`.
+- `pgbackrest info`: `status: ok` and one `full backup`.
+
+Anything else: stop and read the error against the table above before going on.
 
 Rehearsed against a local MinIO stand-in on 2026-12-23 (the same image and the same error) and then run on the test
 server: `status: ok`, WAL archiving resumed. A new resource also has a new id: update `DATABASE_NETWORK` of the app.

@@ -45,6 +45,7 @@ export const GUIDES: readonly GuideLink[] = [
   },
   { slug: '28-language-and-regional-format', title: 'Language and regional format' },
   { slug: '29-phone-notifications', title: 'Notifications on your phone' },
+  { slug: '30-slack-and-teams-alerts', title: 'Slack and Microsoft Teams alerts' },
 ];
 
 /** Guide files that are not for customers (not on the website, not in this list). */

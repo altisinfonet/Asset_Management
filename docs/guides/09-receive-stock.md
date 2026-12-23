@@ -103,8 +103,9 @@ Back on the **Models** tab, **Total** and **In stock** of the Latitude 5440 are 
 
 ### 6. Set a minimum
 
-A minimum tells you when the shelf runs low. On the model's page, in the **Minimum in stock** card, press **Edit** (or **Set one** when there is
-none yet). You can also set **Minimum in stock** when you edit the model in **Settings**, **Models**.
+A minimum tells you when the shelf runs low. On the model's page, in the **Minimum in stock** card, press **Edit** (or
+**Set one** when there is none yet). You can also set **Minimum in stock** when you edit the model in **Settings**,
+**Models**.
 
 ![Setting the minimum](img/09-minimum-dialog.png)
 

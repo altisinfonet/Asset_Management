@@ -221,7 +221,7 @@ function ModelStockView({ id }: { id: string }) {
           <DetailCard key="details" title={t('modelView.details.heading')}>
             <DetailList
               rows={details}
-              empty={t('modelView.noDetails')}
+              empty={model.isError ? t('modelView.loadFailed') : t('modelView.noDetails')}
               loading={can('catalog:read') && model.isPending}
             />
           </DetailCard>,

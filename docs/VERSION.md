@@ -107,6 +107,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - The guide pictures `05-asset-in-repair` and `05-asset-ready` (guide 05) show the old layout until the next run of
   `docs/guides/tools/shoot.mjs`, whose frame now follows the Where and who card instead of the Due back line.
+- The guide pictures `09-model-page` and `09-model-low` (guide 09) show the old model page until the next run of
+  `shoot.mjs`, whose frame now takes in the Units and Minimum in stock cards.
 
 ---
 

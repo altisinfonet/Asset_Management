@@ -229,6 +229,17 @@ describe('ModelView', () => {
     expect(await screen.findByRole('dialog', { name: 'Minimum in stock of EB-X49' })).toBeVisible();
   });
 
+  it('does not claim there are no details when the catalogue record fails to load', async () => {
+    const { etag } = await modelsApi.get(EB_X49);
+    await modelsApi.update(EB_X49, { model_number: null }, etag);
+    server.use(http.get(`/v1/models/${EB_X49}`, () => new HttpResponse(null, { status: 500 })));
+    window.history.pushState({}, '', `/stock/model?id=${EB_X49}`);
+    renderApp(<ModelView />);
+    const details = await screen.findByRole('region', { name: 'Details' });
+    await waitFor(() => expect(details).toHaveTextContent('We could not load this model.'));
+    expect(details).not.toHaveTextContent('No details yet');
+  });
+
   it('says so for an unknown model', async () => {
     window.history.pushState({}, '', `/stock/model?id=${uid('model', 999)}`);
     renderApp(<ModelView />);

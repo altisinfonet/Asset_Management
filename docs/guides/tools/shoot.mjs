@@ -1168,7 +1168,8 @@ stages.stock = async ({ admin }) => {
     '09-model-page',
     [
       admin.getByRole('heading', { name: MODEL, level: 1 }),
-      admin.getByRole('region', { name: 'Units of this model' }),
+      admin.getByRole('region', { name: 'Units', exact: true }),
+      admin.getByRole('region', { name: 'Minimum in stock' }),
     ],
     { height: 1100, wide: true },
   );
@@ -1221,7 +1222,7 @@ stages.stock = async ({ admin }) => {
   // 4. a minimum at today's in-stock count, so the model is at its minimum at once
   const stock = await must(api(admin, 'GET', `/v1/models/${model.id}/stock`), 'model stock');
   await admin.goto(`${BASE_URL}/stock/model?id=${model.id}`);
-  await admin.getByRole('button', { name: 'Edit minimum' }).click();
+  await admin.getByRole('button', { name: /^(Set one|Edit minimum)$/ }).click();
   const dialog = admin.getByRole('dialog', { name: `Minimum in stock of ${MODEL}` });
   await dialog.waitFor();
   await dialog.getByLabel('Minimum in stock', { exact: true }).fill(String(stock.counts.in_stock));
@@ -1236,7 +1237,8 @@ stages.stock = async ({ admin }) => {
     '09-model-low',
     [
       admin.getByRole('heading', { name: MODEL, level: 1 }),
-      admin.getByRole('region', { name: 'Units of this model' }),
+      admin.getByRole('region', { name: 'Units', exact: true }),
+      admin.getByRole('region', { name: 'Minimum in stock' }),
     ],
     { height: 1100, wide: true },
   );

@@ -78,6 +78,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Docs
 
+- **Runbooks: never Delete the database resource.** Coolify's Delete removes the data volume; a new empty database
+  then makes every backup fail (`[051] system-id ... do not match`). backup-failed.md section 1a has the rehearsed fix
+  (seen on the shared test server 2026-12-22, fixed there 2026-12-23).
 - `docs/engineering/translations.md` had its main sections twice (a faulty edit of 0.8.2 had pasted the first part of the
   file into the middle of a line, and the tail of that line, `$`, was lost): the duplicate is removed.
 - New: "Latin digits in Bengali" and the Bengali PDF font in `translations.md`; ED-106; AUDIT B.149; lesson 25 of

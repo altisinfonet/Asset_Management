@@ -226,6 +226,11 @@ accepts only those five roles over the network. What you add: the bucket (if sec
 9. **Checks:** `docker exec "$DB" psql -d app -Atc "select rolname from pg_roles where rolname like 'app%' order by 1"`
    lists the five roles; `docker port "$DB"` prints nothing (no published port).
 
+**Never Delete the database resource to "start again".** Coolify's Delete removes its volumes (the box is ticked by
+default): the data is gone, the new resource gets a new id (`DATABASE_NETWORK` of the app changes) and the backups stop
+with `[051] system-id ... do not match` until the stanza is replaced ([backup-failed.md](backup-failed.md), section
+1a). Redeploy keeps the volume and the data. (Learned on the shared test server, 2026-12-22.)
+
 **Changing a role password later:** change it in the shared variables, Redeploy the database resource (it restarts in
 seconds), run `docker exec "$DB" at-roles`, then Redeploy the app.
 

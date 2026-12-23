@@ -24,12 +24,32 @@ docker exec -u postgres "$DB" pgbackrest check        # pushes a WAL file and wa
 | HTTP `403`, `InvalidAccessKeyId`, `SignatureDoesNotMatch` | The R2 key was revoked, rotated or lost its permission | A new R2 API token for the backup bucket only (Object Read and Write); set `BACKUP_S3_KEY` / `_SECRET` on the database service and restart it |
 | unable to get address, connection timed out | Network or DNS to `<account>.r2.cloudflarestorage.com` | `docker exec "$DB" curl -sI https://<account>.r2.cloudflarestorage.com`; Cloudflare's status page |
 | unable to load info file, stanza does not exist | Wrong bucket or path, or a new cluster without its stanza | Check `PGBACKREST_REPO1_S3_BUCKET` / `_PATH`; on a new cluster run `at-stanza-init` |
-| system-id does not match | The data directory belongs to another cluster than the stanza | Stop: a rebuilt server must not archive into another cluster's stanza (a restore keeps the id and is fine). Ask the founder |
+| system-id does not match | The data directory belongs to another cluster than the stanza: the database resource was deleted and made again (a new resource id, a new empty volume), not redeployed | Stop: a rebuilt server must not archive into another cluster's stanza (a restore keeps the id and is fine). Ask the founder. When the old cluster is gone for good and its backups are not wanted (founder's decision), section 1a |
 | queue size exceeded, no space left on device | The spool or disk filled during a long outage | Free disk ([database-full-or-slow.md](database-full-or-slow.md)); pgBackRest catches up by itself |
 
 When it works again `last_archived_time` moves within a minute and the WAL on the server shrinks after the next
 checkpoint. Then take a full backup at once (`docker exec -u postgres "$DB" at-backup`): a gap in the WAL chain means
 point-in-time restores only work from the next full backup on.
+
+## 1a. A new cluster in place of a deleted one (`[051] system-id ... do not match`)
+
+Seen on the shared test server on 2026-12-22: the database resource was deleted and created again (Coolify's **Delete**
+removes the volumes by default; **Redeploy** keeps them), so a new empty cluster ran against the old stanza and every
+backup and every WAL push failed from then on. pgBackRest refuses on purpose. Only when the founder has decided that the
+old cluster's backups are not needed (they can never be restored onto the new cluster), delete the stanza from inside
+the container (no storage console needed; only the repository path is removed, `tenants/` and the logical dumps stay):
+
+```bash
+docker exec -u postgres "$DB" pgbackrest stop
+docker exec -u postgres "$DB" pgbackrest stanza-delete --force   # the old stanza's backups and WAL, for good
+docker exec -u postgres "$DB" pgbackrest start
+docker exec -u postgres "$DB" at-stanza-init
+docker exec -u postgres "$DB" at-backup
+docker exec -u postgres "$DB" pgbackrest info                    # status: ok, one full backup
+```
+
+Rehearsed against a local MinIO stand-in on 2026-12-23 (the same image and the same error) and then run on the test
+server: `status: ok`, WAL archiving resumed. A new resource also has a new id: update `DATABASE_NETWORK` of the app.
 
 ## 2. The nightly backup
 

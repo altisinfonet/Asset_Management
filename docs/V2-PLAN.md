@@ -33,7 +33,7 @@ Small features moved out of v1 to make room for the phone app; most become v2 Mu
 | --- | --- | --- | --- |
 | Microsoft Intune + Entra ID device and user sync (V1.1-1) | Should | M | 👤 a Microsoft 365 test tenant |
 | Google Admin (ChromeOS) device sync (V1.1-2) | Should | M | 👤 a Google Workspace test domain |
-| Slack and Microsoft Teams notifications (V1.1-3) | Should | S | |
+| Slack and Microsoft Teams notifications (V1.1-3) | Should | S | 🟢 built 2026-12-23, unreleased (in 0.8.13; ED-108) |
 | Import undo (V1.1-4) | Should | M | the dry run already exists |
 | Label template editor (V1.1-5) | Should | M | |
 | End-user acceptance, without e-signature (V1.1-6) | Should | S | e-signature comes in M9 |

@@ -31,7 +31,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | Scanning and labels                           | ✅ labels and USB scanner; 🟡 camera in the browser (in 0.3.7, real devices to try); 🟡 print calibration needs the founder's hardware    |
 | Stock                                         | ✅ accessories and consumables with low-stock alerts; ✅ models: units by state, minimum, receiving (0.2.12) |
 | Repairs                                       | ✅                                                                              |
-| Notifications                                 | ✅ in-app and e-mail                                                            |
+| Notifications                                 | ✅ in-app and e-mail; 🟢 Slack and Teams channels (unreleased, in 0.8.13)       |
 | Views and export                              | ✅ shared saved views, CSV export; 🟡 full data export (0.4.0)                  |
 | Dashboard                                     | ✅ five tiles, status and utilisation charts, needs-attention panels (0.2.7); fuller dashboard planned (M5) |
 | Import                                        | ✅ wizard, engine and API (M2 wave 3); 🟡 Snipe-IT importer (0.5.2, founder run pending) |
@@ -189,12 +189,12 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | --------------- |
 | In-app notifications   | Bell with unread count, list, mark read and mark all read                                                              |   ✅   |    M2     | NOT-01, NOT-02  |
 | E-mail and digests     | Instant or daily-digest e-mail per user; per-user preferences (user menu > Notification settings)                                |   ✅   |    M2     | NOT-01, NOT-02  |
-| Notification rules     | Administrators choose who is notified for which event (Settings > Notifications)                                       |   ✅   |    M2     | NOT-02          |
+| Notification rules     | Administrators choose who is notified for which event (Settings > Notification rules)                                  |   ✅   |    M2     | NOT-02          |
 | Events covered         | Infected upload, asset checked out, export ready, import finished, low stock (consumables and accessories; models since 0.2.12, **Low model stock**, ED-42), label batch ready or failed |   ✅   |    M2     | NOT-01          |
 | Loan events            | Overdue loans (daily while out, the text escalates after a week and two weeks) and due-soon reminders for loaner loans reach the borrower with a login and the pool owner or managers |   ✅   | M2 wave 3 | LOAN-03         |
 | Import finished        | The person who ran an import is told when it is done, with the counts                                                  |   ✅   | M2 wave 3 | IMP-05          |
 | Delivery log screen    | Available in the API, no screen yet                                                                                    |   🟡   |    M2     | NOT-02          |
-| Slack and Teams        | Chat notifications                                                                                                     |   ⏳   |   v1.1    | parked          |
+| Slack and Teams        | Unreleased, in 0.8.13 (ED-108; [guide 30](guides/30-slack-and-teams-alerts.md)): team alerts to Slack or Microsoft Teams channels, urgent ones at once, the others in one morning summary; no person's name; pause after failures; paid plans |   🟢   |   v1.1    | V1.1-3          |
 | Mobile push            | Phone push notifications (Cloud only); Since 0.8.5: the Phone setting and channel, needs an EAS build        |   🟡   |    M6     | M6-MOBL-03      |
 
 ## 12. Views and export

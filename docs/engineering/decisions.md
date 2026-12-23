@@ -6327,3 +6327,41 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   release runbook with the rollback steps. Two-step login on the Expo account matters more, since it can now change the
   app on people's phones.
 - **Milestone.** V1 (A12).
+
+## ED-108. Slack and Microsoft Teams alerts: the team alerts only, through a pasted webhook link
+
+- **Context** (V1.1-3; founder 2026-12-23; design
+  [2026-12-23-slack-teams-alerts-design.md](../superpowers/specs/2026-12-23-slack-teams-alerts-design.md)). The IT team
+  lives in Slack or Teams. The founder chose team alerts only, urgent ones at once and slow ones in one morning summary.
+- **Decision.**
+  - A channel is an organisation-level recipient on the notification engine: a name, the app, a webhook link and the
+    alerts it gets (`app.notification_channel`, `_item` for the waiting alerts, `_post` for what is sent; migrations
+    1060, 1061). No Slack or Teams app to install.
+  - **Eight alerts.** At once: `loan.overdue`, `attachment.infected`, `webhook_endpoint.paused`. In the morning summary
+    (at the e-mail summary's hour, at most 20 lines): the three low-stock types, `license.expiring`,
+    `asset.warranty_expiring`.
+  - **One post per overdue loan** and channel (`channelDedupe`), although the alert repeats daily for people.
+  - **No person's name, no file name and no asset name** in a channel: of an asset only its tag. Names of stock items,
+    models and licences are shown as entered.
+  - Plan feature `chat_alerts`: Starter and higher. Free keeps its channels and posts nothing; waiting alerts are
+    dropped, so an upgrade does not post old news.
+  - **Retries:** 6 attempts. `400`, `403`, `404`, `410` are not retried. `429` (and `503` with `Retry-After`) honours
+    `Retry-After`, up to 5 minutes, and does not count toward the pause.
+  - **Pause** (the ED-74 rule): after 10 failed attempts in a row, or when a post dies and nothing was delivered since
+    it was made. The Administrators are told by e-mail and bell.
+  - At most 20 channels per organisation. Posts and summarised items are kept 30 days; the post of a loan still out
+    stays, so it is not posted again.
+  - A **disabled notification rule** silences channels too.
+  - **Send a test** is synchronous (the person waits for the answer), also for a link not yet saved. It does not count
+    toward the pause.
+  - **Links:** retired Office 365 connector links are refused, with a sentence that says to use Teams Workflows. A
+    pasted link is trimmed of spaces and line breaks. The link is envelope-encrypted and never returned.
+  - The settings menu keeps the name **Notification rules**; Channels is a section on that screen
+    (`/settings/notifications`).
+  - Slack has no escape for formatting characters, so a zero-width space is put after `*`, `_`, `~` and the backtick
+    in names. **Not yet verified on a live Slack channel**, nor are the Teams backslash escapes on a live Teams one.
+- **Not in this change:** everyday activity in channels, replies or buttons in the chat, a Slack Directory app.
+- **Consequences.** A pasted link needs no review by Slack or Microsoft. Whoever holds the link can post to the channel;
+  that is the apps' design, and why we treat it as a secret. A loan post that dies or is cancelled still counts as the
+  loan's one post. The six non-English message texts are machine drafts.
+- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.

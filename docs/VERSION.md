@@ -46,6 +46,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.13)
 
+### Added
+
+- **Slack and Microsoft Teams alerts** (V1.1-3, founder 2026-12-23; design
+  [2026-12-23-slack-teams-alerts-design.md](superpowers/specs/2026-12-23-slack-teams-alerts-design.md); ED-108, AUDIT
+  B.151; migrations 1060, 1061; [guide 30](guides/30-slack-and-teams-alerts.md)). Settings > Notification rules has a
+  **Channels** section (`notification:manage`): add up to 20 channels with the link from Slack's incoming webhook or a
+  Teams Workflows webhook, choose the alerts, **Send a test**, pause, resume, delete. Overdue loans (once per loan),
+  blocked files and paused webhooks are posted at once; low stock, expiring licences and ending warranties in one
+  morning summary. No message holds a person's name, a file name or an asset name. A channel that keeps failing pauses
+  itself and the Administrators are told. Seven languages. Paid plans (`chat_alerts`). Nine API operations; new
+  settings `CHANNEL_MAX_ATTEMPTS` (6) and `CHANNEL_PAUSE_AFTER_FAILURES` (10). The message texts in six languages are
+  machine drafts; real Slack and Teams channels have not been tried (FOUNDER-TODO).
+
+### Security
+
+- A channel's link is stored encrypted, never returned and never written to a log, the audit log or a job; posts go
+  through the SSRF guard with no redirects; names are escaped so they cannot mention a Slack channel or pose as a
+  link (AUDIT B.151).
+
 ### Changed
 
 - **The asset page reads calmer** (founder 2026-12-23; design

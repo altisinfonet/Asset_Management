@@ -419,6 +419,12 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
 
 Grouped by contract tag. Tags marked "contract only" are specified but have no routes in the running API yet.
 
+**Slack and Microsoft Teams channels** (tag Notifications; ED-108, `notification:manage`, at most 20 per organisation): the team alerts posted
+to a channel's webhook link. The link is write-only: answers hold only `link_hint`. Adding, changing, resuming and
+testing need the plan feature `chat_alerts` (`403 plan-feature`); listing, pausing and deleting work on every plan. A
+refused link is a field error on `/url`. A test answers `200` with `ok`, `status` and `message`; it does not count
+toward the automatic pause.
+
 <!-- api-catalogue:start -->
 
 Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **416 operations on 308 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.

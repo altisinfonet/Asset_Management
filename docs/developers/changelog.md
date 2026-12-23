@@ -10,6 +10,18 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels
+
+416 operations (9 added). Additive.
+
+- **New operations** (permission `notification:manage`): `GET` and `POST /v1/notification-channels`; `GET`, `PATCH`
+  and `DELETE /v1/notification-channels/{id}` (`If-Match` on `PATCH` and `DELETE`); `POST .../{id}/pause`,
+  `.../{id}/resume`, `.../{id}/test`; `POST /v1/notification-channels/test` (a link that is not saved; it takes no
+  `Idempotency-Key`). A channel's link is write-only: answers hold only `link_hint`.
+- **Plans:** new feature `chat_alerts` in a plan's `features` (`false` on Free). Adding, changing, resuming and testing
+  answer `403` `plan-feature` with `feature: chat_alerts` without it; reading, pausing and deleting work on every plan.
+- **New enum value** `notification_channel.paused` among the notification types (preferences, rules, notifications).
+
 ## 0.8.12 - 2026-12-23 - Bengali as the seventh language
 
 Operations unchanged. Additive.

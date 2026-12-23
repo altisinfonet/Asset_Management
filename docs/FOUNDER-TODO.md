@@ -159,6 +159,15 @@ The lawyer and the pictures take the longest.
 
 ## 4. Before the Cloud beta (M4: the first real organisations)
 
+- [ ] **Slack and Teams, before launch** (ED-108; I tested only against fake servers):
+  1. Add one real Slack channel and one real Teams channel (Workflows) in **Settings > Notification rules > Channels**
+     and press **Send a test**. Then make a stock item named `*urgent* <!channel>`, set its minimum so it is low, and
+     check the next morning summary: the name shows literally (no bold, no @channel ping), and Teams shows no stray
+     backslashes (look at a tag like `CB-014` and at `(minimum 5)`).
+  2. Check the Slack and Teams setup steps in [guide 30](guides/30-slack-and-teams-alerts.md) against the live apps,
+     and tell me what differs.
+  3. The channel texts in Hindi, Spanish, French, German, Arabic and Bengali are machine drafts: ask the native
+     reviewers to read them.
 - [ ] **5-10 design partners** signed up (F-10): K-12 schools, nonprofits, small IT teams.
 - [ ] **Legal documents** with the lawyer (F-11): Terms of Service, Privacy Policy, data processing agreement,
       list of subprocessors, design-partner agreement, security disclosure policy.

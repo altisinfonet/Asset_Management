@@ -7481,6 +7481,34 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Open:** the missed budget itself, read from the first nightly after the push; then a fix or a budget change with
   its reason.
 
+### B.151 Slack and Microsoft Teams alerts - 2026-12-23 (unreleased, in 0.8.13)
+
+- **Built:** V1.1-3 (ED-108): three tables (migrations 1060, 1061), nine API operations, the Channels section of
+  Settings > Notification rules, the plan feature `chat_alerts`.
+- **Security points:**
+  - **SSRF:** a link is checked when saved (https, no private or reserved address, the shape of a Slack or Teams
+    link) and every post goes through `apps/api/src/outbound`, which checks the address again on connecting, follows no
+    redirect and gives up after 10 s.
+  - **The link is a secret:** envelope-encrypted, bound to the organisation and channel; no endpoint returns it; it is
+    not in the audit log, a log line, a job payload or an error text (answers keep only a short Slack error word); the
+    screens show the last 4 characters; not part of the data export.
+  - **Escaping:** `& < >` are escaped for Slack, so a name cannot produce `<!channel>` or a disguised link; formatting
+    marks get a zero-width space; Slack blocks are `verbatim`; Markdown characters are escaped for Teams; line breaks
+    in names are collapsed.
+  - **Privacy:** no person's name, file name or asset name in a message.
+  - **Isolation:** row-level security on the three tables; route, scope and job-payload replay tests cover them.
+  - **Abuse limits:** 20 channels per organisation; bodies are strict.
+- **Fixed on the way:** the sweep removed the post of an overdue loan after 30 days, so a long-overdue loan would have
+  been posted again; it now stays while the loan is out.
+- **Tested** (during the build, against local fake servers): API unit 118 files, 1440 tests; e2e for the data layer,
+  delivery, routing and API; web unit 183 files, 1807 tests; a Playwright spec with axe in light, dark and Arabic.
+- **Not tested, known limits:** no real Slack or Teams channel; the setup steps not checked against the live apps; the
+  six non-English texts not read by a native speaker. A manual pause keeps the alerts already waiting for the summary.
+  The 20-channel limit is count-then-insert, so two simultaneous creates could reach 21. **Send a test** has only the
+  general API rate limit. A support session with "allow
+  changes" can add or change channels: `notification:manage` is not on the support deny-list, unlike `webhook:manage`
+  (open; to decide before release).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

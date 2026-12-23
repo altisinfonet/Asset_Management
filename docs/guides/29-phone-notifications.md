@@ -77,6 +77,7 @@ your sign-in, as always.
 
 ## Related guides
 
+- [30 Slack and Microsoft Teams alerts](30-slack-and-teams-alerts.md): post the team alerts to a channel.
 - [23 Delete your account](23-delete-your-account.md): deleting the account also stops its notifications.
 - [10 Try the mobile app on your phone (Expo Go)](10-mobile-app-testing.md).
 - [26 Time zones](26-time-zones.md): when the reminder emails go out.

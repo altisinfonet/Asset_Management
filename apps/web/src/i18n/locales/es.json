@@ -14,6 +14,7 @@
     "skipToContent": "Ir al contenido principal",
     "comingSoon": "Próximamente",
     "placeholderData": "Datos de ejemplo",
+    "more": "Más",
     "moreActions": "Más acciones",
     "openFullPage": "Abrir página completa",
     "notAvailableYet": "Disponible en una versión posterior",
@@ -737,7 +738,6 @@
     "addThem": "Añadirlos",
     "copyTag": "Copiar código",
     "clone": "Clonar",
-    "more": "Más",
     "restore": "Restaurar",
     "restored": "Activo restaurado.",
     "archived": "Activo archivado.",
@@ -1456,6 +1456,7 @@
       "assets": "Activos en su poder",
       "history": "Historial"
     },
+    "details": "Detalles",
     "heldLabel": "Activos en poder de {name}",
     "holdsNothing": "{name} no tiene nada en este momento",
     "checkInNamed": "Devolver {tag}",
@@ -2056,6 +2057,7 @@
     "notFoundHint": "Es posible que se haya archivado o que usted no tenga acceso a él.",
     "loadFailed": "No se pudo cargar este artículo.",
     "archivedBadge": "Archivado",
+    "adjustCount": "Ajustar recuento",
     "tabsLabel": "Secciones",
     "tabs": {
       "holders": "Asignados",

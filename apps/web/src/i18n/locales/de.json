@@ -14,6 +14,7 @@
     "skipToContent": "Zum Hauptinhalt springen",
     "comingSoon": "Demnächst verfügbar",
     "placeholderData": "Platzhalterdaten",
+    "more": "Mehr",
     "moreActions": "Weitere Aktionen",
     "openFullPage": "Ganze Seite öffnen",
     "notAvailableYet": "In einem späteren Meilenstein verfügbar",
@@ -709,7 +710,6 @@
     "addThem": "Jetzt ergänzen",
     "copyTag": "Inventarnummer kopieren",
     "clone": "Duplizieren",
-    "more": "Mehr",
     "restore": "Wiederherstellen",
     "restored": "Asset wiederhergestellt.",
     "archived": "Asset archiviert.",
@@ -1414,6 +1414,7 @@
       "assets": "Assets im Besitz",
       "history": "Verlauf"
     },
+    "details": "Details",
     "heldLabel": "Assets im Besitz von {name}",
     "holdsNothing": "{name} besitzt derzeit nichts",
     "checkInNamed": "{tag} zurücknehmen",
@@ -1994,6 +1995,7 @@
     "notFoundHint": "Er wurde möglicherweise archiviert, oder Sie haben keinen Zugriff darauf.",
     "loadFailed": "Dieser Artikel konnte nicht geladen werden.",
     "archivedBadge": "Archiviert",
+    "adjustCount": "Zählung anpassen",
     "tabsLabel": "Bereiche",
     "tabs": {
       "holders": "Ausgegeben",

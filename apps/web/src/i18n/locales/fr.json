@@ -14,6 +14,7 @@
     "skipToContent": "Passer au contenu principal",
     "comingSoon": "Bientôt disponible",
     "placeholderData": "Données d'exemple",
+    "more": "Plus",
     "moreActions": "Autres actions",
     "openFullPage": "Ouvrir en pleine page",
     "notAvailableYet": "Disponible dans une prochaine étape",
@@ -737,7 +738,6 @@
     "addThem": "Les ajouter",
     "copyTag": "Copier le numéro",
     "clone": "Cloner",
-    "more": "Plus",
     "restore": "Restaurer",
     "restored": "Équipement restauré.",
     "archived": "Équipement archivé.",
@@ -1456,6 +1456,7 @@
       "assets": "Équipements détenus",
       "history": "Historique"
     },
+    "details": "Détails",
     "heldLabel": "Équipements détenus par {name}",
     "holdsNothing": "{name} ne détient rien pour le moment",
     "checkInNamed": "Restituer {tag}",
@@ -2056,6 +2057,7 @@
     "notFoundHint": "Il a peut-être été archivé, ou vous n'y avez pas accès.",
     "loadFailed": "Nous n'avons pas pu charger cet article.",
     "archivedBadge": "Archivé",
+    "adjustCount": "Ajuster le comptage",
     "tabsLabel": "Sections",
     "tabs": {
       "holders": "Attribués",

@@ -139,7 +139,8 @@ test.describe('custody decisions of 2026-12-07', () => {
     await page.goto('/stock');
     await page.getByRole('tab', { name: 'Consumables' }).click();
     await page.getByRole('link', { name: /Toner/ }).first().click();
-    await page.getByRole('button', { name: 'Archive' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
     const dialog = page.getByRole('dialog', { name: /^Archive "/ });
     await dialog.getByRole('button', { name: 'Archive' }).click();
     await expect(dialog.getByRole('alert')).toContainText(

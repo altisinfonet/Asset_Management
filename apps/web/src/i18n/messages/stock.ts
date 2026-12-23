@@ -123,6 +123,7 @@ export const stockMessages = {
     notFoundHint: 'It may have been archived, or you may not have access to it.',
     loadFailed: 'We could not load this item.',
     archivedBadge: 'Archived',
+    adjustCount: 'Adjust count',
     tabsLabel: 'Sections',
     tabs: {
       holders: 'Checked out',

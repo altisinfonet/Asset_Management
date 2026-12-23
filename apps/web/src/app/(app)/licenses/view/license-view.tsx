@@ -6,16 +6,22 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileText,
   KeyRound,
   Pencil,
   Plus,
   Repeat,
+  TriangleAlert,
   UserMinus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { ExpiryBadge, SeatsBadge } from '@/components/licenses/license-parts';
+import { useState } from 'react';
+import { DetailCard } from '@/components/detail/detail-card';
+import { DetailColumns } from '@/components/detail/detail-columns';
+import { DetailList, type DetailRow } from '@/components/detail/detail-list';
+import { MoreMenu } from '@/components/detail/more-menu';
+import { ExpiryBadge } from '@/components/licenses/license-parts';
 import { LicenseFormDialog, useLicenseCategories } from '@/components/licenses/license-form-dialog';
 import { AssignSeatDialog, UnassignSeatDialog } from '@/components/licenses/seat-dialogs';
 import { PageHeader } from '@/components/page-header';
@@ -130,38 +136,35 @@ function LicenseItemView({ id }: { id: string }) {
   const dateText = (d: string | null | undefined) =>
     d ? formatDate(`${d}T00:00:00Z`, { timeZone: 'UTC' }) : '';
 
-  const detailRows: Array<[string, ReactNode]> = [
-    [
-      t('licenseView.details.publisher'),
-      lookups.manufacturerById.get(value.manufacturer_id ?? '')?.name ?? '',
-    ],
-    [t('licenseView.details.vendor'), lookups.vendorById.get(value.vendor_id ?? '')?.name ?? ''],
-    [
-      t('licenseView.details.category'),
-      categories.data?.find((c) => c.id === value.category_id)?.name ?? '',
-    ],
-    [
-      t('licenseView.details.expirationDate'),
-      value.expiration_date ? (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          {dateText(value.expiration_date)}
-          <ExpiryBadge license={value} />
-        </span>
-      ) : (
-        t('licenses.perpetual')
-      ),
-    ],
-    [t('licenseView.details.orderNumber'), value.order_number ?? ''],
-    [t('licenseView.details.purchaseDate'), dateText(value.purchase_date)],
-    [
-      t('licenseView.details.purchaseCost'),
-      value.purchase_cost
+  // the expiry badge is in the header: the row gives the date only (nothing twice)
+  const detailRows: DetailRow[] = [
+    {
+      label: t('licenseView.details.publisher'),
+      value: lookups.manufacturerById.get(value.manufacturer_id ?? '')?.name ?? '',
+    },
+    {
+      label: t('licenseView.details.vendor'),
+      value: lookups.vendorById.get(value.vendor_id ?? '')?.name ?? '',
+    },
+    {
+      label: t('licenseView.details.category'),
+      value: categories.data?.find((c) => c.id === value.category_id)?.name ?? '',
+    },
+    {
+      label: t('licenseView.details.expirationDate'),
+      value: value.expiration_date ? dateText(value.expiration_date) : t('licenses.perpetual'),
+    },
+    { label: t('licenseView.details.orderNumber'), value: value.order_number ?? '' },
+    { label: t('licenseView.details.purchaseDate'), value: dateText(value.purchase_date) },
+    {
+      label: t('licenseView.details.purchaseCost'),
+      value: value.purchase_cost
         ? formatCurrency(moneyMajor(value.purchase_cost), value.purchase_cost.currency)
         : '',
-    ],
-    [t('licenseView.details.licensedTo'), value.licensed_to ?? ''],
-    [t('licenseView.details.notes'), value.notes ?? ''],
-    [t('licenseView.details.key'), <KeyReveal key="key" license={value} />],
+    },
+    { label: t('licenseView.details.licensedTo'), value: value.licensed_to ?? '' },
+    { label: t('licenseView.details.notes'), value: value.notes ?? '' },
+    { label: t('licenseView.details.key'), value: <KeyReveal license={value} /> },
   ];
 
   return (
@@ -184,81 +187,94 @@ function LicenseItemView({ id }: { id: string }) {
               </Button>
             ) : null}
             {manage ? (
-              <>
-                <Button onClick={() => setEditing(true)}>
-                  <Pencil aria-hidden className="size-4" />
-                  {t('common.edit')}
-                </Button>
-                <Button onClick={() => setArchiveOpen(true)}>
-                  <Archive aria-hidden className="size-4" />
-                  {t('licenseView.archive')}
-                </Button>
-              </>
+              <Button onClick={() => setEditing(true)}>
+                <Pencil aria-hidden className="size-4" />
+                {t('common.edit')}
+              </Button>
             ) : null}
+            {/* 2026-12-23 layout: Archive is the menu's only item, so it stays a button */}
+            <MoreMenu
+              testId="license-more"
+              entries={
+                manage
+                  ? [
+                      {
+                        id: 'archive',
+                        label: t('licenseView.archive'),
+                        icon: Archive,
+                        danger: true,
+                        onSelect: () => setArchiveOpen(true),
+                      },
+                    ]
+                  : []
+              }
+            />
           </>
         }
       />
 
-      <section
-        aria-label={t('licenseView.summary')}
-        className="mb-4 flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <p className="text-2xl font-semibold" data-testid="license-seat-summary">
-          {t('licenseView.seatsUsed', { used: value.seats_used, count: value.seats })}
-        </p>
-        <SeatsBadge license={value} />
-        {value.over_assigned ? (
-          <Banner tone="warning">
-            <span data-testid="over-assigned-banner">
-              {t('licenseView.overAssignedBanner', {
-                inUse: t('licenseView.seatsInUse', { count: value.seats_used }),
-                total: value.seats,
-                free: t('licenseView.freeSeats', { count: value.seats_used - value.seats }),
-              })}
-            </span>
-          </Banner>
-        ) : null}
-      </section>
-
-      <div className="flex flex-col gap-6">
-        <section aria-labelledby="license-details" className="max-w-3xl">
-          <h2 id="license-details" className="mb-2 text-lg font-semibold">
-            {t('licenseView.details.heading')}
-          </h2>
-          <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] gap-x-4 gap-y-2 text-base">
-            {detailRows.map(([label, content]) => (
-              <div key={label} className="contents">
-                <dt className="text-muted">{label}</dt>
-                <dd>{content || <span className="text-muted">{'-'}</span>}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section aria-labelledby="license-seats">
-          <h2 id="license-seats" className="mb-2 text-lg font-semibold">
-            {t('licenseView.seats.heading')}
-          </h2>
-          <Tabs value={seatTab} onValueChange={setSeatTab}>
-            <TabsList aria-label={t('licenseView.seats.tabsLabel')}>
-              <TabsTrigger value="active">{t('licenseView.seats.active')}</TabsTrigger>
-              <TabsTrigger value="all">{t('licenseView.seats.history')}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="active">
-              <SeatsList
-                licenseId={id}
-                state="active"
-                manage={manage}
-                onFree={setFreeing}
-                onReassign={setReassigning}
-              />
-            </TabsContent>
-            <TabsContent value="all">
-              <SeatsList licenseId={id} state="all" manage={false} />
-            </TabsContent>
-          </Tabs>
-        </section>
-      </div>
+      {/* 2026-12-23 layout: the seats (how many are used, then who holds them) in the main
+          column, the licence's details beside it */}
+      <DetailColumns
+        testId="license-overview"
+        main={
+          <DetailCard
+            title={t('licenseView.seats.heading')}
+            icon={KeyRound}
+            testId="license-seats-card"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-2xl font-semibold" data-testid="license-seat-summary">
+                {t('licenseView.seatsUsed', { used: value.seats_used, count: value.seats })}
+              </p>
+              {value.over_assigned ? (
+                <Badge tone="danger" icon={TriangleAlert}>
+                  {t('licenses.overAssigned')}
+                </Badge>
+              ) : null}
+            </div>
+            {value.over_assigned ? (
+              <Banner tone="warning">
+                <span data-testid="over-assigned-banner">
+                  {t('licenseView.overAssignedBanner', {
+                    inUse: t('licenseView.seatsInUse', { count: value.seats_used }),
+                    total: value.seats,
+                    free: t('licenseView.freeSeats', { count: value.seats_used - value.seats }),
+                  })}
+                </span>
+              </Banner>
+            ) : null}
+            <Tabs value={seatTab} onValueChange={setSeatTab}>
+              <TabsList aria-label={t('licenseView.seats.tabsLabel')}>
+                <TabsTrigger value="active">{t('licenseView.seats.active')}</TabsTrigger>
+                <TabsTrigger value="all">{t('licenseView.seats.history')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="active">
+                <SeatsList
+                  licenseId={id}
+                  state="active"
+                  manage={manage}
+                  onFree={setFreeing}
+                  onReassign={setReassigning}
+                />
+              </TabsContent>
+              <TabsContent value="all">
+                <SeatsList licenseId={id} state="all" manage={false} />
+              </TabsContent>
+            </Tabs>
+          </DetailCard>
+        }
+        side={[
+          <DetailCard
+            key="details"
+            title={t('licenseView.details.heading')}
+            icon={FileText}
+            testId="license-details-card"
+          >
+            <DetailList rows={detailRows} />
+          </DetailCard>,
+        ]}
+      />
 
       <LicenseFormDialog open={editing} onOpenChange={setEditing} license={value} etag={etag} />
       <AssignSeatDialog open={assigning} onOpenChange={setAssigning} license={value} />
@@ -407,7 +423,7 @@ function SeatsList({
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[36rem] text-start text-base">
           <caption className="sr-only">{t('licenseView.seats.label')}</caption>
           <thead>

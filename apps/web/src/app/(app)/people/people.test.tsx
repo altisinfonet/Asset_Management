@@ -193,7 +193,9 @@ describe('PersonView', () => {
     window.history.pushState({}, '', `/people/view/?id=${personId}`);
     const user = userEvent.setup();
     renderApp(<PersonView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    // 2026-12-23 layout: Archive is in the More menu
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     const dialog = await screen.findByRole('dialog', { name: /^Archive / });
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
     expect(await within(dialog).findByText(/still holds assets/)).toBeVisible();
@@ -213,12 +215,23 @@ describe('PersonView', () => {
     window.history.pushState({}, '', `/people/view/?id=${withLogin.id}`);
     const { unmount } = renderApp(<PersonView />, { workflows: true });
     await screen.findByTestId('person-name');
+    // Archive is the only extra action, so it is a plain button and there is no More menu to hide Erase
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erase' })).not.toBeInTheDocument();
     unmount();
 
     window.history.pushState({}, '', `/people/view/?id=${noLogin.id}`);
     const { container } = renderApp(<PersonView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Erase' }));
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('menu');
+    // both destructive, Erase last
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Archive', 'Erase']);
+    await user.click(within(menu).getByRole('menuitem', { name: 'Erase' }));
     const dialog = await screen.findByRole('dialog', { name: `Erase ${noLogin.display_name}?` });
     expect(within(dialog).getByTestId('person-erase-details')).toHaveTextContent(/Erased person/);
     await expectNoA11yViolations(container);
@@ -240,6 +253,8 @@ describe('PersonView', () => {
     renderApp(<PersonView />, { workflows: true });
     await screen.findByTestId('person-name');
     expect(screen.queryByRole('button', { name: 'Erase' })).not.toBeInTheDocument();
+    // no More menu that could hold it either: Archive, the only other action, is a plain button
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
   });
 
   it('shows the not-found screen for an unknown person', async () => {

@@ -336,7 +336,9 @@ describe('StockView: consumable', () => {
     const user = userEvent.setup();
     const toner = await openConsumable('Toner');
     const first = renderApp(<StockView />);
-    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    // 2026-12-23 layout: Adjust count and Archive are in the More menu
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     let dialog = await screen.findByRole('dialog', { name: `Archive "${toner.name}"?` });
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -352,7 +354,8 @@ describe('StockView: consumable', () => {
     first.unmount();
     renderApp(<StockView />);
     expect(await screen.findByTestId('figure-on-hand')).toHaveTextContent('0 each');
-    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     dialog = await screen.findByRole('dialog', { name: `Archive "${toner.name}"?` });
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
     expect(await screen.findByText(`"${toner.name}" archived.`)).toBeVisible();
@@ -386,7 +389,8 @@ describe('StockView: consumable', () => {
     const user = userEvent.setup();
     const paper = await openConsumable('paper');
     renderApp(<StockView />);
-    await user.click(await screen.findByRole('button', { name: 'Save count' }));
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Adjust count' }));
     const dialog = await screen.findByRole('dialog', { name: 'Count Printer paper A4' });
     const field = within(dialog).getByRole('spinbutton', { name: /^Counted on hand/ });
     await user.type(field, '24');

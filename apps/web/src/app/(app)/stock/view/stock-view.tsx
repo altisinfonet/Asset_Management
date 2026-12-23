@@ -1,10 +1,23 @@
 'use client';
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ClipboardList, LogOut, PackagePlus, Pencil, Boxes, Undo2 } from 'lucide-react';
+import {
+  Archive,
+  Boxes,
+  ClipboardList,
+  FileText,
+  LogOut,
+  PackagePlus,
+  Pencil,
+  Undo2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { DetailCard, detailCardClass } from '@/components/detail/detail-card';
+import { DetailColumns } from '@/components/detail/detail-columns';
+import { DetailList, type DetailRow } from '@/components/detail/detail-list';
+import { MoreMenu } from '@/components/detail/more-menu';
 import { AttachmentsPanel } from '@/components/files/attachments-panel';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
@@ -105,10 +118,7 @@ function StockItemView({ kind, id }: { kind: StockKind; id: string }) {
 
   const defaultTab = kind === 'accessory' ? 'holders' : 'movements';
   const tabParam = params.get('tab');
-  const tabs =
-    kind === 'accessory'
-      ? ['holders', 'history', 'details', 'files']
-      : ['movements', 'details', 'files'];
+  const tabs = kind === 'accessory' ? ['holders', 'history', 'files'] : ['movements', 'files'];
   const tab = tabs.includes(tabParam ?? '') ? (tabParam as string) : defaultTab;
   const setTab = (next: string) =>
     router.replace(routes.stockView(kind, id, next === defaultTab ? undefined : next));
@@ -162,28 +172,29 @@ function StockItemView({ kind, id }: { kind: StockKind; id: string }) {
   const refresh = () => client.invalidateQueries({ queryKey: ['stock'] });
   const categoryName = categories.data?.find((c) => c.id === value.category_id)?.name ?? '';
 
-  const detailRows: Array<[string, ReactNode]> = [
-    [t('stockView.details.category'), categoryName],
-    [t('stockView.details.location'), lookups.locationLabel(value.location_id)],
-    [
-      t('stockView.details.manufacturer'),
-      lookups.manufacturerById.get(value.manufacturer_id ?? '')?.name ?? '',
-    ],
-    [t('stockView.details.vendor'), lookups.vendorById.get(value.vendor_id ?? '')?.name ?? ''],
-    [t('stockView.details.modelNumber'), value.model_number ?? ''],
-    ...(accessory?.purchase_date
-      ? ([
-          [
-            t('stockView.details.purchaseDate'),
-            formatDate(`${accessory.purchase_date}T00:00:00Z`, { timeZone: 'UTC' }),
-          ],
-        ] as Array<[string, ReactNode]>)
-      : []),
-    ...(consumable
-      ? ([[t('stockView.details.unit'), consumable.unit ?? 'each']] as Array<[string, ReactNode]>)
-      : []),
-    [t('stockView.details.notes'), value.notes ?? ''],
+  // the category is in the header: not listed again here (nothing twice)
+  const detailRows: DetailRow[] = [
+    { label: t('stockView.details.location'), value: lookups.locationLabel(value.location_id) },
+    {
+      label: t('stockView.details.manufacturer'),
+      value: lookups.manufacturerById.get(value.manufacturer_id ?? '')?.name ?? '',
+    },
+    {
+      label: t('stockView.details.vendor'),
+      value: lookups.vendorById.get(value.vendor_id ?? '')?.name ?? '',
+    },
+    { label: t('stockView.details.modelNumber'), value: value.model_number ?? '' },
+    {
+      label: t('stockView.details.purchaseDate'),
+      value: accessory?.purchase_date
+        ? formatDate(`${accessory.purchase_date}T00:00:00Z`, { timeZone: 'UTC' })
+        : '',
+    },
+    { label: t('stockView.details.unit'), value: consumable ? (consumable.unit ?? 'each') : '' },
+    { label: t('stockView.details.notes'), value: value.notes ?? '' },
   ];
+  const editable = manage && !archived;
+  const canAdjust = !!consumable && can('consumable:adjust') && !archived;
 
   return (
     <>
@@ -221,125 +232,162 @@ function StockItemView({ kind, id }: { kind: StockKind; id: string }) {
                 >
                   {t('stock.rowActions.consume')}
                 </Button>
-                <Button onClick={() => setMovement('adjust')}>
-                  <ClipboardList aria-hidden className="size-4" />
-                  {t('stockActions.movement.adjust.submit')}
-                </Button>
               </>
             ) : null}
-            {manage && !archived ? (
-              <>
-                <Button onClick={() => setEditing(true)}>
-                  <Pencil aria-hidden className="size-4" />
-                  {t('common.edit')}
-                </Button>
-                <Button onClick={() => setArchiveOpen(true)}>
-                  <Archive aria-hidden className="size-4" />
-                  {t('stockView.archive')}
-                </Button>
-              </>
+            {editable ? (
+              <Button onClick={() => setEditing(true)}>
+                <Pencil aria-hidden className="size-4" />
+                {t('common.edit')}
+              </Button>
             ) : null}
+            {/* 2026-12-23 layout: Adjust count and Archive (red) in More; one of them alone is a button */}
+            <MoreMenu
+              testId="stock-more"
+              entries={[
+                ...(canAdjust
+                  ? [
+                      {
+                        id: 'adjust',
+                        label: t('stockView.adjustCount'),
+                        icon: ClipboardList,
+                        onSelect: () => setMovement('adjust'),
+                      },
+                    ]
+                  : []),
+                'separator',
+                ...(editable
+                  ? [
+                      {
+                        id: 'archive',
+                        label: t('stockView.archive'),
+                        icon: Archive,
+                        danger: true,
+                        onSelect: () => setArchiveOpen(true),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </>
         }
       />
 
-      <section
-        aria-label={t('stockView.summary')}
-        className="mb-4 flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {accessory ? (
-            <>
-              <Figure label={t('stockView.totals.total')} value={accessory.qty_total} />
-              <Figure label={t('stockView.totals.out')} value={accessory.qty_checked_out} />
-              <Figure
-                label={t('stockView.totals.available')}
-                value={accessory.qty_available}
-                testId="figure-available"
+      {/* 2026-12-23 layout: who holds it (or the stock ledger) and the files in the main column;
+          the counts and the details beside them, the counts first on a narrow screen */}
+      <DetailColumns
+        testId="stock-overview"
+        sideBefore={1}
+        side={[
+          <DetailCard
+            key="summary"
+            title={t('stockView.summary')}
+            icon={Boxes}
+            testId="stock-summary-card"
+          >
+            <div className="@container flex flex-col gap-3">
+              <dl
+                className={
+                  accessory ? 'grid grid-cols-2 gap-4 @sm:grid-cols-4' : 'grid grid-cols-2 gap-4'
+                }
+              >
+                {accessory ? (
+                  <>
+                    <Figure label={t('stockView.totals.total')} value={accessory.qty_total} />
+                    <Figure label={t('stockView.totals.out')} value={accessory.qty_checked_out} />
+                    <Figure
+                      label={t('stockView.totals.available')}
+                      value={accessory.qty_available}
+                      testId="figure-available"
+                    />
+                  </>
+                ) : (
+                  <Figure
+                    label={t('stockView.totals.onHand')}
+                    value={`${consumable!.qty_on_hand} ${consumable!.unit ?? ''}`.trim()}
+                    testId="figure-on-hand"
+                  />
+                )}
+                <Figure
+                  label={t('stockView.totals.minimum')}
+                  value={minimum}
+                  testId="figure-minimum"
+                />
+              </dl>
+              <StockBar
+                value={left}
+                total={accessory ? accessory.qty_total : Math.max(left, minimum * 2, 1)}
+                minimum={minimum}
+                label={t('stock.levelBar', {
+                  name: value.name,
+                  value: left,
+                  total: accessory ? accessory.qty_total : Math.max(left, minimum * 2, 1),
+                })}
               />
-            </>
-          ) : (
-            <Figure
-              label={t('stockView.totals.onHand')}
-              value={`${consumable!.qty_on_hand} ${consumable!.unit ?? ''}`.trim()}
-              testId="figure-on-hand"
-            />
-          )}
-          <Figure label={t('stockView.totals.minimum')} value={minimum} testId="figure-minimum" />
-        </dl>
-        <StockBar
-          value={left}
-          total={accessory ? accessory.qty_total : Math.max(left, minimum * 2, 1)}
-          minimum={minimum}
-          label={t('stock.levelBar', {
-            name: value.name,
-            value: left,
-            total: accessory ? accessory.qty_total : Math.max(left, minimum * 2, 1),
-          })}
-        />
-        {manage && !archived ? (
-          <div>
-            <Button size="sm" onClick={() => setMinimumOpen(true)}>
-              {t('stockView.changeMinimum')}
-            </Button>
-          </div>
-        ) : null}
-      </section>
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList aria-label={t('stockView.tabsLabel')}>
-          {accessory ? (
-            <>
-              <TabsTrigger value="holders">{t('stockView.tabs.holders')}</TabsTrigger>
-              <TabsTrigger value="history">{t('stockView.tabs.history')}</TabsTrigger>
-            </>
-          ) : (
-            <TabsTrigger value="movements">{t('stockView.tabs.movements')}</TabsTrigger>
-          )}
-          <TabsTrigger value="details">{t('stockView.tabs.details')}</TabsTrigger>
-          <TabsTrigger value="files">{t('stockView.tabs.files')}</TabsTrigger>
-        </TabsList>
-        {accessory ? (
-          <>
-            <TabsContent value="holders">
-              <AssignmentsList
-                accessoryId={id}
-                state="open"
-                canReturn={can('accessory:checkout') && !archived}
-                onReturn={(assignment, holder) => setReturning({ assignment, holder })}
-              />
+              {manage && !archived ? (
+                <div>
+                  <Button size="sm" onClick={() => setMinimumOpen(true)}>
+                    {t('stockView.changeMinimum')}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          </DetailCard>,
+          <DetailCard
+            key="details"
+            title={t('stockView.tabs.details')}
+            icon={FileText}
+            testId="stock-details-card"
+          >
+            <DetailList rows={detailRows} />
+          </DetailCard>,
+        ]}
+        main={
+          // the tabs and what they show are one card, beside the cards of the side column
+          <Tabs value={tab} onValueChange={setTab} className={detailCardClass}>
+            <TabsList aria-label={t('stockView.tabsLabel')}>
+              {accessory ? (
+                <>
+                  <TabsTrigger value="holders">{t('stockView.tabs.holders')}</TabsTrigger>
+                  <TabsTrigger value="history">{t('stockView.tabs.history')}</TabsTrigger>
+                </>
+              ) : (
+                <TabsTrigger value="movements">{t('stockView.tabs.movements')}</TabsTrigger>
+              )}
+              <TabsTrigger value="files">{t('stockView.tabs.files')}</TabsTrigger>
+            </TabsList>
+            {accessory ? (
+              <>
+                <TabsContent value="holders">
+                  <AssignmentsList
+                    accessoryId={id}
+                    state="open"
+                    canReturn={can('accessory:checkout') && !archived}
+                    onReturn={(assignment, holder) => setReturning({ assignment, holder })}
+                  />
+                </TabsContent>
+                <TabsContent value="history">
+                  <AssignmentsList accessoryId={id} state="closed" canReturn={false} />
+                </TabsContent>
+              </>
+            ) : (
+              <TabsContent value="movements">
+                <MovementsList consumableId={id} />
+              </TabsContent>
+            )}
+            <TabsContent value="files">
+              {can('attachment:read') ? (
+                <AttachmentsPanel
+                  entityType={kind}
+                  entityId={id}
+                  canWrite={can('attachment:write') && !archived}
+                />
+              ) : (
+                <p className="text-base text-muted">{t('files.noAccess')}</p>
+              )}
             </TabsContent>
-            <TabsContent value="history">
-              <AssignmentsList accessoryId={id} state="closed" canReturn={false} />
-            </TabsContent>
-          </>
-        ) : (
-          <TabsContent value="movements">
-            <MovementsList consumableId={id} />
-          </TabsContent>
-        )}
-        <TabsContent value="details">
-          <dl className="grid max-w-3xl grid-cols-[minmax(8rem,12rem)_1fr] gap-x-4 gap-y-2 text-base">
-            {detailRows.map(([label, content]) => (
-              <div key={label} className="contents">
-                <dt className="text-muted">{label}</dt>
-                <dd>{content || <span className="text-muted">{'-'}</span>}</dd>
-              </div>
-            ))}
-          </dl>
-        </TabsContent>
-        <TabsContent value="files">
-          {can('attachment:read') ? (
-            <AttachmentsPanel
-              entityType={kind}
-              entityId={id}
-              canWrite={can('attachment:write') && !archived}
-            />
-          ) : (
-            <p className="text-base text-muted">{t('files.noAccess')}</p>
-          )}
-        </TabsContent>
-      </Tabs>
+          </Tabs>
+        }
+      />
 
       <StockFormDialog
         open={editing}
@@ -461,7 +509,7 @@ function AssignmentsList({
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[40rem] text-start text-base">
           <caption className="sr-only">{t('stockView.holders.label')}</caption>
           <thead>
@@ -621,7 +669,7 @@ function MovementsList({ consumableId }: { consumableId: string }) {
         <EmptyState icon={Boxes} title={t('stockView.movements.none')} />
       ) : null}
       {rows.length > 0 ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[36rem] text-start text-base">
             <caption className="sr-only">{t('stockView.movements.label')}</caption>
             <thead>

@@ -14,6 +14,7 @@
     "skipToContent": "मुख्य सामग्री पर जाएँ",
     "comingSoon": "जल्द आ रहा है",
     "placeholderData": "नमूना डेटा",
+    "more": "और",
     "moreActions": "और कार्रवाइयाँ",
     "openFullPage": "पूरा पेज खोलें",
     "notAvailableYet": "बाद के माइलस्टोन में उपलब्ध",
@@ -709,7 +710,6 @@
     "addThem": "जोड़ें",
     "copyTag": "टैग कॉपी करें",
     "clone": "कॉपी बनाएँ",
-    "more": "और",
     "restore": "पुनर्स्थापित करें",
     "restored": "एसेट पुनर्स्थापित किया गया।",
     "archived": "एसेट आर्काइव किया गया।",
@@ -1414,6 +1414,7 @@
       "assets": "धारित एसेट",
       "history": "इतिहास"
     },
+    "details": "विवरण",
     "heldLabel": "{name} के पास मौजूद एसेट",
     "holdsNothing": "{name} के पास अभी कुछ नहीं है",
     "checkInNamed": "{tag} वापस लें",
@@ -1994,6 +1995,7 @@
     "notFoundHint": "हो सकता है इसे आर्काइव कर दिया गया हो, या आपके पास इसकी पहुँच न हो।",
     "loadFailed": "हम यह आइटम लोड नहीं कर सके।",
     "archivedBadge": "आर्काइव किया गया",
+    "adjustCount": "गिनती समायोजित करें",
     "tabsLabel": "अनुभाग",
     "tabs": {
       "holders": "जारी किए गए",

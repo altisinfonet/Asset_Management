@@ -122,7 +122,9 @@ test.describe('a person', () => {
     await expect(page.getByText(/ saved\.$/).first()).toBeVisible();
     await expect(page.getByText('Head of year')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    // 2026-12-23 layout: Archive and Erase are in the More menu
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
     const confirm = page.getByRole('dialog', { name: /^Archive / });
     await confirm.getByRole('button', { name: 'Archive' }).click();
     // refused (409 with the number of open assignments): the way out is deactivating with a reason
@@ -140,7 +142,8 @@ test.describe('a person', () => {
     await page.goto('/people');
     await page.getByRole('link', { name: 'Jamie Okafor' }).click();
     await expect(page.getByTestId('person-name')).toHaveText('Jamie Okafor');
-    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Erase' }).click();
     const dialog = page.getByRole('dialog', { name: 'Erase Jamie Okafor?' });
     await expect(dialog.getByTestId('person-erase-details')).toContainText('Erased person');
     expect(await violations(page)).toEqual([]);

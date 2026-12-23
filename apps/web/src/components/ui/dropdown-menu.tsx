@@ -49,9 +49,18 @@ export function DropdownMenuContent({
 
 export function DropdownMenuItem({
   className,
+  variant = 'default',
   ...props
-}: ComponentProps<typeof DropdownPrimitive.Item>) {
-  return <DropdownPrimitive.Item className={cn(itemBase, className)} {...props} />;
+}: ComponentProps<typeof DropdownPrimitive.Item> & {
+  /** `danger`: a destructive action (Archive, Dispose, Erase), in red at the end of a menu. */
+  variant?: 'default' | 'danger';
+}) {
+  return (
+    <DropdownPrimitive.Item
+      className={cn(itemBase, variant === 'danger' && 'text-danger-text', className)}
+      {...props}
+    />
+  );
 }
 
 export function DropdownMenuCheckboxItem({

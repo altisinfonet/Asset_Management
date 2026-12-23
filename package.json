@@ -26,10 +26,10 @@
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",
-    "prettier": "3.10.2",
-    "turbo": "2.11.14",
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0",
+    "typescript-eslint": "8.76.0",
     "yaml": "2.9.1"
   }
 }

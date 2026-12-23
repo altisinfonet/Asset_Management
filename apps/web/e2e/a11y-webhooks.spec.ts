@@ -119,7 +119,8 @@ const SCENARIOS: Scenario[] = [
     name: 'webhooks: rotated secret',
     open: async (p) => {
       await openHelpdesk(p);
-      await p.getByRole('button', { name: 'Rotate secret' }).click();
+      await p.getByRole('button', { name: 'More', exact: true }).click();
+      await p.getByRole('menuitem', { name: 'Rotate secret' }).click();
       await p
         .getByRole('dialog', { name: 'Rotate the signing secret?' })
         .getByRole('button', { name: 'Rotate secret' })

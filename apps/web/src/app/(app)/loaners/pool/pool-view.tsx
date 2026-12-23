@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
+  Archive,
   ArrowLeft,
   ArrowUpRight,
   ClockAlert,
@@ -221,7 +222,7 @@ export function PoolView() {
       header: t('loanerPool.columns.borrower'),
       cell: ({ member }) => {
         const holder = member.asset?.current_assignment;
-        if (!holder) return '-';
+        if (!holder) return null;
         return holder.target_type === 'person' ? (
           <Link
             href={routes.personView(holder.target_id)}
@@ -230,14 +231,14 @@ export function PoolView() {
             {holder.target_name}
           </Link>
         ) : (
-          (holder.target_name ?? '-')
+          (holder.target_name ?? null)
         );
       },
     },
     {
       id: 'due',
       header: t('loanerPool.columns.due'),
-      cell: ({ member }) => (member.asset?.current_assignment ? dueText(member) : '-'),
+      cell: ({ member }) => (member.asset?.current_assignment ? dueText(member) : null),
     },
     {
       id: 'actions',
@@ -325,7 +326,8 @@ export function PoolView() {
                   <Pencil aria-hidden className="size-4" />
                   {t('loanerPool.edit')}
                 </Button>
-                <Button onClick={() => setArchiving(true)} disabled={!pool.data}>
+                <Button variant="danger" onClick={() => setArchiving(true)} disabled={!pool.data}>
+                  <Archive aria-hidden className="size-4" />
                   {t('loanerPool.archive')}
                 </Button>
               </>

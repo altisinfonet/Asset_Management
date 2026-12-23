@@ -4,7 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cpu, PackagePlus, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
+import { DetailCard } from '@/components/detail/detail-card';
+import { DetailColumns } from '@/components/detail/detail-columns';
+import { DetailList, type DetailRow } from '@/components/detail/detail-list';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { CountLink, ModelLowBadge } from '@/components/stock/model-stock-list';
@@ -35,9 +38,9 @@ export function parseMinimum(text: string): number | null | 'invalid' {
 }
 
 /**
- * One model (M2-REG-04, ED-42) on `/stock/model?id=` (ADR-0002): its details, its units by state
- * (each number opens the asset list with that filter), its minimum in stock with the "Low stock"
- * badge, "Edit minimum" for catalogue managers and "Receive units" for users who add assets.
+ * One model (M2-REG-04, ED-42) on `/stock/model?id=` (ADR-0002): its units by state (each number
+ * opens the asset list with that filter) with the low-stock warning, next to them its minimum in
+ * stock (edited by catalogue managers) and its details; "Receive units" for users who add assets.
  */
 export function ModelView() {
   const { t } = useI18n();
@@ -121,23 +124,20 @@ function ModelStockView({ id }: { id: string }) {
   const data = stock.data;
   const record = model.data?.value;
   const archived = !!record?.archived_at;
-  const details: Array<[string, ReactNode]> = [
-    [t('modelView.details.category'), data.category.name],
-    [t('modelView.details.manufacturer'), data.manufacturer?.name ?? ''],
-    [
-      t('modelView.details.modelNumber'),
-      data.model_number ? <span className="font-tag">{data.model_number}</span> : '',
-    ],
-    ...(record
-      ? ([
-          [
-            t('modelView.details.eol'),
-            record.eol_date ? formatDate(`${record.eol_date}T00:00:00Z`, { timeZone: 'UTC' }) : '',
-          ],
-          [t('modelView.details.notes'), record.notes ?? ''],
-        ] as Array<[string, ReactNode]>)
-      : []),
+  const details: DetailRow[] = [
+    {
+      label: t('modelView.details.modelNumber'),
+      value: data.model_number ? <span className="font-tag">{data.model_number}</span> : null,
+    },
+    {
+      label: t('modelView.details.eol'),
+      value: record?.eol_date
+        ? formatDate(`${record.eol_date}T00:00:00Z`, { timeZone: 'UTC' })
+        : null,
+    },
+    { label: t('modelView.details.notes'), value: record?.notes },
   ];
+  const canSetMinimum = can('catalog:manage') && !archived;
 
   return (
     <>
@@ -164,62 +164,69 @@ function ModelStockView({ id }: { id: string }) {
         }
       />
 
-      <section
-        aria-label={t('modelView.summary')}
-        className="mb-4 flex max-w-4xl flex-col gap-4 rounded-lg border border-border bg-surface p-4"
-      >
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {COUNT_KEYS.map((key) => (
-            <div key={key} className="flex flex-col gap-0.5">
-              <dt className="text-sm text-muted">{t(`modelStock.columns.${key}`)}</dt>
-              <dd className="text-2xl font-semibold">
-                <CountLink
-                  model={data}
-                  count={key}
-                  className="rounded-sm text-primary-text tabular-nums underline underline-offset-4"
-                />
-              </dd>
+      <DetailColumns
+        testId="model-overview"
+        main={
+          <DetailCard title={t('modelView.units')} className="gap-4">
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {COUNT_KEYS.map((key) => (
+                <div key={key} className="flex flex-col gap-0.5">
+                  <dt className="text-sm text-muted">{t(`modelStock.columns.${key}`)}</dt>
+                  <dd className="text-2xl font-semibold">
+                    <CountLink
+                      model={data}
+                      count={key}
+                      className="rounded-sm text-primary-text tabular-nums underline underline-offset-4"
+                    />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {data.low_stock && data.min_in_stock !== null ? (
+              <Banner tone="warning">
+                <span data-testid="model-low-banner">
+                  {t('modelView.lowStock', {
+                    count: data.counts.in_stock,
+                    min: data.min_in_stock,
+                  })}
+                </span>
+              </Banner>
+            ) : null}
+          </DetailCard>
+        }
+        side={[
+          <DetailCard key="minimum" title={t('modelView.minimum')}>
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={
+                  data.min_in_stock === null ? 'text-base text-muted' : 'text-2xl font-semibold'
+                }
+                data-testid="model-minimum"
+              >
+                {data.min_in_stock === null ? t('modelView.noMinimum') : data.min_in_stock}
+              </span>
+              {canSetMinimum ? (
+                <Button
+                  size="sm"
+                  aria-label={data.min_in_stock === null ? undefined : t('modelView.editMinimum')}
+                  onClick={() => setMinimumOpen(true)}
+                >
+                  <Pencil aria-hidden className="size-4" />
+                  {data.min_in_stock === null ? t('modelView.setMinimum') : t('common.edit')}
+                </Button>
+              ) : null}
             </div>
-          ))}
-        </dl>
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-          <span className="text-base">
-            <span className="text-muted">{t('modelView.minimum')}: </span>
-            <span className="font-semibold" data-testid="model-minimum">
-              {data.min_in_stock === null ? t('modelView.noMinimum') : data.min_in_stock}
-            </span>
-          </span>
-          {can('catalog:manage') && !archived ? (
-            <Button size="sm" onClick={() => setMinimumOpen(true)}>
-              <Pencil aria-hidden className="size-4" />
-              {t('modelView.editMinimum')}
-            </Button>
-          ) : null}
-        </div>
-        {data.low_stock && data.min_in_stock !== null ? (
-          <Banner tone="warning">
-            <span data-testid="model-low-banner">
-              {t('modelView.lowStock', { count: data.counts.in_stock, min: data.min_in_stock })}
-            </span>
-          </Banner>
-        ) : (
-          <p className="text-sm text-muted">{t('modelView.minimumHint')}</p>
-        )}
-      </section>
-
-      <section aria-labelledby="model-details" className="max-w-3xl">
-        <h2 id="model-details" className="mb-2 text-md font-semibold">
-          {t('modelView.details.heading')}
-        </h2>
-        <dl className="grid grid-cols-[minmax(8rem,12rem)_1fr] gap-x-4 gap-y-2 text-base">
-          {details.map(([label, content]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted">{label}</dt>
-              <dd>{content || <span className="text-muted">{'-'}</span>}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+            <p className="text-sm text-muted">{t('modelView.minimumHint')}</p>
+          </DetailCard>,
+          <DetailCard key="details" title={t('modelView.details.heading')}>
+            <DetailList
+              rows={details}
+              empty={model.isError ? t('modelView.loadFailed') : t('modelView.noDetails')}
+              loading={can('catalog:read') && model.isPending}
+            />
+          </DetailCard>,
+        ]}
+      />
 
       <MinimumDialog
         open={minimumOpen}

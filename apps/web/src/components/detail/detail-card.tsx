@@ -16,25 +16,29 @@ export function DetailCard({
   icon: Icon,
   testId,
   className,
+  headingLevel = 2,
   children,
 }: {
   title: ReactNode;
   icon?: LucideIcon;
   testId?: string;
   className?: string;
+  /** 3 where the page's own title is already an `h2` (inside the settings shell). */
+  headingLevel?: 2 | 3;
   children: ReactNode;
 }) {
   const headingId = useId();
+  const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <section
       aria-labelledby={headingId}
       data-testid={testId}
       className={cn(detailCardClass, className)}
     >
-      <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold text-text">
+      <Heading id={headingId} className="flex items-center gap-2 text-lg font-semibold text-text">
         {Icon ? <Icon aria-hidden className="size-4" /> : null}
         {title}
-      </h2>
+      </Heading>
       {children}
     </section>
   );

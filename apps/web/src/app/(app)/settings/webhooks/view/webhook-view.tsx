@@ -4,7 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Pause, Pencil, Play, Send, Trash2, Webhook } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { DetailCard } from '@/components/detail/detail-card';
+import { DetailList, type DetailRow } from '@/components/detail/detail-list';
+import { MoreMenu } from '@/components/detail/more-menu';
 import { PageTitle } from '@/components/page-title';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { Banner } from '@/components/ui/banner';
@@ -229,18 +232,29 @@ function EndpointView({ id }: { id: string }) {
             )}
             {paused ? t('webhooks.view.resume') : t('webhooks.view.pause')}
           </Button>
-          <Button onClick={() => setRotating(true)}>
-            <KeyRound aria-hidden className="size-4" />
-            {t('webhooks.view.rotate')}
-          </Button>
           <Button onClick={() => setEditing(true)}>
             <Pencil aria-hidden className="size-4" />
             {t('webhooks.view.edit')}
           </Button>
-          <Button onClick={() => setDeleting(true)}>
-            <Trash2 aria-hidden className="size-4" />
-            {t('webhooks.view.delete')}
-          </Button>
+          <MoreMenu
+            testId="webhook-more"
+            entries={[
+              {
+                id: 'rotate',
+                label: t('webhooks.view.rotate'),
+                icon: KeyRound,
+                onSelect: () => setRotating(true),
+              },
+              'separator',
+              {
+                id: 'delete',
+                label: t('webhooks.view.delete'),
+                icon: Trash2,
+                danger: true,
+                onSelect: () => setDeleting(true),
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -258,21 +272,19 @@ function EndpointView({ id }: { id: string }) {
         </Banner>
       ) : null}
 
-      <Health endpoint={endpoint} />
-
-      <section aria-labelledby="webhook-events-heading" className="flex max-w-3xl flex-col gap-2">
-        <h3 id="webhook-events-heading" className="text-lg font-semibold text-text">
-          {t('webhooks.view.events')}
-        </h3>
-        <ul className="flex flex-col gap-1 text-base">
-          {endpoint.events.map((type) => (
-            <li key={type} className="flex flex-wrap gap-x-2">
-              <span className="font-tag text-sm break-all">{type}</span>
-              <span className="text-muted">{eventText(t, type)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <Health endpoint={endpoint} />
+        <DetailCard title={t('webhooks.view.events')} headingLevel={3} className="min-w-0">
+          <ul className="flex flex-col gap-1 text-base">
+            {endpoint.events.map((type) => (
+              <li key={type} className="flex flex-wrap gap-x-2">
+                <span className="font-tag text-sm break-all">{type}</span>
+                <span className="text-muted">{eventText(t, type)}</span>
+              </li>
+            ))}
+          </ul>
+        </DetailCard>
+      </div>
 
       <DeliveryLog endpoint={endpoint} onQueued={watch} />
 
@@ -306,62 +318,51 @@ function Health({ endpoint }: { endpoint: WebhookEndpoint }) {
   const { t, formatDateTime, formatNumber } = useI18n();
   // `null` when no overlap is running (contract)
   const overlapRunning = !!endpoint.previous_secret_expires_at;
-  const rows: Array<[string, ReactNode]> = [
-    [
-      t('webhooks.health.failures'),
-      <span key="f" data-testid="webhook-failures">
-        {formatNumber(endpoint.consecutive_failures)}
-      </span>,
-    ],
-    [
-      t('webhooks.health.failingSince'),
-      endpoint.failing_since
+  const rows: DetailRow[] = [
+    {
+      label: t('webhooks.health.failures'),
+      value: (
+        <span data-testid="webhook-failures">{formatNumber(endpoint.consecutive_failures)}</span>
+      ),
+    },
+    {
+      label: t('webhooks.health.failingSince'),
+      value: endpoint.failing_since
         ? formatDateTime(endpoint.failing_since)
         : t('webhooks.health.healthy'),
-    ],
-    [
-      t('webhooks.health.lastSuccess'),
-      endpoint.last_success_at
+    },
+    {
+      label: t('webhooks.health.lastSuccess'),
+      value: endpoint.last_success_at
         ? formatDateTime(endpoint.last_success_at)
         : t('webhooks.health.never'),
-    ],
-    [t('webhooks.health.lastDelivery'), <LastDelivery key="l" endpoint={endpoint} />],
-    [
-      t('webhooks.health.secret'),
-      <span key="s" className="flex flex-col" data-testid="webhook-secret-state">
-        <span>
-          {endpoint.secret_rotated_at
-            ? t('webhooks.health.secretRotated', {
-                date: formatDateTime(endpoint.secret_rotated_at),
-              })
-            : t('webhooks.health.secretNever')}
-        </span>
-        {overlapRunning ? (
-          <span className="text-muted">
-            {t('webhooks.health.overlapUntil', {
-              time: formatDateTime(endpoint.previous_secret_expires_at!),
-            })}
+    },
+    { label: t('webhooks.health.lastDelivery'), value: <LastDelivery endpoint={endpoint} /> },
+    {
+      label: t('webhooks.health.secret'),
+      value: (
+        <span className="flex flex-col" data-testid="webhook-secret-state">
+          <span>
+            {endpoint.secret_rotated_at
+              ? t('webhooks.health.secretRotated', {
+                  date: formatDateTime(endpoint.secret_rotated_at),
+                })
+              : t('webhooks.health.secretNever')}
           </span>
-        ) : null}
-      </span>,
-    ],
+          {overlapRunning ? (
+            <span className="text-muted">
+              {t('webhooks.health.overlapUntil', {
+                time: formatDateTime(endpoint.previous_secret_expires_at!),
+              })}
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
   ];
   return (
-    <section
-      aria-labelledby="webhook-health-heading"
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <h3 id="webhook-health-heading" className="text-lg font-semibold text-text">
-        {t('webhooks.health.heading')}
-      </h3>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-base sm:grid-cols-[minmax(8rem,12rem)_1fr]">
-        {rows.map(([label, content]) => (
-          <div key={label} className="contents">
-            <dt className="text-muted">{label}</dt>
-            <dd className="mb-1 sm:mb-0">{content}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <DetailCard title={t('webhooks.health.heading')} headingLevel={3} className="min-w-0">
+      <DetailList rows={rows} />
+    </DetailCard>
   );
 }

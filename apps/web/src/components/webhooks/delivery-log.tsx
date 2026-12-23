@@ -80,7 +80,7 @@ export function DeliveryLog({
 
   const time = (d: WebhookDelivery) => formatDateTime(d.created_at);
   const code = (d: WebhookDelivery) =>
-    d.response_status === null ? '-' : String(d.response_status);
+    d.response_status === null ? null : String(d.response_status);
   const openLabel = (d: WebhookDelivery) =>
     t('webhooks.log.openNamed', { event: d.event_type, time: time(d) });
   const eventCell = (d: WebhookDelivery) => (

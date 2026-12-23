@@ -153,6 +153,45 @@ describe('channel bodies (ED-108)', () => {
     }
   });
 
+  it('lets no hostile name become bold, italic, struck or code in Slack', () => {
+    const body = slack(HOSTILE);
+    for (const text of [body.text, body.blocks[1]!.text.text]) {
+      expect(text).not.toContain('*urgent*');
+      expect(text).toContain('*\u200Burgent*\u200B');
+    }
+    expect(body.blocks[0]!.text.text).toBe('*A consumable is low on stock*');
+    const marks = slack('_a_ ~b~ `c`');
+    for (const text of [marks.text, marks.blocks[1]!.text.text]) {
+      for (const pair of ['_a_', '~b~', '`c`']) expect(text).not.toContain(pair);
+      expect(text).toContain('_\u200Ba_\u200B ~\u200Bb~\u200B `\u200Bc`\u200B');
+    }
+  });
+
+  it('leaves the address of a link as it is', () => {
+    const url = 'https://app.example/a_b~c';
+    expect(bodyFor('slack', testMessage('en', url))).toContain(`<${url}|Open in Axemtra>`);
+  });
+
+  it('escapes the whole hostile name in Teams', () => {
+    const raw = bodyFor('teams', stock(`${HOSTILE} [click](https://evil.example)`));
+    const line = (JSON.parse(raw) as TeamsBody).attachments[0]!.content.body[1]!.text;
+    expect(line).toContain('\\*urgent\\*');
+    expect(line).toContain('\\[click\\]\\(https://evil.example\\)');
+    expect(line).toContain('&lt;!channel\\>');
+    expect(line).not.toContain('<!channel');
+    expect(line).not.toContain('<https://evil.example');
+    expect(line).not.toContain('[click](');
+    expect(line).not.toContain('*urgent*');
+  });
+
+  it('keeps the no-break space of a French number', () => {
+    const fr = { language: 'fr', locale: 'fr-FR' };
+    const vars = { name: 'Toner\tnoir', quantity: 1234, minimum: 5 };
+    expect(alertMessage('consumable.low_stock', fr, vars, undefined).lines[0]!.text).toBe(
+      'Toner noir : il en reste 1\u202F234 (minimum 5)',
+    );
+  });
+
   it('keeps a name with line breaks on one line', () => {
     expect(stock('Toner\n\nfake line').lines[0]!.text).toBe('Toner fake line: 2 left (minimum 5)');
   });

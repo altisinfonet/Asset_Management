@@ -25,7 +25,9 @@ export interface ChannelMessage {
 
 /** A record's name may hold line breaks, which would pose as further lines of the post. */
 function line(type: ChannelAlertType, regional: Recipient, vars: Vars, url?: string): ChannelLine {
-  const text = renderChannelLine(type, regional, vars).replace(/\s+/g, ' ');
+  const text = renderChannelLine(type, regional, vars)
+    .replace(/[\r\n\u2028\u2029\t]+/g, ' ')
+    .trim();
   return url === undefined ? { text } : { text, url };
 }
 
@@ -63,9 +65,17 @@ export function testMessage(regional: Recipient, appUrl: string): ChannelMessage
   };
 }
 
-/** Slack's three control characters: without `<` there is no mention and no `<url|text>` link. */
+/**
+ * Slack's three control characters (without `<` there is no mention and no `<url|text>` link), then a zero-width
+ * space after each formatting mark: Slack has no escape for those, and a name must not turn bold, italic or code.
+ * For texts only, never an address.
+ */
 export function escapeSlack(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/[*_~`]/g, '$&\u200B');
 }
 
 /** The Markdown of an Adaptive Card's `TextBlock`. */

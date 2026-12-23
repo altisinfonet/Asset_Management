@@ -252,8 +252,10 @@ export async function receiptLinkPage(
 
 /**
  * `POST /v1/receipt-links/answer`: the receiver's answer. Under the asset's lock (every custody change and answer
- * takes it) the token is read again and checked; it is spent (`used_at`, `answer`) only while unused and unexpired,
- * then the answer is written as the system (`via: 'email'`). Repeating the same answer replies with the stored one.
+ * takes it) the token is read again and checked; the answer is written as the system (`via: 'email'`), THEN the token
+ * is spent (`used_at`, `answer`) only while unused and unexpired. A spend that finds nothing to spend throws, so the
+ * tenant transaction and the answer roll back: a failed write never leaves a used link without an answer. Repeating
+ * the same answer replies with the stored one and writes nothing.
  */
 export async function answerReceiptLink(
   ctx: ReceiptLinkContext,
@@ -262,13 +264,19 @@ export async function answerReceiptLink(
 ): Promise<ReceiptLinkAnswerDto> {
   const found = await findToken(ctx, body.token, client);
   const hash = asBytes(hashToken(body.token));
+  const readToken = () =>
+    ctx.identity.tx((itx) => itx.receipt_token.findUnique({ where: { token_hash: hash } }));
   return ctx.tenantTx(found.tenant_id, async (trx) => {
-    await handOverOf(trx, found.assignment_id);
-    const { row: a } = await ctx.lock(trx, found.assignment_id);
+    let a: AssignmentRow;
+    try {
+      ({ row: a } = await ctx.lock(trx, found.assignment_id));
+    } catch (err) {
+      // the hand-over went between the lookup and the lock (undone): the link with it, not the staff's message
+      if (err instanceof ApiProblem && err.code === 'not-found') throw tokenInvalid();
+      throw err;
+    }
     const h = await handOverOf(trx, found.assignment_id);
-    const token = await ctx.identity.tx((itx) =>
-      itx.receipt_token.findUnique({ where: { token_hash: hash } }),
-    );
+    const token = await readToken();
     if (!token) throw tokenInvalid(); // deleted meanwhile (answered on the spot, sent again)
     const reason = closure(token, h.a, h.tenantActive, new Date(), body.answer);
     if (reason === 'replay') {
@@ -278,18 +286,24 @@ export async function answerReceiptLink(
       };
     }
     if (reason) throw closed(reason, h.ask);
+    await ctx.applyAnswer(trx, a, {
+      answer: body.answer,
+      via: 'email',
+      ...(body.comment ? { comment: body.comment } : {}),
+    });
     const spent = await ctx.identity.tx((itx) =>
       itx.receipt_token.updateMany({
         where: { token_hash: hash, used_at: null, expires_at: { gt: new Date() } },
         data: { used_at: new Date(), answer: body.answer },
       }),
     );
-    if (spent.count === 0) throw closed('expired', h.ask); // the lock serialises the spenders: only time is left
-    await ctx.applyAnswer(trx, a, {
-      answer: body.answer,
-      via: 'email',
-      ...(body.comment ? { comment: body.comment } : {}),
-    });
+    if (spent.count === 0) {
+      // nothing spent: the throw rolls the answer back. The lock serialises the spenders, so the token is gone (a
+      // new link deleted it) or its time ran out meanwhile.
+      const now = await readToken();
+      if (!now) throw tokenInvalid();
+      throw closed(now.used_at ? 'used' : 'expired', h.ask);
+    }
     const after = (await trx.assignment.findUnique({
       where: { id: a.id },
       select: { acceptance_answered_at: true },

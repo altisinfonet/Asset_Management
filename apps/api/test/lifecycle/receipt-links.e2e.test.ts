@@ -12,6 +12,7 @@ import {
   basics,
   contractViolations,
   createTenant,
+  faults,
   historyOf,
   key,
   newAsset,
@@ -188,6 +189,23 @@ describe.skipIf(!dbEnabled)(`receiver's confirmation by e-mailed link (${mode})`
 
     expectClosed(await reply(h.token!, 'not_right'), 'used');
     expectClosed(await look(h.token!), 'used');
+    expect((await detail(h.id)).body.state).toBe('accepted');
+  });
+
+  it('a failed answer leaves the link unused: it still works afterwards', async () => {
+    const h = await handOver();
+    faults.outboxFailsFor = 'assignment.receipt_confirmed';
+    try {
+      const res = await reply(h.token!, 'confirmed');
+      expect(res.status, res.raw).toBe(500);
+    } finally {
+      faults.outboxFailsFor = null;
+    }
+    expect((await tokenRows(h.id))[0]).toMatchObject({ used_at: null, answer: null });
+    expect((await detail(h.id)).body.state).toBe('pending');
+    expect(await receiptHistory(h.asset.id)).toEqual([]);
+    const res = await reply(h.token!, 'confirmed');
+    expect(res.status, res.raw).toBe(200);
     expect((await detail(h.id)).body.state).toBe('accepted');
   });
 

@@ -83,7 +83,9 @@ test('mark a checked-out asset lost from its page: the check-out ends; mark it f
 
   await page.goto(`/assets/view?id=${asset.id}`);
   await expect(page.getByTestId('asset-holder')).toContainText(personName);
-  await page.getByRole('button', { name: 'Mark as lost or stolen' }).click();
+  // Mark as lost or stolen is in the header's More menu (asset page layout of 2026-12-23)
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Mark as lost or stolen' }).click();
   const lost = page.getByRole('dialog', { name: `Mark ${asset.tag} as lost or stolen` });
   await expect(lost.getByTestId('lost-closes-checkout')).toContainText(personName);
   await lost.getByRole('textbox', { name: 'What happened' }).fill(`Left on the bus ${id}`);
@@ -129,7 +131,8 @@ test('dispose: refused while accessories are checked out to the asset, then arch
   expect(lent.status).toBe(201);
 
   await page.goto(`/assets/view?id=${asset.id}`);
-  await page.getByRole('button', { name: 'Dispose' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Dispose' }).click();
   const dialog = page.getByRole('dialog', { name: `Dispose of ${asset.tag}` });
   await choose(page, /^Reason/, 'Recycled');
   await dialog.getByRole('button', { name: 'Dispose' }).click();
@@ -144,7 +147,8 @@ test('dispose: refused while accessories are checked out to the asset, then arch
   expect(back.status).toBe(200);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Dispose' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Dispose' }).click();
   await choose(page, /^Reason/, 'Recycled');
   await dialog.getByLabel(/^Date/).fill('2026-11-20');
   await dialog.getByRole('textbox', { name: 'Note' }).fill(`Certificate ${id}`);

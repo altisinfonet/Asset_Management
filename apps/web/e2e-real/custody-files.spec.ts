@@ -153,7 +153,7 @@ test('checks the asset out to the first person from the asset page', async () =>
   await dialog.getByLabel('Notes').fill('Term loan');
   await dialog.getByRole('button', { name: 'Check out', exact: true }).click();
   await expect(page.getByText(`${assetTag} checked out to ${FIRST}.`).first()).toBeVisible();
-  await expect(page.getByTestId('asset-holder')).toContainText(`Assigned to ${FIRST}`);
+  await expect(page.getByTestId('asset-holder')).toContainText(FIRST); // the holder sits in the Where and who card (layout of 2026-12-23)
 
   const assignments = await api<{ data: Array<{ id: string; person_id: string }> }>(
     page,

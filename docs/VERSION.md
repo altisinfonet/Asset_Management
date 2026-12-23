@@ -73,6 +73,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
+- **A stocktake's items table reads evenly** (founder 2026-12-23): the Result column shows the badges on one line
+  (Unexpected, Overdue, Flagged) and the reason ("Checked out to ...") under them, with room above and below, instead of
+  wrapping them at random; Found, Missing, Flag, Unflag and Undo are all the same framed button.
 - **The phone's plural rule for Hindi** now follows CLDR for a fraction below 1 (0.5 takes the `one` form, as in Bengali);
   it took `other`.
 - A dependency warning of 2026-12-22 closed (the Security check failed on it): `domutils` 4.1.2 under the phone app's

@@ -25,6 +25,8 @@ add an entry for every release a customer can see; the engineering history stays
   for India.
 - **Bengali on invoices.** Invoices and credit notes in Bengali show Bengali letters correctly. A name that someone typed
   in Bengali can in rare cases show one small sign slightly out of place; the letters stay readable.
+- **Stocktake items are easier to read.** In a stocktake's list, the result badges (Unexpected, Overdue, Flagged) sit on
+  one line with the reason under them, and Found, Missing, Flag and Undo are all buttons of the same kind.
 - **Card and UPI payment pages.** The payment page of Paddle (for customers outside India) has no Bengali yet and shows
   English.
 

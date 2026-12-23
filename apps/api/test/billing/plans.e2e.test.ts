@@ -240,24 +240,24 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
     const offer = Object.fromEntries(res.body.offers.map((o: { key: string }) => [o.key, o]));
     expect(offer.free).toMatchObject({
       price: null,
-      features: { location_scoping: false, saml: false },
+      features: { location_scoping: false, saml: false, chat_alerts: false },
       addons_allowed: [],
       api_requests_per_minute: 60,
       by_agreement: false,
       checkout: false,
     });
     expect(offer.starter).toMatchObject({
-      features: { location_scoping: true, saml: false },
+      features: { location_scoping: true, saml: false, chat_alerts: true },
       api_requests_per_minute: 120,
       checkout: true,
     });
     expect(offer.pro).toMatchObject({
-      features: { location_scoping: true, saml: false },
+      features: { location_scoping: true, saml: false, chat_alerts: true },
       addons_allowed: ['saml'],
       api_requests_per_minute: 600,
     });
     expect(offer.enterprise).toMatchObject({
-      features: { location_scoping: true, saml: true },
+      features: { location_scoping: true, saml: true, chat_alerts: true },
       api_requests_per_minute: null,
       by_agreement: true,
       checkout: false,

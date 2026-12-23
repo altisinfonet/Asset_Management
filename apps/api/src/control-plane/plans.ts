@@ -22,7 +22,7 @@ export const MODULE_KEYS = [
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
 /** Features that are not a whole module (a plan gives them or not). */
-export const FEATURE_KEYS = ['location_scoping', 'saml'] as const;
+export const FEATURE_KEYS = ['location_scoping', 'saml', 'chat_alerts'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 export const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise'] as const;
@@ -120,7 +120,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     price: null,
     limits: { assets: 250, users: null, licenses: 25 },
     modules: ALL_MODULES,
-    features: { location_scoping: false, saml: false },
+    features: { location_scoping: false, saml: false, chat_alerts: false },
     addonsAllowed: [],
     quotas: {
       storageBytes: 1 * GB,
@@ -146,7 +146,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     price: null,
     limits: { assets: 500, users: null, licenses: null },
     modules: ALL_MODULES,
-    features: { location_scoping: true, saml: false },
+    features: { location_scoping: true, saml: false, chat_alerts: true },
     addonsAllowed: [],
     quotas: {
       storageBytes: 10 * GB,
@@ -161,6 +161,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       ...CORE,
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
+      'Slack and Microsoft Teams alerts',
       '10 GB of files and photos',
       'Audit log kept for 12 months',
       'API: 120 requests a minute',
@@ -173,7 +174,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     price: null,
     limits: { assets: 2500, users: null, licenses: null },
     modules: ALL_MODULES,
-    features: { location_scoping: true, saml: false },
+    features: { location_scoping: true, saml: false, chat_alerts: true },
     addonsAllowed: ['saml'],
     quotas: {
       storageBytes: 50 * GB,
@@ -188,6 +189,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       ...CORE,
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
+      'Slack and Microsoft Teams alerts',
       'SAML single sign-on as a paid add-on (coming soon)',
       '50 GB of files and photos',
       'Audit log kept for 36 months',
@@ -201,7 +203,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     price: null,
     limits: { assets: 10000, users: null, licenses: null },
     modules: ALL_MODULES,
-    features: { location_scoping: true, saml: true },
+    features: { location_scoping: true, saml: true, chat_alerts: true },
     addonsAllowed: ['saml'],
     // by agreement: an operator sets the agreed storage and audit retention (the Plan action); these are the start
     quotas: {
@@ -218,6 +220,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       ...CORE,
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
+      'Slack and Microsoft Teams alerts',
       'SAML single sign-on included (coming soon)',
       'Files and photos by agreement (250 GB to start)',
       'Audit log kept for 36 months, or as agreed',

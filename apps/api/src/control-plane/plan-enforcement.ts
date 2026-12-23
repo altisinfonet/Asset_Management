@@ -220,6 +220,7 @@ export function planLimitProblem(
 const FEATURE_TEXT: Record<FeatureKey | ModuleKey, string> = {
   location_scoping: 'Limiting a person to a site',
   saml: 'SAML single sign-on',
+  chat_alerts: 'Slack and Microsoft Teams alerts',
   registry: 'The asset register',
   custody: 'Check-out and check-in',
   stocktake: 'Stocktakes',

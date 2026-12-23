@@ -1321,6 +1321,101 @@ model notification {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notification_channel {
+  id                        String                      @id @db.Uuid
+  tenant_id                 String                      @db.Uuid
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  created_by                String?                     @db.Uuid
+  updated_by                String?                     @db.Uuid
+  archived_at               DateTime?                   @db.Timestamptz(6)
+  version                   Int                         @default(1)
+  name                      String
+  app                       String
+  link_secret               Bytes
+  link_key_id               String
+  link_hint                 String
+  types                     String[]
+  status                    String                      @default("active")
+  paused_reason             String?
+  paused_at                 DateTime?                   @db.Timestamptz(6)
+  consecutive_failures      Int                         @default(0)
+  failing_since             DateTime?                   @db.Timestamptz(6)
+  last_post_at              DateTime?                   @db.Timestamptz(6)
+  last_post_status          String?
+  last_error                String?
+  last_success_at           DateTime?                   @db.Timestamptz(6)
+  tenant                    tenant                      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  notification_channel_item notification_channel_item[]
+  notification_channel_post notification_channel_post[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id], map: "notification_channel_active_idx", where: raw("(status = 'active'::text)"))
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "notification_channel_tenant_created_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notification_channel_item {
+  id                   String               @id @db.Uuid
+  tenant_id            String               @db.Uuid
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime             @default(now()) @db.Timestamptz(6)
+  created_by           String?              @db.Uuid
+  updated_by           String?              @db.Uuid
+  archived_at          DateTime?            @db.Timestamptz(6)
+  version              Int                  @default(1)
+  channel_id           String               @db.Uuid
+  type                 String
+  vars                 Json
+  link                 String?
+  dedupe_key           String
+  summarised_at        DateTime?            @db.Timestamptz(6)
+  notification_channel notification_channel @relation(fields: [tenant_id, channel_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant               tenant               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, channel_id, dedupe_key])
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "notification_channel_item_tenant_created_idx")
+  @@index([tenant_id, channel_id, created_at], map: "notification_channel_item_waiting_idx", where: raw("(summarised_at IS NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notification_channel_post {
+  id                   String               @id @db.Uuid
+  tenant_id            String               @db.Uuid
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime             @default(now()) @db.Timestamptz(6)
+  created_by           String?              @db.Uuid
+  updated_by           String?              @db.Uuid
+  archived_at          DateTime?            @db.Timestamptz(6)
+  version              Int                  @default(1)
+  channel_id           String               @db.Uuid
+  kind                 String
+  type                 String?
+  dedupe_key           String?
+  body                 String
+  status               String               @default("pending")
+  attempt_count        Int                  @default(0)
+  next_attempt_at      DateTime?            @db.Timestamptz(6)
+  last_attempt_at      DateTime?            @db.Timestamptz(6)
+  response_status      Int?
+  error                String?
+  notification_channel notification_channel @relation(fields: [tenant_id, channel_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant               tenant               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, channel_id, dedupe_key], map: "notification_channel_post_dedupe_idx", where: raw("(dedupe_key IS NOT NULL)"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, next_attempt_at], map: "notification_channel_post_due_idx", where: raw("(status = ANY (ARRAY['pending'::text, 'retrying'::text]))"))
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "notification_channel_post_tenant_created_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model notification_delivery {
   id              String        @id @db.Uuid
   tenant_id       String        @db.Uuid
@@ -1961,22 +2056,22 @@ model support_session {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenant {
-  id                         String                    @id @db.Uuid
+  id                         String                      @id @db.Uuid
   name                       String
-  plan                       String                    @default("free")
-  status                     String                    @default("active")
-  cell                       String                    @default("us-1")
-  base_currency              String                    @default("USD")
-  settings                   Json                      @default("{}")
-  created_at                 DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at                 DateTime                  @default(now()) @db.Timestamptz(6)
-  version                    Int                       @default(1)
-  time_zone                  String                    @default("Asia/Kolkata")
-  country                    String                    @default("IN")
-  first_day_of_week          Int                       @default(1) @db.SmallInt
-  financial_year_start_month Int                       @default(4) @db.SmallInt
-  language                   String                    @default("en")
-  locale                     String                    @default("en-IN")
+  plan                       String                      @default("free")
+  status                     String                      @default("active")
+  cell                       String                      @default("us-1")
+  base_currency              String                      @default("USD")
+  settings                   Json                        @default("{}")
+  created_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  version                    Int                         @default(1)
+  time_zone                  String                      @default("Asia/Kolkata")
+  country                    String                      @default("IN")
+  first_day_of_week          Int                         @default(1) @db.SmallInt
+  financial_year_start_month Int                         @default(4) @db.SmallInt
+  language                   String                      @default("en")
+  locale                     String                      @default("en-IN")
   accessory                  accessory[]
   api_key                    api_key[]
   asset                      asset[]
@@ -2015,6 +2110,9 @@ model tenant {
   maintenance_record         maintenance_record[]
   manufacturer               manufacturer[]
   notification               notification[]
+  notification_channel       notification_channel[]
+  notification_channel_item  notification_channel_item[]
+  notification_channel_post  notification_channel_post[]
   notification_delivery      notification_delivery[]
   notification_preference    notification_preference[]
   notification_rule          notification_rule[]

@@ -103,6 +103,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     /** [M5-HOOK] A's webhook endpoint and one of its deliveries */
     webhookId: string;
     webhookDeliveryId: string;
+    /** [V1.1-3] A's Slack channel */
+    channelId: string;
     // [M2-W2 LABELS] a template and a label batch of A
     labelTemplateId: string;
     labelBatchId: string;
@@ -849,6 +851,35 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           `/v1/webhooks/${c.webhookId}/deliveries/${c.webhookDeliveryId}/replay`,
           {},
         ),
+      ],
+      // ---- [V1.1-3] Slack and Teams channels (ED-108): A's channel is invisible to B
+      ...crud('notification-channels', c.channelId, { name: 'b was here' }),
+      'get /v1/notification-channels': [list('/v1/notification-channels')],
+      // an http link is refused before anything is looked up or sent
+      'post /v1/notification-channels': [
+        {
+          method: 'POST',
+          url: '/v1/notification-channels',
+          body: { name: 'B own', app: 'slack', url: 'http://hooks.b.example/x' },
+          expect: [422],
+        },
+      ],
+      'post /v1/notification-channels/test': [
+        {
+          method: 'POST',
+          url: '/v1/notification-channels/test',
+          body: { app: 'slack', url: 'http://hooks.b.example/x' },
+          expect: [422],
+        },
+      ],
+      'post /v1/notification-channels/:id/pause': [
+        notFound('POST', `/v1/notification-channels/${c.channelId}/pause`, {}),
+      ],
+      'post /v1/notification-channels/:id/resume': [
+        notFound('POST', `/v1/notification-channels/${c.channelId}/resume`, {}),
+      ],
+      'post /v1/notification-channels/:id/test': [
+        notFound('POST', `/v1/notification-channels/${c.channelId}/test`, {}),
       ],
       'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
       'put /v1/settings/expiry-alerts': [
@@ -2315,9 +2346,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       snipeRunId,
       webhookId,
       webhookDeliveryId,
+      channelId,
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
+        channelId,
         webhookId,
         webhookDeliveryId,
         snipeConnectionId,

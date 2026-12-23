@@ -15105,6 +15105,330 @@
       "description": "In-app notifications, per-user delivery preferences, tenant notification rules and the delivery log.",
       "item": [
         {
+          "id": "666a6ef6-72a4-4b12-a2e2-fe2e0dd95c46",
+          "name": "List the Slack and Teams channels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels"
+              ]
+            },
+            "description": "Every channel of the organisation, oldest first (at most 20, so no paging), with its health. Works on every plan.\n\nRequires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "19d65aa8-2da1-47e9-af49-28fe99a91ae2",
+          "name": "Add a Slack or Teams channel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels"
+              ]
+            },
+            "description": "Saves a channel. Its link is stored encrypted and never returned. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. At most 20 channels per organisation (`409`). Audited as `notification_channel.created` (without the link).\n\nRequires permission `notification:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"IT alerts\",\n  \"app\": \"slack\",\n  \"url\": \"https://hooks.slack.com/services/your-workspace/your-channel/your-secret\",\n  \"types\": [\n    \"loan.overdue\",\n    \"license.expiring\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "368f20ed-fed3-4fdf-aa08-28bd8e4287be",
+          "name": "Get a Slack or Teams channel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Requires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "ce5eae03-6f5a-48f1-a6aa-c232d02f63d5",
+          "name": "Edit a Slack or Teams channel",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The name, the alerts or the link (left out = kept). The app cannot be changed. A new link replaces the stored one and resets the channel's health; a paused channel stays paused until it is resumed. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. Audited as `notification_channel.updated`.\n\nRequires permission `notification:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"IT and lab alerts\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "577b5425-80aa-4453-ac00-da524df9abd4",
+          "name": "Delete a Slack or Teams channel",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Deletes the channel, its link and whatever waits to be posted to it. Works on every plan. Audited as `notification_channel.deleted`.\n\nRequires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "88a37bbe-41b8-4fda-a408-c6106c89b008",
+          "name": "Pause a Slack or Teams channel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id",
+                "pause"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Stops posting. Pausing a paused channel changes nothing. Works on every plan. Audited as `notification_channel.paused`.\n\nRequires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "b085bf6e-5469-4ea0-ab52-549ab4a624ef",
+          "name": "Resume a Slack or Teams channel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id",
+                "resume"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Posts again from now on; the failure count starts over. Audited as `notification_channel.resumed`.\n\nRequires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "81bc9e72-2cc8-4408-a7df-1f711c57bdfb",
+          "name": "Send a test to a saved channel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/:id/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                ":id",
+                "test"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Posts one test message to the channel while the request waits (at most 10 s), also when it is paused. A failed test does not count toward the automatic pause. Audited as `notification_channel.tested`.\n\nRequires permission `notification:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "11894dd3-039a-4bbf-a6ac-983ea9964bd2",
+          "name": "Send a test to a link that is not saved",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notification-channels/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notification-channels",
+                "test"
+              ]
+            },
+            "description": "Posts one test message to the link while the request waits (at most 10 s), to check it before saving. Nothing is stored. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. An app that refuses the message is `200` with `ok: false`.\n\nRequires permission `notification:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app\": \"slack\",\n  \"url\": \"https://hooks.slack.com/services/your-workspace/your-channel/your-secret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "id": "4d8ead37-6339-407f-a568-a73390f4a313",
           "name": "Delivery log",
           "request": {

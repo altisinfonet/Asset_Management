@@ -68,6 +68,7 @@ const SEGMENT: Record<string, string> = {
   stocktakes: 'stocktake',
   users: 'user',
   webhooks: 'webhook_endpoint_with_secret',
+  'notification-channels': 'notification_channel',
   imports: 'import_job',
   'import-templates': 'import_template',
   'api-keys': 'api_key_created',

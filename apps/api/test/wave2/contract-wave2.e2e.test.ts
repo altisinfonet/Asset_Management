@@ -27,6 +27,7 @@ import {
   startRegistryApp,
   unique,
 } from '../lifecycle/support.js';
+import { type FakeChannelApp, startFakeSlack } from '../notifications/channel-support.js';
 
 /**
  * M1-PLAT-03 contract test, live half, for the M2 wave-2 tags (Repairs, Notifications, Views, Exports)
@@ -39,18 +40,21 @@ describe.skipIf(!dbEnabled)(`wave-2 contract (live, ${mode})`, () => {
   let app: App;
   let t: TenantFixture;
   let b: Basics;
+  let slack: FakeChannelApp;
   const { operations } = loadContract();
   const byId = new Map(operations.map((o) => [o.operationId, o]));
   const walked = new Set<string>();
   const problemCodes = loadProblemCodes();
 
   beforeAll(async () => {
-    ({ app } = await startRegistryApp());
+    slack = await startFakeSlack();
+    ({ app } = await startRegistryApp({ OUTBOUND_PRIVATE_ALLOWLIST: new URL(slack.base).host }));
     t = await createTenant(app, tenancy, 'w2contract');
     b = await basics(t);
   });
   afterAll(async () => {
     await app.close();
+    await slack.close();
     await tenancy.onModuleDestroy();
     expect(contractViolations()).toEqual([]);
   });
@@ -342,6 +346,27 @@ describe.skipIf(!dbEnabled)(`wave-2 contract (live, ${mode})`, () => {
       client: manager.client,
     });
     expect(finished.body.download_url).toMatch(/^https:\/\//);
+
+    // ---------------------------------------------------------------- Slack and Teams channels (ED-108)
+    const link = { app: 'slack', url: `${slack.base}/services/T0/B0/ok` };
+    const channels = '/v1/notification-channels';
+    await hit('testNotificationChannelLink', 'POST', `${channels}/test`, 200, { body: link });
+    const channel = await hit('createNotificationChannel', 'POST', channels, 201, {
+      body: { name: unique('C'), ...link },
+    });
+    const one = `${channels}/${channel.body.id as string}`;
+    await hit('listNotificationChannels', 'GET', channels, 200);
+    await hit('getNotificationChannel', 'GET', one, 200);
+    await hit('pauseNotificationChannel', 'POST', `${one}/pause`, 200);
+    await hit('resumeNotificationChannel', 'POST', `${one}/resume`, 200);
+    await hit('testNotificationChannel', 'POST', `${one}/test`, 200);
+    const changed = await hit('updateNotificationChannel', 'PATCH', one, 200, {
+      body: { name: unique('C') },
+      ifMatch: String((await t.admin.get(one)).headers.etag),
+    });
+    await hit('deleteNotificationChannel', 'DELETE', one, 204, {
+      ifMatch: String(changed.headers.etag),
+    });
 
     // ---------------------------------------------------------------- coverage
     const required = operations.filter((o) => WAVE2_NOT_TAGS.has(o.tag)).map((o) => o.operationId);

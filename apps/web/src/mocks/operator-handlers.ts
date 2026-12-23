@@ -132,6 +132,7 @@ function effectiveOf(plan: MockOperatorPlan) {
     },
     features: {
       location_scoping: key !== 'free',
+      chat_alerts: key !== 'free',
       saml: key === 'enterprise' || plan.addons.includes('saml'),
     },
   };

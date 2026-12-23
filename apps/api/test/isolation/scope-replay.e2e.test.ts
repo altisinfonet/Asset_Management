@@ -716,6 +716,31 @@ describe.skipIf(!dbEnabled)(
           };
         })(),
 
+        // ---- [V1.1-3] Slack and Teams channels (ED-108): `notification:manage` is org-only, so a location
+        // administrator is refused every route (403)
+        ...(() => {
+          const base = '/v1/notification-channels';
+          const id = randomUUID();
+          const link = { app: 'slack', url: 'https://hooks.slack.com/services/T0/B0/x' };
+          return {
+            'get /v1/notification-channels': [orgOnly('GET', base)],
+            'post /v1/notification-channels': [orgOnly('POST', base, { name: 'x', ...link })],
+            'post /v1/notification-channels/test': [orgOnly('POST', `${base}/test`, link)],
+            'get /v1/notification-channels/:id': [orgOnly('GET', `${base}/${id}`)],
+            'patch /v1/notification-channels/:id': [
+              orgOnly('PATCH', `${base}/${id}`, { name: 'x' }),
+            ],
+            'delete /v1/notification-channels/:id': [orgOnly('DELETE', `${base}/${id}`)],
+            'post /v1/notification-channels/:id/pause': [
+              orgOnly('POST', `${base}/${id}/pause`, {}),
+            ],
+            'post /v1/notification-channels/:id/resume': [
+              orgOnly('POST', `${base}/${id}/resume`, {}),
+            ],
+            'post /v1/notification-channels/:id/test': [orgOnly('POST', `${base}/${id}/test`, {})],
+          };
+        })(),
+
         // ---- [M5-HOOK] webhooks (ED-74): `webhook:manage` is org-only, so a location administrator is refused every
         // route (403), reads included (endpoints send organisation data out and hold signing secrets)
         ...(() => {

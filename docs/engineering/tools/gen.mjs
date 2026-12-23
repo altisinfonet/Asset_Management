@@ -4907,7 +4907,7 @@ S_.Me.required.push('mfa_policy');
 {
   const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise'];
   const MODULES = ['registry', 'custody', 'stocktake', 'maintenance', 'imports', 'reports', 'api_access', 'integrations', 'audit_log'];
-  const FEATURES = ['location_scoping', 'saml'];
+  const FEATURES = ['location_scoping', 'saml', 'chat_alerts'];
   const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).' });
   const planKey = (o = {}) => en(PLAN_KEYS, { description: '`free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).', ...o });
   const FORBIDDEN_CODES = ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'];
@@ -4939,6 +4939,7 @@ S_.Me.required.push('mfa_policy');
   S_.PlanFeatures = obj({
     location_scoping: bool({ description: 'Limiting a person to a site (a location-scoped role assignment): Starter and higher. Assignments that already exist keep working on every plan (a downgrade never widens anybody\'s access).' }),
     saml: bool({ description: 'SAML single sign-on: Enterprise, or the `saml` add-on on Pro. (SAML itself is not built yet.)' }),
+    chat_alerts: bool({ description: 'Alerts in Slack and Microsoft Teams channels (`/v1/notification-channels`): Starter and higher. Without it the channels stay and nothing is posted.' }),
   }, FEATURES);
   S_.PlanOffer = obj({
     key: planKey(),
@@ -7864,6 +7865,105 @@ S_.Me.required.push('mfa_policy');
   }
 }
 // [OPERATOR-STORAGE] END
+
+// [V1.1-CHANNELS] BEGIN Slack and Microsoft Teams alerts (ED-108): the channels of an organisation and "Send a test".
+// The link of a channel is a secret: write-only here, never part of any answer. `notification:manage`, organisation-wide.
+{
+  const APPS = ['slack', 'teams'];
+  const TYPES = ['loan.overdue', 'consumable.low_stock', 'accessory.low_stock', 'asset_model.low_stock', 'license.expiring', 'asset.warranty_expiring', 'attachment.infected', 'webhook_endpoint.paused'];
+  const PERM = 'notification:manage';
+  S_.ChannelAlertType = en(TYPES, { description: 'A team alert. `loan.overdue`, `attachment.infected` and `webhook_endpoint.paused` are posted at once; the others come in one morning summary (08:00 in the organisation\'s time zone). No post names a person, a file or an asset name.' });
+  const app = en(APPS, { description: '`slack`: a Slack channel; `teams`: a Microsoft Teams channel.' });
+  const name = str({ minLength: 1, maxLength: 100, description: 'What the organisation calls the channel.' });
+  const LINK_HELP = 'The link of the channel. Slack: an incoming webhook (in Slack, add the "Incoming Webhooks" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel\'s Workflows, choose "Post to a channel when a webhook request is received" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped.';
+  const link = str({ minLength: 8, maxLength: 2000, format: 'uri', writeOnly: true, description: `Write-only: never returned; shown as \`link_hint\`. ${LINK_HELP}` });
+  const types = arr(S('ChannelAlertType'), { minItems: 1, maxItems: TYPES.length, uniqueItems: true, description: 'The alerts posted to this channel (all eight when left out on create).' });
+  const props = {
+    id: uuid(),
+    name: str(),
+    app,
+    link_hint: str({ description: '`…` and the last 4 characters of the link: all that is shown of it after it is saved.' }),
+    types: arr(S('ChannelAlertType')),
+    status: en(['active', 'paused'], { description: '`paused`: nothing is posted, and alerts that happen meanwhile are not queued for it.' }),
+    paused_reason: { type: ['string', 'null'], enum: ['manual', 'failures', null], description: '`manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified).' },
+    paused_at: ndt(),
+    consecutive_failures: int({ minimum: 0, description: 'Failed posts since the last successful one (tests do not count).' }),
+    failing_since: ndt({ description: 'The first failure since the last success (`null` while healthy).' }),
+    last_post_at: ndt(),
+    last_post_status: { type: ['string', 'null'], enum: ['succeeded', 'failed', null], description: 'The outcome of the last post (tests are not posts).' },
+    last_error: nstr({ description: 'Why the last post failed, in a plain sentence; it never holds the link.' }),
+    last_success_at: ndt(),
+    created_by: nuuid(), created_at: dt(), updated_at: dt(),
+  };
+  S_.NotificationChannel = obj(props, Object.keys(props));
+  S_.NotificationChannelList = obj({ data: arr(S('NotificationChannel')) }, ['data']);
+  S_.NotificationChannelCreate = obj({ name, app, url: link, types }, ['name', 'app', 'url'], { additionalProperties: false });
+  S_.NotificationChannelUpdate = obj({ name, url: link, types }, [], { additionalProperties: false });
+  S_.NotificationChannelTest = obj({ app, url: link }, ['app', 'url'], { additionalProperties: false });
+  S_.NotificationChannelTestResult = obj({
+    ok: bool({ description: 'The app accepted the message.' }),
+    status: { type: ['integer', 'null'], description: 'The HTTP status of the app\'s answer (`null`: no answer).' },
+    message: str({ description: 'What happened, in a plain sentence; it never holds the link.' }),
+  }, ['ok', 'status', 'message']);
+
+  const tag = 'Notifications';
+  const PLAN = { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'plan-feature'], text: 'No permission, or the organisation\'s plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`).' } };
+  const EXAMPLE_LINK = 'https://hooks.slack.com/services/your-workspace/your-channel/your-secret';
+  const LINK_PROBLEMS = 'A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`.';
+  addOp('/v1/notification-channels', 'get', {
+    tag, id: 'listNotificationChannels', summary: 'List the Slack and Teams channels', perm: PERM, hasId: false,
+    description: 'Every channel of the organisation, oldest first (at most 20, so no paging), with its health. Works on every plan.',
+    success: { 200: okResp(200, 'The channels.', S('NotificationChannelList'), { replay: false }) },
+  });
+  addOp('/v1/notification-channels', 'post', {
+    tag, id: 'createNotificationChannel', summary: 'Add a Slack or Teams channel', perm: PERM, hasId: false,
+    description: `Saves a channel. Its link is stored encrypted and never returned. ${LINK_PROBLEMS} At most 20 channels per organisation (\`409\`). Audited as \`notification_channel.created\` (without the link).`,
+    body: jsonBody(S('NotificationChannelCreate'), true, { name: 'IT alerts', app: 'slack', url: EXAMPLE_LINK, types: ['loan.overdue', 'license.expiring'] }),
+    problems: { ...PLAN, 409: { codes: ['conflict'], text: 'The organisation has 20 channels already.' } },
+    success: { 201: okResp(201, 'The channel.', S('NotificationChannel'), { etag: true, location: true }) },
+  });
+  addOp('/v1/notification-channels/test', 'post', {
+    tag, id: 'testNotificationChannelLink', summary: 'Send a test to a link that is not saved', perm: PERM, hasId: false, idem: 'none', conflict: false,
+    description: `Posts one test message to the link while the request waits (at most 10 s), to check it before saving. Nothing is stored. ${LINK_PROBLEMS} An app that refuses the message is \`200\` with \`ok: false\`.`,
+    body: jsonBody(S('NotificationChannelTest'), true, { app: 'slack', url: EXAMPLE_LINK }),
+    problems: PLAN,
+    success: { 200: okResp(200, 'What the app answered.', S('NotificationChannelTestResult'), { replay: false }) },
+  });
+  addOp('/v1/notification-channels/{id}', 'get', {
+    tag, id: 'getNotificationChannel', summary: 'Get a Slack or Teams channel', perm: PERM, params: [ID],
+    success: { 200: okResp(200, 'The channel.', S('NotificationChannel'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/notification-channels/{id}', 'patch', {
+    tag, id: 'updateNotificationChannel', summary: 'Edit a Slack or Teams channel', perm: PERM, params: [ID], ifMatch: true,
+    description: `The name, the alerts or the link (left out = kept). The app cannot be changed. A new link replaces the stored one and resets the channel's health; a paused channel stays paused until it is resumed. ${LINK_PROBLEMS} Audited as \`notification_channel.updated\`.`,
+    body: jsonBody(S('NotificationChannelUpdate'), true, { name: 'IT and lab alerts' }),
+    problems: PLAN,
+    success: { 200: okResp(200, 'The channel.', S('NotificationChannel'), { etag: true }) },
+  });
+  addOp('/v1/notification-channels/{id}', 'delete', {
+    tag, id: 'deleteNotificationChannel', summary: 'Delete a Slack or Teams channel', perm: PERM, params: [ID], ifMatch: true, conflict: false,
+    description: 'Deletes the channel, its link and whatever waits to be posted to it. Works on every plan. Audited as `notification_channel.deleted`.',
+    success: { 204: okResp(204, 'Deleted.', null, { replay: false }) },
+  });
+  addOp('/v1/notification-channels/{id}/pause', 'post', {
+    tag, id: 'pauseNotificationChannel', summary: 'Pause a Slack or Teams channel', perm: PERM, params: [ID], conflict: false,
+    description: 'Stops posting. Pausing a paused channel changes nothing. Works on every plan. Audited as `notification_channel.paused`.',
+    success: { 200: okResp(200, 'The channel.', S('NotificationChannel'), { etag: true }) },
+  });
+  addOp('/v1/notification-channels/{id}/resume', 'post', {
+    tag, id: 'resumeNotificationChannel', summary: 'Resume a Slack or Teams channel', perm: PERM, params: [ID], conflict: false,
+    description: 'Posts again from now on; the failure count starts over. Audited as `notification_channel.resumed`.',
+    problems: PLAN,
+    success: { 200: okResp(200, 'The channel.', S('NotificationChannel'), { etag: true }) },
+  });
+  addOp('/v1/notification-channels/{id}/test', 'post', {
+    tag, id: 'testNotificationChannel', summary: 'Send a test to a saved channel', perm: PERM, params: [ID], conflict: false,
+    description: 'Posts one test message to the channel while the request waits (at most 10 s), also when it is paused. A failed test does not count toward the automatic pause. Audited as `notification_channel.tested`.',
+    problems: PLAN,
+    success: { 200: okResp(200, 'What the app answered.', S('NotificationChannelTestResult')) },
+  });
+}
+// [V1.1-CHANNELS] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

@@ -421,7 +421,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **407 operations on 302 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **416 operations on 308 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -982,17 +982,26 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 
 In-app notifications, per-user delivery preferences, tenant notification rules and the delivery log.
 
-| Method | Path                                  | Permission                  | Requires | Purpose                                |
-| ------ | ------------------------------------- | --------------------------- | -------- | -------------------------------------- |
-| GET    | `/v1/notification-deliveries`         | `notification:manage`       | -        | Delivery log                           |
-| GET    | `/v1/notification-preferences`        | signed in (browser session) | -        | My notification preferences            |
-| PUT    | `/v1/notification-preferences/{type}` | signed in (browser session) | -        | Set my preference for a type           |
-| GET    | `/v1/notification-rules`              | `notification:manage`       | -        | Notification rules of the organisation |
-| PUT    | `/v1/notification-rules/{type}`       | `notification:manage`       | -        | Enable, disable or re-address a type   |
-| GET    | `/v1/notifications`                   | signed in (browser session) | -        | My notifications                       |
-| POST   | `/v1/notifications/{id}/read`         | signed in (browser session) | -        | Mark a notification read               |
-| POST   | `/v1/notifications/read-all`          | signed in (browser session) | -        | Mark every notification read           |
-| GET    | `/v1/notifications/unread-count`      | signed in (browser session) | -        | Number of unread notifications         |
+| Method | Path                                    | Permission                  | Requires | Purpose                                 |
+| ------ | --------------------------------------- | --------------------------- | -------- | --------------------------------------- |
+| GET    | `/v1/notification-channels`             | `notification:manage`       | -        | List the Slack and Teams channels       |
+| POST   | `/v1/notification-channels`             | `notification:manage`       | -        | Add a Slack or Teams channel            |
+| GET    | `/v1/notification-channels/{id}`        | `notification:manage`       | -        | Get a Slack or Teams channel            |
+| PATCH  | `/v1/notification-channels/{id}`        | `notification:manage`       | If-Match | Edit a Slack or Teams channel           |
+| DELETE | `/v1/notification-channels/{id}`        | `notification:manage`       | If-Match | Delete a Slack or Teams channel         |
+| POST   | `/v1/notification-channels/{id}/pause`  | `notification:manage`       | -        | Pause a Slack or Teams channel          |
+| POST   | `/v1/notification-channels/{id}/resume` | `notification:manage`       | -        | Resume a Slack or Teams channel         |
+| POST   | `/v1/notification-channels/{id}/test`   | `notification:manage`       | -        | Send a test to a saved channel          |
+| POST   | `/v1/notification-channels/test`        | `notification:manage`       | -        | Send a test to a link that is not saved |
+| GET    | `/v1/notification-deliveries`           | `notification:manage`       | -        | Delivery log                            |
+| GET    | `/v1/notification-preferences`          | signed in (browser session) | -        | My notification preferences             |
+| PUT    | `/v1/notification-preferences/{type}`   | signed in (browser session) | -        | Set my preference for a type            |
+| GET    | `/v1/notification-rules`                | `notification:manage`       | -        | Notification rules of the organisation  |
+| PUT    | `/v1/notification-rules/{type}`         | `notification:manage`       | -        | Enable, disable or re-address a type    |
+| GET    | `/v1/notifications`                     | signed in (browser session) | -        | My notifications                        |
+| POST   | `/v1/notifications/{id}/read`           | signed in (browser session) | -        | Mark a notification read                |
+| POST   | `/v1/notifications/read-all`            | signed in (browser session) | -        | Mark every notification read            |
+| GET    | `/v1/notifications/unread-count`        | signed in (browser session) | -        | Number of unread notifications          |
 
 ### Views
 

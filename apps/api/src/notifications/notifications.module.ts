@@ -13,6 +13,8 @@ import {
   type OutboxPublisher,
   type SecretBox,
 } from '../ports/index.js';
+import { ChannelsController } from './channels/channels.controller.js';
+import { ChannelsService } from './channels/channels.service.js';
 import { CHANNEL_POST_JOB, CHANNEL_SWEEP_JOB, ChannelDispatcher } from './channels/dispatcher.js';
 import { CHANNEL_SUMMARY_JOB, ChannelRouter } from './channels/router.js';
 import { DIGEST_JOB, NotificationDigest } from './digest.js';
@@ -27,13 +29,14 @@ import { NotificationSubscribers } from './subscribers.js';
 /**
  * Notifications (M2-NOT-01, ADR 0009): the NOTIFIER port and its implementation, the outbox
  * subscriptions that turn domain events into notifications (`subscriptions.ts`), the inbox, preference,
- * rule and delivery-log endpoints, the daily digest job, and the posts to Slack and Teams channels (ED-108). Global because the NOTIFIER port is what
+ * rule and delivery-log endpoints, the daily digest job, and the posts to Slack and Teams channels (ED-108), whose
+ * settings endpoints are here too. Global because the NOTIFIER port is what
  * every other module injects; the module itself depends only on kernel ports (MAIL_SENDER,
  * OutboxSubscribers, the job registry) and the registry facade's shared plumbing.
  */
 @Global()
 @Module({
-  controllers: [NotificationsController, NotificationAdminController],
+  controllers: [NotificationsController, NotificationAdminController, ChannelsController],
   providers: [
     NotificationService,
     { provide: NOTIFIER, useExisting: NotificationService },
@@ -41,6 +44,7 @@ import { NotificationSubscribers } from './subscribers.js';
     NotificationSubscribers,
     NotificationDigest,
     ChannelRouter,
+    ChannelsService,
     {
       provide: ChannelDispatcher,
       inject: [JOB_QUEUE, AUDIT_WRITER, OUTBOX_PUBLISHER, SECRET_BOX, APP_CONFIG],

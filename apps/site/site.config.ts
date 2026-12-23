@@ -56,7 +56,7 @@ export interface SiteConfig {
   docsUrl: string;
 }
 
-/** The defaults: the product name Axemtra and the domain axemtra.com (ED-100); the company from altisinfonet.com (its "Reg. Unit"), founder 2026-12-23. */
+/** The defaults: the product name Axemtra and the domain axemtra.com (ED-100); the company and its Salt Lake address from altisinfonet.com, founder 2026-12-23. */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   productName: 'Axemtra',
   domain: 'axemtra.com',
@@ -65,7 +65,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   supportEmail: 'support@axemtra.com',
   companyName: 'Altis Infonet Private Limited',
   contactAddress:
-    '7/A, Dakshinpara Road, Ground Floor, Pubali Apartment, Dumdum, Kolkata 700028, West Bengal, India',
+    'GP Block, Sector V, SDF Building, Module 335, 2nd Floor, Salt Lake City, Kolkata 700091, West Bengal, India',
   ogImage: '/og.png',
   hostingCountry: 'IN',
   docsUrl: '',

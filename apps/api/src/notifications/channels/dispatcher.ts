@@ -398,7 +398,7 @@ export class ChannelDispatcher {
   /**
    * `notification_channel.sweep` (every 5 minutes per tenant): cancels what waits for a paused channel, queues again
    * the attempts whose job was lost (as `WebhookDispatcher.sweep`), and removes finished posts and summarised items
-   * older than CHANNEL_RETENTION_DAYS. Returns the number of posts queued again.
+   * older than CHANNEL_RETENTION_DAYS (the post of a loan still out stays). Returns the number of posts queued again.
    */
   async sweep(payload: { tenantId: string }, ctx: Pick<TenantJobContext, 'tx'>): Promise<number> {
     await ctx.tx.$executeRaw`
@@ -420,10 +420,14 @@ export class ChannelDispatcher {
         { tx: ctx.tx, singletonKey: `${r.id}:sweep:${r.attempt_count + 1}` },
       );
     }
+    // the post of an overdue loan stays while the loan is out: its key is what keeps the next day's alert unposted
     await ctx.tx.$executeRaw`
-      delete from app.notification_channel_post
-       where status in ('succeeded', 'dead', 'cancelled')
-         and created_at < now() - make_interval(days => ${CHANNEL_RETENTION_DAYS}::int)`;
+      delete from app.notification_channel_post p
+       where p.status in ('succeeded', 'dead', 'cancelled')
+         and p.created_at < now() - make_interval(days => ${CHANNEL_RETENTION_DAYS}::int)
+         and not exists (select 1 from app.assignment a
+                          where a.tenant_id = p.tenant_id and a.checked_in_at is null
+                            and p.dedupe_key = 'loan.overdue:' || a.id::text)`;
     await ctx.tx.$executeRaw`
       delete from app.notification_channel_item
        where summarised_at < now() - make_interval(days => ${CHANNEL_RETENTION_DAYS}::int)`;

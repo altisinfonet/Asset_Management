@@ -14,6 +14,7 @@ import {
   type SecretBox,
 } from '../ports/index.js';
 import { CHANNEL_POST_JOB, CHANNEL_SWEEP_JOB, ChannelDispatcher } from './channels/dispatcher.js';
+import { CHANNEL_SUMMARY_JOB, ChannelRouter } from './channels/router.js';
 import { DIGEST_JOB, NotificationDigest } from './digest.js';
 import { NotificationService } from './notification.service.js';
 import { NotificationsApiService } from './notifications-api.service.js';
@@ -39,6 +40,7 @@ import { NotificationSubscribers } from './subscribers.js';
     NotificationsApiService,
     NotificationSubscribers,
     NotificationDigest,
+    ChannelRouter,
     {
       provide: ChannelDispatcher,
       inject: [JOB_QUEUE, AUDIT_WRITER, OUTBOX_PUBLISHER, SECRET_BOX, APP_CONFIG],
@@ -58,6 +60,7 @@ export class NotificationsModule implements OnModuleInit {
     private readonly registry: JobHandlerRegistry,
     private readonly digest: NotificationDigest,
     private readonly channels: ChannelDispatcher,
+    private readonly router: ChannelRouter,
   ) {}
 
   onModuleInit(): void {
@@ -72,6 +75,13 @@ export class NotificationsModule implements OnModuleInit {
     );
     this.registry.registerTenant(CHANNEL_SWEEP_JOB, (payload, ctx) =>
       this.channels.sweep(payload, ctx).then(() => undefined),
+    );
+    // the morning summary, at the hour of the e-mail summary
+    this.registry.registerTenant(
+      CHANNEL_SUMMARY_JOB,
+      dailyAtLocalHour(CHANNEL_SUMMARY_JOB, (payload, ctx, run) =>
+        this.router.summary(payload, ctx, run.today),
+      ),
     );
   }
 }

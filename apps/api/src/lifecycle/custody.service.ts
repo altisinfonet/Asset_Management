@@ -50,6 +50,7 @@ import {
   listAssignments,
   loadAssignment,
 } from './assignments.js';
+import { ReceiptService } from './receipt/index.js';
 import type {
   AssetAssignmentsQuery,
   CheckinBody,
@@ -125,6 +126,7 @@ export class CustodyService extends RegistryBase {
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
     private readonly attachments: AttachmentsService,
+    private readonly receipts: ReceiptService,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -210,6 +212,8 @@ export class CustodyService extends RegistryBase {
           ...(body.attachment_ids?.length ? { attachment_ids: body.attachment_ids } : {}),
         },
       });
+      // V1.1-6 (ED-109): a hand-over that asks for confirmation mails the receiver a one-time link (no address: none)
+      if (body.acceptance_required) await this.receipts.onHandOver(trx, auth, assignmentId);
       return { asset: assetDto(row), assignment: assignmentDto(assignment), version: row.version };
     });
   }

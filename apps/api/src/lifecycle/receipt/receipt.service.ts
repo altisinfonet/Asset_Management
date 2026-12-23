@@ -1,7 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { AuthContext } from '../../auth/index.js';
-import { IdentityDb } from '../../identity/index.js';
-import { problem } from '../../platform/index.js';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  SecurityLogService,
+  ThrottleService,
+  type AuthContext,
+  type ClientInfo,
+} from '../../auth/index.js';
+import { IdentityDb, generateToken, hashToken } from '../../identity/index.js';
+import { ApiProblem, problem } from '../../platform/index.js';
 import {
   AUDIT_WRITER,
   OUTBOX_PUBLISHER,
@@ -17,8 +22,20 @@ import {
   type Tx,
 } from '../../tenancy/index.js';
 import { type AssignmentRow, loadAssignment } from '../assignments.js';
+import {
+  RECEIPT_LINK_TTL_DAYS,
+  RECEIPT_SEND_MAX_PER_ADDRESS,
+  type ReceiptLinkAnswerDto,
+  type ReceiptLinkContext,
+  type ReceiptLinkDto,
+  answerReceiptLink,
+  receiptLinkPage,
+  receiptSendBucket,
+  storeReceiptToken,
+} from './receipt-links.js';
+import { ReceiptMailer } from './receipt-mailer.js';
 import { type ReceiptAnswer, canAnswer, canSort, stateAfter } from './receipt-state.js';
-import type { OnTheSpotBody } from './receipt.schemas.js';
+import type { OnTheSpotBody, ReceiptLinkAnswerBody } from './receipt.schemas.js';
 
 export interface ReceiptConfirmationDto {
   assignment_id: string;
@@ -72,13 +89,144 @@ function refusal(a: {
  */
 @Injectable()
 export class ReceiptService extends RegistryBase {
+  private readonly logger = new Logger(ReceiptService.name);
+  private readonly links: ReceiptLinkContext;
+
   constructor(
     tenancy: TenancyService,
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
     private readonly identity: IdentityDb,
+    private readonly throttle: ThrottleService,
+    securityLog: SecurityLogService,
+    private readonly mailer: ReceiptMailer,
   ) {
     super(tenancy, audit, outbox);
+    this.links = {
+      identity,
+      throttle,
+      securityLog,
+      tenantTx: (tenantId, fn) => this.tenancy.withTenantTx({ tenantId, locationScope: null }, fn),
+      lock: (trx, assignmentId) => this.lock(trx, assignmentId),
+      applyAnswer: (trx, a, input) => this.applyAnswer(trx, SYSTEM_ACTOR, a, input),
+    };
+  }
+
+  // ------------------------------------------------------------------------- the e-mailed link
+
+  /**
+   * Mails the receiver a new one-time link to confirm the hand-over: `'no-email'` (nothing written) when the person
+   * has no address. Otherwise, in the caller's tenant transaction, the hand-over records when the link was sent and
+   * the mail is queued; once that transaction commits, the token is stored and the hand-over's older unused links die
+   * ({@link storeReceiptToken}). The raw token goes into the mail only.
+   */
+  async sendLink(trx: Tx, auth: AuthContext, a: AssignmentRow): Promise<'sent' | 'no-email'> {
+    const receiver = await this.receiver(trx, a);
+    if (!receiver.email) return 'no-email';
+    const token = generateToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + RECEIPT_LINK_TTL_DAYS * 86_400_000);
+    await trx.assignment.update({ where: { id: a.id }, data: { acceptance_link_sent_at: now } });
+    const asset = (await trx.asset.findUnique({
+      where: { id: a.asset_id! },
+      select: { asset_tag: true, name: true },
+    }))!;
+    const tenant = (await trx.tenant.findFirst({ select: { name: true } }))!;
+    const staff = a.checked_out_by
+      ? await trx.user_account.findUnique({
+          where: { id: a.checked_out_by },
+          select: { display_name: true },
+        })
+      : null;
+    await this.mailer.receiptRequest({
+      to: receiver.email,
+      tenantName: tenant.name,
+      handedOverBy: staff?.display_name?.trim() || tenant.name,
+      assetTag: asset.asset_tag,
+      assetName: asset.name,
+      handedOverAt: a.checked_out_at,
+      token,
+      expiresAt,
+    });
+    const link = {
+      tenantId: auth.tenantId,
+      assignmentId: a.id,
+      tokenHash: hashToken(token),
+      expiresAt,
+    };
+    afterTenantCommit(() => storeReceiptToken(this.identity, this.logger, link));
+    return 'sent';
+  }
+
+  /**
+   * After a check-out that asks for confirmation: the link to a waiting hand-over, in the check-out's transaction.
+   * Not throttled: bounded by the check-outs themselves.
+   */
+  async onHandOver(trx: Tx, auth: AuthContext, assignmentId: string): Promise<void> {
+    const a = await loadAssignment(trx, assignmentId);
+    if (!a?.asset_id || a.checked_in_at || a.acceptance_state !== 'pending') return;
+    await this.sendLink(trx, auth, a);
+  }
+
+  /** Send the link again (staff): a new link, the old one stops working; at most 3 per address in a window. */
+  async sendAgain(auth: AuthContext, assignmentId: string): Promise<ReceiptConfirmationDto> {
+    return this.tx(auth, async (trx) => {
+      const { row, found } = await this.lock(trx, assignmentId);
+      if (!canAnswer(found)) throw problem.conflict(refusal(found));
+      const receiver = await this.receiver(trx, row);
+      if (!receiver.email) {
+        throw problem.conflict(
+          `${receiver.name ?? 'The receiver'} has no e-mail address. Add one on their page, or let them confirm on this screen.`,
+        );
+      }
+      const ticket = await this.throttle.attempt([
+        { bucket: receiptSendBucket(receiver.email), max: RECEIPT_SEND_MAX_PER_ADDRESS },
+      ]);
+      if (!ticket.ok) {
+        throw new ApiProblem({
+          code: 'too-many-requests',
+          detail: 'The link was sent to this address too often. Try again later.',
+          headers: { 'Retry-After': String(ticket.wait) },
+        });
+      }
+      try {
+        await this.sendLink(trx, auth, row);
+        await this.record(trx, {
+          entity: 'assignment',
+          verb: 'receipt_link_sent',
+          id: row.id,
+          version: row.version,
+          refs: { assetId: row.asset_id, personId: row.person_id },
+        });
+      } catch (err) {
+        await ticket.refund();
+        throw err;
+      }
+      return this.dto(trx, assignmentId);
+    });
+  }
+
+  /** `GET /v1/receipt-links/{token}` (public): see {@link receiptLinkPage}. */
+  linkPage(token: string, client: ClientInfo): Promise<ReceiptLinkDto> {
+    return receiptLinkPage(this.links, token, client);
+  }
+
+  /** `POST /v1/receipt-links/answer` (public): see {@link answerReceiptLink}. */
+  answerLink(body: ReceiptLinkAnswerBody, client: ClientInfo): Promise<ReceiptLinkAnswerDto> {
+    return answerReceiptLink(this.links, body, client);
+  }
+
+  /** The receiver of a hand-over: a person's name and address (trimmed; null when none). */
+  private async receiver(
+    trx: Tx,
+    a: Pick<AssignmentRow, 'person_id'>,
+  ): Promise<{ name: string | null; email: string | null }> {
+    if (!a.person_id) return { name: null, email: null };
+    const person = await trx.person.findUnique({
+      where: { id: a.person_id },
+      select: { display_name: true, email: true },
+    });
+    return { name: person?.display_name ?? null, email: person?.email?.trim() || null };
   }
 
   async detail(auth: AuthContext, assignmentId: string): Promise<ReceiptConfirmationDto> {
@@ -202,13 +350,17 @@ export class ReceiptService extends RegistryBase {
     return { row, found };
   }
 
-  /** The hand-over's e-mailed links die: the identity pool, once the change is committed (ED-61). */
+  /**
+   * The hand-over's unused e-mailed links die: the identity pool, once the change is committed (ED-61). A link that
+   * was used stays (until 30 days after it expired, `RECEIPT_TOKEN_KEEP_DAYS`): its answer replies to a repeat
+   * of the same answer, and it says "used" or "answered" instead of "not valid".
+   */
   private dropTokens(assignmentId: string): void {
     const tenantId = currentTenantContext()!.tenantId;
     afterTenantCommit(() =>
       this.identity.tx((itx) =>
         itx.receipt_token.deleteMany({
-          where: { tenant_id: tenantId, assignment_id: assignmentId },
+          where: { tenant_id: tenantId, assignment_id: assignmentId, used_at: null },
         }),
       ),
     );

@@ -30,6 +30,14 @@ export class ReceiptController {
     return this.receipts.answerOnTheSpot(auth, id, body);
   }
 
+  @Post('send-link')
+  @RequirePermission('asset:checkout')
+  @IdempotencyRequired()
+  @HttpCode(200)
+  sendReceiptLink(@CurrentAuth() auth: AuthContext, @Param('id', idParam()) id: string) {
+    return this.receipts.sendAgain(auth, id);
+  }
+
   @Post('sorted')
   @RequirePermission('asset:checkout')
   @IdempotencyRequired()

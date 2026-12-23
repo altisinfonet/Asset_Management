@@ -98,6 +98,15 @@ export const en: Catalogue = {
   'auth.account-deletion-confirm.ignore':
     'If you did not ask for this, ignore this email: your account in {tenantName} stays as it is.',
 
+  // V1.1-6 (ED-109): the receiver's confirmation of a hand-over, by an e-mailed one-time link
+  'custody.receipt-request.subject': 'Please confirm you received {asset}',
+  'custody.receipt-request.intro':
+    '{handedOverBy} gave you {asset} on {handedOverOn}. Please confirm you received it.',
+  'custody.receipt-request.cta': 'Open',
+  'custody.receipt-request.note':
+    'Opening the link changes nothing: you answer on the page. The link works once, until {expiresOn}.',
+  'custody.receipt-request.footer': 'Sent for {tenantName}.',
+
   // M6-TOPS-06 (ED-83): Contact support
   'support.category.question': 'Question',
   'support.category.problem': 'Something is not working',

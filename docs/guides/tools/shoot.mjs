@@ -645,7 +645,7 @@ stages.repair = async ({ admin }) => {
   await shot(
     admin,
     '05-asset-in-repair',
-    [admin.getByRole('heading', { level: 1 }), admin.getByText('Due back', { exact: true })],
+    [admin.getByRole('heading', { level: 1 }), admin.getByRole('heading', { name: 'Where and who' })],
     { height: 900 },
   );
 
@@ -705,7 +705,7 @@ stages.repair = async ({ admin }) => {
   await shot(
     admin,
     '05-asset-ready',
-    [admin.getByRole('heading', { level: 1 }), admin.getByText('Due back', { exact: true })],
+    [admin.getByRole('heading', { level: 1 }), admin.getByRole('heading', { name: 'Where and who' })],
     { height: 900 },
   );
 };

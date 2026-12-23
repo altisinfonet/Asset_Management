@@ -44,6 +44,27 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.13)
+
+### Changed
+
+- **The asset page reads calmer** (founder 2026-12-23; design
+  [2026-12-23-asset-page-layout-design.md](superpowers/specs/2026-12-23-asset-page-layout-design.md)). The header keeps
+  the custody actions, **Edit**, **Print labels** and, for a lost asset, **Mark as found**; Copy tag, Clone, Mark as lost
+  or stolen, Dispose and Archive moved into a **More** menu (each with its permission rule as before; Restore of an
+  archived asset stays a button). The overview is two columns of cards from the `lg` width (Details, Purchase, the
+  category's fields; Where and who, Book value, Licences), one column on a phone with Where and who first. Empty fields
+  are no longer listed with "-"; an empty section says so in one line with **Add them** for people who may edit. The
+  status and the serial are shown once, in the header; the holder moved into Where and who. Seven languages. The
+  list's quick view is unchanged. No API change.
+
+### Docs
+
+- The guide pictures `05-asset-in-repair` and `05-asset-ready` (guide 05) show the old layout until the next run of
+  `docs/guides/tools/shoot.mjs`, whose frame now follows the Where and who card instead of the Due back line.
+
+---
+
 ## 0.8.12 - 2026-12-23 - Bengali as the seventh language, a security fix for the phone app's drawing library
 
 ### Added

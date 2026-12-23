@@ -12,6 +12,12 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Unreleased, in 0.8.13
+
+- **A calmer asset page.** The everyday actions stay at the top (Check out or Check in, Edit, Print labels); Copy tag,
+  Clone, Mark as lost or stolen, Dispose and Archive are under **More**. The details sit in cards in two columns on a
+  wide screen, with where the asset is and who has it on the side. Empty fields are no longer listed one by one.
+
 ## 0.8.12 (23 December 2026)
 
 - **Bengali (বাংলা) as a seventh language.** The app, the emails, the notifications, the invoices and credit notes, the

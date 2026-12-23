@@ -661,10 +661,10 @@ describe('import: match the columns', () => {
     const user = userEvent.setup();
     renderApp(<JobScreen />);
     await mappingTable();
-    await user.type(
-      await screen.findByLabelText('Name for this mapping'),
-      'Spreadsheet of the office',
-    );
+    // pasted, not typed: every keystroke redraws the mapping table, and some fifty of them made this test
+    // run past its time limit on a busy CI machine (the 0.8.12 release run)
+    await user.click(await screen.findByLabelText('Name for this mapping'));
+    await user.paste('Spreadsheet of the office');
     await user.click(screen.getByRole('button', { name: 'Save this mapping' }));
     expect(await screen.findByText('Mapping "Spreadsheet of the office" saved.')).toBeVisible();
     expect((await importTemplatesApi.list('asset')).map((t) => t.name)).toEqual([
@@ -687,7 +687,8 @@ describe('import: match the columns', () => {
       ).toHaveTextContent('Location'),
     );
 
-    await user.type(screen.getByLabelText('Name for this mapping'), 'spreadsheet of the office');
+    await user.click(screen.getByLabelText('Name for this mapping'));
+    await user.paste('spreadsheet of the office');
     await user.click(screen.getByRole('button', { name: 'Save this mapping' }));
     expect(await screen.findByText('A saved mapping with this name exists already.')).toBeVisible();
 

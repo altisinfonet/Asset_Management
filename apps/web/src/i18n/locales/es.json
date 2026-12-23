@@ -725,10 +725,19 @@
     "sections": {
       "details": "Detalles",
       "purchase": "Compra",
-      "customFields": "Campos de {category}"
+      "customFields": "Campos de {category}",
+      "whereAndWho": "Dónde y quién"
     },
+    "notCheckedOut": "No asignado",
+    "empty": {
+      "details": "Todavía no hay detalles.",
+      "purchase": "Todavía no hay datos de compra.",
+      "customFields": "Estos campos todavía no tienen valores."
+    },
+    "addThem": "Añadirlos",
     "copyTag": "Copiar código",
     "clone": "Clonar",
+    "more": "Más",
     "restore": "Restaurar",
     "restored": "Activo restaurado.",
     "archived": "Activo archivado.",

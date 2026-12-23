@@ -697,10 +697,19 @@
     "sections": {
       "details": "Details",
       "purchase": "Kauf",
-      "customFields": "Felder für {category}"
+      "customFields": "Felder für {category}",
+      "whereAndWho": "Wo und bei wem"
     },
+    "notCheckedOut": "Nicht ausgegeben",
+    "empty": {
+      "details": "Noch keine Details.",
+      "purchase": "Noch keine Kaufdaten.",
+      "customFields": "Diese Felder haben noch keine Werte."
+    },
+    "addThem": "Jetzt ergänzen",
     "copyTag": "Inventarnummer kopieren",
     "clone": "Duplizieren",
+    "more": "Mehr",
     "restore": "Wiederherstellen",
     "restored": "Asset wiederhergestellt.",
     "archived": "Asset archiviert.",

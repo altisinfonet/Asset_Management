@@ -15,7 +15,8 @@ test.describe('lost, found and dispose', () => {
     const asset = await heldAsset(page);
     await page.goto(`/assets/view?id=${asset.id}`);
     await expect(page.getByTestId('asset-holder')).toBeVisible();
-    await page.getByRole('button', { name: 'Mark as lost or stolen' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Mark as lost or stolen' }).click();
     const lost = page.getByRole('dialog', { name: `Mark ${asset.asset_tag} as lost or stolen` });
     await expect(lost.getByTestId('lost-closes-checkout')).toContainText('closes that check-out');
     expect(await violations(page)).toEqual([]);
@@ -46,7 +47,8 @@ test.describe('lost, found and dispose', () => {
   }) => {
     const asset = await readyAt(page, 6);
     await page.goto(`/assets/view?id=${asset.id}`);
-    await page.getByRole('button', { name: 'Dispose' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Dispose' }).click();
     const dialog = page.getByRole('dialog', { name: `Dispose of ${asset.asset_tag}` });
     await expect(dialog).toContainText('The asset is then archived');
     await choose(page, dialog.getByRole('combobox', { name: /^Reason/ }), 'Recycled');
@@ -72,7 +74,8 @@ test.describe('lost, found and dispose', () => {
   }) => {
     const asset = await heldAsset(page);
     await page.goto(`/assets/view?id=${asset.id}`);
-    await page.getByRole('button', { name: 'Dispose' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Dispose' }).click();
     const dialog = page.getByRole('dialog', { name: `Dispose of ${asset.asset_tag}` });
     await expect(dialog.getByTestId('dispose-checked-out')).toContainText('Check it in');
     await choose(page, dialog.getByRole('combobox', { name: /^Reason/ }), 'Sold');

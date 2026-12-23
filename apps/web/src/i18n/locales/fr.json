@@ -725,10 +725,19 @@
     "sections": {
       "details": "Détails",
       "purchase": "Achat",
-      "customFields": "Champs pour {category}"
+      "customFields": "Champs pour {category}",
+      "whereAndWho": "Où et qui"
     },
+    "notCheckedOut": "Non attribué",
+    "empty": {
+      "details": "Aucun détail pour l'instant.",
+      "purchase": "Aucune information d'achat pour l'instant.",
+      "customFields": "Ces champs n'ont pas encore de valeur."
+    },
+    "addThem": "Les ajouter",
     "copyTag": "Copier le numéro",
     "clone": "Cloner",
+    "more": "Plus",
     "restore": "Restaurer",
     "restored": "Équipement restauré.",
     "archived": "Équipement archivé.",

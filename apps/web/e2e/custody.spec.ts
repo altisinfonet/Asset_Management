@@ -36,7 +36,8 @@ test.describe('check-out, check-in and transfer from the asset page', () => {
       page.getByText(`${asset.asset_tag} checked out to Maria Reyes.`).first(),
     ).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(page.getByTestId('asset-holder')).toContainText('Assigned to Maria Reyes');
+    // the holder is under "Where and who": the label is its own cell, the name links to the person
+    await expect(page.getByTestId('asset-holder')).toContainText('Maria Reyes');
     await expect(page.getByRole('button', { name: 'Check in', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Transfer', exact: true })).toBeVisible();
 
@@ -254,7 +255,8 @@ test.describe('asset list: custody columns, filters and bulk actions', () => {
       page.getByText(`${asset.asset_tag} checked out to Maria Reyes.`).first(),
     ).toBeVisible();
     await expect(page.getByText('You can undo this for 10 seconds.').first()).toBeVisible();
-    await expect(page.getByTestId('asset-holder')).toContainText('Assigned to Maria Reyes');
+    // the holder is under "Where and who": the label is its own cell, the name links to the person
+    await expect(page.getByTestId('asset-holder')).toContainText('Maria Reyes');
 
     // F8 jumps to the notifications region; Undo is reachable and used with Enter
     await page.keyboard.press('F8');

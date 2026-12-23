@@ -24,6 +24,11 @@ async function ready(n = 0) {
     })
   ).data[n]!;
 }
+/** The lost and dispose actions are in the header's More menu (layout of 2026-12-23). */
+async function fromMore(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('button', { name: 'More' }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
 async function held() {
   return (await assetsApi.list({ assigned: true, sort: ['asset_tag'], limit: 1 })).data[0]!;
 }
@@ -40,7 +45,7 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     open(taken.id);
     const user = userEvent.setup();
     renderApp(<AssetView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Mark as lost or stolen' }));
+    await fromMore(user, 'Mark as lost or stolen');
     const dialog = await screen.findByRole('dialog', {
       name: `Mark ${taken.asset_tag} as lost or stolen`,
     });
@@ -61,9 +66,12 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     // the page now offers Mark as found, and no custody action
     expect(await screen.findByRole('button', { name: 'Mark as found' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('menu');
     expect(
-      screen.queryByRole('button', { name: 'Mark as lost or stolen' }),
+      within(menu).queryByRole('menuitem', { name: 'Mark as lost or stolen' }),
     ).not.toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Dispose' })).toBeVisible();
   });
 
   it('marks a lost asset found and asks where it is now', async () => {
@@ -90,7 +98,7 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     open(asset.id);
     const user = userEvent.setup();
     renderApp(<AssetView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Dispose' }));
+    await fromMore(user, 'Dispose');
     const dialog = await screen.findByRole('dialog', { name: `Dispose of ${asset.asset_tag}` });
     expect(dialog).toHaveTextContent('The asset is then archived');
     // the reason is required
@@ -122,7 +130,7 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     open(taken.id);
     const user = userEvent.setup();
     renderApp(<AssetView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Dispose' }));
+    await fromMore(user, 'Dispose');
     const dialog = await screen.findByRole('dialog', { name: `Dispose of ${taken.asset_tag}` });
     expect(within(dialog).getByTestId('dispose-checked-out')).toHaveTextContent('Check it in');
     await user.click(within(dialog).getByRole('combobox', { name: /^Reason/ }));
@@ -148,7 +156,7 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     open(asset.id);
     const user = userEvent.setup();
     renderApp(<AssetView />, { workflows: true });
-    await user.click(await screen.findByRole('button', { name: 'Dispose' }));
+    await fromMore(user, 'Dispose');
     const dialog = await screen.findByRole('dialog', { name: `Dispose of ${asset.asset_tag}` });
     await user.click(within(dialog).getByRole('combobox', { name: /^Reason/ }));
     await user.click(await screen.findByRole('option', { name: 'Scrapped' }));
@@ -164,10 +172,16 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     seedSession(MOCK_ACCOUNTS.viewer);
     const asset = await ready(5);
     open(asset.id);
+    const user = userEvent.setup();
     renderApp(<AssetView />, { workflows: true });
     await screen.findByTestId('asset-tag');
     for (const name of ['Mark as lost or stolen', 'Mark as found', 'Dispose']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('menu');
+    for (const name of ['Mark as lost or stolen', 'Dispose']) {
+      expect(within(menu).queryByRole('menuitem', { name })).not.toBeInTheDocument();
     }
   });
 });

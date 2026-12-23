@@ -697,10 +697,19 @@
     "sections": {
       "details": "বিবরণ",
       "purchase": "ক্রয়",
-      "customFields": "{category}-এর ফিল্ড"
+      "customFields": "{category}-এর ফিল্ড",
+      "whereAndWho": "কোথায় ও কার কাছে"
     },
+    "notCheckedOut": "ইস্যু করা হয়নি",
+    "empty": {
+      "details": "এখনও কোনো বিবরণ নেই।",
+      "purchase": "এখনও ক্রয়ের কোনো বিবরণ নেই।",
+      "customFields": "এই ফিল্ডগুলোতে এখনও কোনো মান নেই।"
+    },
+    "addThem": "যোগ করুন",
     "copyTag": "ট্যাগ কপি করুন",
     "clone": "ক্লোন করুন",
+    "more": "আরও",
     "restore": "পুনরুদ্ধার করুন",
     "restored": "অ্যাসেট পুনরুদ্ধার করা হয়েছে।",
     "archived": "অ্যাসেট আর্কাইভ করা হয়েছে।",

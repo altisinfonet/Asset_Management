@@ -151,9 +151,21 @@ export const registryMessages = {
       details: 'Details',
       purchase: 'Purchase',
       customFields: 'Fields for {category}',
+      /** 2026-12-23 layout: the location and the holder of the asset, in the side column. */
+      whereAndWho: 'Where and who',
     },
+    notCheckedOut: 'Not checked out',
+    /** A section whose fields are all empty shows one line instead of rows of dashes. */
+    empty: {
+      details: 'No details yet.',
+      purchase: 'No purchase details yet.',
+      customFields: 'No values for these fields yet.',
+    },
+    addThem: 'Add them',
     copyTag: 'Copy tag',
     clone: 'Clone',
+    /** The header's menu of the less frequent actions (copy tag, clone, lost, dispose, archive). */
+    more: 'More',
     restore: 'Restore',
     restored: 'Asset restored.',
     archived: 'Asset archived.',

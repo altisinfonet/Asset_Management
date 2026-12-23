@@ -58,3 +58,6 @@ dast-report/
 
 # Google / Microsoft OAuth client downloads (secrets: enter them in the operator console or Coolify, never commit)
 client_secret_*.json
+
+# The founder's filled-in copy of docs/engineering/runbooks/coolify-shared-server-checklist.md (server address, ids)
+docs/COOLIFY-SETUP.md

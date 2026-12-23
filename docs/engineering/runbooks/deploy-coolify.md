@@ -541,7 +541,9 @@ dump and the restore take about a minute each per GB. Rehearse it once on a copy
 
 For a **small group of invited testers** on a server that **other live projects already use** (ED-104, AUDIT B.145; 4 CPUs,
 7.8 GB of memory of which about 4.2 GB are free, 38 GB of free disk). It is the full product: virus scanning, backups,
-mail, the website and the docs. Three things differ from the sections above:
+mail, the website and the docs. The founder's step-by-step checklist for it, with placeholders for the server's own
+values, is [coolify-shared-server-checklist.md](coolify-shared-server-checklist.md). Three things differ from the
+sections above:
 
 - **Nothing is built on the server.** GitHub builds the images after every check has passed and keeps them in its
   *registry* (GitHub Packages, `ghcr.io`); the server only downloads them. A build needs 2-3 GB of memory and every CPU for

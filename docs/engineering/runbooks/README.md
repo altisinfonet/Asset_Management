@@ -10,6 +10,7 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 | [database-full-or-slow.md](database-full-or-slow.md) | `ApiLatencyP95*`, `DbConnectionsSaturated`, `DbPoolWaiting`, `DiskFillingUp`, `DiskAlmostFull` |
 | [queue-backed-up.md](queue-backed-up.md) | `WorkerDown`, `SchedulerDown`, `WorkerNotProcessing`, `QueueBackedUp*`, `JobsFailing`, `OutboxDeadLettered` |
 | [backup-failed.md](backup-failed.md) | `WalArchivingStalled`, `WalArchiveFailing`, `BackupTooOld`, `BackupRunFailed`, `LogicalDumpFailed`, `BackupMetricsMissing`, a missed Better Stack backup heartbeat |
+| [coolify-shared-server-checklist.md](coolify-shared-server-checklist.md) | The founder's checklist for a small shared test server (section 17 of deploy-coolify.md, step by step, with placeholders) |
 | [deploy-coolify.md](deploy-coolify.md) | Setting up the server (its size, Coolify, the database on the server with its backups, R2, DNS), deploys, rollback, restoring the database, the checks after a deploy, moving to a managed database later (ED-97) |
 | [backup-and-restore.md](backup-and-restore.md) | Restoring the database (latest, a point in time, one organisation), the quarterly drill |
 | [tenant-data-leak.md](tenant-data-leak.md) | A report or a sign that one organisation saw another's data (escalation) |

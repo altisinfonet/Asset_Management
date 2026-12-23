@@ -81,6 +81,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Docs
 
+- **The shared test server's checklist** for the founder, step by step with placeholders for the server's own values:
+  [coolify-shared-server-checklist.md](engineering/runbooks/coolify-shared-server-checklist.md), linked from
+  deploy-coolify.md section 17; the filled-in local copy is git-ignored.
 - **Over-the-air fixes decided** (founder 2026-12-23, ED-107): EAS Update, unsigned, on Expo's free plan; built
   with the store builds once the Expo account exists. FEATURES, STATUS and FOUNDER-TODO updated.
 - **Runbooks: never Delete the database resource.** Coolify's Delete removes the data volume; a new empty database

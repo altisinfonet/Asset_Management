@@ -123,5 +123,21 @@
   "notification.plan.storage_cleanup_warning.body": "Su organización supera el almacenamiento de archivos del plan {plan} ({limit}) desde el {since}. El {date} se eliminan sus archivos más antiguos, empezando por el más antiguo, hasta que vuelva al límite: {files}. Solo se eliminan los archivos guardados; sus registros y nombres se conservan y no se elimina nada más. Para conservarlos, elimine los archivos que ya no necesite o cambie a un plan superior en Configuración > Plan y facturación antes de ese día. Se ha iniciado una exportación completa de datos para usted: descárguela en Configuración > Exportación de datos (se conserva hasta 30 días después de ese día).",
   "notification.plan.storage_cleanup_warning.files_one": "{count} archivo ({size})",
   "notification.plan.storage_cleanup_warning.files_many": "{count} de archivos ({size})",
-  "notification.plan.storage_cleanup_warning.files_other": "{count} archivos ({size})"
+  "notification.plan.storage_cleanup_warning.files_other": "{count} archivos ({size})",
+  "channel.loan.overdue": "{asset} vencido desde el {due_date}",
+  "channel.attachment.infected": "El análisis antivirus bloqueó y eliminó un archivo",
+  "channel.webhook_endpoint.paused": "El webhook hacia {host} se pausó tras varios fallos",
+  "channel.consumable.low_stock": "{name}: quedan {quantity} (mínimo {minimum})",
+  "channel.accessory.low_stock": "{name}: quedan {quantity} (mínimo {minimum})",
+  "channel.asset_model.low_stock": "{name}: quedan {quantity} (mínimo {minimum})",
+  "channel.license.expiring": "La licencia {name} vence el {date}",
+  "channel.asset.warranty_expiring": "La garantía de {asset} vence el {date}",
+  "channel.summary.title_one": "Resumen matutino de Axemtra: {count} alerta",
+  "channel.summary.title_many": "Resumen matutino de Axemtra: {count} de alertas",
+  "channel.summary.title_other": "Resumen matutino de Axemtra: {count} alertas",
+  "channel.summary.more_one": "...y {count} más en Axemtra",
+  "channel.summary.more_many": "...y {count} más en Axemtra",
+  "channel.summary.more_other": "...y {count} más en Axemtra",
+  "channel.test": "Axemtra está conectado a este canal",
+  "channel.open": "Abrir en Axemtra"
 }

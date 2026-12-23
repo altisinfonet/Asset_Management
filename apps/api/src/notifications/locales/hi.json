@@ -108,5 +108,19 @@
   "notification.plan.storage_cleanup_warning.title": "आपके संगठन की सबसे पुरानी फ़ाइलें {date} को हटाई जाएँगी",
   "notification.plan.storage_cleanup_warning.body": "आपका संगठन {since} से {plan} प्लान के फ़ाइल स्टोरेज ({limit}) से ऊपर है। {date} को इसकी सबसे पुरानी फ़ाइलें, सबसे पुरानी से शुरू करके, तब तक हटाई जाएँगी जब तक यह सीमा पर वापस न आ जाए: {files}। केवल संग्रहीत फ़ाइलें हटती हैं; उनके रिकॉर्ड और नाम बने रहते हैं, और कुछ और नहीं हटाया जाता। उन्हें रखने के लिए उस दिन से पहले ऐसी फ़ाइलें हटाएँ जिनकी अब ज़रूरत नहीं है, या सेटिंग्स > प्लान और बिलिंग में अपग्रेड करें। आपके लिए एक पूरा डेटा एक्सपोर्ट शुरू कर दिया गया है: इसे सेटिंग्स > डेटा एक्सपोर्ट से डाउनलोड करें (यह उस दिन के 30 दिन बाद तक रखा जाता है)।",
   "notification.plan.storage_cleanup_warning.files_one": "{count} फ़ाइल ({size})",
-  "notification.plan.storage_cleanup_warning.files_other": "{count} फ़ाइलें ({size})"
+  "notification.plan.storage_cleanup_warning.files_other": "{count} फ़ाइलें ({size})",
+  "channel.loan.overdue": "{asset}: {due_date} से समय-सीमा पार",
+  "channel.attachment.infected": "वायरस स्कैन ने एक फ़ाइल रोककर हटा दी",
+  "channel.webhook_endpoint.paused": "बार-बार विफल होने के बाद {host} का वेबहुक रोक दिया गया",
+  "channel.consumable.low_stock": "{name}: {quantity} बचे हैं (न्यूनतम {minimum})",
+  "channel.accessory.low_stock": "{name}: {quantity} बचे हैं (न्यूनतम {minimum})",
+  "channel.asset_model.low_stock": "{name}: {quantity} बचे हैं (न्यूनतम {minimum})",
+  "channel.license.expiring": "लाइसेंस {name} {date} को समाप्त होगा",
+  "channel.asset.warranty_expiring": "{asset} की वारंटी {date} को समाप्त होगी",
+  "channel.summary.title_one": "Axemtra सुबह का सारांश: {count} अलर्ट",
+  "channel.summary.title_other": "Axemtra सुबह का सारांश: {count} अलर्ट",
+  "channel.summary.more_one": "...और {count} अन्य Axemtra में",
+  "channel.summary.more_other": "...और {count} अन्य Axemtra में",
+  "channel.test": "Axemtra इस चैनल से जुड़ गया है",
+  "channel.open": "Axemtra में खोलें"
 }

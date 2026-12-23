@@ -108,5 +108,19 @@
   "notification.fallback.organisation": "আপনার প্রতিষ্ঠান",
   "notification.fallback.export_error": "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।",
   "notification.fallback.grace_end": "রেয়াতকালের শেষ",
-  "notification.fallback.notice_end": "নোটিস মেয়াদের শেষ"
+  "notification.fallback.notice_end": "নোটিস মেয়াদের শেষ",
+  "channel.loan.overdue": "{asset}: {due_date} থেকে সময়সীমা পার",
+  "channel.attachment.infected": "ভাইরাস স্ক্যান একটি ফাইল আটকে সরিয়ে দিয়েছে",
+  "channel.webhook_endpoint.paused": "বারবার ব্যর্থ হওয়ার পর {host}-এর ওয়েবহুক থামানো হয়েছে",
+  "channel.consumable.low_stock": "{name}: {quantity}টি বাকি (ন্যূনতম {minimum})",
+  "channel.accessory.low_stock": "{name}: {quantity}টি বাকি (ন্যূনতম {minimum})",
+  "channel.asset_model.low_stock": "{name}: {quantity}টি বাকি (ন্যূনতম {minimum})",
+  "channel.license.expiring": "লাইসেন্স {name}-এর মেয়াদ {date} তারিখে শেষ হবে",
+  "channel.asset.warranty_expiring": "{asset}-এর ওয়ারেন্টি {date} তারিখে শেষ হবে",
+  "channel.summary.title_one": "Axemtra সকালের সারাংশ: {count}টি সতর্কতা",
+  "channel.summary.title_other": "Axemtra সকালের সারাংশ: {count}টি সতর্কতা",
+  "channel.summary.more_one": "...এবং Axemtra-তে আরও {count}টি",
+  "channel.summary.more_other": "...এবং Axemtra-তে আরও {count}টি",
+  "channel.test": "Axemtra এই চ্যানেলের সাথে সংযুক্ত হয়েছে",
+  "channel.open": "Axemtra-তে খুলুন"
 }

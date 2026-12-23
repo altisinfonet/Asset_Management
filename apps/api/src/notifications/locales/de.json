@@ -108,5 +108,19 @@
   "notification.plan.storage_cleanup_warning.title": "Die ältesten Dateien Ihrer Organisation werden am {date} entfernt",
   "notification.plan.storage_cleanup_warning.body": "Ihre Organisation liegt seit {since} über dem Dateispeicher des Tarifs {plan} ({limit}). Am {date} werden ihre ältesten Dateien entfernt, die älteste zuerst, bis sie wieder an der Grenze liegt: {files}. Nur die gespeicherten Dateien werden entfernt; ihre Einträge und Namen bleiben, und sonst wird nichts gelöscht. Um sie zu behalten, löschen Sie vor diesem Tag nicht mehr benötigte Dateien oder wechseln Sie unter Einstellungen > Tarif und Abrechnung zu einem größeren Tarif. Für Sie wurde ein vollständiger Datenexport gestartet: Laden Sie ihn unter Einstellungen > Datenexport herunter (er wird bis 30 Tage nach diesem Tag aufbewahrt).",
   "notification.plan.storage_cleanup_warning.files_one": "{count} Datei ({size})",
-  "notification.plan.storage_cleanup_warning.files_other": "{count} Dateien ({size})"
+  "notification.plan.storage_cleanup_warning.files_other": "{count} Dateien ({size})",
+  "channel.loan.overdue": "{asset} ist seit dem {due_date} überfällig",
+  "channel.attachment.infected": "Eine Datei wurde vom Virenscan blockiert und entfernt",
+  "channel.webhook_endpoint.paused": "Der Webhook an {host} wurde nach wiederholten Fehlern pausiert",
+  "channel.consumable.low_stock": "{name}: noch {quantity} (Mindestbestand {minimum})",
+  "channel.accessory.low_stock": "{name}: noch {quantity} (Mindestbestand {minimum})",
+  "channel.asset_model.low_stock": "{name}: noch {quantity} (Mindestbestand {minimum})",
+  "channel.license.expiring": "Die Lizenz {name} endet am {date}",
+  "channel.asset.warranty_expiring": "Die Garantie von {asset} endet am {date}",
+  "channel.summary.title_one": "Axemtra-Morgenübersicht: {count} Meldung",
+  "channel.summary.title_other": "Axemtra-Morgenübersicht: {count} Meldungen",
+  "channel.summary.more_one": "… und {count} weitere in Axemtra",
+  "channel.summary.more_other": "… und {count} weitere in Axemtra",
+  "channel.test": "Axemtra ist mit diesem Kanal verbunden",
+  "channel.open": "In Axemtra öffnen"
 }

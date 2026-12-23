@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { idsOnlyViolations } from '../../src/ids/ids-only.js';
 import { QUEUES, TenantPayloadError, UnknownQueueError } from '../../src/jobs/index.js';
 import { PRODUCERS, Scheduler } from '../../src/jobs/scheduler.js';
+import { ChannelDispatcher } from '../../src/notifications/channels/dispatcher.js';
+import { seedChannel } from '../notifications/channel-support.js';
 import { QueuedMailSender } from '../../src/mail/index.js';
 import { NotificationService } from '../../src/notifications/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
@@ -192,6 +194,21 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     });
     expect(hook.status, hook.raw).toBe(201);
     expect((await admin.post(`/v1/webhooks/${hook.body.id}/test`, {})).status).toBe(202);
+
+    // Slack and Teams (notification_channel.post, ED-108): a post to a channel
+    const channelId = await seedChannel(t, { app: 'slack', url: 'http://127.0.0.1:9/hook' });
+    const channels = ih.h.app.get(ChannelDispatcher, { strict: false });
+    await ih.h.app
+      .get(TenancyService, { strict: false })
+      .withTenantTx({ tenantId: t.tenantId }, (tx) =>
+        channels.createPost(tx, t.tenantId, {
+          channelId,
+          kind: 'alert',
+          type: 'loan.overdue',
+          dedupeKey: null,
+          body: '{}',
+        }),
+      );
 
     // mail: the platform sender stores the message encrypted and queues { tenantId, mailId } (mail.send)
     const runtime = ih.h.app.get(TenancyService, { strict: false });

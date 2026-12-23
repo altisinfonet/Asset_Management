@@ -1409,6 +1409,7 @@ model notification_channel_post {
 
   @@unique([tenant_id, channel_id, dedupe_key], map: "notification_channel_post_dedupe_idx", where: raw("(dedupe_key IS NOT NULL)"))
   @@unique([tenant_id, id])
+  @@index([tenant_id, channel_id, created_at], map: "notification_channel_post_channel_idx")
   @@index([tenant_id, next_attempt_at], map: "notification_channel_post_due_idx", where: raw("(status = ANY (ARRAY['pending'::text, 'retrying'::text]))"))
   @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "notification_channel_post_tenant_created_idx")
   @@schema("app")

@@ -2049,6 +2049,26 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($1, $2, $3, $4, 'asset.created', '{}', 'dead')`,
       [webhookDeliveryId, A.tenantId, webhookId, randomUUID()],
     );
+    // [V1.1-3] a Slack channel of A, an alert waiting for its summary and a post (ED-108)
+    const channelId = randomUUID();
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.notification_channel (id, tenant_id, name, app, link_secret, link_key_id, link_hint, types)
+       values ($1, $2, 'IT team', 'slack', '\\x00010203'::bytea, 'mk1', '…abcd', array['loan.overdue'])`,
+      [channelId, A.tenantId],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.notification_channel_item (id, tenant_id, channel_id, type, vars, dedupe_key)
+       values ($1, $2, $3, 'license.expiring', '{"name":"Office"}', 'item-a')`,
+      [randomUUID(), A.tenantId, channelId],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.notification_channel_post (id, tenant_id, channel_id, kind, type, body, status)
+       values ($1, $2, $3, 'alert', 'loan.overdue', '{}', 'dead')`,
+      [randomUUID(), A.tenantId, channelId],
+    );
     // [M5-SNIPE] a saved connection, a Snipe-IT run with a staged object, and a crosswalk entry of A (ED-71)
     const snipeConnectionId = randomUUID();
     const snipeRunId = randomUUID();

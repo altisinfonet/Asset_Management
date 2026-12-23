@@ -146,6 +146,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate', push: true },
   },
+  // V1.1-3 (ED-108): a Slack or Teams channel paused itself after repeated failure
+  'notification_channel.paused': {
+    label: 'Slack or Teams channel paused',
+    description:
+      'Posting to a Slack or Teams channel kept failing and was paused; nothing is posted there until it is resumed.',
+    recipients: 'Users who manage notifications (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate', push: true },
+  },
   // M6-BILL-03 (ED-79): a card plan's renewal payment failed (or Razorpay halted the subscription): the grace runs
   'plan.payment_failed': {
     label: 'Plan payment failed',

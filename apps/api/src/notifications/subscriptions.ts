@@ -157,6 +157,25 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // V1.1-3 (ED-108): a Slack or Teams channel paused itself after repeated failure. Payload { channelId, failures }.
+  // Recipients: the users who manage notifications (the Administrators). The name only: the link is a secret.
+  {
+    event: 'notification_channel.paused',
+    type: 'notification_channel.paused',
+    recipients: holdersOf('notification:manage'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'channelId');
+      const [channel] = await tx.$queryRaw<
+        Array<{ name: string; status: string; consecutive_failures: number }>
+      >`select name, status, consecutive_failures from app.notification_channel where id = ${id}::uuid`;
+      if (!channel || channel.status !== 'paused') return null;
+      return {
+        vars: { name: channel.name, failures: channel.consecutive_failures },
+        entity: { type: 'notification_channel', id },
+        link: '/settings/notifications',
+      };
+    },
+  },
   // M6-BILL-03 (ED-79): a card plan's payment failed (Razorpay `subscription.pending` / `halted`, `payment.failed`).
   // Payload { plan, graceEndsOn }. Recipients: the users who manage the organisation (the Administrators).
   {

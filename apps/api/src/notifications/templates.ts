@@ -101,6 +101,12 @@ export const en: Catalogue = {
   'notification.webhook_endpoint.paused.body_other':
     'Events could not be delivered to {url} ({count} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
 
+  'notification.notification_channel.paused.title': 'Channel paused: {name}',
+  'notification.notification_channel.paused.body_one':
+    'Nothing could be posted to {name} ({count} failed attempt in a row). Posting is paused. Fix the link in Settings > Notifications, then resume the channel.',
+  'notification.notification_channel.paused.body_other':
+    'Nothing could be posted to {name} ({count} failed attempts in a row). Posting is paused. Fix the link in Settings > Notifications, then resume the channel.',
+
   'notification.plan.payment_failed.title': 'Payment of your {plan} plan failed',
   'notification.plan.payment_failed.body':
     'The card payment of the {plan} plan did not go through. The plan keeps working until {grace_ends_on}; after that the Free limits apply. Update the payment method in Razorpay (Settings > Plan and billing) or choose the plan again.',
@@ -164,6 +170,7 @@ export const en: Catalogue = {
   'push.loan.overdue': 'A loan is overdue',
   'push.loan.due_soon': 'A loan is due back soon',
   'push.webhook_endpoint.paused': 'A webhook was paused',
+  'push.notification_channel.paused': 'A Slack or Teams channel was paused',
   'push.plan.payment_failed': 'A plan payment failed',
   'push.plan.audit_retention_reduced': 'The audit log will be kept for less time',
   'push.plan.storage_over_limit': 'Your organisation is over its file storage',
@@ -509,6 +516,7 @@ const PLURAL_BY: Partial<
   'label.batch.ready': { body: 'count' },
   'loan.overdue': { body: 'days_overdue' },
   'webhook_endpoint.paused': { body: 'failures' },
+  'notification_channel.paused': { body: 'failures' },
   'user.account_deleted': { body: 'items' },
   digest: { title: 'count' },
 };

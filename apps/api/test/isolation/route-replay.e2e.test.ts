@@ -1059,6 +1059,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'post /v1/assignments/:id/receipt/sorted': [
         custody(`/v1/assignments/${c.loanId}/receipt/sorted`, {}),
       ],
+      'post /v1/assignments/:id/receipt/send-link': [
+        custody(`/v1/assignments/${c.loanId}/receipt/send-link`, {}),
+      ],
+      // public, no tenant id in the request: an id of A is not a token
+      'get /v1/receipt-links/:token': [notFound('GET', `/v1/receipt-links/${c.loanId}`)],
+      'post /v1/receipt-links/answer': [
+        notFound('POST', '/v1/receipt-links/answer', { token: c.loanId, answer: 'confirmed' }),
+      ],
       'get /v1/assets/:id/assignments': [notFound('GET', `/v1/assets/${c.assetId}/assignments`)],
       'get /v1/assets/:id/history': [notFound('GET', `/v1/assets/${c.assetId}/history`)],
       'post /v1/assets/:id/move': [

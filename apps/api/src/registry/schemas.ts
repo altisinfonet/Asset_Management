@@ -398,6 +398,7 @@ export const assetListSchema = listQuerySchema.extend({
   overdue: boolParam.optional(),
   loaner_pool_id: z.uuid().optional(),
   in_loaner_pool: boolParam.optional(),
+  confirmation: csv(z.enum(['waiting', 'reported'])).optional(),
   import_job_id: z.uuid().optional(),
   receipt_id: z.uuid().optional(),
   company_id: z.uuid().optional(),

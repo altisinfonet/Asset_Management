@@ -49,9 +49,7 @@ describe.skipIf(!dbEnabled)(`receiver's confirmation on the spot (${mode})`, () 
   afterAll(async () => {
     await app.close();
     await tenancy.onModuleDestroy();
-    // The receipt operations enter the contract (docs/engineering/openapi.yaml) with the contract
-    // task of this feature; until then they are not checked here.
-    expect(contractViolations().filter((v) => !v.request.includes('/receipt'))).toEqual([]);
+    expect(contractViolations()).toEqual([]);
   });
 
   async function pending(

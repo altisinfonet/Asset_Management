@@ -217,7 +217,7 @@ const PROBLEM_CODES = {
   'support-session-ended': [[401], 'The support session (ED-82) ended: its time (at most an hour, never past the grant) ran out, it was ended, the organisation revoked or replaced its support access, the Administrator who granted it is no longer one, or the operator signed out of the console.'],
   'support-access-not-granted': [[403], 'Operator console (ED-82): the organisation has no active support access grant, so no support session can start. Only the organisation\'s Administrator can grant it.'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
-  'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
+  'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind, and an e-mailed link to confirm a hand-over (`/v1/receipt-links/*`) that is unknown or was replaced by a newer one.'],
   'invitation-not-found': [[404], 'The invitation token is unknown, already accepted or revoked.'],
   'method-not-allowed': [[405], 'The path exists but not for this HTTP method.'],
   conflict: [[409], 'State conflict: uniqueness violation, or the resource is in the wrong state for this action.'],
@@ -259,6 +259,8 @@ const PROBLEM_CODES = {
   'upload-missing': [[409], 'The upload was not found in object storage: PUT the bytes to the presigned URL before calling complete.'],
   // M2 wave 1b (files): END
   'token-expired': [[410], 'The password-reset token has expired; request a new one. Also: a local-storage file link (`/v1/files/{token}`) whose lifetime ended.'],
+  // [V1.1-RECEIPT] ED-109
+  'receipt-link-closed': [[410], 'The e-mailed link to confirm a hand-over (`/v1/receipt-links/*`) is real but no longer works. Extension members: `reason` (`expired`: older than 14 days; `used`: it gave its answer already; `ended`: the hand-over is over, or the organisation is not active; `answered`: the hand-over was answered another way, or the report was sorted) and `ask` (the name of who handed the asset over, else of the organisation).'],
   'invitation-expired': [[410], 'The invitation has expired; ask an administrator to resend it.'],
   'precondition-failed': [[412], '`If-Match` does not match the current version.'],
   'payload-too-large': [[413], 'The request body exceeds the size limit. For attachments: the file is larger than the organisation\'s upload cap (see `GET /v1/settings/files`) or than the size declared when the upload was started.'],
@@ -830,7 +832,7 @@ S_.HistoryEvent = obj({
   id: uuid(),
   asset_id: uuid(),
   at: dt(),
-  event_type: en(['created', 'updated', 'status_changed', 'location_changed', 'checked_out', 'checked_in', 'transferred', 'repair_opened', 'repair_completed', 'archived', 'restored', 'label_printed', 'imported', 'custody_undone']),
+  event_type: en(['created', 'updated', 'status_changed', 'location_changed', 'checked_out', 'checked_in', 'transferred', 'repair_opened', 'repair_completed', 'archived', 'restored', 'label_printed', 'imported', 'custody_undone', 'receipt_confirmed', 'receipt_reported', 'receipt_sorted']),
   actor_type: en(['user', 'api_key', 'integration', 'system']),
   actor_id: nuuid(),
   actor: { oneOf: [obj({ id: uuid(), display_name: str() }, ['id', 'display_name']), { type: 'null' }], description: 'Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists.' },
@@ -850,6 +852,8 @@ S_.HistoryEvent = obj({
     '- `checked_in`: `{assignment_id, target_type, target_id, target_name, status: {from, to, from_id, to_id}, location?: {from, to}, condition?: "good"|"fair"|"poor"|"damaged", note?, attachment_ids?}`',
     '- `transferred`: `{from: {type, id, name} | null, to: {type, id, name}, from_assignment_id, to_assignment_id, status?: {from, to, from_id, to_id} (only for a transfer out of stock), location?: {from, to}, reason?, note?, attachment_ids?}`',
     '- `custody_undone` ([M2-UX-02, ED-23]): written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`',
+    '- `receipt_confirmed`, `receipt_reported` (V1.1-6, ED-109): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)',
+    '- `receipt_sorted` (V1.1-6, ED-109): a reported hand-over was marked as sorted: `{assignment_id}`',
     '- `archived`: `{}`; when the asset was disposed of: `{disposal: {disposed_on, reason, note}, from, to, from_name, to_name}`',
     '- `restored`: `{}` or `{was_disposed: true}`',
     '- `label_printed` ([M2-W2 LABELS]): `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch',
@@ -1953,7 +1957,7 @@ addOp('/v1/settings/asset-tag-template', 'put', {
 addOp('/v1/assets/{id}/history', 'get', {
   tag: 'Assets', id: 'listAssetHistory', summary: 'Chain of custody and lifecycle events', perm: 'asset:read',
   description: 'Newest first. Includes custody changes, status/location changes, repairs and imports.',
-  params: [ID, P('Cursor'), P('Limit'), arrQ('event_type', en(['created', 'updated', 'status_changed', 'location_changed', 'checked_out', 'checked_in', 'transferred', 'repair_opened', 'repair_completed', 'archived', 'restored', 'label_printed', 'imported', 'custody_undone']), 'Filter by event type.'), qp('from', dt(), 'Events at or after.'), qp('to', dt(), 'Events before.')],
+  params: [ID, P('Cursor'), P('Limit'), arrQ('event_type', en(['created', 'updated', 'status_changed', 'location_changed', 'checked_out', 'checked_in', 'transferred', 'repair_opened', 'repair_completed', 'archived', 'restored', 'label_printed', 'imported', 'custody_undone', 'receipt_confirmed', 'receipt_reported', 'receipt_sorted']), 'Filter by event type.'), qp('from', dt(), 'Events at or after.'), qp('to', dt(), 'Events before.')],
   success: { 200: okResp(200, 'A page of events.', S('HistoryEventList'), { replay: false }) },
 });
 addOp('/v1/assets/{id}/assignments', 'get', {
@@ -7965,6 +7969,156 @@ S_.Me.required.push('mfa_policy');
 }
 // [V1.1-CHANNELS] END
 
+// [V1.1-RECEIPT] BEGIN - the receiver's confirmation of a hand-over (V1.1-6, ED-109): the setting "Ask the receiver
+// to confirm", asking on check-out / transfer / loans, the answer on the staff member's screen or from the e-mailed
+// one-time link, and the Confirmation filter.
+{
+  const HERE = '/v1/assignments/{id}/receipt';
+  const LINK = '/v1/receipt-links';
+  const answer = en(['confirmed', 'not_right'], { description: '`confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff).' });
+  const staffName = () => ({ oneOf: [obj({ id: uuid(), name: str({ examples: ['Ana Silva'] }) }, ['id', 'name']), { type: 'null' }] });
+  const handedAsset = () => obj({ asset_tag: str(), name: nstr(), model_name: nstr() }, ['asset_tag', 'name', 'model_name']);
+  const comment = (o = {}) => str({ maxLength: 500, examples: ['The charger is missing.'], ...o });
+
+  // ---- the setting
+  S_.ReceiverConfirmationSetting = obj({
+    mode: en(['off', 'categories', 'always'], { description: '`off` (default): ask nobody. `categories`: ask for assets of the listed categories. `always`: ask for every asset.' }),
+    category_ids: arr(uuid(), { maxItems: 200, description: 'The categories of `mode: categories` (at least one then). Each must be a live category.' }),
+  }, ['mode', 'category_ids'], { description: '"Ask the receiver to confirm". Screens read it to set `acceptance_required`; the API never applies it to a plain check-out.' });
+  S_.CustodySettings.properties.receiver_confirmation = S('ReceiverConfirmationSetting');
+  S_.CustodySettings.required.push('receiver_confirmation');
+  S_.CustodySettingsUpdate.properties.receiver_confirmation = obj({
+    mode: S_.ReceiverConfirmationSetting.properties.mode,
+    category_ids: arr(uuid(), { maxItems: 200, default: [], description: 'At least one with `mode: categories`; ids of live categories.' }),
+  }, ['mode'], { additionalProperties: false, description: 'Kept as stored when the body omits it.' });
+  S_.CustodySettingsUpdate.description = 'Replaces the settings; an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default (`null` / 2), an omitted `receiver_confirmation` is kept.';
+  doc.paths['/v1/settings/custody'].get.description = doc.paths['/v1/settings/custody'].get.description.replace(
+    'loaner loans).',
+    'loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).',
+  );
+  doc.paths['/v1/settings/custody'].put.description = 'Replaces the settings: an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default, but the stored `receiver_confirmation` is kept when the body omits it. `mode: categories` needs at least one category, and every id must be a live category (`422` at `/receiver_confirmation/category_ids`). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.\n\nRequires permission `catalog:manage`.';
+
+  // ---- asking: check-out, transfer, loans
+  const ASK = 'Ask the receiver to confirm (a person only; ignored for a location or an asset). Sends the e-mail link when the person has an address.';
+  S_.CheckoutRequest.allOf[1].properties.acceptance_required = bool({ default: false, description: ASK });
+  S_.TransferRequest.allOf[1].properties.acceptance_required = bool({ default: false, description: ASK });
+  const FROM_SETTING = bool({ default: false, description: 'When true, each device asks the borrower to confirm as the organisation\'s `receiver_confirmation` setting says for its category (and sends the e-mail link when the borrower has an address). Absent or false: nobody is asked.' });
+  S_.LoanerCheckoutRequest.properties.acceptance_from_setting = FROM_SETTING;
+  S_.QuickLoanRequest.properties.acceptance_from_setting = FROM_SETTING;
+  doc.paths['/v1/assets/{id}/undo-custody'].post.description = doc.paths['/v1/assets/{id}/undo-custody'].post.description.replace(
+    'Guards:',
+    'A re-opened assignment keeps the receiver\'s answer (V1.1-6); the e-mailed link of the old one stays dead, and an undo sends no mail. The receipt events of the history do not stand in the way of an undo.\n\nGuards:',
+  );
+
+  // ---- what the registry and the assignments show
+  S_.Assignment.properties.acceptance_state.description = 'The receiver\'s confirmation: `not_required` (not asked), `pending` (waiting), `accepted`, `declined` (reported as not right).';
+  S_.Assignment.properties.acceptance_link_sent_at = ndt({ description: 'When the link to confirm was last e-mailed to the receiver; `null` when none was sent.' });
+  S_.AssignmentSummary.properties.acceptance_state = en(['not_required', 'pending', 'accepted', 'declined'], { description: 'The receiver\'s confirmation of the open custody (see `Assignment.acceptance_state`).' });
+  S_.AssignmentSummary.required.push('acceptance_state');
+  const CONFIRMATION = 'By the receiver\'s confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either.';
+  const list = doc.paths['/v1/assets'].get.parameters;
+  list.splice(list.findIndex((p) => p.name === 'in_loaner_pool') + 1, 0, arrQ('confirmation', en(['waiting', 'reported']), CONFIRMATION));
+  S_.LabelAssetFilter.properties.confirmation = arr(en(['waiting', 'reported']), { description: CONFIRMATION });
+
+  // ---- the hand-over's confirmation, for staff
+  S_.ReceiptConfirmation = obj({
+    assignment_id: uuid(),
+    asset_id: uuid(),
+    asset: handedAsset(),
+    person_id: nuuid(),
+    person_name: nstr(),
+    checked_out_at: dt(),
+    checked_out_by: staffName(),
+    state: en(['pending', 'accepted', 'declined']),
+    answered_at: ndt(),
+    via: { type: ['string', 'null'], enum: ['email', 'on_the_spot', null], description: 'From the e-mailed link, or on the staff member\'s screen.' },
+    device: { type: ['string', 'null'], enum: ['web', 'phone', null], description: 'The screen of an on-the-spot answer.' },
+    typed_name: nstr({ description: 'The name the receiver typed on the staff member\'s screen.' }),
+    staff_user: staffName(),
+    comment: nstr({ description: 'The receiver\'s words with "not right".' }),
+    sorted_at: ndt(),
+    sorted_by: staffName(),
+    link_sent_at: ndt(),
+    can_send_link: bool({ description: 'The hand-over still waits for an answer and the receiver has an e-mail address.' }),
+  }, ['assignment_id', 'asset_id', 'asset', 'person_id', 'person_name', 'checked_out_at', 'checked_out_by', 'state', 'answered_at', 'via', 'device', 'typed_name', 'staff_user', 'comment', 'sorted_at', 'sorted_by', 'link_sent_at', 'can_send_link'], { description: 'The receiver\'s confirmation of one hand-over.' });
+  S_.ReceiptOnTheSpotRequest = obj({
+    answer,
+    typed_name: str({ minLength: 1, maxLength: 200, examples: ['Maria Lopez'], description: 'The receiver\'s name as they typed it (no control characters).' }),
+    comment: comment({ description: 'What is wrong; kept with `not_right` only.' }),
+    device: en(['web', 'phone'], { description: 'The screen the receiver answers on.' }),
+  }, ['answer', 'typed_name', 'device'], { additionalProperties: false });
+
+  addOp(HERE, 'get', {
+    tag: 'Custody', id: 'getReceiptConfirmation', summary: 'Get the receiver\'s confirmation of a hand-over', perm: 'asset:read', params: [ID],
+    description: 'The confirmation of the hand-over (assignment) `id`: waiting, confirmed or reported, how and when, and whether the report was sorted. A hand-over that has ended or was sorted stays readable.',
+    problems: { 404: { codes: ['not-found'], text: 'No such hand-over of an asset inside your scope.' }, 409: { codes: ['conflict'], text: 'Confirmation was not asked for this hand-over.' } },
+    success: { 200: okResp(200, 'The confirmation.', S('ReceiptConfirmation'), { replay: false }) },
+  });
+  const CLOSED = { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The hand-over has ended, confirmation was not asked, or the report was already marked as sorted; or a request with the same Idempotency-Key is still running.' };
+  addOp(`${HERE}/confirm-here`, 'post', {
+    tag: 'Custody', id: 'answerReceiptOnTheSpot', summary: 'The receiver answers on the staff member\'s screen', perm: 'asset:checkout', params: [ID], idem: 'required',
+    description: 'The receiver confirms the hand-over, or says it is not right, on the screen of the signed-in staff member, typing their name. Writes history, audit and outbox; the asset (and its `ETag`) does not change. The unused e-mailed link stops working.',
+    body: jsonBody(S('ReceiptOnTheSpotRequest'), true, { answer: 'confirmed', typed_name: 'Maria Lopez', device: 'phone' }),
+    problems: { 409: { ...CLOSED, text: `${CLOSED.text} Also: the hand-over is already answered.` } },
+    success: { 200: okResp(200, 'The answered confirmation.', S('ReceiptConfirmation')) },
+  });
+  addOp(`${HERE}/send-link`, 'post', {
+    tag: 'Custody', id: 'sendReceiptLink', summary: 'Send the link to confirm again', perm: 'asset:checkout', params: [ID], idem: 'required',
+    description: 'E-mails the receiver a new one-time link; the older unused one stops working. At most 3 per address in a throttle window.',
+    problems: {
+      409: { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The hand-over takes no answer any more (ended, not asked, answered or sorted), the receiver has no e-mail address, or a request with the same Idempotency-Key is still running.' },
+      429: { codes: ['too-many-requests'], text: 'The link was sent to this address too often, or the general rate limit. See `Retry-After`.' },
+    },
+    success: { 200: okResp(200, 'The confirmation, with the new `link_sent_at`.', S('ReceiptConfirmation')) },
+  });
+  addOp(`${HERE}/sorted`, 'post', {
+    tag: 'Custody', id: 'markReceiptSorted', summary: 'Mark a reported hand-over as sorted', perm: 'asset:checkout', params: [ID], idem: 'required',
+    description: 'For a hand-over reported as not right, once staff dealt with it: it leaves the `reported` filter. The report itself stays.',
+    problems: { 409: { ...CLOSED, text: `${CLOSED.text} Also: the hand-over was not reported as not right.` } },
+    success: { 200: okResp(200, 'The sorted confirmation.', S('ReceiptConfirmation')) },
+  });
+
+  // ---- the e-mailed link (public: the receiver has no login)
+  const token = str({ minLength: 16, maxLength: 256, description: 'The token of the link in the mail.' });
+  S_.ReceiptLink = obj({
+    organisation_name: str(),
+    language: str({ examples: ['en'] }),
+    locale: str(),
+    time_zone: str(),
+    asset: handedAsset(),
+    handed_over_by: nstr({ description: 'Name of the staff member; `null` when unknown.' }),
+    handed_over_at: dt(),
+    expires_at: dt({ description: 'The link works until then (14 days after it was sent).' }),
+  }, ['organisation_name', 'language', 'locale', 'time_zone', 'asset', 'handed_over_by', 'handed_over_at', 'expires_at'], { description: 'What the receiver sees on the page of the link: the organisation, the asset, who handed it over and when. No name or address of the receiver.' });
+  S_.ReceiptLinkAnswerRequest = obj({
+    token,
+    answer,
+    comment: comment({ description: 'What is wrong; kept with `not_right` only.' }),
+  }, ['token', 'answer'], { additionalProperties: false });
+  S_.ReceiptLinkAnswerResult = obj({ answer, answered_at: dt() }, ['answer', 'answered_at']);
+
+  const DEAD = {
+    404: { codes: ['token-invalid'], text: 'Unknown link, or a newer one replaced it.' },
+    410: { codes: ['receipt-link-closed'], text: 'The link no longer works: `reason` is `expired` (after 14 days), `used`, `ended` or `answered`; `ask` names whom to ask.' },
+    429: { codes: ['too-many-requests'], text: 'Too many unknown links from this address, or the general rate limit. See `Retry-After`.' },
+  };
+  addOp(`${LINK}/{token}`, 'get', {
+    tag: 'Custody', id: 'getReceiptLink', summary: 'The page of an e-mailed link to confirm', anon: true, noAuthError: true, hasId: false,
+    description: 'Public. What the receiver sees when they open the link: the organisation, the asset, who handed it over and when. Opening the link changes nothing (mail scanners open links): only `POST /v1/receipt-links/answer` answers. The link works for 14 days.',
+    params: [{ name: 'token', in: 'path', required: true, schema: token }],
+    problems: { 400: { codes: ['bad-request'], text: 'The token is too short or too long to be one.' }, ...DEAD },
+    success: { 200: okResp(200, 'The hand-over to confirm.', S('ReceiptLink'), { replay: false }) },
+  });
+  addOp(`${LINK}/answer`, 'post', {
+    tag: 'Custody', id: 'answerReceiptLink', summary: 'Answer from an e-mailed link', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public: the receiver confirms, or says it is not right. A link answers once; sending the same answer again returns the stored one and writes nothing. It works for 14 days.',
+    body: jsonBody(S('ReceiptLinkAnswerRequest'), true, { token: 'tok_from_the_email_link_example_only', answer: 'confirmed' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 422: { codes: ['validation'], text: 'No token or answer, or a comment longer than 500 characters.' }, ...DEAD },
+    success: { 200: okResp(200, 'The answer as stored.', S('ReceiptLinkAnswerResult'), { replay: false }) },
+  });
+}
+// [V1.1-RECEIPT] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -8241,7 +8395,7 @@ S_.Me.required.push('mfa_policy');
     'second-free-organisation': 'Choose a paid plan for the new organisation (`POST /v1/signup/checkout`, or a `plan` in `POST /v1/auth/new-organisation`). Joining organisations that invited you is never limited.',
     'tenant-inactive': 'The organisation is suspended or being deleted. Contact the organisation\'s administrator or support.',
     'not-found': 'Check the id. A record of another organisation, outside your location scope, or archived and not asked for, also answers 404.',
-    'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once.',
+    'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once. For a hand-over, use the newest mail, or ask staff to send the link again.',
     'invitation-not-found': 'Ask an administrator for a new invitation.',
     'method-not-allowed': 'Use one of the methods the reference lists for this path.',
     conflict: 'Read the resource again and check its state; for a uniqueness conflict choose another value. `usage` lists what still refers to the record.',
@@ -8270,6 +8424,8 @@ S_.Me.required.push('mfa_policy');
     'stocktake-closed': 'Start a new stocktake; a completed or cancelled one takes no changes.',
     'upload-missing': 'PUT the file bytes to the upload URL first, then call complete.',
     'token-expired': 'Ask for a new password-reset email (or a new file link).',
+    // [V1.1-RECEIPT] ED-109
+    'receipt-link-closed': 'Ask the person named in `ask`. Staff can send a new link while the hand-over still waits for an answer (`POST /v1/assignments/{id}/receipt/send-link`), or let the receiver answer on their screen.',
     'invitation-expired': 'Ask an administrator to resend the invitation.',
     'precondition-failed': 'GET the resource again, apply your change to the new version and send its `ETag` in `If-Match`.',
     'payload-too-large': 'Send a smaller body or file; see `GET /v1/settings/files` for the upload limit.',

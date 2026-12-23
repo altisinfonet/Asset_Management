@@ -77,6 +77,7 @@ export const transferSchema = z
     expected_return: isoDate.optional(),
     reason: str().trim().max(500).optional(),
     note: str().trim().max(2000).optional(),
+    acceptance_required: z.boolean().optional(),
     attachment_ids: attachmentIds.optional(),
   })
   .superRefine(exactlyOneTarget);

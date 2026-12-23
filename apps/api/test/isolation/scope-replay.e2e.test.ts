@@ -919,6 +919,9 @@ describe.skipIf(!dbEnabled)(
         'post /v1/assignments/:id/receipt/sorted': [
           keyed(`/v1/assignments/${c.loanOut}/receipt/sorted`, {}),
         ],
+        'post /v1/assignments/:id/receipt/send-link': [
+          keyed(`/v1/assignments/${c.loanOut}/receipt/send-link`, {}),
+        ],
         'get /v1/loans/:id': [notFound('GET', `/v1/loans/${c.loanOut}`)],
         'post /v1/loans/:id/extend': [
           notFound('POST', `/v1/loans/${c.loanOut}/extend`, { expected_return: '2099-01-01' }),
@@ -1333,6 +1336,10 @@ describe.skipIf(!dbEnabled)(
         'pre-tenant: sign-up from the sealed ticket of the caller, creates no tenant yet',
       'post /v1/auth/password/forgot': 'pre-tenant: always the same answer',
       'post /v1/auth/password/reset': 'pre-tenant: the single-use token is the credential',
+      'get /v1/receipt-links/:token':
+        'public: the token of the e-mailed link is the credential, no signed-in principal and no scope',
+      'post /v1/receipt-links/answer':
+        'public: the single-use token is the credential, no signed-in principal and no scope',
       'get /v1/auth/password-policy': 'public: static policy',
       'get /v1/languages':
         'public: the languages of the product and their switches, no tenant data (ED-87)',

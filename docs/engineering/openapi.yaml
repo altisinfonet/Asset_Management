@@ -699,6 +699,7 @@ paths:
                     asset_name: Latitude 7440
                     accessory_name: USB-C charger 65 W
                     target_name: Maria Lopez
+                    acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -791,6 +792,7 @@ paths:
                 asset_name: Latitude 7440
                 accessory_name: USB-C charger 65 W
                 target_name: Maria Lopez
+                acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -906,6 +908,7 @@ paths:
                 asset_name: Latitude 7440
                 accessory_name: USB-C charger 65 W
                 target_name: Maria Lopez
+                acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1643,6 +1646,18 @@ paths:
           description: "[LOAN] true = member of any loaner pool, false = in none."
           schema:
             type: boolean
+        - name: confirmation
+          in: query
+          description: "By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either."
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - waiting
+                - reported
         - name: import_job_id
           in: query
           description: "[ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25)."
@@ -1802,6 +1817,7 @@ paths:
                       expected_return: "2027-06-30"
                       overdue: true
                       loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                      acceptance_state: not_required
                     disposal: null
                     status:
                       id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -1919,6 +1935,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2051,6 +2068,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2161,6 +2179,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2333,6 +2352,7 @@ paths:
                     asset_name: Latitude 7440
                     accessory_name: USB-C charger 65 W
                     target_name: Maria Lopez
+                    acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -2439,6 +2459,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2479,6 +2500,7 @@ paths:
                   asset_name: Latitude 7440
                   accessory_name: USB-C charger 65 W
                   target_name: Maria Lopez
+                  acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2609,6 +2631,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2649,6 +2672,7 @@ paths:
                   asset_name: Latitude 7440
                   accessory_name: USB-C charger 65 W
                   target_name: Maria Lopez
+                  acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2777,6 +2801,7 @@ paths:
                       expected_return: "2027-06-30"
                       overdue: true
                       loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                      acceptance_state: not_required
                     disposal: null
                     status:
                       id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -2982,6 +3007,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3075,6 +3101,9 @@ paths:
                 - label_printed
                 - imported
                 - custody_undone
+                - receipt_confirmed
+                - receipt_reported
+                - receipt_sorted
         - name: from
           in: query
           description: Events at or after.
@@ -3299,6 +3328,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3432,6 +3462,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3568,6 +3599,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3762,6 +3794,7 @@ paths:
                   expected_return: "2027-06-30"
                   overdue: true
                   loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                  acceptance_state: not_required
                 disposal: null
                 status:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3900,6 +3933,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -3951,6 +3985,7 @@ paths:
                   asset_name: Latitude 7440
                   accessory_name: USB-C charger 65 W
                   target_name: Maria Lopez
+                  acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4003,6 +4038,8 @@ paths:
       summary: Undo the last custody action of an asset
       description: |-
         Reverses the **last** check-out, check-in or transfer of the asset as an inverse action, in one transaction, never as a delete: a check-out is undone by closing its period and restoring the previous status; a check-in by re-opening custody for the same holder (a NEW assignment: a closed period is never re-opened) and restoring the previous status and location; a transfer by moving the asset back to the previous holder (or, for a transfer out of stock, like a check-out). The original event, assignment and audit row stay; the undo adds a `custody_undone` history event, an audit row `asset.custody_undone` and a new version of the asset.
+
+        A re-opened assignment keeps the receiver's answer (V1.1-6); the e-mailed link of the old one stays dead, and an undo sends no mail. The receipt events of the history do not stand in the way of an undo.
 
         Guards: `If-Match` is required and must be the ETag the action answered with (412 when the asset changed in any way since); `assignment_id` must belong to the newest history event of the asset (409 `undo-asset-changed` otherwise, 409 `undo-not-possible` when that event is already an undo); the action is at most five minutes old (409 `undo-expired`); the caller needs the permission of the action it reverses (`asset:checkout`, `asset:checkin` or `asset:transfer`; 403 otherwise); and the previous holder and status must still be valid (409 `undo-not-possible`, for example the person was deactivated meanwhile). Loaner custody is not undone here. Requires an `Idempotency-Key`: a retry replays the stored answer.
 
@@ -4079,6 +4116,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -4119,6 +4157,7 @@ paths:
                   asset_name: Latitude 7440
                   accessory_name: USB-C charger 65 W
                   target_name: Maria Lopez
+                  acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                 undone: checkout
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -4255,6 +4294,7 @@ paths:
                         expected_return: "2027-06-30"
                         overdue: true
                         loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                        acceptance_state: not_required
                       disposal: null
                       status:
                         id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -4403,6 +4443,7 @@ paths:
                         expected_return: "2027-06-30"
                         overdue: true
                         loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                        acceptance_state: not_required
                       disposal: null
                       status:
                         id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -4550,6 +4591,7 @@ paths:
                         expected_return: "2027-06-30"
                         overdue: true
                         loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                        acceptance_state: not_required
                       disposal: null
                       status:
                         id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -4719,6 +4761,7 @@ paths:
                         expected_return: "2027-06-30"
                         overdue: true
                         loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                        acceptance_state: not_required
                       disposal: null
                       status:
                         id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -4876,6 +4919,438 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/assets/summary" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/assignments/{id}/receipt:
+    get:
+      tags:
+        - Custody
+      operationId: getReceiptConfirmation
+      summary: Get the receiver's confirmation of a hand-over
+      description: |-
+        The confirmation of the hand-over (assignment) `id`: waiting, confirmed or reported, how and when, and whether the report was sorted. A hand-over that has ended or was sorted stays readable.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The confirmation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptConfirmation"
+              example:
+                assignment_id: 0193c1a0-77e2-75a1-8688-5a16649ebda6
+                asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
+                asset:
+                  asset_tag: LAP-00042
+                  name: Example
+                  model_name: Example model name
+                person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                person_name: Maria Lopez
+                checked_out_at: "2026-12-08T09:30:00Z"
+                checked_out_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                state: pending
+                answered_at: "2026-12-08T09:30:00Z"
+                via: email
+                device: web
+                typed_name: Example typed name
+                staff_user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                comment: Example comment
+                sorted_at: "2026-12-08T09:30:00Z"
+                sorted_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                link_sent_at: "2026-12-08T09:30:00Z"
+                can_send_link: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such hand-over of an asset inside your scope. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "Confirmation was not asked for this hand-over. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/assignments/0193c1a0-a061-7fc1-8f15-3eed33b5d38b/receipt" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/assignments/{id}/receipt/confirm-here:
+    post:
+      tags:
+        - Custody
+      operationId: answerReceiptOnTheSpot
+      summary: The receiver answers on the staff member's screen
+      description: |-
+        The receiver confirms the hand-over, or says it is not right, on the screen of the signed-in staff member, typing their name. Writes history, audit and outbox; the asset (and its `ETag`) does not change. The unused e-mailed link stops working.
+
+        Requires permission `asset:checkout`.
+      x-permission: asset:checkout
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptOnTheSpotRequest"
+            example:
+              answer: confirmed
+              typed_name: Maria Lopez
+              device: phone
+      responses:
+        "200":
+          description: The answered confirmation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptConfirmation"
+              example:
+                assignment_id: 0193c1a0-77e2-75a1-8688-5a16649ebda6
+                asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
+                asset:
+                  asset_tag: LAP-00042
+                  name: Example
+                  model_name: Example model name
+                person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                person_name: Maria Lopez
+                checked_out_at: "2026-12-08T09:30:00Z"
+                checked_out_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                state: pending
+                answered_at: "2026-12-08T09:30:00Z"
+                via: email
+                device: web
+                typed_name: Example typed name
+                staff_user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                comment: Example comment
+                sorted_at: "2026-12-08T09:30:00Z"
+                sorted_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                link_sent_at: "2026-12-08T09:30:00Z"
+                can_send_link: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The hand-over has ended, confirmation was not asked, or the report was already marked as sorted; or a request with the same Idempotency-Key is still running. Also: the hand-over is already answered. Codes: `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/assignments/0193c1a0-a061-7fc1-8f15-3eed33b5d38b/receipt/confirm-here" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Idempotency-Key: $(uuidgen)" \
+              -H "Content-Type: application/json" \
+              -d '{"answer":"confirmed","typed_name":"Maria Lopez","device":"phone"}'
+  /v1/assignments/{id}/receipt/send-link:
+    post:
+      tags:
+        - Custody
+      operationId: sendReceiptLink
+      summary: Send the link to confirm again
+      description: |-
+        E-mails the receiver a new one-time link; the older unused one stops working. At most 3 per address in a throttle window.
+
+        Requires permission `asset:checkout`.
+      x-permission: asset:checkout
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      responses:
+        "200":
+          description: The confirmation, with the new `link_sent_at`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptConfirmation"
+              example:
+                assignment_id: 0193c1a0-77e2-75a1-8688-5a16649ebda6
+                asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
+                asset:
+                  asset_tag: LAP-00042
+                  name: Example
+                  model_name: Example model name
+                person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                person_name: Maria Lopez
+                checked_out_at: "2026-12-08T09:30:00Z"
+                checked_out_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                state: pending
+                answered_at: "2026-12-08T09:30:00Z"
+                via: email
+                device: web
+                typed_name: Example typed name
+                staff_user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                comment: Example comment
+                sorted_at: "2026-12-08T09:30:00Z"
+                sorted_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                link_sent_at: "2026-12-08T09:30:00Z"
+                can_send_link: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The hand-over takes no answer any more (ended, not asked, answered or sorted), the receiver has no e-mail address, or a request with the same Idempotency-Key is still running. Codes: `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+            - idempotency-key-in-flight
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "The link was sent to this address too often, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/assignments/0193c1a0-a061-7fc1-8f15-3eed33b5d38b/receipt/send-link" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Idempotency-Key: $(uuidgen)"
+  /v1/assignments/{id}/receipt/sorted:
+    post:
+      tags:
+        - Custody
+      operationId: markReceiptSorted
+      summary: Mark a reported hand-over as sorted
+      description: |-
+        For a hand-over reported as not right, once staff dealt with it: it leaves the `reported` filter. The report itself stays.
+
+        Requires permission `asset:checkout`.
+      x-permission: asset:checkout
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      responses:
+        "200":
+          description: The sorted confirmation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptConfirmation"
+              example:
+                assignment_id: 0193c1a0-77e2-75a1-8688-5a16649ebda6
+                asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
+                asset:
+                  asset_tag: LAP-00042
+                  name: Example
+                  model_name: Example model name
+                person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                person_name: Maria Lopez
+                checked_out_at: "2026-12-08T09:30:00Z"
+                checked_out_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                state: pending
+                answered_at: "2026-12-08T09:30:00Z"
+                via: email
+                device: web
+                typed_name: Example typed name
+                staff_user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                comment: Example comment
+                sorted_at: "2026-12-08T09:30:00Z"
+                sorted_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Ana Silva
+                link_sent_at: "2026-12-08T09:30:00Z"
+                can_send_link: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The hand-over has ended, confirmation was not asked, or the report was already marked as sorted; or a request with the same Idempotency-Key is still running. Also: the hand-over was not reported as not right. Codes: `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+            - idempotency-key-in-flight
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/assignments/0193c1a0-a061-7fc1-8f15-3eed33b5d38b/receipt/sorted" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Idempotency-Key: $(uuidgen)"
   /v1/attachments:
     get:
       tags:
@@ -20937,6 +21412,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -20977,6 +21453,7 @@ paths:
                   asset_name: Latitude 7440
                   accessory_name: USB-C charger 65 W
                   target_name: Maria Lopez
+                  acceptance_link_sent_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -21102,6 +21579,7 @@ paths:
                         expected_return: "2027-06-30"
                         overdue: true
                         loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                        acceptance_state: not_required
                       disposal: null
                       status:
                         id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21224,6 +21702,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21294,6 +21773,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21481,6 +21961,7 @@ paths:
                           expected_return: "2027-06-30"
                           overdue: true
                           loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                          acceptance_state: not_required
                         disposal: null
                         status:
                           id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21632,6 +22113,7 @@ paths:
                           expected_return: "2027-06-30"
                           overdue: true
                           loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                          acceptance_state: not_required
                         disposal: null
                         status:
                           id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21789,6 +22271,7 @@ paths:
                           expected_return: "2027-06-30"
                           overdue: true
                           loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                          acceptance_state: not_required
                         disposal: null
                         status:
                           id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -21829,6 +22312,7 @@ paths:
                         asset_name: Latitude 7440
                         accessory_name: USB-C charger 65 W
                         target_name: Maria Lopez
+                        acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                     error:
                       type: asset
                       title: Axemtra
@@ -22450,6 +22934,7 @@ paths:
                           expected_return: "2027-06-30"
                           overdue: true
                           loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                          acceptance_state: not_required
                         disposal: null
                         status:
                           id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -22490,6 +22975,7 @@ paths:
                         asset_name: Latitude 7440
                         accessory_name: USB-C charger 65 W
                         target_name: Maria Lopez
+                        acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                     error:
                       type: asset
                       title: Axemtra
@@ -34839,6 +35325,7 @@ paths:
                     asset_name: Latitude 7440
                     accessory_name: USB-C charger 65 W
                     target_name: Maria Lopez
+                    acceptance_link_sent_at: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -37335,6 +37822,271 @@ paths:
         - lang: Shell
           label: curl
           source: curl -X GET "$AT_BASE_URL/v1/public/settings"
+  /v1/receipt-links/{token}:
+    get:
+      tags:
+        - Custody
+      operationId: getReceiptLink
+      summary: The page of an e-mailed link to confirm
+      description: "Public. What the receiver sees when they open the link: the organisation, the asset, who handed it over and when. Opening the link changes nothing (mail scanners open links): only `POST /v1/receipt-links/answer` answers. The link works for 14 days."
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 256
+            description: The token of the link in the mail.
+      responses:
+        "200":
+          description: The hand-over to confirm.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptLink"
+              example:
+                organisation_name: Oak Valley School
+                language: en
+                locale: en-GB
+                time_zone: Europe/Amsterdam
+                asset:
+                  asset_tag: LAP-00042
+                  name: Example
+                  model_name: Example model name
+                handed_over_by: Example handed over by
+                handed_over_at: "2026-12-08T09:30:00Z"
+                expires_at: "2026-12-08T09:30:00Z"
+        "400":
+          description: "The token is too short or too long to be one. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "404":
+          description: "Unknown link, or a newer one replaced it. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "The link no longer works: `reason` is `expired` (after 14 days), `used`, `ended` or `answered`; `ask` names whom to ask. Codes: `receipt-link-closed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/receipt-link-closed
+                title: receipt link closed
+                status: 410
+                code: receipt-link-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - receipt-link-closed
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many unknown links from this address, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/receipt-links/tok_from_the_email_link_example_only"
+  /v1/receipt-links/answer:
+    post:
+      tags:
+        - Custody
+      operationId: answerReceiptLink
+      summary: Answer from an e-mailed link
+      description: "Public: the receiver confirms, or says it is not right. A link answers once; sending the same answer again returns the stored one and writes nothing. It works for 14 days."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptLinkAnswerRequest"
+            example:
+              token: tok_from_the_email_link_example_only
+              answer: confirmed
+      responses:
+        "200":
+          description: The answer as stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptLinkAnswerResult"
+              example:
+                answer: confirmed
+                answered_at: "2026-12-08T09:30:00Z"
+        "400":
+          description: "Malformed body. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "404":
+          description: "Unknown link, or a newer one replaced it. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "The link no longer works: `reason` is `expired` (after 14 days), `used`, `ended` or `answered`; `ask` names whom to ask. Codes: `receipt-link-closed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/receipt-link-closed
+                title: receipt link closed
+                status: 410
+                code: receipt-link-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - receipt-link-closed
+        "422":
+          description: "No token or answer, or a comment longer than 500 characters. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many unknown links from this address, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/receipt-links/answer" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only","answer":"confirmed"}'
   /v1/repairs:
     get:
       tags:
@@ -39014,6 +39766,7 @@ paths:
                     expected_return: "2027-06-30"
                     overdue: true
                     loaner_pool_id: 0193c1a0-d193-74ec-8d3b-3cb2555b379c
+                    acceptance_state: not_required
                   disposal: null
                   status:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
@@ -39467,7 +40220,7 @@ paths:
       operationId: getCustodySettings
       summary: Get the custody settings
       description: |-
-        Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).
+        Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).
 
         Requires permission `catalog:read`.
       x-permission: catalog:read
@@ -39492,6 +40245,10 @@ paths:
               example:
                 default_expected_return_days: 14
                 loan_reminder_days: 2
+                receiver_confirmation:
+                  mode: off
+                  category_ids:
+                    - 0193c1a0-f87a-7441-89bd-ac0385a9aa1c
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -39512,7 +40269,7 @@ paths:
       operationId: putCustodySettings
       summary: Replace the custody settings
       description: |-
-        Replaces both settings (an omitted one is reset to its default). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.
+        Replaces the settings: an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default, but the stored `receiver_confirmation` is kept when the body omits it. `mode: categories` needs at least one category, and every id must be a live category (`422` at `/receiver_confirmation/category_ids`). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.
 
         Requires permission `catalog:manage`.
       x-permission: catalog:manage
@@ -39552,6 +40309,10 @@ paths:
               example:
                 default_expected_return_days: 14
                 loan_reminder_days: 2
+                receiver_confirmation:
+                  mode: off
+                  category_ids:
+                    - 0193c1a0-f87a-7441-89bd-ac0385a9aa1c
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -47330,6 +48091,7 @@ components:
         - stocktake-closed
         - upload-missing
         - token-expired
+        - receipt-link-closed
         - invitation-expired
         - precondition-failed
         - payload-too-large
@@ -50039,11 +50801,20 @@ components:
             - string
             - "null"
           format: uuid
+        acceptance_state:
+          type: string
+          enum:
+            - not_required
+            - pending
+            - accepted
+            - declined
+          description: The receiver's confirmation of the open custody (see `Assignment.acceptance_state`).
       required:
         - assignment_id
         - target_type
         - target_id
         - checked_out_at
+        - acceptance_state
     AssetDisposal:
       type: object
       properties:
@@ -50646,6 +51417,7 @@ components:
             - pending
             - accepted
             - declined
+          description: "The receiver's confirmation: `not_required` (not asked), `pending` (waiting), `accepted`, `declined` (reported as not right)."
         note:
           type:
             - string
@@ -50700,6 +51472,12 @@ components:
             - string
             - "null"
           description: Display name of the person, location or asset the units are with; present in the assignment list of an accessory.
+        acceptance_link_sent_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the link to confirm was last e-mailed to the receiver; `null` when none was sent.
       required:
         - id
         - quantity
@@ -50734,7 +51512,7 @@ components:
             acceptance_required:
               type: boolean
               default: false
-              description: Creates the assignment with `acceptance_state=pending`.
+              description: Ask the receiver to confirm (a person only; ignored for a location or an asset). Sends the e-mail link when the person has an address.
             attachment_ids:
               type: array
               items:
@@ -50807,6 +51585,10 @@ components:
                 format: uuid
               maxItems: 10
               description: Photos uploaded against the asset beforehand; linked to the new assignment (same rules and `422` pointers as at check-out).
+            acceptance_required:
+              type: boolean
+              default: false
+              description: Ask the receiver to confirm (a person only; ignored for a location or an asset). Sends the e-mail link when the person has an address.
       description: "Atomic hand-over: closes the current assignment (if any) and opens a new one to the given target."
     Transfer:
       type: object
@@ -50911,6 +51693,9 @@ components:
             - label_printed
             - imported
             - custody_undone
+            - receipt_confirmed
+            - receipt_reported
+            - receipt_sorted
         actor_type:
           type: string
           enum:
@@ -50971,6 +51756,8 @@ components:
             - `checked_in`: `{assignment_id, target_type, target_id, target_name, status: {from, to, from_id, to_id}, location?: {from, to}, condition?: "good"|"fair"|"poor"|"damaged", note?, attachment_ids?}`
             - `transferred`: `{from: {type, id, name} | null, to: {type, id, name}, from_assignment_id, to_assignment_id, status?: {from, to, from_id, to_id} (only for a transfer out of stock), location?: {from, to}, reason?, note?, attachment_ids?}`
             - `custody_undone` ([M2-UX-02, ED-23]): written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`
+            - `receipt_confirmed`, `receipt_reported` (V1.1-6, ED-109): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)
+            - `receipt_sorted` (V1.1-6, ED-109): a reported hand-over was marked as sorted: `{assignment_id}`
             - `archived`: `{}`; when the asset was disposed of: `{disposal: {disposed_on, reason, note}, from, to, from_name, to_name}`
             - `restored`: `{}` or `{was_disposed: true}`
             - `label_printed` ([M2-W2 LABELS]): `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch
@@ -51227,6 +52014,10 @@ components:
         note:
           type: string
           maxLength: 2000
+        acceptance_from_setting:
+          type: boolean
+          default: false
+          description: "When true, each device asks the borrower to confirm as the organisation's `receiver_confirmation` setting says for its category (and sends the e-mail link when the borrower has an address). Absent or false: nobody is asked."
       required:
         - person_id
       additionalProperties: false
@@ -51286,6 +52077,10 @@ components:
         note:
           type: string
           maxLength: 2000
+        acceptance_from_setting:
+          type: boolean
+          default: false
+          description: "When true, each device asks the borrower to confirm as the organisation's `receiver_confirmation` setting says for its category (and sends the e-mail link when the borrower has an address). Absent or false: nobody is asked."
       required:
         - codes
       additionalProperties: false
@@ -51765,9 +52560,12 @@ components:
           maximum: 30
           default: 2
           description: How many days before the due date a borrower of a loaner pool gets the "due soon" reminder; 0 = no reminder.
+        receiver_confirmation:
+          $ref: "#/components/schemas/ReceiverConfirmationSetting"
       required:
         - default_expected_return_days
         - loan_reminder_days
+        - receiver_confirmation
     CustodySettingsUpdate:
       type: object
       properties:
@@ -51781,8 +52579,30 @@ components:
           type: integer
           minimum: 0
           maximum: 30
+        receiver_confirmation:
+          type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - off
+                - categories
+                - always
+              description: "`off` (default): ask nobody. `categories`: ask for assets of the listed categories. `always`: ask for every asset."
+            category_ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+              maxItems: 200
+              default: []
+              description: "At least one with `mode: categories`; ids of live categories."
+          required:
+            - mode
+          additionalProperties: false
+          description: Kept as stored when the body omits it.
       additionalProperties: false
-      description: Replaces the settings; an omitted member is reset to its default (`null` / 2).
+      description: Replaces the settings; an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default (`null` / 2), an omitted `receiver_confirmation` is kept.
     RepairCompleteRequest:
       type: object
       properties:
@@ -52027,6 +52847,14 @@ components:
           type: string
           description: As the `sort` of `GET /v1/assets` (`asset_tag` by default here, so a sheet reads in tag order).
           maxLength: 200
+        confirmation:
+          type: array
+          items:
+            type: string
+            enum:
+              - waiting
+              - reported
+          description: "By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either."
       additionalProperties: false
       description: "The filters of `GET /v1/assets` that narrow the set (no paging, no `cf[...]` custom-field filters), as JSON: lists are arrays, flags are booleans."
     LabelBatchCreate:
@@ -67792,6 +68620,306 @@ components:
         - ok
         - status
         - message
+    ReceiverConfirmationSetting:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+            - off
+            - categories
+            - always
+          description: "`off` (default): ask nobody. `categories`: ask for assets of the listed categories. `always`: ask for every asset."
+        category_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          description: "The categories of `mode: categories` (at least one then). Each must be a live category."
+      required:
+        - mode
+        - category_ids
+      description: '"Ask the receiver to confirm". Screens read it to set `acceptance_required`; the API never applies it to a plain check-out.'
+    ReceiptConfirmation:
+      type: object
+      properties:
+        assignment_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        asset:
+          type: object
+          properties:
+            asset_tag:
+              type: string
+            name:
+              type:
+                - string
+                - "null"
+            model_name:
+              type:
+                - string
+                - "null"
+          required:
+            - asset_tag
+            - name
+            - model_name
+        person_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        person_name:
+          type:
+            - string
+            - "null"
+        checked_out_at:
+          type: string
+          format: date-time
+        checked_out_by:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  examples:
+                    - Ana Silva
+              required:
+                - id
+                - name
+            - type: "null"
+        state:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - declined
+        answered_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        via:
+          type:
+            - string
+            - "null"
+          enum:
+            - email
+            - on_the_spot
+            - null
+          description: From the e-mailed link, or on the staff member's screen.
+        device:
+          type:
+            - string
+            - "null"
+          enum:
+            - web
+            - phone
+            - null
+          description: The screen of an on-the-spot answer.
+        typed_name:
+          type:
+            - string
+            - "null"
+          description: The name the receiver typed on the staff member's screen.
+        staff_user:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  examples:
+                    - Ana Silva
+              required:
+                - id
+                - name
+            - type: "null"
+        comment:
+          type:
+            - string
+            - "null"
+          description: The receiver's words with "not right".
+        sorted_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        sorted_by:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  examples:
+                    - Ana Silva
+              required:
+                - id
+                - name
+            - type: "null"
+        link_sent_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        can_send_link:
+          type: boolean
+          description: The hand-over still waits for an answer and the receiver has an e-mail address.
+      required:
+        - assignment_id
+        - asset_id
+        - asset
+        - person_id
+        - person_name
+        - checked_out_at
+        - checked_out_by
+        - state
+        - answered_at
+        - via
+        - device
+        - typed_name
+        - staff_user
+        - comment
+        - sorted_at
+        - sorted_by
+        - link_sent_at
+        - can_send_link
+      description: The receiver's confirmation of one hand-over.
+    ReceiptOnTheSpotRequest:
+      type: object
+      properties:
+        answer:
+          type: string
+          enum:
+            - confirmed
+            - not_right
+          description: "`confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff)."
+        typed_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          examples:
+            - Maria Lopez
+          description: The receiver's name as they typed it (no control characters).
+        comment:
+          type: string
+          maxLength: 500
+          examples:
+            - The charger is missing.
+          description: What is wrong; kept with `not_right` only.
+        device:
+          type: string
+          enum:
+            - web
+            - phone
+          description: The screen the receiver answers on.
+      required:
+        - answer
+        - typed_name
+        - device
+      additionalProperties: false
+    ReceiptLink:
+      type: object
+      properties:
+        organisation_name:
+          type: string
+        language:
+          type: string
+          examples:
+            - en
+        locale:
+          type: string
+        time_zone:
+          type: string
+        asset:
+          type: object
+          properties:
+            asset_tag:
+              type: string
+            name:
+              type:
+                - string
+                - "null"
+            model_name:
+              type:
+                - string
+                - "null"
+          required:
+            - asset_tag
+            - name
+            - model_name
+        handed_over_by:
+          type:
+            - string
+            - "null"
+          description: Name of the staff member; `null` when unknown.
+        handed_over_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: The link works until then (14 days after it was sent).
+      required:
+        - organisation_name
+        - language
+        - locale
+        - time_zone
+        - asset
+        - handed_over_by
+        - handed_over_at
+        - expires_at
+      description: "What the receiver sees on the page of the link: the organisation, the asset, who handed it over and when. No name or address of the receiver."
+    ReceiptLinkAnswerRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: The token of the link in the mail.
+        answer:
+          type: string
+          enum:
+            - confirmed
+            - not_right
+          description: "`confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff)."
+        comment:
+          type: string
+          maxLength: 500
+          examples:
+            - The charger is missing.
+          description: What is wrong; kept with `not_right` only.
+      required:
+        - token
+        - answer
+      additionalProperties: false
+    ReceiptLinkAnswerResult:
+      type: object
+      properties:
+        answer:
+          type: string
+          enum:
+            - confirmed
+            - not_right
+          description: "`confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff)."
+        answered_at:
+          type: string
+          format: date-time
+      required:
+        - answer
+        - answered_at
 x-problem-codes:
   bad-request:
     status:
@@ -68022,8 +69150,8 @@ x-problem-codes:
   token-invalid:
     status:
       - 404
-    description: "The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind. Also: a sign-up verification link (`/v1/signup/*`, ED-78)."
-    fix: Ask for a new password-reset email (or a new file link); each link works once.
+    description: "The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind, and an e-mailed link to confirm a hand-over (`/v1/receipt-links/*`) that is unknown or was replaced by a newer one. Also: a sign-up verification link (`/v1/signup/*`, ED-78)."
+    fix: Ask for a new password-reset email (or a new file link); each link works once. For a hand-over, use the newest mail, or ask staff to send the link again.
   invitation-not-found:
     status:
       - 404
@@ -68174,6 +69302,11 @@ x-problem-codes:
       - 410
     description: "The password-reset token has expired; request a new one. Also: a local-storage file link (`/v1/files/{token}`) whose lifetime ended. Also: a sign-up verification link (`/v1/signup/*`, ED-78)."
     fix: Ask for a new password-reset email (or a new file link).
+  receipt-link-closed:
+    status:
+      - 410
+    description: "The e-mailed link to confirm a hand-over (`/v1/receipt-links/*`) is real but no longer works. Extension members: `reason` (`expired`: older than 14 days; `used`: it gave its answer already; `ended`: the hand-over is over, or the organisation is not active; `answered`: the hand-over was answered another way, or the report was sorted) and `ask` (the name of who handed the asset over, else of the organisation)."
+    fix: Ask the person named in `ask`. Staff can send a new link while the hand-over still waits for an answer (`POST /v1/assignments/{id}/receipt/send-link`), or let the receiver answer on their screen.
   invitation-expired:
     status:
       - 410

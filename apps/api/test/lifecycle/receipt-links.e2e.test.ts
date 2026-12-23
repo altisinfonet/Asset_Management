@@ -49,13 +49,7 @@ describe.skipIf(!dbEnabled)(`receiver's confirmation by e-mailed link (${mode})`
   afterAll(async () => {
     await app.close();
     await tenancy.onModuleDestroy();
-    // The receipt operations (and the public receipt-link routes) enter the contract
-    // (docs/engineering/openapi.yaml) with the contract task of this feature; until then they are not checked here.
-    expect(
-      contractViolations().filter(
-        (v) => !v.request.includes('/receipt') && !v.request.includes('/receipt-links'),
-      ),
-    ).toEqual([]);
+    expect(contractViolations()).toEqual([]);
   });
 
   const mailsTo = (to: string, from: number) =>

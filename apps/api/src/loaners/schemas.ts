@@ -122,6 +122,7 @@ export const loanerCheckoutSchema = z.strictObject({
   asset_id: z.uuid().optional(),
   expected_return: isoDate.optional(),
   note: str().trim().max(2000).optional(),
+  acceptance_from_setting: z.boolean().optional(),
 });
 export type LoanerCheckoutBody = z.output<typeof loanerCheckoutSchema>;
 
@@ -134,6 +135,7 @@ export const quickLoanSchema = z
     codes: z.array(code).min(1).max(50),
     expected_return: isoDate.optional(),
     note: str().trim().max(2000).optional(),
+    acceptance_from_setting: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const given = [v.person_id, v.borrower].filter((x) => x !== undefined).length;

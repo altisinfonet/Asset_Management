@@ -22,6 +22,7 @@ describe('pricing page plans match the API plan table', () => {
       expect(plan.auditRetentionMonths).toBe(api.quotas.auditRetentionMonths);
       expect(plan.apiRequestsPerMinute).toBe(api.apiRequestsPerMinute);
       expect(plan.locationScoping).toBe(api.features.location_scoping);
+      expect(plan.chatAlerts).toBe(api.features.chat_alerts);
       expect(plan.saml).toBe(
         api.features.saml ? 'included' : api.addonsAllowed.includes('saml') ? 'addon' : 'no',
       );
@@ -36,7 +37,9 @@ describe('pricing page plans match the API plan table', () => {
       const lines = planLines(plan);
       // the API's lines for the counted limits, storage, retention and API rate appear word for word
       for (const line of PLANS[key].includes) {
-        if (/assets|licences|GB|Audit log|API|location scoping|SAML|Named contact/.test(line)) {
+        if (
+          /assets|licences|GB|Audit log|API|location scoping|Slack|SAML|Named contact/.test(line)
+        ) {
           expect(lines).toContain(line);
         }
       }

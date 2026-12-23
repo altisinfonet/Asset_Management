@@ -69,6 +69,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **The website lists what is built** (founder 2026-12-23): the features page has **Phone app** and **Notifications and alerts**
+  areas, and the pricing page lists Slack and Microsoft Teams alerts on Starter, Pro and Enterprise. Seven languages (machine drafts).
 - **The asset page reads calmer** (founder 2026-12-23; design
   [2026-12-23-asset-page-layout-design.md](superpowers/specs/2026-12-23-asset-page-layout-design.md)). The header keeps
   the custody actions, **Edit**, **Print labels** and, for a lost asset, **Mark as found**; Copy tag, Clone, Mark as lost

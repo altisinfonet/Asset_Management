@@ -28,6 +28,8 @@ export interface SitePlan {
   apiRequestsPerMinute: number | null;
   /** Limit a person to a site. */
   locationScoping: boolean;
+  /** Alerts to Slack and Microsoft Teams channels. */
+  chatAlerts: boolean;
   /** SAML single sign-on: no, a paid add-on, or included. */
   saml: 'no' | 'addon' | 'included';
   /** The fallback price in rupees before GST (PRICES_INR); null = free (Free) or by agreement (Enterprise). */
@@ -45,6 +47,7 @@ export const SITE_PLANS: readonly SitePlan[] = [
     auditRetentionMonths: 1,
     apiRequestsPerMinute: 60,
     locationScoping: false,
+    chatAlerts: false,
     saml: 'no',
     price: null,
     byAgreement: false,
@@ -58,6 +61,7 @@ export const SITE_PLANS: readonly SitePlan[] = [
     auditRetentionMonths: 12,
     apiRequestsPerMinute: 120,
     locationScoping: true,
+    chatAlerts: true,
     saml: 'no',
     price: PRICES_INR.starter,
     byAgreement: false,
@@ -71,6 +75,7 @@ export const SITE_PLANS: readonly SitePlan[] = [
     auditRetentionMonths: 36,
     apiRequestsPerMinute: 600,
     locationScoping: true,
+    chatAlerts: true,
     saml: 'addon',
     price: PRICES_INR.pro,
     byAgreement: false,
@@ -84,6 +89,7 @@ export const SITE_PLANS: readonly SitePlan[] = [
     auditRetentionMonths: 36,
     apiRequestsPerMinute: null,
     locationScoping: true,
+    chatAlerts: true,
     saml: 'included',
     price: null,
     byAgreement: true,
@@ -119,6 +125,7 @@ export function planLines(plan: SitePlan, tr: SiteTranslator = getTranslator('en
       : t('plans.lines.licencesUpTo', { licences: number(plan.licenses) }),
   ];
   if (plan.locationScoping) lines.push(t('plans.lines.scoping'));
+  if (plan.chatAlerts) lines.push(t('plans.lines.chatAlerts'));
   if (plan.saml === 'addon') lines.push(t('plans.lines.samlAddon'));
   if (plan.saml === 'included') lines.push(t('plans.lines.samlIncluded'));
   lines.push(

@@ -1,6 +1,7 @@
 import { Global, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { ENTITLEMENT_SOURCE, type EntitlementSource } from '../control-plane/index.js';
 import { JobHandlerRegistry, dailyAtLocalHour } from '../jobs/index.js';
 import {
   AUDIT_WRITER,
@@ -47,14 +48,22 @@ import { NotificationSubscribers } from './subscribers.js';
     ChannelsService,
     {
       provide: ChannelDispatcher,
-      inject: [JOB_QUEUE, AUDIT_WRITER, OUTBOX_PUBLISHER, SECRET_BOX, APP_CONFIG],
+      inject: [
+        JOB_QUEUE,
+        AUDIT_WRITER,
+        OUTBOX_PUBLISHER,
+        SECRET_BOX,
+        APP_CONFIG,
+        ENTITLEMENT_SOURCE,
+      ],
       useFactory: (
         jobs: JobQueue,
         audit: AuditWriter,
         outbox: OutboxPublisher,
         secretBox: SecretBox,
         config: AppConfig,
-      ) => new ChannelDispatcher({ jobs, audit, outbox, secretBox, config }),
+        plans: EntitlementSource,
+      ) => new ChannelDispatcher({ jobs, audit, outbox, secretBox, config, plans }),
     },
   ],
   exports: [NOTIFIER, ChannelDispatcher],

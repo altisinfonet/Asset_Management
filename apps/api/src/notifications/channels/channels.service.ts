@@ -251,13 +251,18 @@ export class ChannelsService extends RegistryBase {
     return this.tx(auth, async (trx) => {
       const row = await this.load(trx, id);
       if (row.status === 'paused') return { data: channelDto(row), version: row.version };
-      return this.change(
+      const paused = await this.change(
         trx,
         auth,
         row,
         { status: 'paused', paused_reason: 'manual', paused_at: new Date() },
         'notification_channel.paused',
       );
+      // as the pause after failures: what waited for the summary is old news by the time the channel is resumed
+      await trx.$executeRaw`
+        delete from app.notification_channel_item
+         where channel_id = ${id}::uuid and summarised_at is null`;
+      return paused;
     });
   }
 

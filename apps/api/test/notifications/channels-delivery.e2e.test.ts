@@ -232,6 +232,50 @@ describe.skipIf(!dbEnabled)(`Slack and Teams posts (${mode})`, { timeout: 120_00
     expect(await channelRow(c.id)).toMatchObject({ consecutive_failures: 0, status: 'active' });
   });
 
+  it('a long rate limit does not use up the attempts of a post', async () => {
+    const c = await channel('storm');
+    const post = (await createPost(c.id))!;
+    expect(await postAll()).toEqual([...Array(5).fill('retrying'), 'succeeded']);
+    expect(await postRow(post)).toMatchObject({ status: 'succeeded', attempt_count: 6 });
+    expect(await channelRow(c.id)).toMatchObject({ consecutive_failures: 0, status: 'active' });
+  });
+
+  it('a post still rate limited at the last attempt dies and counts as a failure', async () => {
+    const c = await channel('flood');
+    const post = (await createPost(c.id))!;
+    await ownerTenantSql(
+      t.tenantId,
+      `update app.notification_channel_post set attempt_count = 19 where id = $1`,
+      [post],
+    );
+    expect(await postAll()).toEqual(['dead']);
+    expect(await postRow(post)).toMatchObject({ status: 'dead', attempt_count: 20 });
+    // nothing was delivered since the post was made
+    expect(await channelRow(c.id)).toMatchObject({
+      status: 'paused',
+      paused_reason: 'failures',
+      consecutive_failures: 1,
+    });
+  });
+
+  it('does not send a queued post once the plan no longer includes the alerts', async () => {
+    const free = await createTenant(app, tenancy, 'chanfree', { plan: 'free' });
+    const c = await channel('ok', 'slack', free);
+    const post = (await createPost(c.id, null, free))!;
+    expect(await play(post, free.tenantId)).toBe('cancelled');
+    expect(slack.received.filter((r) => r.path === c.path)).toEqual([]);
+    const res = await ownerTenantSql(
+      free.tenantId,
+      `select * from app.notification_channel_post where id = $1`,
+      [post],
+    );
+    expect(res.rows[0]).toMatchObject({
+      status: 'cancelled',
+      next_attempt_at: null,
+      error: 'The plan no longer includes Slack and Teams alerts.',
+    });
+  });
+
   it('retries, then dead; with nothing delivered the channel pauses and the administrators are told', async () => {
     const c = await channel('fail');
     const item = await addItem(c.id);

@@ -55,7 +55,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   Teams Workflows webhook, choose the alerts, **Send a test**, pause, resume, delete. Overdue loans (once per loan),
   blocked files and paused webhooks are posted at once; low stock, expiring licences and ending warranties in one
   morning summary. No message holds a person's name, a file name or an asset name. A channel that keeps failing pauses
-  itself and the Administrators are told. Seven languages. Paid plans (`chat_alerts`). Nine API operations; new
+  itself and the Administrators are told. A manual pause drops what waits for the summary; a loan whose post failed or
+  was cancelled is posted again at the next daily check; a long "too many requests" does not use up a post's attempts.
+  A support session cannot use the channels or the notification rules. Seven languages. Paid plans (`chat_alerts`). Nine API operations; new
   settings `CHANNEL_MAX_ATTEMPTS` (6) and `CHANNEL_PAUSE_AFTER_FAILURES` (10). The message texts in six languages are
   machine drafts; real Slack and Teams channels have not been tried (FOUNDER-TODO).
 

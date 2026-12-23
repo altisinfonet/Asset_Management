@@ -132,6 +132,24 @@ describe.skipIf(!dbEnabled)(`Slack and Teams channels API (${mode})`, { timeout:
     expect(JSON.stringify(rows)).not.toContain(token);
   });
 
+  it('a manual pause drops what waited for the morning summary', async () => {
+    const id = await seedChannel(t, { app: 'slack', url: okLink() });
+    await ownerTenantSql(
+      t.tenantId,
+      `insert into app.notification_channel_item (id, tenant_id, channel_id, type, vars, dedupe_key)
+       values (gen_random_uuid(), $1, $2, 'license.expiring', '{"name":"Office"}', 'waiting')`,
+      [t.tenantId, id],
+    );
+    const paused = await a().post(`${BASE}/${id}/pause`);
+    expect(paused.status, paused.raw).toBe(200);
+    const left = await ownerTenantSql(
+      t.tenantId,
+      `select id from app.notification_channel_item where channel_id = $1`,
+      [id],
+    );
+    expect(left.rows).toEqual([]);
+  });
+
   it('replaces a link: the health starts over and the audit says only that it changed', async () => {
     const created = await add();
     const id = created.body.id as string;

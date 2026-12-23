@@ -309,6 +309,30 @@ describe.skipIf(!dbEnabled)(`Slack and Teams routing (${mode})`, { timeout: 120_
     expect(await posts(t, c.id)).toEqual([]);
   });
 
+  it('posts a loan again at the next daily check when its post was cancelled', async () => {
+    const t = await organisation();
+    const c = await channel(t);
+    const loan = await overdueLoan(t);
+    await loanAlerts(t, inDays(0));
+    await relay(t);
+    expect((await t.admin.post(`/v1/notification-channels/${c.id}/pause`)).status).toBe(200);
+    await postAll(t);
+    expect(sent(c)).toEqual([]);
+
+    expect((await t.admin.post(`/v1/notification-channels/${c.id}/resume`)).status).toBe(200);
+    await loanAlerts(t, inDays(1));
+    await relay(t);
+    await postAll(t);
+    expect(sent(c)).toHaveLength(1);
+    expect(
+      await rows(
+        t,
+        `select dedupe_key, status from app.notification_channel_post where channel_id = $1`,
+        [c.id],
+      ),
+    ).toEqual([{ dedupe_key: `loan.overdue:${loan.assignmentId}`, status: 'succeeded' }]);
+  });
+
   it('posts a blocked file and a paused webhook at once, without the file name or the address', async () => {
     const t = await organisation();
     const c = await channel(t);
@@ -380,6 +404,24 @@ describe.skipIf(!dbEnabled)(`Slack and Teams routing (${mode})`, { timeout: 120_
     expect(await items(t, all.id)).toHaveLength(1);
     expect(await posts(t, paused.id)).toEqual([]);
     expect(await items(t, paused.id)).toEqual([]);
+  });
+
+  it('leaves out of the summary what the channel no longer asks for', async () => {
+    const t = await organisation();
+    const c = await channel(t);
+    await lowStock(t, 'Toner 12A');
+    await relay(t);
+    expect(await items(t, c.id)).toHaveLength(1);
+    await ownerTenantSql(
+      t.tenantId,
+      `update app.notification_channel set types = array['license.expiring'] where id = $1`,
+      [c.id],
+    );
+    await summaryJob(t, '08');
+    await postAll(t);
+    expect(await posts(t, c.id)).toEqual([]);
+    expect(sent(c)).toEqual([]);
+    expect((await items(t, c.id)).every((i) => i.summarised_at !== null)).toBe(true);
   });
 
   it('keeps a type the organisation switched off out of the channels', async () => {

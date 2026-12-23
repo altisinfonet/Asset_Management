@@ -71,8 +71,8 @@ a saved channel cannot be changed; delete the channel and add a new one.
 - A loan is posted **once** to a channel, not every day it stays overdue.
 - A loan that is **still overdue** and was never posted to a channel is posted at the next daily check after you resume
   the channel, after your organisation returns to a paid plan, or after you add the channel. A channel you have just
-  added therefore gets all the loans that are overdue at that moment. A loan whose post to that channel already failed
-  or was cancelled is not posted again.
+  added therefore gets all the loans that are overdue at that moment. A loan whose post to that channel failed or was
+  cancelled is also posted again at the next daily check, as long as it is still overdue.
 - The **morning summary** is one message per channel, at about 08:00, like the daily summary email. It lists up to 20
   alerts, oldest first, and then says how many more are in Axemtra. An alert waits for the next summary, so it can
   arrive up to a day after Axemtra noticed it. A day with nothing to report has no summary.
@@ -97,10 +97,11 @@ paused webhook. Do not put a person's name into those names.
 
 ## Change, pause or delete a channel
 
-- **Edit:** change the name or the alerts, or paste a new link. Leave **Link** empty to keep the saved one.
+- **Edit:** change the name or the alerts, or paste a new link. Leave **Link** empty to keep the saved one. An alert
+  you untick is left out of the next morning summary, also if it was already waiting.
 - **Pause:** nothing is posted until you press **Resume**. A loan that is still overdue is then posted at the next
   daily check (see above). Other alerts that happen while the channel is paused are not sent later. Alerts that were
-  already waiting for the morning summary when you paused are sent with the first summary after you resume.
+  already waiting for the morning summary are dropped when you pause.
 - **Delete:** nothing more is posted, and the saved link is removed.
 
 ## When posting fails

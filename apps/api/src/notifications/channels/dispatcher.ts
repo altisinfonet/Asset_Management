@@ -1,4 +1,5 @@
 import type { AppConfig } from '../../config/env.js';
+import type { EntitlementSource } from '../../control-plane/index.js';
 import { uuidv7 } from '../../ids/uuidv7.js';
 import type { TenantJobContext, TenantStepsJobContext } from '../../jobs/index.js';
 import {
@@ -26,6 +27,8 @@ export const CHANNEL_SWEEP_JOB = 'notification_channel.sweep';
 const RESPONSE_KEEP = 2048;
 /** The longest wait an app's `Retry-After` is given (seconds). */
 const MAX_RETRY_AFTER = 300;
+/** The attempts of a post that is only told "too many requests" (the limit of `attempt_count`). */
+const RATE_LIMITED_MAX_ATTEMPTS = 20;
 /** Answers that will not change on a second try: the link or the body is refused. */
 const PERMANENT: ReadonlySet<number> = new Set([400, 403, 404, 410]);
 /** Slack's answer words (`no_service`, `channel_is_archived`): the only part of an answer that is kept. */
@@ -39,6 +42,7 @@ export interface ChannelDispatcherDeps {
   audit: AuditWriter;
   outbox: OutboxPublisher;
   secretBox: SecretBox;
+  plans: EntitlementSource;
   config: Pick<
     AppConfig,
     | 'OUTBOUND_PRIVATE_ALLOWLIST'
@@ -210,7 +214,7 @@ export class ChannelDispatcher {
 
   /**
    * Inserts a post and queues its first attempt, in the caller's transaction. Null when the channel already has a
-   * post with this `dedupeKey`.
+   * post with this `dedupeKey` that was delivered or is still on its way; a dead or cancelled one makes room.
    */
   async createPost(
     tx: Tx,
@@ -223,6 +227,13 @@ export class ChannelDispatcher {
       body: string;
     },
   ): Promise<string | null> {
+    // nothing of a dead or cancelled post arrived: the next alert for the same thing is posted (with a new id)
+    if (p.dedupeKey !== null) {
+      await tx.$executeRaw`
+        delete from app.notification_channel_post
+         where tenant_id = ${tenantId}::uuid and channel_id = ${p.channelId}::uuid
+           and dedupe_key = ${p.dedupeKey}::text and status in ('dead', 'cancelled')`;
+    }
     const [row] = await tx.$queryRaw<Array<{ id: string }>>`
       insert into app.notification_channel_post
              (id, tenant_id, channel_id, kind, type, dedupe_key, body, status, next_attempt_at)
@@ -271,6 +282,15 @@ export class ChannelDispatcher {
            where id = ${p.id}::uuid`;
         return 'cancelled' as const;
       }
+      // queued on a paid plan, played on one without the alerts
+      if (!(await this.deps.plans.entitlementsFor(ctx.tenantId, tx)).features.chat_alerts) {
+        await tx.$executeRaw`
+          update app.notification_channel_post
+             set status = 'cancelled', next_attempt_at = null, updated_at = now(),
+                 error = 'The plan no longer includes Slack and Teams alerts.'
+           where id = ${p.id}::uuid`;
+        return 'cancelled' as const;
+      }
       const link = await this.deps.secretBox.decrypt(
         new Uint8Array(channel.link_secret),
         channelLinkContext(ctx.tenantId, channel.id),
@@ -289,10 +309,9 @@ export class ChannelDispatcher {
     const n = p.attempt_count + 1;
     // "too many requests": the app says when to come back, and it says nothing against the channel
     const limited = sent.status === 429 || (sent.status === 503 && sent.retryAfterSeconds !== null);
-    const dead =
-      !sent.ok &&
-      (n >= this.deps.config.CHANNEL_MAX_ATTEMPTS ||
-        (sent.status !== null && PERMANENT.has(sent.status)));
+    // a rate limit does not use up the normal attempts, so a burst or a long limit loses no post
+    const cap = limited ? RATE_LIMITED_MAX_ATTEMPTS : this.deps.config.CHANNEL_MAX_ATTEMPTS;
+    const dead = !sent.ok && (n >= cap || (sent.status !== null && PERMANENT.has(sent.status)));
     const delay =
       sent.ok || dead
         ? 0
@@ -321,7 +340,8 @@ export class ChannelDispatcher {
           { tx, startAfterSeconds: delay, singletonKey: `${p.id}:${n + 1}` },
         );
       }
-      await this.recordHealth(tx, p, sent, { limited, dead });
+      // a post that dies counts as a failure, whatever it was last answered
+      await this.recordHealth(tx, p, sent, { limited: limited && !dead, dead });
       return next;
     });
   }
@@ -335,7 +355,8 @@ export class ChannelDispatcher {
 
   /**
    * The channel's health after an attempt. It pauses itself after CHANNEL_PAUSE_AFTER_FAILURES failed attempts in a
-   * row, or when a post dies and nothing was delivered since that post was made. A rate limit counts for neither.
+   * row, or when a post dies and nothing was delivered since that post was made. A rate limit counts for neither, unless
+   * the post dies of it.
    */
   private async recordHealth(
     tx: Tx,

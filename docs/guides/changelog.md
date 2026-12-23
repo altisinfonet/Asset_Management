@@ -17,7 +17,8 @@ add an entry for every release a customer can see; the engineering history stays
 - **Alerts in Slack and Microsoft Teams** (Starter, Pro and Enterprise). In **Settings > Notification rules**, under
   **Channels**, an Administrator pastes a channel's link and presses **Send a test**. Overdue loans, blocked files and
   paused webhooks are posted at once; low stock, expiring licences and ending warranties come in one morning summary.
-  A message never names a person. [How to set it up](30-slack-and-teams-alerts.md).
+  A message never names a person. Our support team cannot see or change channels or notification rules.
+  [How to set it up](30-slack-and-teams-alerts.md).
 - **A calmer asset page.** The everyday actions stay at the top (Check out or Check in, Edit, Print labels); Copy tag,
   Clone, Mark as lost or stolen, Dispose and Archive are under **More**. The details sit in cards in two columns on a
   wide screen, with where the asset is and who has it on the side. Empty fields are no longer listed one by one.

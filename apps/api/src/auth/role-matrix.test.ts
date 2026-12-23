@@ -544,6 +544,7 @@ describe('support session x operation matrix (ED-82)', () => {
         'export:run',
         'integration:manage',
         'license:reveal',
+        'notification:manage',
         'organisation:manage',
         'user:manage',
         'webhook:manage',

@@ -57,6 +57,7 @@ export const SUPPORT_DENIED_PERMISSIONS = [
   'export:run',
   'integration:manage',
   'license:reveal',
+  'notification:manage',
   'organisation:manage',
   'user:manage',
   'webhook:manage',

@@ -7498,16 +7498,21 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   - **Privacy:** no person's name, file name or asset name in a message.
   - **Isolation:** row-level security on the three tables; route, scope and job-payload replay tests cover them.
   - **Abuse limits:** 20 channels per organisation; bodies are strict.
+  - **Support sessions:** `notification:manage` is on the support deny-list (ED-82), also with "allow changes"; the
+    notification rules and deliveries routes are refused with it.
+  - **Plan:** a post queued before a move to Free is cancelled when its job runs.
+- **Fixed in the final review:** (1) a support session with "allow changes" could add or change channels; (2) a long
+  rate limit used up a post's attempts and it died unnoticed; (3) a dead or cancelled overdue-loan post kept its key,
+  so the loan was never posted again; (4) a post already queued was sent after a move to Free; (5) the summary ignored
+  the channel's current alerts, and a manual pause kept the waiting ones.
 - **Fixed on the way:** the sweep removed the post of an overdue loan after 30 days, so a long-overdue loan would have
   been posted again; it now stays while the loan is out.
 - **Tested** (during the build, against local fake servers): API unit 118 files, 1440 tests; e2e for the data layer,
   delivery, routing and API; web unit 183 files, 1807 tests; a Playwright spec with axe in light, dark and Arabic.
 - **Not tested, known limits:** no real Slack or Teams channel; the setup steps not checked against the live apps; the
-  six non-English texts not read by a native speaker. A manual pause keeps the alerts already waiting for the summary.
+  six non-English texts not read by a native speaker.
   The 20-channel limit is count-then-insert, so two simultaneous creates could reach 21. **Send a test** has only the
-  general API rate limit. A support session with "allow
-  changes" can add or change channels: `notification:manage` is not on the support deny-list, unlike `webhook:manage`
-  (open; to decide before release).
+  general API rate limit.
 
 ## C. Open items
 

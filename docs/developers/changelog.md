@@ -21,6 +21,10 @@ release on; earlier entries are listed for completeness.
 - **Plans:** new feature `chat_alerts` in a plan's `features` (`false` on Free). Adding, changing, resuming and testing
   answer `403` `plan-feature` with `feature: chat_alerts` without it; reading, pausing and deleting work on every plan.
 - **New enum value** `notification_channel.paused` among the notification types (preferences, rules, notifications).
+- **Support sessions** are now refused (`403` `support-not-allowed`) every operation that needs `notification:manage`:
+  the channel operations, and the notification rules and deliveries operations that a session could use before.
+- **Posting:** a queued post is cancelled if the plan no longer includes `chat_alerts`; a manual pause drops the alerts
+  waiting for the morning summary.
 
 ## 0.8.12 - 2026-12-23 - Bengali as the seventh language
 

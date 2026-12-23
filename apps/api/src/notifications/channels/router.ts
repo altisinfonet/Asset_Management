@@ -102,6 +102,12 @@ export class ChannelRouter {
         update app.notification_channel_item set summarised_at = now() where summarised_at is null`;
       return 0;
     }
+    // an alert unticked since it was queued is not posted, now or later
+    await tx.$executeRaw`
+      update app.notification_channel_item i set summarised_at = now()
+        from app.notification_channel c
+       where c.tenant_id = i.tenant_id and c.id = i.channel_id and c.status = 'active'
+         and i.summarised_at is null and not (i.type = any(c.types))`;
     const channels = await tx.$queryRaw<Target[]>`
       select c.id, c.app from app.notification_channel c
        where c.status = 'active'

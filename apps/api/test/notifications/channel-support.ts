@@ -51,17 +51,19 @@ async function startFake(
 
 /**
  * `/services/T0/B0/ok...` 200 `ok`, `/gone` 404 `no_service`, `/busy` 429 with `Retry-After: 1` once per path then
- * 200 (`/flood`: eight times), `/fail` 500 with a body that quotes the request's URL.
+ * 200 (`/flood`: eight times, `/storm`: five times), `/fail` 500 with a body that quotes the request's URL.
  */
 export const startFakeSlack = () =>
   startFake((path, seen, url) => {
     if (path.startsWith('/services/T0/B0/gone')) return { status: 404, body: 'no_service' };
-    // `/flood`: the first eight requests of a path are too many
+    // the first requests of a path are too many: `/flood` eight, `/storm` five, `/busy` one
     const limit = path.startsWith('/services/T0/B0/flood')
       ? 8
-      : path.startsWith('/services/T0/B0/busy')
-        ? 1
-        : 0;
+      : path.startsWith('/services/T0/B0/storm')
+        ? 5
+        : path.startsWith('/services/T0/B0/busy')
+          ? 1
+          : 0;
     if (seen <= limit)
       return { status: 429, body: 'rate_limited', headers: { 'retry-after': '1' } };
     if (path.startsWith('/services/T0/B0/fail'))

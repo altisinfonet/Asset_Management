@@ -6262,7 +6262,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Context** (founder 2026-12-22; design
   [2026-12-22-bengali-language-design.md](../superpowers/specs/2026-12-22-bengali-language-design.md) and plan
   [2026-12-22-bengali-language.md](../superpowers/plans/2026-12-22-bengali-language.md), approved the same day; AUDIT
-  B.149; unreleased, in 0.8.12). The first customers are in India, and Kolkata is a Bengali-speaking market: a person who
+  B.149; released in 0.8.12). The first customers are in India, and Kolkata is a Bengali-speaking market: a person who
   chooses Bengali should not meet an English website, English mails or an English invoice.
 - **Decision.**
   - **Bengali (`bn`, বাংলা) everywhere the other five languages are** (founder's choice "a"): the web app, the e-mails,
@@ -6304,7 +6304,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** The founder ticks **Offered** on the deploy day, finds a native Bengali reviewer, and checks the
   digits on a real phone after the next store build (FOUNDER-TODO). The phone's Bengali texts reach phones only with a new
   app build; the web, the API, the website and the documentation site with a deploy.
-- **Milestone.** V1 (plan decision 37, more languages as translation files); unreleased, in 0.8.12.
+- **Milestone.** V1 (plan decision 37, more languages as translation files); released in 0.8.12.
 
 ## ED-107. Over-the-air fixes for the phone app: EAS Update, unsigned, on Expo's free plan
 

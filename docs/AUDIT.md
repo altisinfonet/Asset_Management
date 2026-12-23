@@ -7386,7 +7386,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Go on Android cannot come back to the app after the browser window (the `assettracker://` scheme belongs to the
   development build); iPhone Expo Go and the development build can.
 
-### B.149 Bengali as the seventh language, with Latin digits - 2026-12-22 (unreleased, in 0.8.12)
+### B.149 Bengali as the seventh language, with Latin digits - 2026-12-22 (released in 0.8.12)
 
 - **Asked:** the founder asked for Bengali (বাংলা, `bn`) everywhere the other five languages are, written with Latin
   digits (design `docs/superpowers/specs/2026-12-22-bengali-language-design.md`, plan

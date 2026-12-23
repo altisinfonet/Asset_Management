@@ -12,7 +12,7 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## Unreleased, in 0.8.12
+## 0.8.12 (23 December 2026)
 
 - **Bengali (বাংলা) as a seventh language.** The app, the emails, the notifications, the invoices and credit notes, the
   phone app, the website and these documentation pages' menus can now be in Bengali. It is a first machine translation,

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.11** (Sign in with Google and Microsoft in the phone app; PgBouncer 1.26.2 with nine security fixes; libraries brought up to date; Settings > Support access uses the width of the screen). Tag `v0.8.11`; see the entry below for the commit.
+**Current version: 0.8.12** (Bengali as the seventh language, with Latin digits; a security fix in the phone app's drawing library (domutils); the translation check needs no build; the backup runbook for a new database). Tag `v0.8.12`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.12)
+## 0.8.12 - 2026-12-23 - Bengali as the seventh language, a security fix for the phone app's drawing library
 
 ### Added
 

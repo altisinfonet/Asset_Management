@@ -450,7 +450,7 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
       notifications and one invoice PDF in Arabic (ask your accountant whether the Arabic GST invoice should also carry
       the English title); (5) the phone app; (6) the website's `/ar/` pages and the legal drafts. Corrections as a list
       of "screen, current text, better text"; then untick **Beta** for Arabic.
-- [ ] **Bengali on the deploy day** (unreleased, in 0.8.12; ED-106, AUDIT B.149): the website's and the documentation
+- [ ] **Bengali on the deploy day** (released in 0.8.12; ED-106, AUDIT B.149): the website's and the documentation
       site's `/bn/` pages go live with the deploy (with the beta note), but the app's Bengali is off. On the day of the
       deploy: operator console, **Languages**, tick **Offered** for **বাংলা / Bengali** (leave **Beta** ticked), so a
       visitor who signs up from a Bengali page finds Bengali in the app. The phone shows it only after a new store build.

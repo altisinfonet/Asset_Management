@@ -31,6 +31,7 @@ Lessons so far:
 23. [Security fixes without surprises: a dated package snapshot, retries, and checking what arrived](#23-security-fixes-without-surprises-a-dated-package-snapshot-retries-and-checking-what-arrived)
 24. [Sign in with Google in a phone app: the system browser window and a hand-off](#24-sign-in-with-google-in-a-phone-app-the-system-browser-window-and-a-hand-off)
 25. [Numbering systems: why Bengali needs -u-nu-latn](#25-numbering-systems-why-bengali-needs--u-nu-latn)
+26. [Incoming webhooks: a URL that is a password](#26-incoming-webhooks-a-url-that-is-a-password)
 
 ---
 
@@ -846,10 +847,10 @@ the Bengali words.
 
 ## 26. Incoming webhooks: a URL that is a password
 
-**What it is.** A *webhook* is a message one program sends to another by calling a web address. Lesson 16 and guide 18
-are about webhooks that leave Axemtra for your own systems. An **incoming webhook** is the other side: Slack or Teams
-gives you a special address, and whatever is sent to that address appears as a message in one channel. There is no user
-name and no password. **The address itself is the permission.** A long random part inside it makes it impossible to
+**What it is.** A *webhook* is a message one program sends to another by calling a web address. Guide 18 is about
+webhooks that leave Axemtra for your own systems (lesson 16 showed the reverse: Stripe calling us). An **incoming
+webhook** is the other side: Slack or Teams gives you a special address, and whatever is sent to that address appears as
+a message in one channel. There is no user name and no password. **The address itself is the permission.** A long random part inside it makes it impossible to
 guess, but anyone who sees it can post.
 
 **A simple example.** A letterbox slot that opens straight onto the office notice board. You do not show an ID card to

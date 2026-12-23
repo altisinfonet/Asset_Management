@@ -6344,7 +6344,9 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   - **No person's name, no file name and no asset name** in a channel: of an asset only its tag. Names of stock items,
     models and licences are shown as entered.
   - Plan feature `chat_alerts`: Starter and higher. Free keeps its channels and posts nothing; waiting alerts are
-    dropped, so an upgrade does not post old news.
+    dropped, so an upgrade does not post old news. The exception is overdue loans: `loan.overdue` is raised every day
+    while the loan is out, so the next daily check after an upgrade, a resume or a new channel posts each loan still
+    overdue that the channel has no post for.
   - **Retries:** 6 attempts. `400`, `403`, `404`, `410` are not retried. `429` (and `503` with `Retry-After`) honours
     `Retry-After`, up to 5 minutes, and does not count toward the pause.
   - **Pause** (the ED-74 rule): after 10 failed attempts in a row, or when a post dies and nothing was delivered since

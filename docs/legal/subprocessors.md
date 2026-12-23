@@ -68,8 +68,8 @@ provider's own terms, and the provider tells us who they are.
 Administrator of the organisation pastes the link of their own channel and chooses the alerts; Slack (Slack
 Technologies, a Salesforce company) or Microsoft then receives what that channel receives, at the customer's request and
 under the customer's own agreement with them: a short line with an asset tag, a stock item or licence name or a webhook
-host, and a link into Axemtra. No person's name is sent. Nothing goes to either company unless the customer adds a
-channel. (The lawyer to confirm this view.)
+host, and a link into Axemtra. No person's name is sent, other than any a customer typed into an item or licence name.
+Nothing goes to either company unless the customer adds a channel. (The lawyer to confirm this view.)
 
 ## 6. Engineering and AI assistance
 

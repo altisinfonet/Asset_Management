@@ -5,10 +5,9 @@ import { assetId, expect, gotoApp, settled, test } from './fixtures';
  * ED-84: the organisation's time zone (Settings > Organisation) and a person's own one (Account > Preferences), against
  * the mock API. Times are shown in the person's effective zone: the asset history's times move with it.
  */
+/** A History row shows the time of day; its date is the heading above. */
 const FMT = (zone: string, at: string) =>
-  new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(
-    new Date(at),
-  );
+  new Intl.DateTimeFormat('en', { timeStyle: 'short', timeZone: zone }).format(new Date(at));
 
 test.describe('time zones', () => {
   test("an Administrator sets the organisation's time zone; it is kept", async ({ page }) => {

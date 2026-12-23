@@ -260,11 +260,10 @@ describe('AssetView: History tab', () => {
     const { container } = renderApp(<AssetView />, { workflows: true });
     const list = await screen.findByRole('list', { name: 'History' });
     const items = within(list).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('Checked out');
     expect(items[0]).toHaveTextContent(`Checked out to ${taken.current_assignment!.target_name}`);
-    expect(items[0]).toHaveTextContent('by Sam Lee');
-    expect(items.at(-1)).toHaveTextContent('Created');
-    expect(items.at(-1)).toHaveTextContent('by Alice Owner');
+    expect(items[0]).toHaveTextContent('Sam Lee');
+    expect(items.at(-1)).toHaveTextContent('Added to Axemtra');
+    expect(items.at(-1)).toHaveTextContent('Alice Owner');
     await expectNoA11yViolations(container);
   });
 
@@ -281,7 +280,7 @@ describe('AssetView: History tab', () => {
       expect(items.every((li) => /Checked (out|in)|Transferred/.test(li.textContent ?? ''))).toBe(
         true,
       );
-      expect(items.some((li) => li.textContent?.includes('Created'))).toBe(false);
+      expect(items.some((li) => li.textContent?.includes('Added to Axemtra'))).toBe(false);
     });
     await user.click(screen.getByRole('combobox', { name: 'Show' }));
     await user.click(await screen.findByRole('option', { name: 'Repairs' }));

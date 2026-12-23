@@ -687,7 +687,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
             {/* M2-LOC-03: why a location-scoped user sees only part of the organisation */}
             <ScopeIndicator className="max-w-[40vw] md:max-w-xs xl:max-w-md" />
 
-            <form onSubmit={onScanSubmit} role="search" className="hidden w-48 md:block lg:w-64">
+            <form
+              onSubmit={onScanSubmit}
+              role="search"
+              className="hidden w-48 min-w-0 shrink md:block lg:w-64"
+            >
               <label className="relative flex items-center">
                 <span className="sr-only">{t('topbar.scanLabel')}</span>
                 <ScanLine

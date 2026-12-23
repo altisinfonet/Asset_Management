@@ -97,7 +97,7 @@ test.describe('stocktakes', () => {
     // the moved asset says so in its history, opened from the stocktake
     await page.getByRole('link', { name: `Open the history of ${stray}` }).click();
     await expect(page).toHaveURL(/tab=history/);
-    await expect(page.getByText(/Moved from Room 204 to Room 101/).first()).toBeVisible();
+    await expect(page.getByText(/Room 204 → Room 101/).first()).toBeVisible();
 
     // the list shows it as completed
     await page.goto('/stocktakes');

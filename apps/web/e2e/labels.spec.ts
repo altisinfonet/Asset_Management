@@ -69,6 +69,10 @@ test.describe('print labels', () => {
     await page.keyboard.press('Escape');
     await page.goto(`/assets/view?id=${assetId(124)}&tab=history`);
     await expect(page.getByText('Label printed').first()).toBeVisible();
+    // the template by its catalogue name, never by its key
+    const history = page.getByRole('list', { name: 'History' });
+    await expect(history.getByText('US Letter 10-up', { exact: false }).first()).toBeVisible();
+    await expect(history).not.toContainText('letter-10up-qr');
   });
 
   test('the whole filter, and a refusal beyond what one PDF holds', async ({ page }) => {

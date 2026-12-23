@@ -115,8 +115,8 @@ test('mark a checked-out asset lost from its page: the check-out ends; mark it f
   expect(afterFound.location_id).not.toBeNull();
 
   await page.getByRole('tab', { name: /History/ }).click();
-  await expect(page.getByText(`Marked lost: Left on the bus ${id}`)).toBeVisible();
-  await expect(page.getByText(/^Marked found/).first()).toBeVisible();
+  await expect(page.getByText(`“Left on the bus ${id}”`)).toBeVisible();
+  await expect(page.getByText(/^Marked as found/).first()).toBeVisible();
 });
 
 test('dispose: refused while accessories are checked out to the asset, then archived with the record', async () => {

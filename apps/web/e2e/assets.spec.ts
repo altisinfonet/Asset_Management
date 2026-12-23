@@ -303,7 +303,7 @@ test.describe('asset detail (M1-WEB-08)', () => {
 
     await page.getByRole('tab', { name: /History/ }).click();
     await expect(page).toHaveURL(/tab=history/);
-    await expect(page.getByRole('list', { name: 'History' })).toContainText('Created');
+    await expect(page.getByRole('list', { name: 'History' })).toContainText('Added to Axemtra');
 
     await page.reload();
     await expect(page.getByRole('tab', { name: /History/ })).toHaveAttribute(
@@ -578,6 +578,31 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     await expect(page.getByLabel(/^OS version/)).not.toHaveValue('');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00131');
+  });
+
+  // A layout guard, not a regression test: the overflow reported at ~1400 px was not reproduced here.
+  test('layout guard: header and top bar controls are inside the window, also right to left', async ({
+    page,
+  }) => {
+    await page.goto(`/assets/view?id=${assetId(124)}&tab=history`);
+    await expect(page.getByRole('list', { name: 'History' })).toBeVisible();
+    for (const dir of ['ltr', 'rtl']) {
+      await page.evaluate((value) => (document.documentElement.dir = value), dir);
+      for (const width of [375, 1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        const outside = await page.evaluate(() =>
+          [...document.querySelectorAll('header button, header input, main h1 ~ *, main button')]
+            .filter((el) => !el.closest('[role="tablist"]'))
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              const limit = document.documentElement.clientWidth + 0.5;
+              return box.width > 0 && (box.right > limit || box.left < -0.5);
+            })
+            .map((el) => el.textContent),
+        );
+        expect(outside, `${dir} ${width}`).toEqual([]);
+      }
+    }
   });
 
   test('works at 375px width without horizontal page scroll', async ({ page }) => {

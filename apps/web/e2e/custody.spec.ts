@@ -44,7 +44,7 @@ test.describe('check-out, check-in and transfer from the asset page', () => {
     await page.getByRole('tab', { name: /History/ }).click();
     const history = page.getByRole('list', { name: 'History' });
     await expect(history.getByText('Checked out to Maria Reyes').first()).toBeVisible();
-    await expect(history.getByText('by Alice Owner').first()).toBeVisible();
+    await expect(history.getByText('Alice Owner').first()).toBeVisible();
   });
 
   test('keyboard only: person picker with arrows and Enter, Ctrl+Enter submits', async ({
@@ -272,7 +272,7 @@ test.describe('asset list: custody columns, filters and bulk actions', () => {
 
     await page.getByRole('tab', { name: /History/ }).click();
     const history = page.getByRole('list', { name: 'History' });
-    await expect(history.getByText('Custody undone').first()).toBeVisible();
+    await expect(history.getByText('Check-out undone').first()).toBeVisible();
     await expect(history.getByText('Checked out to Maria Reyes').first()).toBeVisible();
   });
 

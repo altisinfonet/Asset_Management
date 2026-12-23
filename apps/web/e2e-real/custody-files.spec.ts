@@ -233,7 +233,7 @@ test('the history timeline shows the chain of custody with the actors', async ()
   await expect(history.getByText(`Checked out to ${FIRST}`).first()).toBeVisible();
   await expect(history.getByText(/^Transferred/).first()).toBeVisible();
   await expect(history.getByText(/Checked in from/).first()).toBeVisible();
-  await expect(history.getByText(`by ${ownerName}`).first()).toBeVisible();
+  await expect(history.getByText(ownerName, { exact: true }).first()).toBeVisible();
   await expect(history.getByText('Condition: Fair').first()).toBeVisible();
 
   // the person's own timeline (GET /v1/people/{id}/history) has the same events for their asset

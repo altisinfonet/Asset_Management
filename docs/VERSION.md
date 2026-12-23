@@ -93,6 +93,16 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   **Details** card that leaves out empty values. Webhook: Rotate secret and Delete moved under **More**; Health and
   Events sit side by side; a delivery without an HTTP code shows an empty cell.
 
+- **The History tab reads like a timeline** (founder 2026-12-23; design
+  [2026-12-23-history-tab-design.md](superpowers/specs/2026-12-23-history-tab-design.md); asset and person pages; web
+  only, no data or API change: the API already orders by when an event happened). Events sit under day headings (Today,
+  Yesterday, then the date), one sentence each with its details after "·", who did it and the time on the right (under
+  it on a phone), full width. The sentence is written from the event's data in the reader's language instead of the
+  API's English summary. A label template shows by its name (to roles that may print labels), not its key. The top
+  bar's scan field and the page header's buttons are hardened against overflow (they may shrink and wrap); the
+  overflow reported at about 1400 px was not reproduced. Seven languages
+  (the six translations are drafts).
+
 ### Fixed
 
 - **The nightly Performance check** (AUDIT B.150) had failed every night but two since 2026-12-15, and its log is
@@ -105,6 +115,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Docs
 
+- Guide 09 names the **Added to Axemtra** entry of a new asset. No guide picture shows the History tab.
 - The guide pictures `05-asset-in-repair` and `05-asset-ready` (guide 05) show the old layout until the next run of
   `docs/guides/tools/shoot.mjs`, whose frame now follows the Where and who card instead of the Due back line.
 - The guide pictures `09-model-page` and `09-model-low` (guide 09) show the old model page until the next run of

@@ -28,6 +28,9 @@ add an entry for every release a customer can see; the engineering history stays
   sit in cards. On a webhook, Rotate secret and Delete are under **More**, and Health and Events sit side by side. On
   a loaner pool, **Archive** is red. Empty values are left blank instead of showing "-".
 
+- **History reads like a timeline.** On an asset's and a person's **History** tab, events are grouped by day, each on
+  one line that says what happened, with who did it and the time on the right. Label prints show the sheet's name.
+
 ## 0.8.12 (23 December 2026)
 
 - **Bengali (বাংলা) as a seventh language.** The app, the emails, the notifications, the invoices and credit notes, the

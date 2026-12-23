@@ -39,7 +39,7 @@ const RESULT_ICON = {
 export function ResultBadge({ item }: { item: Pick<StocktakeItem, 'result' | 'misplaced'> }) {
   const { t } = useI18n();
   return (
-    <span className="inline-flex flex-wrap gap-1">
+    <>
       <Badge tone={resultTone(item)} icon={RESULT_ICON[item.result]}>
         {t(`stocktakes.items.result.${item.result}`)}
       </Badge>
@@ -48,47 +48,28 @@ export function ResultBadge({ item }: { item: Pick<StocktakeItem, 'result' | 'mi
           {t('stocktakes.items.misplaced')}
         </Badge>
       ) : null}
-    </span>
+    </>
   );
 }
 
+type DetailItem = Pick<StocktakeItem, 'result' | 'unexpected_reason' | 'checked_out' | 'flagged'> &
+  Partial<Pick<StocktakeItem, 'flagged_by_name'>>;
+
 /**
- * Why an unexpected asset is unexpected, and whether the item is flagged (ED-54): "Checked out to
- * Julie Dahl, due Dec 10, 2026" (or an Overdue badge), "Registered here" for an asset registered at
- * the counted place, a Flagged badge. Nothing for the other items.
+ * The badges next to the result (ED-54): Overdue for a checked-out asset found here past its due
+ * date, Flagged for an item flagged for review. Nothing for the other items.
  */
-export function ItemDetail({
-  item,
-}: {
-  item: Pick<StocktakeItem, 'result' | 'unexpected_reason' | 'checked_out' | 'flagged'> &
-    Partial<Pick<StocktakeItem, 'flagged_by_name'>>;
-}) {
-  const { t, formatDate } = useI18n();
-  const out = item.result === 'unexpected' ? item.checked_out : null;
-  const inPlace = item.result === 'unexpected' && item.unexpected_reason === 'in_place';
-  if (!out && !inPlace && !item.flagged) return null;
+export function ItemBadges({ item }: { item: DetailItem }) {
+  const { t } = useI18n();
+  const overdue = item.result === 'unexpected' && !!item.checked_out?.overdue;
+  if (!overdue && !item.flagged) return null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1 text-sm">
-      {out ? (
-        <>
-          <span>
-            {t('stocktakes.items.checkedOutTo', {
-              holder: out.holder_name ?? t('stocktakes.items.someone'),
-            })}
-            {out.due_on && !out.overdue
-              ? `, ${t('stocktakes.items.due', {
-                  date: formatDate(`${out.due_on}T00:00:00Z`, { timeZone: 'UTC' }),
-                })}`
-              : ''}
-          </span>
-          {out.overdue ? (
-            <Badge tone="danger" icon={CalendarClock}>
-              {t('stocktakes.items.overdue')}
-            </Badge>
-          ) : null}
-        </>
+    <>
+      {overdue ? (
+        <Badge tone="danger" icon={CalendarClock}>
+          {t('stocktakes.items.overdue')}
+        </Badge>
       ) : null}
-      {inPlace ? <span className="text-muted">{t('stocktakes.items.registeredHere')}</span> : null}
       {item.flagged ? (
         <Badge
           tone="warning"
@@ -102,8 +83,36 @@ export function ItemDetail({
           {t('stocktakes.items.flagged')}
         </Badge>
       ) : null}
-    </span>
+    </>
   );
+}
+
+/**
+ * Why an unexpected asset is unexpected (ED-54), as a line of text: "Checked out to Julie Dahl, due
+ * Dec 10, 2026" (the due date only while not overdue: the Overdue badge says it), or "Registered
+ * here" for an asset registered at the counted place. Nothing for the other items.
+ */
+export function ItemDetail({ item }: { item: DetailItem }) {
+  const { t, formatDate } = useI18n();
+  const out = item.result === 'unexpected' ? item.checked_out : null;
+  const inPlace = item.result === 'unexpected' && item.unexpected_reason === 'in_place';
+  if (out) {
+    return (
+      <span className="text-sm">
+        {t('stocktakes.items.checkedOutTo', {
+          holder: out.holder_name ?? t('stocktakes.items.someone'),
+        })}
+        {out.due_on && !out.overdue
+          ? `, ${t('stocktakes.items.due', {
+              date: formatDate(`${out.due_on}T00:00:00Z`, { timeZone: 'UTC' }),
+            })}`
+          : ''}
+      </span>
+    );
+  }
+  if (inPlace)
+    return <span className="text-sm text-muted">{t('stocktakes.items.registeredHere')}</span>;
+  return null;
 }
 
 /** The counted share as a bar with its percentage in text. */

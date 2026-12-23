@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { FinishDialog } from '@/components/stocktakes/finish-dialog';
 import { StocktakeScan } from '@/components/stocktakes/stocktake-scan';
 import {
+  ItemBadges,
   ItemDetail,
   ProgressBar,
   ResultBadge,
@@ -380,8 +381,13 @@ export function StocktakeView() {
       id: 'result',
       header: t('stocktakes.items.columns.result'),
       cell: (item) => (
-        <span className="inline-flex flex-col items-start gap-1">
-          <ResultBadge item={item} />
+        // the badges on one line, the reason under them; the padding keeps a two-line cell off the
+        // row lines (the table's cells have no vertical padding of their own)
+        <span className="flex flex-col items-start gap-1 py-1.5">
+          <span className="flex flex-wrap items-center gap-1">
+            <ResultBadge item={item} />
+            <ItemBadges item={item} />
+          </span>
           <ItemDetail item={item} />
         </span>
       ),
@@ -414,7 +420,6 @@ export function StocktakeView() {
         const flagButton = (
           <Button
             size="sm"
-            variant="ghost"
             disabled={busy}
             aria-label={t(
               item.flagged ? 'stocktakes.items.unflagLabel' : 'stocktakes.items.flagLabel',
@@ -428,7 +433,7 @@ export function StocktakeView() {
         );
         if (!item.expected) return flagButton;
         return item.result === 'pending' ? (
-          <span className="flex gap-1">
+          <span className="flex items-center gap-1.5">
             <Button
               size="sm"
               disabled={busy}
@@ -448,10 +453,9 @@ export function StocktakeView() {
             {flagButton}
           </span>
         ) : (
-          <span className="flex gap-1">
+          <span className="flex items-center gap-1.5">
             <Button
               size="sm"
-              variant="ghost"
               disabled={busy}
               aria-label={t('stocktakes.items.undoLabel', { tag })}
               onClick={() => void mark(item, 'pending')}

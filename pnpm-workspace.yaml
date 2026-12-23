@@ -57,6 +57,11 @@ overrides:
   # patterns without the brace-expansion limit), fixed in glob 14.0.6. Jest 30 (glob ^13) and test-exclude 7 (glob
   # ^10), development only; glob(), glob.sync() and globSync() are unchanged in 14. Remove once jest moves on.
   'glob@>=10.0.0 <14.0.6': 14.0.8
+  # GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr (high), fixed in domutils 4.1.0. react-native-svg 15.16.0 (apps/mobile)
+  # depends on css-select 5, which asks for domutils ^3. Only react-native-svg's optional `react-native-svg/css` entry
+  # loads css-select; the app imports the main entry, so this code never reaches the bundle. 4.x is an ES module, which
+  # Node 22.12+ and 24 can require(). Remove once react-native-svg moves to css-select 7 (domutils ^4).
+  'css-select@5>domutils': 4.1.2
 
 minimumReleaseAgeExclude:
   - nestjs-pino@5.3.2

@@ -75,6 +75,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **The phone's plural rule for Hindi** now follows CLDR for a fraction below 1 (0.5 takes the `one` form, as in Bengali);
   it took `other`.
+- A dependency warning of 2026-12-22 closed (the Security check failed on it): `domutils` 4.1.2 under the phone app's
+  `react-native-svg` (GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr, high). Only react-native-svg's optional CSS entry,
+  which the app never imports, loads it; neither phone bundle contains it. Nothing in the app or on the server changes.
 
 ### Docs
 

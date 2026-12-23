@@ -143,7 +143,7 @@ export const en = {
   features: {
     metaTitle: 'Features',
     metaDescription:
-      'What {product} does: asset register, check-out by scanning, labels, stocktake, loaners, repairs, licences, reports, import, API and webhooks, audit log, roles.',
+      'What {product} does: asset register, check-out by scanning, labels, phone app, stocktake, loaners, repairs, licences, notifications, reports, import, API and webhooks, audit log, roles.',
     eyebrow: 'Features',
     title: 'What {product} does',
     lead: 'Everything on this page is built today. Something missing that you need? Tell us.',
@@ -184,6 +184,18 @@ export const en = {
           p3: 'A scan of the label opens the asset straight away.',
         },
       },
+      phone: {
+        title: 'Phone app',
+        short:
+          'An app for iPhone and Android for the work away from the desk. It comes to the App Store and Google Play with the public launch.',
+        points: {
+          p1: 'Scan a label to see the asset, then check it out, check it in or transfer it, with a photo of its condition.',
+          p2: 'Run the loaner desk: scan the borrower’s badge and the devices one after another, or check many in at once.',
+          p3: 'Count a room or a place in a stocktake, log and close repairs, and add an asset from an unknown code.',
+          p4: 'No signal? The action is kept on the phone and sent when the connection returns.',
+          p5: 'Push alerts on your phone, for the kinds you choose.',
+        },
+      },
       stocktake: {
         title: 'Stocktake',
         short:
@@ -219,6 +231,18 @@ export const en = {
           p1: 'Licences with seats for people and devices that never exceed the licence.',
           p2: 'The licence key is stored encrypted, shown only to Administrators and Asset managers, and every view is audited.',
           p3: 'Expiry and warranty alerts; import licences and seats from a spreadsheet.',
+        },
+      },
+      notifications: {
+        title: 'Notifications and alerts',
+        short:
+          'Hear about what needs attention, in the app, by e-mail, on the phone or in your team’s channel.',
+        points: {
+          p1: 'A bell in the app with an unread count and your list of notifications.',
+          p2: 'E-mails at once or in one daily summary; each person chooses, kind by kind.',
+          p3: 'Push alerts on the phone, which never show the asset or the person on the lock screen.',
+          p4: 'Loan reminders before the due date and when a loan is overdue; alerts for low stock, licences and warranties.',
+          p5: 'Slack and Microsoft Teams channels (Starter and up): urgent alerts at once, the others in one morning summary, with no person’s name.',
         },
       },
       reports: {
@@ -339,6 +363,7 @@ export const en = {
       licencesUnlimited: 'Unlimited software licences',
       licencesUpTo: 'Up to {licences} software licences',
       scoping: 'Limit a person to a site (location scoping)',
+      chatAlerts: 'Slack and Microsoft Teams alerts',
       samlAddon: 'SAML single sign-on as a paid add-on (coming soon)',
       samlIncluded: 'SAML single sign-on included (coming soon)',
       storageByAgreement: 'Files and photos by agreement ({gb} GB to start)',

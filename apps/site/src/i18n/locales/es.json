@@ -127,7 +127,7 @@
   },
   "features": {
     "metaTitle": "Funciones",
-    "metaDescription": "Qué hace {product}: registro de activos, salida por escaneo, etiquetas, inventario, equipos de préstamo, reparaciones, licencias, informes, importación, API y webhooks, registro de auditoría, roles.",
+    "metaDescription": "Qué hace {product}: registro de activos, salida por escaneo, etiquetas, aplicación para el teléfono, inventario, equipos de préstamo, reparaciones, licencias, notificaciones, informes, importación, API y webhooks, registro de auditoría, roles.",
     "eyebrow": "Funciones",
     "title": "Qué hace {product}",
     "lead": "Todo lo que aparece en esta página ya está disponible hoy. ¿Le falta algo que necesita? Díganoslo.",
@@ -166,6 +166,17 @@
           "p3": "Al escanear la etiqueta se abre el activo al instante."
         }
       },
+      "phone": {
+        "title": "Aplicación para el teléfono",
+        "short": "Una aplicación para iPhone y Android para el trabajo lejos del escritorio. Llegará a App Store y Google Play con el lanzamiento público.",
+        "points": {
+          "p1": "Escanee una etiqueta para ver el activo y después préstelo, recíbalo o transfiéralo, con una foto de su estado.",
+          "p2": "Atienda el mostrador de préstamo: escanee la credencial de la persona y los equipos uno tras otro, o reciba muchos a la vez.",
+          "p3": "Cuente una sala o una ubicación en un inventario, registre y cierre reparaciones y dé de alta un activo a partir de un código desconocido.",
+          "p4": "¿Sin señal? La acción se guarda en el teléfono y se envía cuando vuelve la conexión.",
+          "p5": "Notificaciones push en su teléfono, de los tipos que usted elija."
+        }
+      },
       "stocktake": {
         "title": "Inventario",
         "short": "Haga el inventario de una sala o de una sede entera con el teléfono y resuelva lo que falta o está fuera de lugar.",
@@ -200,6 +211,17 @@
           "p1": "Licencias con puestos para personas y equipos que nunca superan la licencia.",
           "p2": "La clave de licencia se guarda cifrada, solo la ven los Administradores y los Gestores de activos, y cada consulta queda auditada.",
           "p3": "Alertas de vencimiento y de garantía; importe licencias y puestos desde una hoja de cálculo."
+        }
+      },
+      "notifications": {
+        "title": "Notificaciones y alertas",
+        "short": "Entérese de lo que necesita atención en la aplicación, por correo, en el teléfono o en el canal de su equipo.",
+        "points": {
+          "p1": "Una campana en la aplicación con el número de no leídas y su lista de notificaciones.",
+          "p2": "Correos al momento o en un resumen diario; cada persona elige, tipo por tipo.",
+          "p3": "Notificaciones push en el teléfono, que nunca muestran el activo ni la persona en la pantalla bloqueada.",
+          "p4": "Recordatorios de préstamo antes del vencimiento y cuando hay retraso; alertas de existencias bajas, licencias y garantías.",
+          "p5": "Canales de Slack y Microsoft Teams (desde Starter): lo urgente al momento y lo demás en un resumen por la mañana, sin nombres de personas."
         }
       },
       "reports": {
@@ -324,6 +346,7 @@
       "licencesUnlimited": "Licencias de software ilimitadas",
       "licencesUpTo": "Hasta {licences} licencias de software",
       "scoping": "Limitar a una persona a una sede (limitación por ubicación)",
+      "chatAlerts": "Alertas en Slack y Microsoft Teams",
       "samlAddon": "Inicio de sesión único SAML como complemento de pago (próximamente)",
       "samlIncluded": "Inicio de sesión único SAML incluido (próximamente)",
       "storageByAgreement": "Archivos y fotos según acuerdo ({gb} GB para empezar)",

@@ -127,7 +127,7 @@
   },
   "features": {
     "metaTitle": "Fonctionnalités",
-    "metaDescription": "Ce que fait {product} : registre des équipements, attribution par scan, étiquettes, inventaire, appareils de prêt, réparations, licences, rapports, import, API et webhooks, journal d’audit, rôles.",
+    "metaDescription": "Ce que fait {product} : registre des équipements, attribution par scan, étiquettes, application mobile, inventaire, appareils de prêt, réparations, licences, notifications, rapports, import, API et webhooks, journal d’audit, rôles.",
     "eyebrow": "Fonctionnalités",
     "title": "Ce que fait {product}",
     "lead": "Tout ce qui figure sur cette page existe déjà. Il vous manque quelque chose ? Dites-le-nous.",
@@ -166,6 +166,17 @@
           "p3": "Le scan de l’étiquette ouvre immédiatement l’équipement."
         }
       },
+      "phone": {
+        "title": "Application mobile",
+        "short": "Une application pour iPhone et Android pour le travail loin du bureau. Elle arrivera sur l’App Store et Google Play au lancement public.",
+        "points": {
+          "p1": "Scannez une étiquette pour voir l’équipement, puis attribuez-le, reprenez-le ou transférez-le, avec une photo de son état.",
+          "p2": "Tenez le guichet de prêt : scannez le badge de l’emprunteur puis les appareils à la suite, ou enregistrez plusieurs retours d’un coup.",
+          "p3": "Comptez une salle ou un emplacement lors d’un inventaire, saisissez et clôturez des réparations, et créez un équipement à partir d’un code inconnu.",
+          "p4": "Pas de réseau ? L’action est gardée sur le téléphone et envoyée au retour de la connexion.",
+          "p5": "Des notifications push sur votre téléphone, pour les types que vous choisissez."
+        }
+      },
       "stocktake": {
         "title": "Inventaire",
         "short": "Comptez une salle ou un site entier avec le téléphone et régularisez ce qui manque ou est mal rangé.",
@@ -200,6 +211,17 @@
           "p1": "Des licences avec des postes pour des personnes et des appareils, sans jamais dépasser la licence.",
           "p2": "La clé de licence est stockée chiffrée, affichée uniquement aux Administrateurs et aux Gestionnaires des équipements, et chaque consultation est tracée.",
           "p3": "Alertes d’expiration et de garantie ; importez licences et postes depuis un tableur."
+        }
+      },
+      "notifications": {
+        "title": "Notifications et alertes",
+        "short": "Soyez informé de ce qui demande votre attention, dans l’application, par e-mail, sur le téléphone ou dans le canal de votre équipe.",
+        "points": {
+          "p1": "Une cloche dans l’application avec le nombre de non-lues et la liste de vos notifications.",
+          "p2": "Des e-mails immédiats ou dans un récapitulatif quotidien ; chacun choisit, type par type.",
+          "p3": "Des notifications push sur le téléphone, qui n’affichent jamais l’équipement ni la personne sur l’écran verrouillé.",
+          "p4": "Des rappels de prêt avant l’échéance et en cas de retard ; des alertes de stock bas, de licences et de garanties.",
+          "p5": "Des canaux Slack et Microsoft Teams (à partir de Starter) : les urgences tout de suite, le reste dans un récapitulatif le matin, sans nom de personne."
         }
       },
       "reports": {
@@ -324,6 +346,7 @@
       "licencesUnlimited": "Licences logicielles illimitées",
       "licencesUpTo": "Jusqu’à {licences} licences logicielles",
       "scoping": "Limiter une personne à un site (restriction par emplacement)",
+      "chatAlerts": "Alertes dans Slack et Microsoft Teams",
       "samlAddon": "Authentification unique SAML en option payante (bientôt disponible)",
       "samlIncluded": "Authentification unique SAML incluse (bientôt disponible)",
       "storageByAgreement": "Fichiers et photos sur accord ({gb} Go pour commencer)",

@@ -127,7 +127,7 @@
   },
   "features": {
     "metaTitle": "Funktionen",
-    "metaDescription": "Was {product} kann: Asset-Register, Ausgabe per Scan, Etiketten, Inventur, Leihgeräte, Reparaturen, Lizenzen, Berichte, Import, API und Webhooks, Audit-Protokoll, Rollen.",
+    "metaDescription": "Was {product} kann: Asset-Register, Ausgabe per Scan, Etiketten, Smartphone-App, Inventur, Leihgeräte, Reparaturen, Lizenzen, Benachrichtigungen, Berichte, Import, API und Webhooks, Audit-Protokoll, Rollen.",
     "eyebrow": "Funktionen",
     "title": "Was {product} kann",
     "lead": "Alles auf dieser Seite ist bereits heute verfügbar. Fehlt Ihnen etwas? Sagen Sie es uns.",
@@ -166,6 +166,17 @@
           "p3": "Ein Scan des Etiketts öffnet sofort das Asset."
         }
       },
+      "phone": {
+        "title": "Smartphone-App",
+        "short": "Eine App für iPhone und Android für die Arbeit abseits des Schreibtischs. Sie erscheint zum öffentlichen Start im App Store und bei Google Play.",
+        "points": {
+          "p1": "Scannen Sie ein Etikett, um das Asset zu sehen, und geben Sie es dann aus, nehmen Sie es zurück oder übertragen Sie es, mit einem Foto seines Zustands.",
+          "p2": "Führen Sie die Ausleihe: Scannen Sie den Ausweis der ausleihenden Person und die Geräte nacheinander oder nehmen Sie viele auf einmal zurück.",
+          "p3": "Zählen Sie bei der Inventur einen Raum oder Standort, erfassen und schließen Sie Reparaturen und legen Sie aus einem unbekannten Code ein Asset an.",
+          "p4": "Kein Empfang? Die Aktion bleibt auf dem Smartphone und wird gesendet, sobald die Verbindung wieder da ist.",
+          "p5": "Push-Benachrichtigungen auf Ihrem Smartphone, für die Arten, die Sie wählen."
+        }
+      },
       "stocktake": {
         "title": "Inventur",
         "short": "Zählen Sie einen Raum oder einen ganzen Standort mit dem Smartphone und klären Sie, was fehlt oder falsch steht.",
@@ -200,6 +211,17 @@
           "p1": "Lizenzen mit Plätzen für Personen und Geräte, die die Lizenz nie überschreiten.",
           "p2": "Der Lizenzschlüssel wird verschlüsselt gespeichert, nur Administratoren und Asset-Managern angezeigt, und jede Ansicht wird protokolliert.",
           "p3": "Warnungen vor dem Ablauf von Lizenzen und Garantien; Import von Lizenzen und Plätzen aus einer Tabelle."
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen und Warnungen",
+        "short": "Erfahren Sie, was Aufmerksamkeit braucht: in der App, per E-Mail, auf dem Smartphone oder im Kanal Ihres Teams.",
+        "points": {
+          "p1": "Eine Glocke in der App mit der Zahl der ungelesenen und Ihrer Liste der Benachrichtigungen.",
+          "p2": "E-Mails sofort oder in einer täglichen Zusammenfassung; jede Person wählt das für jede Art selbst.",
+          "p3": "Push-Benachrichtigungen auf dem Smartphone, die auf dem Sperrbildschirm nie das Asset oder die Person zeigen.",
+          "p4": "Erinnerungen an Ausleihen vor dem Fälligkeitsdatum und bei Überfälligkeit; Warnungen bei niedrigem Bestand, zu Lizenzen und Garantien.",
+          "p5": "Kanäle in Slack und Microsoft Teams (ab Starter): Dringendes sofort, alles Weitere in einer Zusammenfassung am Morgen, ohne Personennamen."
         }
       },
       "reports": {
@@ -324,6 +346,7 @@
       "licencesUnlimited": "Unbegrenzt viele Softwarelizenzen",
       "licencesUpTo": "Bis zu {licences} Softwarelizenzen",
       "scoping": "Eine Person auf einen Standort beschränken (Standortbeschränkung)",
+      "chatAlerts": "Benachrichtigungen in Slack und Microsoft Teams",
       "samlAddon": "SAML-Single-Sign-on als kostenpflichtige Erweiterung (demnächst)",
       "samlIncluded": "SAML-Single-Sign-on inklusive (demnächst)",
       "storageByAgreement": "Dateien und Fotos nach Vereinbarung ({gb} GB zum Start)",

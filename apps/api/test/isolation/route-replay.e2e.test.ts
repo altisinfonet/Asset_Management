@@ -1047,6 +1047,18 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           },
         },
       ],
+      // [V1.1-6] the receiver's confirmation of A's hand-over (ED-109)
+      'get /v1/assignments/:id/receipt': [notFound('GET', `/v1/assignments/${c.loanId}/receipt`)],
+      'post /v1/assignments/:id/receipt/confirm-here': [
+        custody(`/v1/assignments/${c.loanId}/receipt/confirm-here`, {
+          answer: 'confirmed',
+          typed_name: 'Replay',
+          device: 'web',
+        }),
+      ],
+      'post /v1/assignments/:id/receipt/sorted': [
+        custody(`/v1/assignments/${c.loanId}/receipt/sorted`, {}),
+      ],
       'get /v1/assets/:id/assignments': [notFound('GET', `/v1/assets/${c.assetId}/assignments`)],
       'get /v1/assets/:id/history': [notFound('GET', `/v1/assets/${c.assetId}/history`)],
       'post /v1/assets/:id/move': [

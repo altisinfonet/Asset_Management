@@ -21,6 +21,7 @@ import {
   type AssetDto,
   type AssetRow,
   type HistoryEventDto,
+  RECEIPT_HISTORY_TYPES,
   RegistryBase,
   assertAssetAction,
   assetDto,
@@ -545,7 +546,8 @@ export class CustodyService extends RegistryBase {
    *
    * Guards, all inside the asset lock: `If-Match` (required) is the ETag the action answered with,
    * so any later change of the asset is a 412; the newest history event of the asset must be the
-   * custody event of `assignment_id` (a second undo, or any other event, is `undo-asset-changed` /
+   * custody event of `assignment_id` (the receiver's confirmation events do not count, ED-109; a second
+   * undo, or any other event, is `undo-asset-changed` /
    * `undo-not-possible`); the event is at most {@link UNDO_WINDOW_SECONDS} old (`undo-expired`);
    * the caller needs the permission of the action it reverses; and whatever the inverse needs
    * (the previous holder, the previous status) must still be valid (`undo-not-possible`).
@@ -574,6 +576,7 @@ export class CustodyService extends RegistryBase {
         }>
       >`select id, at, event_type, assignment_id, transfer_id, payload
           from app.asset_history where asset_id = ${assetId}::uuid
+           and event_type <> all(${[...RECEIPT_HISTORY_TYPES]}::text[])
          order by at desc, id desc limit 1`;
       if (last?.event_type === 'custody_undone') {
         throw undoProblem('undo-not-possible', 'This action was already undone.');

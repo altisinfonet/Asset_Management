@@ -47,6 +47,8 @@ export {
   historyActor,
   listHistory,
   flushHistoryRows,
+  RECEIPT_HISTORY_TYPES,
+  SYSTEM_ACTOR,
   writeAssetHistory,
 } from './asset-history.js';
 export { type DepartmentCounts, type LocationCounts, departmentDto, locationDto } from './dto.js';

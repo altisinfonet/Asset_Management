@@ -905,6 +905,20 @@ describe.skipIf(!dbEnabled)(
         ],
         'get /v1/loans/overdue': [list('/v1/loans/overdue?limit=200')],
         'post /v1/loans/return': [keyed('/v1/loans/return', { codes: [c.assetOutTag] }, [200])],
+        // [V1.1-6] the receiver's confirmation of a hand-over outside the scope (ED-109)
+        'get /v1/assignments/:id/receipt': [
+          notFound('GET', `/v1/assignments/${c.loanOut}/receipt`),
+        ],
+        'post /v1/assignments/:id/receipt/confirm-here': [
+          keyed(`/v1/assignments/${c.loanOut}/receipt/confirm-here`, {
+            answer: 'confirmed',
+            typed_name: 'Replay',
+            device: 'web',
+          }),
+        ],
+        'post /v1/assignments/:id/receipt/sorted': [
+          keyed(`/v1/assignments/${c.loanOut}/receipt/sorted`, {}),
+        ],
         'get /v1/loans/:id': [notFound('GET', `/v1/loans/${c.loanOut}`)],
         'post /v1/loans/:id/extend': [
           notFound('POST', `/v1/loans/${c.loanOut}/extend`, { expected_return: '2099-01-01' }),

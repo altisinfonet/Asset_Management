@@ -57,6 +57,14 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   are no longer listed with "-"; an empty section says so in one line with **Add them** for people who may edit. The
   status and the serial are shown once, in the header; the holder moved into Where and who. Seven languages. The
   list's quick view is unchanged. No API change.
+- **The person, licence and stock item pages look like the asset page** (founder 2026-12-23; design
+  [2026-12-23-detail-pages-layout-design.md](superpowers/specs/2026-12-23-detail-pages-layout-design.md), round 1).
+  Shared parts in `apps/web/src/components/detail/` (`DetailCard`, `DetailList`, `MoreMenu`, `DetailColumns`), the
+  asset page moved onto them unchanged. Person: **Edit** visible, Archive and Erase under More. Licence: **Assign
+  seat**, **Edit** and **Archive** (a menu of one is a button); the seats card with the count and warning, the details
+  beside it. Stock item: **Check out** (accessory) or **Receive** and **Use** (consumable) and **Edit**; Adjust count and
+  Archive under More; the Details tab became a side card (an old `?tab=details` link opens the first tab). Round 2
+  (loaner pool, model, webhook) follows.
 
 ### Docs
 

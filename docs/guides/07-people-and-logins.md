@@ -150,8 +150,8 @@ Since 0.8.5, when someone without a login (for example a student, a contractor o
 their personal data, an **Administrator** can erase them. Archiving only hides a person; erasing removes their data.
 
 1. Open the person under **People**.
-2. Press **Erase** (at the top, next to **Edit** and **Archive**). Only Administrators see it, and only for a person
-   without a login.
+2. Press **Erase**: under **More** at the top, or as its own button when the person is archived already. Only
+   Administrators see it, and only for a person without a login.
 3. The dialog says what is **removed** (their name, email, phone, employee number, job title and notes; their photo and
    the files attached to them; the organisation's full data exports that contain them) and what is **kept, without
    their name** (the record, shown as "Erased person", with any assets it still holds; the asset history and the audit

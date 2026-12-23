@@ -17,6 +17,8 @@ add an entry for every release a customer can see; the engineering history stays
 - **A calmer asset page.** The everyday actions stay at the top (Check out or Check in, Edit, Print labels); Copy tag,
   Clone, Mark as lost or stolen, Dispose and Archive are under **More**. The details sit in cards in two columns on a
   wide screen, with where the asset is and who has it on the side. Empty fields are no longer listed one by one.
+- **The person, licence and stock item pages** have the same calmer look: the details in cards beside the main
+  list, and the rarer actions (Archive, Erase, Adjust count) under **More**.
 
 ## 0.8.12 (23 December 2026)
 

@@ -154,7 +154,7 @@ describe('ModelView', () => {
     const { container } = renderApp(<ModelView />);
     expect(await screen.findByRole('heading', { level: 1, name: 'EB-X49' })).toBeVisible();
     const stock = await modelStockApi.get(EB_X49);
-    const summary = screen.getByRole('region', { name: 'Units of this model' });
+    const summary = screen.getByRole('region', { name: 'Units' });
     expect(within(summary).getByRole('link', { name: /in stock: EB-X49/ })).toHaveTextContent(
       String(stock.counts.in_stock),
     );
@@ -208,6 +208,25 @@ describe('ModelView', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'EB-X49' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit minimum' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Receive units' })).not.toBeInTheDocument();
+  });
+
+  it('says in one line that there is no minimum and no detail, and opens the minimum from Set one', async () => {
+    const user = userEvent.setup();
+    const { value } = await modelsApi.get(EB_X49);
+    const { etag } = await modelsApi.get(EB_X49);
+    await modelsApi.update(
+      value.id,
+      { min_in_stock: null, model_number: null, eol_date: null, notes: null },
+      etag,
+    );
+    window.history.pushState({}, '', `/stock/model?id=${EB_X49}`);
+    renderApp(<ModelView />);
+    const details = await screen.findByRole('region', { name: 'Details' });
+    await waitFor(() => expect(details).toHaveTextContent('No details yet'));
+    expect(within(details).queryByRole('term')).not.toBeInTheDocument();
+    expect(screen.getByTestId('model-minimum')).toHaveTextContent('No minimum set');
+    await user.click(screen.getByRole('button', { name: 'Set one' }));
+    expect(await screen.findByRole('dialog', { name: 'Minimum in stock of EB-X49' })).toBeVisible();
   });
 
   it('says so for an unknown model', async () => {

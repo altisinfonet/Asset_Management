@@ -21,6 +21,12 @@ function openEndpoint(id: string) {
   return renderApp(<WebhookView />);
 }
 
+/** Picks an action of the header's More menu. */
+async function fromMore(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('button', { name: 'More' }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('Settings > Webhooks (M5-HOOK)', () => {
   beforeEach(() => {
     resetRouter();
@@ -291,7 +297,7 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
     const user = userEvent.setup();
     const rotate = vi.spyOn(webhooksApi, 'rotateSecret');
     openEndpoint(MOCK_WEBHOOK_IDS.helpdesk);
-    await user.click(await screen.findByRole('button', { name: 'Rotate secret' }));
+    await fromMore(user, 'Rotate secret');
     const dialog = await screen.findByRole('dialog', { name: 'Rotate the signing secret?' });
     expect(
       within(dialog).getByRole('radio', { name: /Keep the old secret working/ }),
@@ -311,7 +317,7 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
     );
 
     // stop the old secret now
-    await user.click(screen.getByRole('button', { name: 'Rotate secret' }));
+    await fromMore(user, 'Rotate secret');
     const again = await screen.findByRole('dialog', { name: 'Rotate the signing secret?' });
     await user.click(within(again).getByRole('radio', { name: /Stop the old secret now/ }));
     await user.click(within(again).getByRole('button', { name: 'Rotate secret' }));
@@ -348,7 +354,7 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
   it('deletes an endpoint after a confirmation', async () => {
     const user = userEvent.setup();
     openEndpoint(MOCK_WEBHOOK_IDS.crm);
-    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await fromMore(user, 'Delete');
     const dialog = await screen.findByRole('dialog', { name: 'Delete this endpoint?' });
     expect(dialog).toHaveTextContent('https://crm-down.example.net/webhooks/asset-tracker');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));

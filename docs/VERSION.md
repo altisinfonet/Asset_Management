@@ -86,6 +86,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   beside it. Stock item: **Check out** (accessory) or **Receive** and **Use** (consumable) and **Edit**; Adjust count and
   Archive under More; the Details tab became a side card (an old `?tab=details` link opens the first tab). Round 2
   (loaner pool, model, webhook) follows.
+- **The loaner pool, asset model and webhook pages read the same way** (founder 2026-12-23; design
+  [2026-12-23-detail-pages-round-2-design.md](superpowers/specs/2026-12-23-detail-pages-round-2-design.md); web only, no
+  data or API change). Loaner pool: Archive is red; an empty borrower or due date prints nothing. Model: a **Units** card
+  with the low-stock warning beside a **Minimum in stock** card (**Edit**, or **Set one** when there is none) and a
+  **Details** card that leaves out empty values. Webhook: Rotate secret and Delete moved under **More**; Health and
+  Events sit side by side; a delivery without an HTTP code shows an empty cell.
 
 ### Fixed
 

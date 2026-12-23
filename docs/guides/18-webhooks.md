@@ -155,13 +155,13 @@ resume a paused endpoint first.
 
 ## Rotate the secret
 
-**Rotate secret** on the endpoint's page makes a new secret, shown once. Choose how long the old one keeps working:
+**Rotate secret**, under **More** on the endpoint's page, makes a new secret, shown once. Choose how long the old one keeps working:
 **24 hours** (the default; both signatures are sent, `v1=<new>,v1=<old>`, so your receiver keeps accepting messages
 while you change its setting) or **Stop the old secret now**. The page shows until when the old secret still works.
 
 ## Pause, edit, delete
 
 **Pause** stops sending (resume later); **Edit** changes the address, description or events (the secret stays);
-**Delete** removes the endpoint and its secret, and cancels messages still waiting.
+**Delete** (under **More**) removes the endpoint and its secret, and cancels messages still waiting.
 
 The same is in the API: `/v1/webhooks` (see `docs/API.md`, tag Webhooks).

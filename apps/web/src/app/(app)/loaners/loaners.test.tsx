@@ -257,6 +257,15 @@ describe('one pool', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('leaves the borrower and due cells of a device on the shelf empty', async () => {
+    const pool = await students();
+    window.history.pushState({}, '', `/loaners/pool?id=${pool.id}&show=available`);
+    renderApp(<PoolView />);
+    const table = await screen.findByRole('table', { name: /Devices in/ });
+    await waitFor(() => expect(within(table).getAllByText('Available').length).toBeGreaterThan(0));
+    expect(within(table).queryByText('-')).not.toBeInTheDocument();
+  });
+
   it('opens a filter through the URL', async () => {
     const pool = await students();
     window.history.pushState({}, '', `/loaners/pool?id=${pool.id}`);
@@ -314,7 +323,10 @@ describe('one pool', () => {
     window.history.pushState({}, '', `/loaners/pool?id=${value.id}`);
     const user = userEvent.setup();
     renderApp(<PoolView />);
-    await user.click(await screen.findByRole('button', { name: 'Archive pool' }));
+    const archive = await screen.findByRole('button', { name: 'Archive pool' });
+    expect(archive).toHaveClass('bg-danger');
+    await waitFor(() => expect(archive).toBeEnabled());
+    await user.click(archive);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Short lived?' });
     await user.click(within(dialog).getByRole('button', { name: 'Archive pool' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/loaners/pools'));

@@ -96,7 +96,8 @@ test.describe('webhooks', () => {
     await expect(page.getByTestId('webhook-status')).toHaveText('Active');
 
     // rotate with the default overlap: the new secret once, and until when both are sent
-    await page.getByRole('button', { name: 'Rotate secret' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Rotate secret' }).click();
     const rotate = page.getByRole('dialog', { name: 'Rotate the signing secret?' });
     await expect(rotate.getByRole('radio', { name: /Keep the old secret working/ })).toBeChecked();
     await rotate.getByRole('button', { name: 'Rotate secret' }).click();
@@ -134,7 +135,8 @@ test.describe('webhooks', () => {
     await expect(page.getByText('Chat alerts (team)')).toBeVisible();
 
     // delete
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
     const confirm = page.getByRole('dialog', { name: 'Delete this endpoint?' });
     await confirm.getByRole('button', { name: 'Delete' }).click();
     await expect(page).toHaveURL(/\/settings\/webhooks\/?$/);

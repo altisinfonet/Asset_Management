@@ -6785,7 +6785,7 @@ S_.Me.required.push('mfa_policy');
 // [LOCALE] BEGIN - ED-87 (0.8.0, plan decision 37): the organisation's language and regional format, each person's
 // own, the languages the operator switched on, and the value format of CSV exports. Additive only.
 {
-  const LANG_CODES = ['en', 'hi', 'es', 'fr', 'de', 'ar'];
+  const LANG_CODES = ['en', 'hi', 'es', 'fr', 'de', 'ar', 'bn'];
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
@@ -6804,7 +6804,7 @@ S_.Me.required.push('mfa_policy');
   S_.LanguageList = obj({ data: arr(S('Language')) }, ['data']);
   addOp('/v1/languages', 'get', {
     tag: 'Auth', id: 'listLanguages', summary: 'The languages of the app', anon: true, noAuthError: true, hasId: false,
-    description: '[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
+    description: '[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
     success: { 200: okResp(200, 'The languages, in a fixed order (English first).', S('LanguageList'), { replay: false }) },
   });
 
@@ -6876,7 +6876,7 @@ S_.Me.required.push('mfa_policy');
   }, [], { additionalProperties: false });
   addOp('/v1/operator/languages', 'get', {
     tag: 'Operator', id: 'listOperatorLanguages', summary: 'Languages', hasId: false, extensions: OPERATOR,
-    description: '[ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.',
+    description: '[ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The languages.', S('OperatorLanguageList'), { replay: false }) },
   });

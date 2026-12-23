@@ -150,12 +150,10 @@ test('finishes with mark lost and move: the assets change and their history says
 
   // the missing asset: marked lost, in its History tab
   await page.goto(`/assets/view?id=${inA[2]!.id}&tab=history`);
-  await expect(page.getByText(/Marked lost/).first()).toBeVisible();
+  await expect(page.getByText(/^Marked as lost/).first()).toBeVisible();
   // the asset from room B: moved here
   await page.goto(`/assets/view?id=${stray.id}&tab=history`);
-  await expect(
-    page.getByText(new RegExp(`Moved from ${roomB.name} to ${roomA.name}`)).first(),
-  ).toBeVisible();
+  await expect(page.getByText(new RegExp(`${roomB.name} → ${roomA.name}`)).first()).toBeVisible();
 });
 
 test('lists it as completed and exports its variance as CSV', async () => {

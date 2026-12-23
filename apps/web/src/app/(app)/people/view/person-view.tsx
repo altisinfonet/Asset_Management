@@ -12,7 +12,7 @@ import { DetailList, type DetailRow } from '@/components/detail/detail-list';
 import { MoreMenu } from '@/components/detail/more-menu';
 import { AssetStatusBadge } from '@/components/registry/asset-details';
 import { LinkLoginDialog, UnlinkDialog } from '@/components/registry/login-link-dialogs';
-import { HistoryEventItem } from '@/components/registry/history-timeline';
+import { HistoryList } from '@/components/registry/history-timeline';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Badge, StatusBadge } from '@/components/ui/badge';
@@ -679,7 +679,7 @@ function PersonHistory({ personId }: { personId: string }) {
   });
   const events: HistoryEvent[] = history.data?.pages.flatMap((page) => page.data) ?? [];
 
-  if (history.isLoading) return <Skeleton className="h-24 w-full max-w-3xl" />;
+  if (history.isLoading) return <Skeleton className="h-24 w-full" />;
   if (history.error) {
     return (
       <Banner
@@ -694,15 +694,8 @@ function PersonHistory({ personId }: { personId: string }) {
     return <p className="text-base text-muted">{t('personView.noHistory')}</p>;
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
-      <ol
-        aria-label={t('personView.tabs.history')}
-        className="flex flex-col divide-y divide-border"
-      >
-        {events.map((event) => (
-          <HistoryEventItem key={event.id} event={event} showAsset />
-        ))}
-      </ol>
+    <div className="flex flex-col gap-3">
+      <HistoryList events={events} label={t('personView.tabs.history')} showAsset />
       {history.hasNextPage ? (
         <div>
           <Button loading={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>

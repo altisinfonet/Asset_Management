@@ -22,7 +22,9 @@ export function PageHeader({ title, description, actions, className }: PageHeade
           <p className="mt-1 text-base wrap-anywhere text-muted">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }

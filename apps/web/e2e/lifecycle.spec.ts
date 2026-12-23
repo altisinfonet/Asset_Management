@@ -38,8 +38,8 @@ test.describe('lost, found and dispose', () => {
     await expect(page.getByRole('button', { name: 'Check out' })).toBeVisible();
 
     await page.getByRole('tab', { name: /History/ }).click();
-    await expect(page.getByText(/Marked lost: Left on the bus/)).toBeVisible();
-    await expect(page.getByText('Marked found', { exact: true })).toBeVisible();
+    await expect(page.getByText('“Left on the bus”')).toBeVisible();
+    await expect(page.getByText('Marked as found', { exact: true })).toBeVisible();
   });
 
   test('dispose with a reason, date and note: the asset is archived and says why', async ({

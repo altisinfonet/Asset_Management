@@ -580,7 +580,8 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00131');
   });
 
-  test('the page header and the top bar stay inside the window, also right to left', async ({
+  // A layout guard, not a regression test: the overflow reported at ~1400 px was not reproduced here.
+  test('layout guard: header and top bar controls are inside the window, also right to left', async ({
     page,
   }) => {
     await page.goto(`/assets/view?id=${assetId(124)}&tab=history`);

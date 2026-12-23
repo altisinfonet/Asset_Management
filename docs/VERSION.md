@@ -99,7 +99,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   Yesterday, then the date), one sentence each with its details after "·", who did it and the time on the right (under
   it on a phone), full width. The sentence is written from the event's data in the reader's language instead of the
   API's English summary. A label template shows by its name (to roles that may print labels), not its key. The top
-  bar's scan field and the page header's buttons may shrink and wrap, so they stay inside the window. Seven languages
+  bar's scan field and the page header's buttons are hardened against overflow (they may shrink and wrap); the
+  overflow reported at about 1400 px was not reproduced. Seven languages
   (the six translations are drafts).
 
 ### Fixed

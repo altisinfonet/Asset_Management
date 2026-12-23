@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { createTranslator } from '@/i18n';
+import { screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator, I18nProvider } from '@/i18n';
 import type { HistoryEvent } from '@/lib/registry/types';
-import { describeEvent } from './history-timeline';
+import { renderApp } from '@/test/render';
+import { describeEvent, HistoryList } from './history-timeline';
 
 const { t, formatDate } = createTranslator({ locale: 'en-GB', timeZone: 'UTC' });
 const describeAs = (
@@ -53,5 +55,45 @@ describe('describeEvent', () => {
       sentence: 'Check-out undone',
       details: ['Ann'],
     });
+  });
+});
+
+describe('HistoryList day headings', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const event = (id: string, at: string): HistoryEvent => ({
+    id,
+    asset_id: 'a',
+    at,
+    event_type: 'restored',
+    actor_type: 'system',
+    payload: {},
+  });
+
+  it("names Today, Yesterday and older days once each, by the viewer's time zone", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 23 Dec 20:00 UTC is already 24 Dec 01:30 in India
+    vi.setSystemTime(new Date('2026-12-23T20:00:00Z'));
+    renderApp(
+      <I18nProvider locale="en-GB" timeZone="Asia/Kolkata">
+        <HistoryList
+          label="History"
+          events={[
+            event('1', '2026-12-23T19:00:00Z'), // 24 Dec there, 23 Dec in UTC
+            event('2', '2026-12-23T18:00:00Z'), // 23:30 on 23 Dec there
+            event('3', '2026-12-23T04:00:00Z'),
+            event('4', '2026-12-10T12:00:00Z'),
+          ]}
+        />
+      </I18nProvider>,
+    );
+    const list = screen.getByRole('list', { name: 'History' });
+    const headings = within(list)
+      .getAllByRole('heading')
+      .map((h) => h.textContent);
+    expect(headings).toEqual(['Today', 'Yesterday', '10 Dec 2026']);
+    const items = within(list).getAllByRole('listitem');
+    expect(within(items[1]!).getByRole('heading')).toHaveTextContent('Yesterday');
+    expect(within(items[2]!).queryByRole('heading')).toBeNull();
   });
 });

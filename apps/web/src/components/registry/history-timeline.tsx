@@ -306,17 +306,19 @@ export function HistoryEventItem({
                 </>
               ) : null}
               <span className="font-medium">{sentence}</span>
-              {details.map((detail) => (
-                <Fragment key={detail}>
+              {details.map((detail, index) => (
+                <Fragment key={`${index}-${detail}`}>
                   <Separator />
-                  <span className="text-muted">{detail}</span>
+                  <span className="text-muted">
+                    <bdi>{detail}</bdi>
+                  </span>
                 </Fragment>
               ))}
             </p>
-            <p className="text-sm text-muted sm:shrink-0 sm:text-end">
+            <p className="text-sm wrap-anywhere text-muted sm:max-w-[40%] sm:shrink-0 sm:text-end">
               {actor ? (
                 <>
-                  <span>{actor}</span>
+                  <bdi>{actor}</bdi>
                   <Separator />
                 </>
               ) : null}
@@ -333,15 +335,20 @@ export function HistoryEventItem({
   );
 }
 
-/** The calendar day of an instant in the viewer's time zone, as `YYYY-MM-DD`. */
-function dayKey(value: Date, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat('en-CA', {
+/** The calendar day of an instant in the viewer's time zone. */
+function dayParts(value: Date, timeZone: string | undefined) {
+  const parts = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+    month: 'numeric',
+    day: 'numeric',
     timeZone,
-  }).format(value);
+  }).formatToParts(value);
+  const part = (type: 'year' | 'month' | 'day') =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return { year: part('year'), month: part('month'), day: part('day') };
 }
+
+const dayKey = ({ year, month, day }: ReturnType<typeof dayParts>) => `${year}-${month}-${day}`;
 
 /**
  * The events in the order the API gives them (when they happened, newest first), under a heading
@@ -366,11 +373,16 @@ export function HistoryList({
   });
   const templateName = (key: string) => templates.data?.find((tpl) => tpl.key === key)?.name;
 
-  const today = dayKey(new Date(), timeZone);
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-  const days = events.map((e) => dayKey(new Date(e.at), timeZone));
+  const now = dayParts(new Date(), timeZone);
+  const today = dayKey(now);
+  // calendar arithmetic in UTC: the day before, across months and years, whatever the DST of the zone
+  const before = new Date(Date.UTC(now.year, now.month - 1, now.day - 1));
+  const yesterday = dayKey({
+    year: before.getUTCFullYear(),
+    month: before.getUTCMonth() + 1,
+    day: before.getUTCDate(),
+  });
+  const days = events.map((e) => dayKey(dayParts(new Date(e.at), timeZone)));
   return (
     <ol aria-label={label} className="flex flex-col">
       {events.map((event, index) => {

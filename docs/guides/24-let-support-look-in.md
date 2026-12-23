@@ -33,7 +33,8 @@ hour** and never beyond your grant.
 Whatever you choose, support can **never**:
 
 - see or change passwords, two-step verification or sign-ins, notifications or saved views, or delete an account;
-- create or see API keys, webhooks or connections to other systems;
+- create or see API keys, webhooks, Slack and Teams channels or connections to other systems;
+- see or change the notification rules;
 - change the plan or billing, or your organisation's settings;
 - export lists or download the data export;
 - open the audit log screen or reveal licence keys;

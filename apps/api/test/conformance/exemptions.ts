@@ -47,6 +47,8 @@ export const EXEMPT: Record<Check, Record<string, string>> = {
     createIntegrationConnection: 'A connection holds a credential: audited, never an event.',
     createWebhookEndpoint:
       'Configuration of where events go: audited (`webhook_endpoint.created`), never an event itself.',
+    createNotificationChannel:
+      'Configuration of where team alerts are posted: audited (`notification_channel.created`), never an event.',
     createAssetReceipt:
       'The events are per asset received (`asset.created`, aggregate = the asset), not for the receipt; test/stock covers them.',
     grantSupportAccess:

@@ -1077,7 +1077,8 @@ decision of 2026-12-04).
 1. **Microsoft Intune + Entra ID sync** — devices and people from Microsoft's management tools. (Should in the first
    version, moved; Must in v2)
 2. **Google Admin (ChromeOS) device sync** — automatic, beyond today's CSV import. (moved; Must in v2)
-3. **Slack and Microsoft Teams notifications** — (Should in the first version, moved; Must in v2)
+3. **Slack and Microsoft Teams notifications** — (Should in the first version, moved; Must in v2) Built 2026-12-23,
+   not released yet (in 0.8.13).
 4. **Import undo** — roll back a whole import (the old values are already kept; dry run exists).
 5. **Label template editor** — design your own label layout (fixed layouts until then).
 6. **End-user acceptance / e-signature** — the borrower confirms receipt. (Should; Must in v2)
@@ -1463,7 +1464,7 @@ Every feature name, where it lives, and its state. "Story" is the backlog ID; v1
 - **Sign-in (email, password, two-step)** — M1, ✅ 0.1.0; on the phone M3, ✅ 0.3.1
 - **Sign-in on its own database account** — M4, 🟢 0.4.0 (`M4-DB-01`)
 - **Signature capture** — v2 Must, ⏳
-- **Slack and Teams** — v1.1, ⏳
+- **Slack and Teams** — v1.1, 🟢 built, unreleased (in 0.8.13)
 - **SOC 2** — Type I at M6 (`M6-SEC-04`), 👤 F-20; Type II v2
 - **SSO** — see Google / Microsoft sign-in, SAML
 - **Status page** — M4 or M6, ⏳ (`M6-MON-02`)

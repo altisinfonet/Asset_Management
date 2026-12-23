@@ -1129,7 +1129,7 @@ directory sync)
 - **Why:** K-12 buyers expect Google Admin sync [D1, val market Q6].
 - **Plans:** counted as a device-management connector (as V1.1-1).
 
-**V1.1-3. Slack and Microsoft Teams notifications** — v1 Should moved here [D22]; v2 Must
+**V1.1-3. Slack and Microsoft Teams notifications** — v1 Should moved here [D22]; v2 Must · 🟢 unreleased, in 0.8.13
 
 - **What:** alerts (low stock, overdue loans, expiring licences) posted to a Slack or Teams channel, alongside email
   and the bell.
@@ -1137,6 +1137,9 @@ directory sync)
 - **Why:** a differentiator (Snipe-IT has it) [matrix 9.7].
 - **How it would be built:** a new delivery channel on the v1 notification engine (outbox, rules, digests) [plan 6.9].
 - **Plans:** paid plans only; Free stays email [plan 8.2].
+- **Built 2026-12-23, unreleased (in 0.8.13; ED-108,** [guide 30](guides/30-slack-and-teams-alerts.md)**):** team
+  alerts only; overdue loans, blocked files and paused webhooks at once, the rest in one morning summary; the link is
+  Slack's incoming webhook or a Teams Workflows webhook.
 
 **V1.1-4. Import undo** — moved here [D22] (dry run stays in v1)
 

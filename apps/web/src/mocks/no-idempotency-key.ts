@@ -19,6 +19,8 @@ export const NO_IDEMPOTENCY_KEY_ROUTES = [
   // ED-85 phase 2: the browser's way back from PayU's hosted page (a form POST from PayU, never the web client)
   'POST /v1/billing/checkout-return/:checkoutId',
   'POST /v1/integrations/snipeit/test',
+  // ED-108: "Send a test" of a Slack or Teams link that is not saved yet
+  'POST /v1/notification-channels/test',
   'POST /v1/webhooks',
   'POST /v1/webhooks/:id/rotate-secret',
 ] as const;

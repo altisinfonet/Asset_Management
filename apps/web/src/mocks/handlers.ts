@@ -68,6 +68,7 @@ import { w2Handlers } from './w2-handlers';
 import { w3Handlers } from './w3-handlers';
 import { webhookHandlers } from './webhook-handlers';
 import { apiKeyHandlers } from './api-key-handlers';
+import { channelHandlers } from './channel-handlers';
 import { endCurrentSupport, supportHandlers, supportMe } from './support-handlers';
 import { noIdempotencyKeyHandlers } from './no-idempotency-key';
 import {
@@ -419,6 +420,8 @@ export const handlers: HttpHandler[] = [
   ...snipeitHandlers,
   // M5-HOOK (ED-74): outgoing webhooks, their delivery log, replay and secret rotation
   ...webhookHandlers,
+  // V1.1-3 (ED-108): Slack and Teams channels
+  ...channelHandlers,
   // M5-API-01 (ED-75): API keys, the secret shown once
   ...apiKeyHandlers,
 

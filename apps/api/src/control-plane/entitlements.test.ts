@@ -47,6 +47,15 @@ describe('plans and entitlements (ED-77)', () => {
     expect(PLANS.pro.features.saml).toBe(false);
     expect(PLANS.pro.addonsAllowed).toEqual(['saml']);
     expect(PLANS.enterprise.features.saml).toBe(true);
+    // Slack and Microsoft Teams alerts from Starter (ED-108)
+    expect(PLANS.free.features.chat_alerts).toBe(false);
+    expect(PLANS.starter.features.chat_alerts).toBe(true);
+    expect(PLANS.pro.features.chat_alerts).toBe(true);
+    expect(PLANS.enterprise.features.chat_alerts).toBe(true);
+    expect(PLANS.free.includes).not.toContain('Slack and Microsoft Teams alerts');
+    for (const key of ['starter', 'pro', 'enterprise'] as const) {
+      expect(PLANS[key].includes, key).toContain('Slack and Microsoft Teams alerts');
+    }
     // prices are the founder's decision (F-23): none is set, none is shown
     for (const key of PLAN_KEYS) expect(PLANS[key].price, key).toBeNull();
   });
@@ -56,7 +65,7 @@ describe('plans and entitlements (ED-77)', () => {
     expect(e.plan).toEqual({ key: 'free', name: 'Free' });
     expect(e.hasPlanRow).toBe(false);
     expect(e.limits).toEqual({ assets: 250, users: null, licenses: 25 });
-    expect(e.features).toEqual({ location_scoping: false, saml: false });
+    expect(e.features).toEqual({ location_scoping: false, saml: false, chat_alerts: false });
     expect(e.apiRequestsPerMinute).toBe(60);
   });
 
@@ -174,6 +183,9 @@ describe('plans and entitlements (ED-77)', () => {
     expect(f.code).toBe('plan-feature');
     expect(f.detail).toBe(
       'Limiting a person to a site is not included in the Free plan. It is available on Starter and higher.',
+    );
+    expect(planFeatureProblem('chat_alerts', e).detail).toContain(
+      'Slack and Microsoft Teams alerts is not included in the Free plan. It is available on Starter and higher.',
     );
   });
 });

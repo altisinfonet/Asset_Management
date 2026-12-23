@@ -1,7 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { OutboundError, OutboundPolicy, isPrivateAddress, outboundRequest } from './index.js';
+import {
+  OutboundError,
+  OutboundPolicy,
+  checkOutboundUrl,
+  isPrivateAddress,
+  outboundRequest,
+} from './index.js';
 
 describe('SSRF policy (ED-71)', () => {
   it.each([
@@ -287,5 +293,34 @@ describe('outboundRequest: POST and hostile DNS (webhooks, ED-74)', () => {
       mute.closeAllConnections();
       await new Promise<void>((r) => mute.close(() => r()));
     }
+  });
+});
+
+describe('checkOutboundUrl (the check when an address is saved)', () => {
+  const to = (address: string) =>
+    ((_host: string, _options: unknown, cb: (e: null, list: unknown) => void) =>
+      cb(null, [{ address, family: 4 }])) as never;
+  const policy = new OutboundPolicy('');
+
+  it('gives the parsed URL of a trimmed public https address', async () => {
+    const r = await checkOutboundUrl(policy, ' https://example.com/a \n', to('93.184.216.34'));
+    expect(r.ok && r.url.toString()).toBe('https://example.com/a');
+  });
+
+  it('says why an address is refused', async () => {
+    const code = async (text: string, address = '93.184.216.34') => {
+      const r = await checkOutboundUrl(policy, text, to(address));
+      return r.ok ? 'ok' : r.code;
+    };
+    expect(await code('ftp://example.com')).toBe('invalid');
+    expect(await code('http://example.com')).toBe('https-required');
+    expect(await code('https://example.com', '10.0.0.1')).toBe('blocked-address');
+    expect(await code('https://127.0.0.1/')).toBe('blocked-address');
+    const noName = await checkOutboundUrl(policy, 'https://nowhere.test', ((
+      _h: string,
+      _o: unknown,
+      cb: (e: Error) => void,
+    ) => cb(new Error('ENOTFOUND'))) as never);
+    expect(!noName.ok && noName.code).toBe('dns');
   });
 });

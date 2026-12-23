@@ -3,6 +3,7 @@ import bn from './locales/bn.json' with { type: 'json' };
 import de from './locales/de.json' with { type: 'json' };
 
 import { intlLocale } from '@assettracker/schemas';
+import type { ChannelAlertType } from './channels/catalogue.js';
 import type { NotificationType } from './types.js';
 import es from './locales/es.json' with { type: 'json' };
 import fr from './locales/fr.json' with { type: 'json' };
@@ -100,6 +101,12 @@ export const en: Catalogue = {
   'notification.webhook_endpoint.paused.body_other':
     'Events could not be delivered to {url} ({count} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
 
+  'notification.notification_channel.paused.title': 'Channel paused: {name}',
+  'notification.notification_channel.paused.body_one':
+    'Nothing could be posted to {name} ({count} failed attempt in a row). Posting is paused. Fix the link in Settings > Notifications, then resume the channel.',
+  'notification.notification_channel.paused.body_other':
+    'Nothing could be posted to {name} ({count} failed attempts in a row). Posting is paused. Fix the link in Settings > Notifications, then resume the channel.',
+
   'notification.plan.payment_failed.title': 'Payment of your {plan} plan failed',
   'notification.plan.payment_failed.body':
     'The card payment of the {plan} plan did not go through. The plan keeps working until {grace_ends_on}; after that the Free limits apply. Update the payment method in Razorpay (Settings > Plan and billing) or choose the plan again.',
@@ -163,6 +170,7 @@ export const en: Catalogue = {
   'push.loan.overdue': 'A loan is overdue',
   'push.loan.due_soon': 'A loan is due back soon',
   'push.webhook_endpoint.paused': 'A webhook was paused',
+  'push.notification_channel.paused': 'A Slack or Teams channel was paused',
   'push.plan.payment_failed': 'A plan payment failed',
   'push.plan.audit_retention_reduced': 'The audit log will be kept for less time',
   'push.plan.storage_over_limit': 'Your organisation is over its file storage',
@@ -179,6 +187,22 @@ export const en: Catalogue = {
     '...and {count} more. Open the notification bell to see them all.',
   'notification.digest.more_other':
     '...and {count} more. Open the notification bell to see them all.',
+
+  // V1.1-3 (ED-108): what a Slack or Teams channel is told: no person's name, file name or asset name (the tag only)
+  'channel.loan.overdue': '{asset} overdue since {due_date}',
+  'channel.attachment.infected': 'A file was blocked by the virus scan and removed',
+  'channel.webhook_endpoint.paused': 'The webhook to {host} was paused after repeated failures',
+  'channel.consumable.low_stock': '{name}: {quantity} left (minimum {minimum})',
+  'channel.accessory.low_stock': '{name}: {quantity} left (minimum {minimum})',
+  'channel.asset_model.low_stock': '{name}: {quantity} left (minimum {minimum})',
+  'channel.license.expiring': 'Licence {name} ends on {date}',
+  'channel.asset.warranty_expiring': 'Warranty of {asset} ends on {date}',
+  'channel.summary.title_one': 'Axemtra morning summary: {count} alert',
+  'channel.summary.title_other': 'Axemtra morning summary: {count} alerts',
+  'channel.summary.more_one': '...and {count} more in Axemtra',
+  'channel.summary.more_other': '...and {count} more in Axemtra',
+  'channel.test': 'Axemtra is connected to this channel',
+  'channel.open': 'Open in Axemtra',
 
   // 0.8.2: what a text says when the record no longer has the value (a deleted file, an unknown borrower)
   'notification.fallback.unknown': 'unknown',
@@ -492,6 +516,7 @@ const PLURAL_BY: Partial<
   'label.batch.ready': { body: 'count' },
   'loan.overdue': { body: 'days_overdue' },
   'webhook_endpoint.paused': { body: 'failures' },
+  'notification_channel.paused': { body: 'failures' },
   'user.account_deleted': { body: 'items' },
   digest: { title: 'count' },
 };
@@ -518,12 +543,8 @@ const FALLBACKS: Partial<Record<NotificationType, Record<string, string>>> = {
   'plan.audit_retention_reduced': { purge_from: 'notification.fallback.notice_end' },
 };
 
-/** The title and body of `type` for the recipient (unknown languages fall back to English). */
-export function renderNotification(
-  type: NotificationType | 'digest',
-  recipient: Recipient,
-  vars: Vars,
-): RenderedNotification {
+/** The writer of a recipient: unknown languages fall back to English. */
+function writerFor(recipient: Recipient): Writer {
   const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
   const catalogue = catalogueFor(language);
   // ED-87: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
@@ -533,11 +554,15 @@ export function renderNotification(
       : catalogue === en
         ? DEFAULT_LOCALE
         : (language ?? DEFAULT_LOCALE);
-  const writer: Writer = {
+  return {
     catalogue,
     language: catalogue === en ? DEFAULT_LOCALE : (language ?? DEFAULT_LOCALE).split('-')[0]!,
     locale,
   };
+}
+
+/** The numbers and calendar days among `vars`, written in the regional format. */
+function formatVars(vars: Vars, locale: string): Record<string, string> {
   const formatted: Record<string, string> = {};
   for (const [name, value] of Object.entries(vars)) {
     if (isNumber(value)) formatted[name] = formatNumber(value, locale);
@@ -546,6 +571,18 @@ export function renderNotification(
     const value = vars[name];
     if (typeof value === 'string') formatted[name] = formatDay(value, locale);
   }
+  return formatted;
+}
+
+/** The title and body of `type` for the recipient (unknown languages fall back to English). */
+export function renderNotification(
+  type: NotificationType | 'digest',
+  recipient: Recipient,
+  vars: Vars,
+): RenderedNotification {
+  const writer = writerFor(recipient);
+  const { catalogue } = writer;
+  const formatted = formatVars(vars, writer.locale);
   if (type !== 'digest') {
     for (const [name, derive] of Object.entries(DERIVED[type] ?? {})) {
       if (typeof vars[name] === 'string') continue; // given as text: kept
@@ -577,23 +614,7 @@ export function renderNotification(
 
 /** A line of the digest footer ("...and 12 more"). */
 export function renderMore(recipient: Recipient, count: number): string {
-  const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
-  const catalogue = catalogueFor(language);
-  const locale =
-    typeof recipient === 'object' && recipient
-      ? recipient.locale
-      : catalogue === en
-        ? DEFAULT_LOCALE
-        : (recipient ?? DEFAULT_LOCALE);
-  return plural(
-    {
-      catalogue,
-      language: catalogue === en ? DEFAULT_LOCALE : (language ?? DEFAULT_LOCALE).split('-')[0]!,
-      locale,
-    },
-    'notification.digest.more',
-    count,
-  );
+  return plural(writerFor(recipient), 'notification.digest.more', count);
 }
 
 /**
@@ -612,4 +633,27 @@ export function renderPush(
     title: catalogue[key] ?? en[key] ?? 'Axemtra',
     body: catalogue['push.body'] ?? en['push.body']!,
   };
+}
+
+/**
+ * The line of a team alert in Slack or Teams (V1.1-3, ED-108). No fallbacks: a missing variable renders empty, never
+ * words that name someone.
+ */
+export function renderChannelLine(
+  type: ChannelAlertType,
+  recipient: Recipient,
+  vars: Vars,
+): string {
+  const writer = writerFor(recipient);
+  return phrase(writer, `channel.${type}`, { ...vars, ...formatVars(vars, writer.locale) });
+}
+
+/** A fixed text of a channel message; the two summary texts take the `count` their plural form follows. */
+export function renderChannelPhrase(
+  recipient: Recipient,
+  key: 'channel.test' | 'channel.open' | 'channel.summary.title' | 'channel.summary.more',
+  count?: number,
+): string {
+  const writer = writerFor(recipient);
+  return count === undefined ? phrase(writer, key) : plural(writer, key, count);
 }

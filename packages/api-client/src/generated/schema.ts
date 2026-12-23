@@ -3724,6 +3724,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the Slack and Teams channels
+         * @description Every channel of the organisation, oldest first (at most 20, so no paging), with its health. Works on every plan.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        get: operations["listNotificationChannels"];
+        put?: never;
+        /**
+         * Add a Slack or Teams channel
+         * @description Saves a channel. Its link is stored encrypted and never returned. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. At most 20 channels per organisation (`409`). Audited as `notification_channel.created` (without the link).
+         *
+         *     Requires permission `notification:manage`.
+         */
+        post: operations["createNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notification-channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Slack or Teams channel
+         * @description Requires permission `notification:manage`.
+         */
+        get: operations["getNotificationChannel"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a Slack or Teams channel
+         * @description Deletes the channel, its link and whatever waits to be posted to it. Works on every plan. Audited as `notification_channel.deleted`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        delete: operations["deleteNotificationChannel"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a Slack or Teams channel
+         * @description The name, the alerts or the link (left out = kept). The app cannot be changed. A new link replaces the stored one and resets the channel's health; a paused channel stays paused until it is resumed. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. Audited as `notification_channel.updated`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        patch: operations["updateNotificationChannel"];
+        trace?: never;
+    };
+    "/v1/notification-channels/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a Slack or Teams channel
+         * @description Stops posting. Pausing a paused channel changes nothing. Works on every plan. Audited as `notification_channel.paused`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        post: operations["pauseNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notification-channels/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a Slack or Teams channel
+         * @description Posts again from now on; the failure count starts over. Audited as `notification_channel.resumed`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        post: operations["resumeNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notification-channels/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test to a saved channel
+         * @description Posts one test message to the channel while the request waits (at most 10 s), also when it is paused. A failed test does not count toward the automatic pause. Audited as `notification_channel.tested`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        post: operations["testNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notification-channels/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test to a link that is not saved
+         * @description Posts one test message to the link while the request waits (at most 10 s), to check it before saving. Nothing is stored. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. An app that refuses the message is `200` with `ok: false`.
+         *
+         *     Requires permission `notification:manage`.
+         */
+        post: operations["testNotificationChannelLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notification-deliveries": {
         parameters: {
             query?: never;
@@ -13067,6 +13215,8 @@ export interface components {
             location_scoping: boolean;
             /** @description SAML single sign-on: Enterprise, or the `saml` add-on on Pro. (SAML itself is not built yet.) */
             saml: boolean;
+            /** @description Alerts in Slack and Microsoft Teams channels (`/v1/notification-channels`): Starter and higher. Without it the channels stay and nothing is posted. */
+            chat_alerts: boolean;
         };
         PlanOffer: {
             /**
@@ -16570,6 +16720,110 @@ export interface components {
              * @enum {string}
              */
             result: "ok" | "upload-failed" | "download-failed";
+        };
+        /**
+         * @description A team alert. `loan.overdue`, `attachment.infected` and `webhook_endpoint.paused` are posted at once; the others come in one morning summary (08:00 in the organisation's time zone). No post names a person, a file or an asset name.
+         * @enum {string}
+         */
+        ChannelAlertType: "loan.overdue" | "consumable.low_stock" | "accessory.low_stock" | "asset_model.low_stock" | "license.expiring" | "asset.warranty_expiring" | "attachment.infected" | "webhook_endpoint.paused";
+        NotificationChannel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description `slack`: a Slack channel; `teams`: a Microsoft Teams channel.
+             * @enum {string}
+             */
+            app: "slack" | "teams";
+            /** @description `…` and the last 4 characters of the link: all that is shown of it after it is saved. */
+            link_hint: string;
+            types: components["schemas"]["ChannelAlertType"][];
+            /**
+             * @description `paused`: nothing is posted, and alerts that happen meanwhile are not queued for it.
+             * @enum {string}
+             */
+            status: "active" | "paused";
+            /**
+             * @description `manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified).
+             * @enum {string|null}
+             */
+            paused_reason: "manual" | "failures" | null;
+            /** Format: date-time */
+            paused_at: string | null;
+            /** @description Failed posts since the last successful one (tests do not count). */
+            consecutive_failures: number;
+            /**
+             * Format: date-time
+             * @description The first failure since the last success (`null` while healthy).
+             */
+            failing_since: string | null;
+            /** Format: date-time */
+            last_post_at: string | null;
+            /**
+             * @description The outcome of the last post (tests are not posts).
+             * @enum {string|null}
+             */
+            last_post_status: "succeeded" | "failed" | null;
+            /** @description Why the last post failed, in a plain sentence; it never holds the link. */
+            last_error: string | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        NotificationChannelList: {
+            data: components["schemas"]["NotificationChannel"][];
+        };
+        NotificationChannelCreate: {
+            /** @description What the organisation calls the channel. */
+            name: string;
+            /**
+             * @description `slack`: a Slack channel; `teams`: a Microsoft Teams channel.
+             * @enum {string}
+             */
+            app: "slack" | "teams";
+            /**
+             * Format: uri
+             * @description Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the "Incoming Webhooks" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose "Post to a channel when a webhook request is received" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped.
+             */
+            url: string;
+            /** @description The alerts posted to this channel (all eight when left out on create). */
+            types?: components["schemas"]["ChannelAlertType"][];
+        };
+        NotificationChannelUpdate: {
+            /** @description What the organisation calls the channel. */
+            name?: string;
+            /**
+             * Format: uri
+             * @description Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the "Incoming Webhooks" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose "Post to a channel when a webhook request is received" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped.
+             */
+            url?: string;
+            /** @description The alerts posted to this channel (all eight when left out on create). */
+            types?: components["schemas"]["ChannelAlertType"][];
+        };
+        NotificationChannelTest: {
+            /**
+             * @description `slack`: a Slack channel; `teams`: a Microsoft Teams channel.
+             * @enum {string}
+             */
+            app: "slack" | "teams";
+            /**
+             * Format: uri
+             * @description Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the "Incoming Webhooks" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose "Post to a channel when a webhook request is received" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped.
+             */
+            url: string;
+        };
+        NotificationChannelTestResult: {
+            /** @description The app accepted the message. */
+            ok: boolean;
+            /** @description The HTTP status of the app's answer (`null`: no answer). */
+            status: number | null;
+            /** @description What happened, in a plain sentence; it never holds the link. */
+            message: string;
         };
     };
     responses: {
@@ -38928,6 +39182,638 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Overdue loans",
+                     *           "app": "slack",
+                     *           "link_hint": "Overdue loans link hint",
+                     *           "types": [
+                     *             "loan.overdue"
+                     *           ],
+                     *           "status": "active",
+                     *           "paused_reason": null,
+                     *           "paused_at": null,
+                     *           "consecutive_failures": 1,
+                     *           "failing_since": null,
+                     *           "last_post_at": "2026-12-08T09:30:00Z",
+                     *           "last_post_status": "succeeded",
+                     *           "last_error": "Overdue loans last error",
+                     *           "last_success_at": "2026-12-08T09:30:00Z",
+                     *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannelList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "IT alerts",
+                 *       "app": "slack",
+                 *       "url": "https://hooks.slack.com/services/your-workspace/your-channel/your-secret",
+                 *       "types": [
+                 *         "loan.overdue",
+                 *         "license.expiring"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["NotificationChannelCreate"];
+            };
+        };
+        responses: {
+            /** @description The channel. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Overdue loans",
+                     *       "app": "slack",
+                     *       "link_hint": "Overdue loans link hint",
+                     *       "types": [
+                     *         "loan.overdue"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_post_at": "2026-12-08T09:30:00Z",
+                     *       "last_post_status": "succeeded",
+                     *       "last_error": "Overdue loans last error",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation has 20 channels already. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Overdue loans",
+                     *       "app": "slack",
+                     *       "link_hint": "Overdue loans link hint",
+                     *       "types": [
+                     *         "loan.overdue"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_post_at": "2026-12-08T09:30:00Z",
+                     *       "last_post_status": "succeeded",
+                     *       "last_error": "Overdue loans last error",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteNotificationChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateNotificationChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "IT and lab alerts"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NotificationChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Overdue loans",
+                     *       "app": "slack",
+                     *       "link_hint": "Overdue loans link hint",
+                     *       "types": [
+                     *         "loan.overdue"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_post_at": "2026-12-08T09:30:00Z",
+                     *       "last_post_status": "succeeded",
+                     *       "last_error": "Overdue loans last error",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    pauseNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Overdue loans",
+                     *       "app": "slack",
+                     *       "link_hint": "Overdue loans link hint",
+                     *       "types": [
+                     *         "loan.overdue"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_post_at": "2026-12-08T09:30:00Z",
+                     *       "last_post_status": "succeeded",
+                     *       "last_error": "Overdue loans last error",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resumeNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Overdue loans",
+                     *       "app": "slack",
+                     *       "link_hint": "Overdue loans link hint",
+                     *       "types": [
+                     *         "loan.overdue"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_post_at": "2026-12-08T09:30:00Z",
+                     *       "last_post_status": "succeeded",
+                     *       "last_error": "Overdue loans last error",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    testNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the app answered. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "status": 200,
+                     *       "message": "Delivered."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannelTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    testNotificationChannelLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "app": "slack",
+                 *       "url": "https://hooks.slack.com/services/your-workspace/your-channel/your-secret"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NotificationChannelTest"];
+            };
+        };
+        responses: {
+            /** @description What the app answered. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "status": 200,
+                     *       "message": "Delivered."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotificationChannelTestResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listNotificationDeliveries: {
         parameters: {
             query?: {
@@ -41837,7 +42723,8 @@ export interface operations {
                      *         },
                      *         "features": {
                      *           "location_scoping": true,
-                     *           "saml": true
+                     *           "saml": true,
+                     *           "chat_alerts": true
                      *         },
                      *         "storage_bytes": 1048576,
                      *         "audit_retention_months": 36
@@ -42034,7 +42921,8 @@ export interface operations {
                      *         },
                      *         "features": {
                      *           "location_scoping": true,
-                     *           "saml": true
+                     *           "saml": true,
+                     *           "chat_alerts": true
                      *         },
                      *         "storage_bytes": 1048576,
                      *         "audit_retention_months": 36
@@ -49130,7 +50018,8 @@ export interface operations {
                      *       },
                      *       "features": {
                      *         "location_scoping": true,
-                     *         "saml": true
+                     *         "saml": true,
+                     *         "chat_alerts": true
                      *       },
                      *       "addons": [
                      *         "saml"
@@ -49160,7 +50049,8 @@ export interface operations {
                      *           ],
                      *           "features": {
                      *             "location_scoping": true,
-                     *             "saml": true
+                     *             "saml": true,
+                     *             "chat_alerts": true
                      *           },
                      *           "addons_allowed": [
                      *             "saml"
@@ -49528,7 +50418,8 @@ export interface operations {
                      *       },
                      *       "features": {
                      *         "location_scoping": true,
-                     *         "saml": true
+                     *         "saml": true,
+                     *         "chat_alerts": true
                      *       },
                      *       "addons": [
                      *         "saml"
@@ -49558,7 +50449,8 @@ export interface operations {
                      *           ],
                      *           "features": {
                      *             "location_scoping": true,
-                     *             "saml": true
+                     *             "saml": true,
+                     *             "chat_alerts": true
                      *           },
                      *           "addons_allowed": [
                      *             "saml"
@@ -49856,7 +50748,8 @@ export interface operations {
                      *       },
                      *       "features": {
                      *         "location_scoping": true,
-                     *         "saml": true
+                     *         "saml": true,
+                     *         "chat_alerts": true
                      *       },
                      *       "addons": [
                      *         "saml"
@@ -49886,7 +50779,8 @@ export interface operations {
                      *           ],
                      *           "features": {
                      *             "location_scoping": true,
-                     *             "saml": true
+                     *             "saml": true,
+                     *             "chat_alerts": true
                      *           },
                      *           "addons_allowed": [
                      *             "saml"
@@ -50331,7 +51225,8 @@ export interface operations {
                      *       },
                      *       "features": {
                      *         "location_scoping": true,
-                     *         "saml": true
+                     *         "saml": true,
+                     *         "chat_alerts": true
                      *       },
                      *       "addons": [
                      *         "saml"
@@ -50361,7 +51256,8 @@ export interface operations {
                      *           ],
                      *           "features": {
                      *             "location_scoping": true,
-                     *             "saml": true
+                     *             "saml": true,
+                     *             "chat_alerts": true
                      *           },
                      *           "addons_allowed": [
                      *             "saml"
@@ -50664,7 +51560,8 @@ export interface operations {
                      *       },
                      *       "features": {
                      *         "location_scoping": true,
-                     *         "saml": true
+                     *         "saml": true,
+                     *         "chat_alerts": true
                      *       },
                      *       "addons": [
                      *         "saml"
@@ -50694,7 +51591,8 @@ export interface operations {
                      *           ],
                      *           "features": {
                      *             "location_scoping": true,
-                     *             "saml": true
+                     *             "saml": true,
+                     *             "chat_alerts": true
                      *           },
                      *           "addons_allowed": [
                      *             "saml"

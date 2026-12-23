@@ -334,6 +334,45 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 4 * MINUTE,
   },
+  // ---- V1.1-3 Slack and Microsoft Teams alerts (ED-108) --------------------------------------
+  /**
+   * One attempt of one channel post (ids only), like `webhook.deliver`: claimed in one transaction, posted with none
+   * open, recorded in a second one; a failure queues the next attempt itself.
+   */
+  'notification_channel.post': {
+    name: 'notification_channel.post',
+    tenantScoped: true,
+    ownTransactions: true,
+    priorityClass: 'interactive',
+    runsIn: 'worker',
+    retryLimit: 2,
+    retryDelay: 30,
+    expireInSeconds: MINUTE,
+    dedupeSeconds: 30,
+  },
+  /** Queues posts whose job was lost, cancels those of paused channels, removes old ones (per tenant). */
+  'notification_channel.sweep': {
+    name: 'notification_channel.sweep',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+  },
+  /** The morning summary of each channel: queued hourly, works once per organisation and local day. */
+  'notification_channel.summary': {
+    name: 'notification_channel.summary',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 3,
+    retryDelay: 60,
+    retryDelayMax: 15 * MINUTE,
+    expireInSeconds: 10 * MINUTE,
+    dedupeSeconds: 30 * MINUTE,
+  },
   /**
    * M5-HOOK-02 (ED-74): one attempt of one webhook delivery (ids only). The handler claims the delivery in one short
    * transaction, POSTs the signed body with NO transaction open (10 s total deadline), then records the attempt in a

@@ -241,6 +241,12 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Webhook endpoints (an address and an ENCRYPTED signing secret, never exported; ED-74). Add them again in the new system.',
   webhook_delivery:
     'The webhook delivery log (copies of events already sent, kept a few months; ED-74).',
+  notification_channel:
+    'Slack and Microsoft Teams channels (a name and an ENCRYPTED link, never exported; ED-108). Add them again in the new system.',
+  notification_channel_item:
+    "Alerts waiting for a channel's morning summary (copies of notifications, kept 30 days; ED-108).",
+  notification_channel_post:
+    'Messages posted to Slack or Teams (copies of notifications, kept 30 days; ED-108).',
   plan_usage:
     'Usage counters of the plan (bytes of stored files, the audit retention in force), counted again from the data (ED-81).',
   support_grant:

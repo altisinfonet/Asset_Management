@@ -2,6 +2,8 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type OutboxDelivery, OutboxSubscribers } from '../outbox/index.js';
 import { NOTIFIER, type Notifier } from '../ports/index.js';
 import type { Tx } from '../tenancy/index.js';
+import { isChannelAlertType } from './channels/catalogue.js';
+import { ChannelRouter } from './channels/router.js';
 import { keepInScope, usersWithRoles } from './recipients.js';
 import { NOTIFICATION_SUBSCRIPTIONS, type Subscription } from './subscriptions.js';
 import { typeDef } from './types.js';
@@ -18,6 +20,7 @@ export class NotificationSubscribers implements OnModuleInit {
   constructor(
     private readonly outbox: OutboxSubscribers,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
+    private readonly channels: ChannelRouter,
   ) {}
 
   onModuleInit(): void {
@@ -44,10 +47,20 @@ export class NotificationSubscribers implements OnModuleInit {
     const candidates = roles ? await usersWithRoles(tx, roles) : await sub.recipients(event, tx);
     // Addresses without a login (ED-24); an administrator who re-addressed the type to roles wants only those.
     const emails = !roles && sub.emailRecipients ? await sub.emailRecipients(event, tx) : [];
-    if (candidates.length === 0 && emails.length === 0) return;
+    // ED-108: a team alert goes to the channels whether or not a user is told
+    const teamType = isChannelAlertType(sub.type) ? sub.type : null;
+    if (candidates.length === 0 && emails.length === 0 && !teamType) return;
 
     const described = await sub.describe(event, tx);
     if (!described) return;
+    if (teamType && described.channel) {
+      await this.channels.route(tx, {
+        type: teamType,
+        vars: described.channel,
+        ...(described.link ? { link: described.link } : {}),
+        dedupeKey: (sub.channelDedupe ?? sub.dedupe)?.(event) ?? event.id,
+      });
+    }
     // M2-LOC-03 (ED-26): a location-scoped user is not told about things outside their scope,
     // except the holder the event is about (their own check-out or loan); about a subject that is not
     // location-bound, org-wide users and the users the entry addresses personally only (AUDIT B.109)

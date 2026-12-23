@@ -3,6 +3,8 @@ import type { OutboxDelivery } from '../outbox/index.js';
 import { FakeNotifier } from '../ports/fakes.js';
 import type { Tx } from '../tenancy/index.js';
 import { ORG_ONLY_PERMISSIONS } from '../auth/index.js';
+import { CHANNEL_ALERT_TYPES, isChannelAlertType } from './channels/catalogue.js';
+import type { ChannelRouter } from './channels/router.js';
 import { payloadUser, usersWithPermission } from './recipients.js';
 import { NotificationSubscribers } from './subscribers.js';
 import { NOTIFICATION_SUBSCRIPTIONS, type Subscription, webhookHost } from './subscriptions.js';
@@ -152,6 +154,94 @@ describe('the subscriber mapping table', () => {
   });
 });
 
+describe('what a team channel may show (ED-108)', () => {
+  const ID = '0192a000-0000-7000-8000-0000000000d1';
+  const named = { name: 'Toner', seats: 3, expiration_date: new Date('2027-01-31') };
+  /** Every record an entry reads, with a person's and an asset's name where there is one. */
+  const tx = {
+    assignment: {
+      findUnique: vi.fn().mockResolvedValue({
+        asset_id: ID,
+        person_id: ID,
+        expected_return: new Date('2026-12-02'),
+        checked_in_at: null,
+      }),
+    },
+    asset: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: ID,
+        asset_tag: 'CB-014',
+        name: 'Chromebook',
+        warranty_end: new Date('2027-02-28'),
+        archived_at: null,
+      }),
+    },
+    person: { findUnique: vi.fn().mockResolvedValue({ display_name: 'Asha Roy' }) },
+    webhook_endpoint: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: ID,
+        url: 'https://hooks.example.com/services/secret',
+        status: 'paused',
+        consecutive_failures: 5,
+      }),
+    },
+    attachment: {
+      findFirst: vi.fn().mockResolvedValue({
+        filename: 'asha-roy-id.pdf',
+        scan_detail: 'Eicar',
+        entity_type: 'person',
+        entity_id: ID,
+      }),
+    },
+    consumable: {
+      findUnique: vi.fn().mockResolvedValue({ id: ID, ...named, qty_on_hand: 1, min_qty: 2 }),
+    },
+    license: {
+      findUnique: vi.fn().mockResolvedValue({ id: ID, ...named, archived_at: null }),
+    },
+    license_seat: { count: vi.fn().mockResolvedValue(1) },
+    $queryRaw: vi
+      .fn()
+      .mockResolvedValue([
+        { id: ID, name: 'Toner', min_qty: 2, available: 1, min_in_stock: 2, in_stock: 1 },
+      ]),
+  } as unknown as Tx;
+  const describedFor = (type: string) =>
+    NOTIFICATION_SUBSCRIPTIONS.find((s) => s.type === type)!.describe(
+      delivery({ type, aggregateId: ID, payload: { assignmentId: ID, daysOverdue: 3 } }),
+      tx,
+    );
+
+  it('an overdue loan shows the asset tag and the day, once per loan', async () => {
+    expect((await describedFor('loan.overdue'))!.channel).toEqual({
+      asset: 'CB-014',
+      due_date: '2026-12-02',
+    });
+    const overdue = NOTIFICATION_SUBSCRIPTIONS.find((s) => s.type === 'loan.overdue')!;
+    const day = (alertDate: string) =>
+      overdue.channelDedupe!(delivery({ payload: { assignmentId: ID, alertDate } }));
+    expect(day('2026-12-03')).toBe(`loan.overdue:${ID}`);
+    expect(day('2026-12-04')).toBe(day('2026-12-03'));
+  });
+
+  it('every team alert, and no other type, has channel values without a name of a person or file', async () => {
+    for (const type of CHANNEL_ALERT_TYPES) {
+      const channel = (await describedFor(type))!.channel;
+      expect(channel, type).toBeDefined();
+      for (const key of ['borrower', 'filename', 'signature', 'name_of_person', 'user'])
+        expect(Object.keys(channel!), type).not.toContain(key);
+      expect(JSON.stringify(channel), type).not.toMatch(/Asha|Chromebook|asha-roy|secret/);
+    }
+    expect((await describedFor('attachment.infected'))!.channel).toEqual({});
+    expect((await describedFor('webhook_endpoint.paused'))!.channel).toEqual({
+      host: 'hooks.example.com',
+    });
+    for (const sub of NOTIFICATION_SUBSCRIPTIONS) {
+      if (!isChannelAlertType(sub.type)) expect(sub.channelDedupe, sub.type).toBeUndefined();
+    }
+  });
+});
+
 describe('the storage-over-the-plan reminder (ED-81, 2026-12-10)', () => {
   it('goes to the Administrators with the use, the limit and the day from the payload; the plan link', async () => {
     const sub = NOTIFICATION_SUBSCRIPTIONS.find((s) => s.event === 'plan.storage_over_limit')!;
@@ -189,7 +279,9 @@ describe('the storage-over-the-plan reminder (ED-81, 2026-12-10)', () => {
 
 describe('NotificationSubscribers.handle', () => {
   const notifier = () => new FakeNotifier();
-  const subscribers = (n: FakeNotifier) => new NotificationSubscribers({} as never, n);
+  const router = { route: vi.fn() };
+  const subscribers = (n: FakeNotifier) =>
+    new NotificationSubscribers({} as never, n, router as unknown as ChannelRouter);
   const sub = (over: Partial<Subscription> = {}): Subscription => ({
     event: 'attachment.infected',
     type: 'attachment.infected',
@@ -274,6 +366,53 @@ describe('NotificationSubscribers.handle', () => {
       link: '/assets/view?id=1',
       entity: { type: 'asset', id: USER },
     });
+  });
+
+  // ED-108
+  it('routes a team alert to the channels, also when no user is a recipient', async () => {
+    const tx = txWith(null);
+    const overdue = sub({
+      event: 'loan.overdue',
+      type: 'loan.overdue',
+      recipients: () => Promise.resolve([]),
+      describe: () =>
+        Promise.resolve({ vars: {}, channel: { asset: 'CB-014' }, link: '/assets/view?id=1' }),
+      dedupe: () => 'per-day',
+      channelDedupe: () => 'per-loan',
+    });
+    router.route.mockClear();
+    await subscribers(notifier()).handle(overdue, delivery(), tx);
+    expect(router.route).toHaveBeenCalledWith(tx, {
+      type: 'loan.overdue',
+      vars: { asset: 'CB-014' },
+      link: '/assets/view?id=1',
+      dedupeKey: 'per-loan',
+    });
+
+    // without `channelDedupe`: the entry's `dedupe`, else the event id
+    router.route.mockClear();
+    const { channelDedupe: _own, ...plain } = overdue;
+    await subscribers(notifier()).handle(plain, delivery(), tx);
+    const { dedupe: _daily, ...bare } = plain;
+    await subscribers(notifier()).handle(bare, delivery(), tx);
+    expect(router.route.mock.calls.map((c) => (c[1] as { dedupeKey: string }).dedupeKey)).toEqual([
+      'per-day',
+      delivery().id,
+    ]);
+
+    // the rule switched off, or a type that is not a team alert: nothing to a channel
+    router.route.mockClear();
+    await subscribers(notifier()).handle(
+      overdue,
+      delivery(),
+      txWith({ enabled: false, recipient_roles: [] }),
+    );
+    await subscribers(notifier()).handle(
+      { ...overdue, type: 'loan.due_soon' },
+      delivery(),
+      txWith(null),
+    );
+    expect(router.route).not.toHaveBeenCalled();
   });
 
   // M2-LOC-03 (ED-26)

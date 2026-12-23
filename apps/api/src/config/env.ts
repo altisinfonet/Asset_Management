@@ -187,6 +187,13 @@ const envSchema = z
     WEBHOOK_RETRY_BASE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
     WEBHOOK_PAUSE_AFTER_FAILURES: z.coerce.number().int().min(1).max(10_000).default(50),
     WEBHOOK_SECRET_OVERLAP_HOURS: z.coerce.number().int().min(0).max(168).default(24),
+    /**
+     * ED-108: posts to Slack and Microsoft Teams channels. Attempts before a post is dead, and failed attempts in a row
+     * after which the channel pauses itself. Time limit and backoff are the webhooks' (WEBHOOK_TIMEOUT_MS,
+     * WEBHOOK_RETRY_BASE_SECONDS).
+     */
+    CHANNEL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
+    CHANNEL_PAUSE_AFTER_FAILURES: z.coerce.number().int().min(1).max(1000).default(10),
     /** M5-SNIPE-02: the largest file the Snipe-IT importer downloads per attachment (bytes; the tenant cap still applies). */
     SNIPEIT_MAX_FILE_BYTES: z.coerce
       .number()

@@ -1373,6 +1373,7 @@ function offerFeatures(
     lines.push(t('plan.offer.auditRetention', { count: offer.quotas.audit_retention_months }));
   }
   if (offer.features.location_scoping) lines.push(t('plan.offer.siteRoles'));
+  if (offer.features.chat_alerts) lines.push(t('plan.offer.chatAlerts'));
   if (offer.features.saml) lines.push(t('plan.offer.samlIncluded'));
   else if (offer.addons_allowed.includes('saml')) lines.push(t('plan.offer.samlAddon'));
   lines.push(

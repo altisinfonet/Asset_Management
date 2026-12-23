@@ -545,7 +545,11 @@ function includes(key: PlanKey): string[] {
 }
 
 function featuresOf(key: PlanKey): OrganisationPlan['features'] {
-  return { location_scoping: key !== 'free', saml: key === 'enterprise' };
+  return {
+    location_scoping: key !== 'free',
+    saml: key === 'enterprise',
+    chat_alerts: key !== 'free',
+  };
 }
 
 /** Active assets of the mock registry: not archived, not disposed, not in a retired status. */

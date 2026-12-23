@@ -81,6 +81,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
       '10 GB of files and photos',
       'Audit log kept for 12 months',
       'Limit a person to a site',
+      'Alerts in Slack and Microsoft Teams',
       'API: 120 requests a minute',
     ]);
     expect(lines('pro')).toContain('SAML single sign-on as an add-on (coming soon)');
@@ -92,6 +93,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
       'Files and photos by agreement (250 GB to start)',
       'Audit log kept for 36 months',
       'Limit a person to a site',
+      'Alerts in Slack and Microsoft Teams',
       'SAML single sign-on included (coming soon)',
       'API rate by agreement',
       'Custom limits',

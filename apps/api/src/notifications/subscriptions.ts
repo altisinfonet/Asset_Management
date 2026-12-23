@@ -41,6 +41,11 @@ export interface Described {
   entity?: { type: string; id: string };
   /** Path inside the web app. */
   link?: string;
+  /**
+   * ED-108: the only values a Slack or Teams channel may show. Set by the team alerts only. More people read a channel
+   * than are told of an alert: no person's name, no file name, of an asset only its tag.
+   */
+  channel?: Record<string, string | number>;
 }
 
 export interface Subscription {
@@ -54,6 +59,8 @@ export interface Subscription {
   describe: (event: OutboxDelivery, tx: Tx) => Promise<Described | null>;
   /** What makes two events "the same" for a recipient. Default: the event id. */
   dedupe?: (event: OutboxDelivery) => string;
+  /** What makes two events "the same" for a channel (ED-108). Default: `dedupe`, else the event id. */
+  channelDedupe?: (event: OutboxDelivery) => string;
 }
 
 // ---------------------------------------------------------------------------------- helpers
@@ -152,8 +159,28 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           // none: "unknown" per recipient
           ...(last?.error ? { error: last.error.split(endpoint.url).join(host) } : {}),
         },
+        channel: { host },
         entity: { type: 'webhook_endpoint', id: endpoint.id },
         link: `/settings/webhooks/view?id=${encodeURIComponent(endpoint.id)}`,
+      };
+    },
+  },
+  // V1.1-3 (ED-108): a Slack or Teams channel paused itself after repeated failure. Payload { channelId, failures }.
+  // Recipients: the users who manage notifications (the Administrators). The name only: the link is a secret.
+  {
+    event: 'notification_channel.paused',
+    type: 'notification_channel.paused',
+    recipients: holdersOf('notification:manage'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'channelId');
+      const [channel] = await tx.$queryRaw<
+        Array<{ name: string; status: string; consecutive_failures: number }>
+      >`select name, status, consecutive_failures from app.notification_channel where id = ${id}::uuid`;
+      if (!channel || channel.status !== 'paused') return null;
+      return {
+        vars: { name: channel.name, failures: channel.consecutive_failures },
+        entity: { type: 'notification_channel', id },
+        link: '/settings/notifications',
       };
     },
   },
@@ -343,6 +370,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           ...(file?.filename ? { filename: file.filename } : {}),
           ...(file?.scan_detail ? { signature: file.scan_detail } : {}),
         },
+        channel: {},
         entity: { type: 'attachment', id: event.aggregateId },
         ...(file && ownerLink(file.entity_type, file.entity_id)
           ? { link: ownerLink(file.entity_type, file.entity_id)! }
@@ -473,6 +501,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           quantity: item.qty_on_hand, // {detail} is written per recipient (templates.ts)
           minimum: item.min_qty,
         },
+        channel: { name: item.name, quantity: item.qty_on_hand, minimum: item.min_qty },
         entity: { type: 'consumable', id: item.id },
         link: stockLink('consumable', item.id),
       };
@@ -507,6 +536,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           quantity: row.available, // {detail} is written per recipient (templates.ts)
           minimum: row.min_qty,
         },
+        channel: { name: row.name, quantity: row.available, minimum: row.min_qty },
         entity: { type: 'accessory', id: row.id },
         link: stockLink('accessory', row.id),
       };
@@ -538,6 +568,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       return {
         // {detail} is written per recipient (templates.ts)
         vars: { name: row.name, quantity: row.in_stock, minimum: row.min_in_stock },
+        channel: { name: row.name, quantity: row.in_stock, minimum: row.min_in_stock },
         entity: { type: 'asset_model', id: row.id },
         link: `/stock/model?id=${encodeURIComponent(row.id)}`,
       };
@@ -566,12 +597,15 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           ...(loan.borrower ? { borrower: loan.borrower } : {}),
           // {escalation} is written per recipient from days_overdue (templates.ts)
         },
+        channel: { asset: loan.asset.asset_tag, due_date: loan.dueDate },
         entity: { type: 'asset', id: loan.asset.id },
         link: `/assets/view?id=${encodeURIComponent(loan.asset.id)}`,
       };
     },
     dedupe: (event) =>
       `loan.overdue:${String(event.payload.assignmentId ?? event.id)}:${String(event.payload.alertDate ?? '')}`,
+    // a channel hears of a loan once, not every day
+    channelDedupe: (event) => `loan.overdue:${String(event.payload.assignmentId ?? event.id)}`,
   },
 
   // Loaner loans: the due date is within the tenant's reminder lead time. Payload
@@ -618,6 +652,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           seats_used: used,
           seats_total: lic.seats,
         },
+        channel: { name: lic.name, date: lic.expiration_date.toISOString().slice(0, 10) },
         entity: { type: 'license', id: lic.id },
         link: `/licenses/view?id=${encodeURIComponent(lic.id)}`,
       };
@@ -646,6 +681,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           date: asset.warranty_end.toISOString().slice(0, 10),
           days_left: days, // {when} is written per recipient (templates.ts)
         },
+        channel: { asset: asset.asset_tag, date: asset.warranty_end.toISOString().slice(0, 10) },
         entity: { type: 'asset', id: asset.id },
         link: `/assets/view?id=${encodeURIComponent(asset.id)}`,
       };

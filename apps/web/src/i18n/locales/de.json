@@ -2540,7 +2540,89 @@
       "plan_payment_failed": "Tarifzahlung fehlgeschlagen",
       "plan_audit_retention_reduced": "Aufbewahrung des Audit-Protokolls verkürzt",
       "plan_storage_over_limit": "Dateispeicher über dem Tarif",
-      "plan_storage_cleanup_warning": "Älteste Dateien werden entfernt"
+      "plan_storage_cleanup_warning": "Älteste Dateien werden entfernt",
+      "notification_channel_paused": "Slack- oder Teams-Kanal pausiert"
+    },
+    "channels": {
+      "title": "Kanäle",
+      "description": "Senden Sie die Warnungen, um die sich Ihr Team kümmert, an Slack oder Microsoft Teams.",
+      "add": "Kanal hinzufügen",
+      "empty": "Noch keine Kanäle.",
+      "loadFailed": "Die Kanäle konnten nicht geladen werden.",
+      "locked": "Warnungen in Slack und Microsoft Teams gibt es ab dem Starter-Tarif",
+      "seePlans": "Tarife ansehen",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "Aktiv",
+        "pausedManual": "Von Ihnen pausiert",
+        "pausedFailures": "Nach Fehlern pausiert"
+      },
+      "lastPost": "Letzte Nachricht: {time}",
+      "lastPostFailed": "Letzte Nachricht fehlgeschlagen: {time}",
+      "neverPosted": "Noch nichts gesendet.",
+      "edit": "Bearbeiten",
+      "editNamed": "{name} bearbeiten",
+      "pause": "Pausieren",
+      "pauseNamed": "{name} pausieren",
+      "resume": "Fortsetzen",
+      "resumeNamed": "{name} fortsetzen",
+      "delete": "Löschen",
+      "deleteNamed": "{name} löschen",
+      "deleteTitle": "Diesen Kanal löschen?",
+      "deleteBody": "An {name} wird nichts mehr gesendet. Der gespeicherte Link wird entfernt.",
+      "added": "Kanal hinzugefügt.",
+      "saved": "Kanal gespeichert.",
+      "deleted": "Kanal gelöscht.",
+      "paused": "{name} ist pausiert.",
+      "resumed": "{name} ist wieder aktiv.",
+      "changeFailed": "Der Kanal konnte nicht geändert werden.",
+      "form": {
+        "addTitle": "Kanal hinzufügen",
+        "editTitle": "Kanal bearbeiten",
+        "intro": "Warnungen nennen Inventarnummern und Artikel, nie Personen.",
+        "name": "Name",
+        "nameRequired": "Geben Sie einen Namen ein.",
+        "app": "App",
+        "link": "Link",
+        "linkHint": "Fügen Sie den in der App kopierten Link ein. Er wird verschlüsselt gespeichert und nicht wieder angezeigt.",
+        "linkKeep": "Leer lassen, um den gespeicherten Link ({hint}) zu behalten.",
+        "linkRequired": "Fügen Sie den Link ein.",
+        "alerts": "Warnungen",
+        "atOnce": "Sofort",
+        "summary": "Morgendliche Zusammenfassung",
+        "alertsRequired": "Wählen Sie mindestens eine Warnung.",
+        "create": "Kanal hinzufügen",
+        "save": "Änderungen speichern"
+      },
+      "types": {
+        "loan_overdue": "Ausleihe überfällig",
+        "consumable_low_stock": "Niedriger Bestand eines Verbrauchsmaterials",
+        "accessory_low_stock": "Niedriger Bestand eines Zubehörs",
+        "asset_model_low_stock": "Niedriger Bestand eines Modells",
+        "license_expiring": "Lizenz läuft ab",
+        "asset_warranty_expiring": "Garantie endet",
+        "attachment_infected": "Datei vom Virenscan blockiert",
+        "webhook_endpoint_paused": "Webhook pausiert"
+      },
+      "steps": {
+        "slackTitle": "So erhalten Sie den Link in Slack",
+        "slack1": "Erstellen Sie eine App unter api.slack.com/apps (oder öffnen Sie eine vorhandene).",
+        "slack2": "Öffnen Sie Incoming Webhooks und schalten Sie die Funktion ein.",
+        "slack3": "Wählen Sie Add New Webhook to Workspace und dann den Kanal.",
+        "slack4": "Kopieren Sie den Webhook-Link und fügen Sie ihn hier ein.",
+        "teamsTitle": "So erhalten Sie den Link in Microsoft Teams",
+        "teams1": "Öffnen Sie den Kanal und wählen Sie Workflows.",
+        "teams2": "Wählen Sie „Post to a channel when a webhook request is received“.",
+        "teams3": "Schließen Sie die Schritte ab und prüfen Sie Team und Kanal.",
+        "teams4": "Kopieren Sie den Link und fügen Sie ihn hier ein."
+      },
+      "test": {
+        "send": "Test senden",
+        "arrived": "Ist angekommen."
+      }
     }
   },
   "savedViews": {
@@ -6673,7 +6755,8 @@
       "auditRetention_other": "Audit-Protokoll {count} Monate lang aufbewahrt",
       "switchInterval": "Stattdessen {interval} zahlen",
       "taxNotePaddle": "Paddle, unser Wiederverkäufer für Kunden außerhalb Indiens, berechnet beim Bezahlen Ihre örtliche Umsatzsteuer und stellt die Rechnung aus.",
-      "taxNoteStripe": "Eine Zahlung in {currency} erfolgt mit einer außerhalb Indiens ausgegebenen Karte, ohne GST; unsere Rechnung dafür finden Sie unter Rechnungen. Wo Ihr Land sie besteuert, wird die Steuer beim Bezahlen hinzugefügt und auf der Rechnung ausgewiesen."
+      "taxNoteStripe": "Eine Zahlung in {currency} erfolgt mit einer außerhalb Indiens ausgegebenen Karte, ohne GST; unsere Rechnung dafür finden Sie unter Rechnungen. Wo Ihr Land sie besteuert, wird die Steuer beim Bezahlen hinzugefügt und auf der Rechnung ausgewiesen.",
+      "chatAlerts": "Warnungen in Slack und Microsoft Teams"
     },
     "interval": {
       "label": "Abrechnungszeitraum",
@@ -7305,7 +7388,7 @@
       "description": "Erlauben Sie dem Axemtra-Team, für begrenzte Zeit in Ihre Organisation zu sehen, um Ihnen zu helfen. Ohne diesen Zugriff kann niemand von unserer Seite Einsicht nehmen.",
       "canTitle": "Was der Support kann und was nicht",
       "can": "Der Support sieht für die von Ihnen gewählte Zeit, was ein Administrator in der Web-App sieht. Mit Lesezugriff kann nichts geändert werden; mit „Änderungen erlauben“ kann der Support auch Datensätze ändern (Assets, Personen, Standorte, Ausgaben, Bestand, Reparaturen, Inventuren, Importe), wie Sie es tun würden.",
-      "never": "Niemals, unabhängig von Ihrer Wahl: persönliche und Anmeldeeinstellungen (Passwörter, zweistufige Verifizierung, Sitzungen, Benachrichtigungen, gespeicherte Ansichten, Wechsel oder Anlegen von Organisationen, Löschen eines Kontos), API-Schlüssel, Webhooks und Verbindungen zu anderen Systemen, Tarif und Abrechnung, der Datenexport und Listenexporte, das Audit-Protokoll, Lizenzschlüssel, Benutzer und Rollen, die Einstellungen der Organisation und der Supportzugriff selbst.",
+      "never": "Niemals, unabhängig von Ihrer Wahl: persönliche und Anmeldeeinstellungen (Passwörter, zweistufige Verifizierung, Sitzungen, Benachrichtigungen, gespeicherte Ansichten, Wechsel oder Anlegen von Organisationen, Löschen eines Kontos), API-Schlüssel, Webhooks, Slack- und Teams-Kanäle und Verbindungen zu anderen Systemen, die Benachrichtigungsregeln, Tarif und Abrechnung, der Datenexport und Listenexporte, das Audit-Protokoll, Lizenzschlüssel, Benutzer und Rollen, die Einstellungen der Organisation und der Supportzugriff selbst.",
       "notified": "Jede Supportsitzung dauert höchstens eine Stunde und nie länger als Ihre Freigabe. Die Administratoren erhalten beim Start einer Sitzung eine E-Mail, und alles, was der Support ansieht oder tut, wird unten und im Audit-Protokoll aufgeführt. Die Handy-App hat keinen Supportmodus: Der Support nimmt nur über die Web-App Einsicht.",
       "activeTitle": "Supportzugriff ist bis {time} aktiv",
       "activeLevel": {

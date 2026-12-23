@@ -12,7 +12,7 @@ export const supportMessages = {
       canTitle: 'What support can and cannot do',
       can: 'Support sees what an Administrator sees in the web app, for the time you choose. With read-only access nothing can be changed; with "Allow changes" support can also change records (assets, people, locations, check-outs, stock, repairs, stocktakes, imports) as you would.',
       never:
-        "Never, whatever you choose: personal and sign-in settings (passwords, two-step verification, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself.",
+        "Never, whatever you choose: personal and sign-in settings (passwords, two-step verification, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks, Slack and Teams channels and connections to other systems, the notification rules, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself.",
       notified:
         'Every support session lasts at most an hour and never beyond your grant. The Administrators get an email when a session starts, and everything support looks at or does is listed below and in the audit log. The phone app has no support mode: support looks in through the web app only.',
       activeTitle: 'Support access is on until {time}',

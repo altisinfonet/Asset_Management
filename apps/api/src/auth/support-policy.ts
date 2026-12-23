@@ -29,6 +29,9 @@ export const SUPPORT_DENIED_PERMISSIONS: readonly string[] = [
   'integration:manage',
   // licence keys are shown only on an audited reveal to the organisation's own people (ED-66)
   'license:reveal',
+  // Slack and Teams channels send the organisation's alerts to outside addresses and hold a secret link (ED-108); the
+  // notification rules go with them
+  'notification:manage',
   // plan and billing, the organisation's name and currency, the set-up guide, the full data export, the audit
   // retention, and support access itself (a support session can never extend or widen its own grant)
   'organisation:manage',

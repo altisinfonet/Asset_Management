@@ -471,6 +471,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/plan/api.ts'],
   },
   {
+    operationId: 'createNotificationChannel',
+    method: 'POST',
+    path: '/v1/notification-channels',
+    usedIn: ['lib/notifications/channels-api.ts'],
+  },
+  {
     operationId: 'createOperatorOrganisation',
     method: 'POST',
     path: '/v1/operator/organisations',
@@ -565,6 +571,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/auth/me/deletion',
     usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
+    operationId: 'deleteNotificationChannel',
+    method: 'DELETE',
+    path: '/v1/notification-channels/{id}',
+    usedIn: ['lib/notifications/channels-api.ts'],
   },
   {
     operationId: 'deleteSavedView',
@@ -901,6 +913,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/auth/new-organisation',
     usedIn: ['lib/plan/api.ts'],
+  },
+  {
+    operationId: 'getNotificationChannel',
+    method: 'GET',
+    path: '/v1/notification-channels/{id}',
+    usedIn: ['lib/notifications/channels-api.ts'],
   },
   {
     operationId: 'getNotificationUnreadCount',
@@ -1329,6 +1347,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/auth/auth-api.ts'],
   },
   {
+    operationId: 'listNotificationChannels',
+    method: 'GET',
+    path: '/v1/notification-channels',
+    usedIn: ['lib/notifications/channels-api.ts'],
+  },
+  {
     operationId: 'listNotificationPreferences',
     method: 'GET',
     path: '/v1/notification-preferences',
@@ -1581,6 +1605,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'pauseNotificationChannel',
+    method: 'POST',
+    path: '/v1/notification-channels/{id}/pause',
+    usedIn: ['lib/notifications/channels-api.ts'],
+  },
+  {
     operationId: 'pauseWebhookEndpoint',
     method: 'POST',
     path: '/v1/webhooks/{id}/pause',
@@ -1735,6 +1765,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/categories/{id}/restore',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'resumeNotificationChannel',
+    method: 'POST',
+    path: '/v1/notification-channels/{id}/resume',
+    usedIn: ['lib/notifications/channels-api.ts'],
   },
   {
     operationId: 'resumeSnipeItRun',
@@ -1983,6 +2019,18 @@ export const UI_ACTIONS = [
     usedIn: ['lib/snipeit/api.ts'],
   },
   {
+    operationId: 'testNotificationChannel',
+    method: 'POST',
+    path: '/v1/notification-channels/{id}/test',
+    usedIn: ['lib/notifications/channels-api.ts'],
+  },
+  {
+    operationId: 'testNotificationChannelLink',
+    method: 'POST',
+    path: '/v1/notification-channels/test',
+    usedIn: ['lib/notifications/channels-api.ts'],
+  },
+  {
     operationId: 'testOperatorEmailDraft',
     method: 'POST',
     path: '/v1/operator/settings/email/test',
@@ -2125,6 +2173,12 @@ export const UI_ACTIONS = [
     method: 'PATCH',
     path: '/v1/auth/me',
     usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
+    operationId: 'updateNotificationChannel',
+    method: 'PATCH',
+    path: '/v1/notification-channels/{id}',
+    usedIn: ['lib/notifications/channels-api.ts'],
   },
   {
     operationId: 'updateNotificationPreference',

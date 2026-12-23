@@ -26,6 +26,7 @@ import {
   testPorts,
   unique,
 } from '../lifecycle/support.js';
+import { seedChannel } from '../notifications/channel-support.js';
 import { newAccessory, newConsumable } from '../stock/support.js';
 import { createScopedUser } from '../scoping/support.js';
 
@@ -99,6 +100,25 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
     await publish('webhook_endpoint.paused', 'webhook_endpoint', endpointId, {
       endpointId,
       failures: 50,
+    });
+  }
+
+  async function channelPaused(): Promise<void> {
+    const id = await seedChannel(t, {
+      app: 'slack',
+      url: `https://hooks.slack.com/services/T0/B0/${urlToken}`,
+      name: 'IT team',
+    });
+    await ownerTenantSql(
+      t.tenantId,
+      `update app.notification_channel
+          set status = 'paused', paused_reason = 'failures', paused_at = now(), consecutive_failures = 10
+        where id = $1`,
+      [id],
+    );
+    await publish('notification_channel.paused', 'notification_channel', id, {
+      channelId: id,
+      failures: 10,
     });
   }
 
@@ -217,6 +237,7 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
   /** One case per subscription (by outbox event type). */
   const CASES: Record<string, Case> = {
     'webhook_endpoint.paused': { kind: 'org-only', publish: webhookPaused },
+    'notification_channel.paused': { kind: 'org-only', publish: channelPaused },
     'plan.payment_failed': {
       kind: 'org-only',
       publish: plan('plan.payment_failed', { plan: 'pro', graceEndsOn: inDays(7) }),

@@ -2609,7 +2609,89 @@
       "plan_payment_failed": "Error en el pago del plan",
       "plan_audit_retention_reduced": "Conservación del registro de auditoría reducida",
       "plan_storage_over_limit": "Almacenamiento de archivos por encima del plan",
-      "plan_storage_cleanup_warning": "Archivos más antiguos que se eliminarán"
+      "plan_storage_cleanup_warning": "Archivos más antiguos que se eliminarán",
+      "notification_channel_paused": "Canal de Slack o Teams en pausa"
+    },
+    "channels": {
+      "title": "Canales",
+      "description": "Publique en Slack o Microsoft Teams las alertas que su equipo atiende.",
+      "add": "Añadir un canal",
+      "empty": "Todavía no hay canales.",
+      "loadFailed": "No se pudieron cargar los canales.",
+      "locked": "Las alertas de Slack y Microsoft Teams están en el plan Starter y superiores",
+      "seePlans": "Ver planes",
+      "apps": {
+        "slack": "Slack",
+        "teams": "Microsoft Teams"
+      },
+      "status": {
+        "active": "Activo",
+        "pausedManual": "Pausado por usted",
+        "pausedFailures": "Pausado por fallos"
+      },
+      "lastPost": "Última publicación: {time}",
+      "lastPostFailed": "La última publicación falló: {time}",
+      "neverPosted": "Todavía no se ha publicado nada.",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "pause": "Pausar",
+      "pauseNamed": "Pausar {name}",
+      "resume": "Reanudar",
+      "resumeNamed": "Reanudar {name}",
+      "delete": "Eliminar",
+      "deleteNamed": "Eliminar {name}",
+      "deleteTitle": "¿Eliminar este canal?",
+      "deleteBody": "No se publicará nada más en {name}. El enlace guardado se elimina.",
+      "added": "Canal añadido.",
+      "saved": "Canal guardado.",
+      "deleted": "Canal eliminado.",
+      "paused": "{name} está en pausa.",
+      "resumed": "{name} vuelve a estar activo.",
+      "changeFailed": "No se pudo cambiar el canal.",
+      "form": {
+        "addTitle": "Añadir un canal",
+        "editTitle": "Editar canal",
+        "intro": "Las alertas nombran etiquetas de activos y artículos, nunca personas.",
+        "name": "Nombre",
+        "nameRequired": "Escriba un nombre.",
+        "app": "Aplicación",
+        "link": "Enlace",
+        "linkHint": "Pegue el enlace que copió en la aplicación. Se guarda cifrado y no se vuelve a mostrar.",
+        "linkKeep": "Déjelo vacío para conservar el enlace guardado ({hint}).",
+        "linkRequired": "Pegue el enlace.",
+        "alerts": "Alertas",
+        "atOnce": "Al momento",
+        "summary": "Resumen de la mañana",
+        "alertsRequired": "Elija al menos una alerta.",
+        "create": "Añadir canal",
+        "save": "Guardar cambios"
+      },
+      "types": {
+        "loan_overdue": "Préstamo vencido",
+        "consumable_low_stock": "Existencias bajas de un consumible",
+        "accessory_low_stock": "Existencias bajas de un accesorio",
+        "asset_model_low_stock": "Existencias bajas de un modelo",
+        "license_expiring": "Licencia por vencer",
+        "asset_warranty_expiring": "Garantía por vencer",
+        "attachment_infected": "Archivo bloqueado por el antivirus",
+        "webhook_endpoint_paused": "Webhook en pausa"
+      },
+      "steps": {
+        "slackTitle": "Cómo obtener el enlace en Slack",
+        "slack1": "Cree una aplicación en api.slack.com/apps (o abra una que ya tenga).",
+        "slack2": "Abra Incoming Webhooks y actívelo.",
+        "slack3": "Elija Add New Webhook to Workspace y seleccione el canal.",
+        "slack4": "Copie el enlace del webhook y péguelo aquí.",
+        "teamsTitle": "Cómo obtener el enlace en Microsoft Teams",
+        "teams1": "Abra el canal y elija Workflows (Flujos de trabajo).",
+        "teams2": "Elija \"Post to a channel when a webhook request is received\".",
+        "teams3": "Complete los pasos y compruebe el equipo y el canal.",
+        "teams4": "Copie el enlace y péguelo aquí."
+      },
+      "test": {
+        "send": "Enviar una prueba",
+        "arrived": "Ha llegado."
+      }
     }
   },
   "savedViews": {
@@ -6830,7 +6912,8 @@
       "switchInterval": "Pagar {interval}",
       "auditRetention_many": "Registro de auditoría conservado durante {count} de meses",
       "taxNotePaddle": "Paddle, nuestro revendedor para clientes fuera de la India, añade el IVA o el impuesto sobre las ventas de tu país en el pago y emite la factura.",
-      "taxNoteStripe": "Un pago en {currency} se hace con una tarjeta emitida fuera de la India, sin GST; nuestra factura está en Facturas. Donde su país lo grave, el impuesto se añade al pagar y aparece en la factura."
+      "taxNoteStripe": "Un pago en {currency} se hace con una tarjeta emitida fuera de la India, sin GST; nuestra factura está en Facturas. Donde su país lo grave, el impuesto se añade al pagar y aparece en la factura.",
+      "chatAlerts": "Alertas en Slack y Microsoft Teams"
     },
     "interval": {
       "label": "Período de facturación",
@@ -7469,7 +7552,7 @@
       "description": "Permita que el equipo de Axemtra examine su organización para ayudarle, durante un tiempo limitado. Sin este acceso, nadie de nuestro equipo puede verla.",
       "canTitle": "Qué puede y qué no puede hacer el soporte",
       "can": "El soporte ve lo que ve un Administrador en la aplicación web, durante el tiempo que usted elija. Con acceso de solo lectura no se puede cambiar nada; con \"Permitir cambios\", el soporte también puede cambiar registros (activos, personas, ubicaciones, asignaciones, stock, reparaciones, inventarios, importaciones) como lo haría usted.",
-      "never": "Nunca, elija lo que elija: la configuración personal y de inicio de sesión (contraseñas, verificación en dos pasos, sesiones, notificaciones, vistas guardadas, cambiar o crear organizaciones, eliminar una cuenta), las claves de API, los webhooks y las conexiones con otros sistemas, el plan y la facturación, la exportación de datos y las exportaciones de listas, el registro de auditoría, las claves de licencia, los usuarios y roles, la configuración de la organización y el propio acceso de soporte.",
+      "never": "Nunca, elija lo que elija: la configuración personal y de inicio de sesión (contraseñas, verificación en dos pasos, sesiones, notificaciones, vistas guardadas, cambiar o crear organizaciones, eliminar una cuenta), las claves de API, los webhooks, los canales de Slack y Teams y las conexiones con otros sistemas, las reglas de notificación, el plan y la facturación, la exportación de datos y las exportaciones de listas, el registro de auditoría, las claves de licencia, los usuarios y roles, la configuración de la organización y el propio acceso de soporte.",
       "notified": "Cada sesión de soporte dura como máximo una hora y nunca más allá de su autorización. Los Administradores reciben un correo electrónico cuando empieza una sesión, y todo lo que el soporte consulta o hace aparece a continuación y en el registro de auditoría. La aplicación móvil no tiene modo de soporte: el soporte accede solo a través de la aplicación web.",
       "activeTitle": "El acceso de soporte está activado hasta {time}",
       "activeLevel": {

@@ -35,6 +35,7 @@ export const GUIDE_GROUPS: readonly NavGroup[] = [
       '27-country-week-and-financial-year',
       '28-language-and-regional-format',
       '29-phone-notifications',
+      '30-slack-and-teams-alerts',
       '18-webhooks',
       '19-api-keys',
       '20-use-the-api',

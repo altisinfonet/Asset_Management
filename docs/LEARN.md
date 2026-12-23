@@ -31,6 +31,7 @@ Lessons so far:
 23. [Security fixes without surprises: a dated package snapshot, retries, and checking what arrived](#23-security-fixes-without-surprises-a-dated-package-snapshot-retries-and-checking-what-arrived)
 24. [Sign in with Google in a phone app: the system browser window and a hand-off](#24-sign-in-with-google-in-a-phone-app-the-system-browser-window-and-a-hand-off)
 25. [Numbering systems: why Bengali needs -u-nu-latn](#25-numbering-systems-why-bengali-needs--u-nu-latn)
+26. [Incoming webhooks: a URL that is a password](#26-incoming-webhooks-a-url-that-is-a-password)
 
 ---
 
@@ -843,3 +844,40 @@ the Bengali words.
 `apps/mobile/src/i18n/translator.ts`; the typed digits in `apps/web/src/lib/number-input.ts` and
 `apps/mobile/src/lib/amount.ts`; the PDF font in `apps/api/src/billing/pdf-fonts.ts`; "Latin digits in Bengali" in
 [engineering/translations.md](engineering/translations.md); AUDIT B.149.
+
+## 26. Incoming webhooks: a URL that is a password
+
+**What it is.** A *webhook* is a message one program sends to another by calling a web address. Guide 18 is about
+webhooks that leave Axemtra for your own systems (lesson 16 showed the reverse: Stripe calling us). An **incoming
+webhook** is the other side: Slack or Teams gives you a special address, and whatever is sent to that address appears as
+a message in one channel. There is no user name and no password. **The address itself is the permission.** A long random part inside it makes it impossible to
+guess, but anyone who sees it can post.
+
+**A simple example.** A letterbox slot that opens straight onto the office notice board. You do not show an ID card to
+use it; you only need to know where it is. That is convenient (no keys to manage) and dangerous (anyone who knows the
+place can pin up a note, for example "click here to reset your password").
+
+**So we treat the link like a password.**
+
+- **We encrypt it** before it goes into the database. Somebody who gets a copy of the database, or a backup, sees
+  scrambled bytes, and the key is kept elsewhere. A password we only need to *check* is stored as a one-way hash; this
+  one we must *use* every time, so it is encrypted and can be opened by the server.
+- **We never show it again.** The screens show only the last 4 characters, enough to tell two channels apart. A screen
+  that shows the link would leak it in a screenshot, a screen share or a support session.
+- **We never write it down** in logs, the audit log, error messages or the queue of jobs. Logs are read by more people
+  and kept in more places than the database.
+- **If it leaks,** you do not change a password: you delete the webhook in Slack or Teams, make a new one, and paste it
+  into Axemtra.
+
+**One more risk: we are the ones who call it.** A customer types an address and our server sends a request to it. A
+dishonest person could type an address inside our own network and make our server knock on a door that is closed to the
+outside. This is called **SSRF** (server-side request forgery). Every request to a customer's address therefore goes
+through one guard that refuses private addresses and does not follow redirects.
+
+**And the message itself.** In Slack, the text `<!channel>` pings everybody. If a stock item were named like that and we
+copied the name as it is, one record could ping the whole team. So names are *escaped*: the special characters are
+rewritten so that the app shows them as letters and does not act on them.
+
+**Where to look.** Decision ED-108 in [engineering/decisions.md](engineering/decisions.md); AUDIT B.151;
+`apps/api/src/notifications/channels/` (`dispatcher.ts` sends and pauses, `message.ts` escapes); the guard in
+`apps/api/src/outbound/`; [guide 30](guides/30-slack-and-teams-alerts.md).

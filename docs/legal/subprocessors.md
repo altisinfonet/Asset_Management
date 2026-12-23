@@ -62,6 +62,14 @@ provider's own terms, and the provider tells us who they are.
 - **Webhooks**: the organisation's Administrators choose the URLs and events; we send the event data there.
 - **API keys**: the organisation's own systems read and write its data.
 - **Snipe-IT importer**: a one-off connection to the organisation's own Snipe-IT server.
+- **Slack and Microsoft Teams alerts** (ED-108; unreleased, in 0.8.13): see below.
+
+**Slack and Microsoft are not our subprocessors for these alerts.** They are the customer's own services. An
+Administrator of the organisation pastes the link of their own channel and chooses the alerts; Slack (Slack
+Technologies, a Salesforce company) or Microsoft then receives what that channel receives, at the customer's request and
+under the customer's own agreement with them: a short line with an asset tag, a stock item or licence name or a webhook
+host, and a link into Axemtra. No person's name is sent, other than any a customer typed into an item or licence name.
+Nothing goes to either company unless the customer adds a channel. (The lawyer to confirm this view.)
 
 ## 6. Engineering and AI assistance
 

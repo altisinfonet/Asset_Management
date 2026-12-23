@@ -55,7 +55,7 @@ info:
     Besides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).
 
     ## Support sessions (ED-82)
-    With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
+    With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks, Slack and Teams channels and connections to other systems, the notification rules, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
 
     ## Payments (ED-85)
     The payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator's routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer's approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.
@@ -23894,6 +23894,723 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/models/0193c1a0-d5d3-78f9-8952-bf0eacd315f6/stock" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/notification-channels:
+    get:
+      tags:
+        - Notifications
+      operationId: listNotificationChannels
+      summary: List the Slack and Teams channels
+      description: |-
+        Every channel of the organisation, oldest first (at most 20, so no paging), with its health. Works on every plan.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      responses:
+        "200":
+          description: The channels.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannelList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    name: Overdue loans
+                    app: slack
+                    link_hint: Overdue loans link hint
+                    types:
+                      - loan.overdue
+                    status: active
+                    paused_reason: null
+                    paused_at: null
+                    consecutive_failures: 1
+                    failing_since: null
+                    last_post_at: "2026-12-08T09:30:00Z"
+                    last_post_status: succeeded
+                    last_error: Overdue loans last error
+                    last_success_at: "2026-12-08T09:30:00Z"
+                    created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                    created_at: "2026-12-08T09:30:00Z"
+                    updated_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/notification-channels" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    post:
+      tags:
+        - Notifications
+      operationId: createNotificationChannel
+      summary: Add a Slack or Teams channel
+      description: |-
+        Saves a channel. Its link is stored encrypted and never returned. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. At most 20 channels per organisation (`409`). Audited as `notification_channel.created` (without the link).
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelCreate"
+            example:
+              name: IT alerts
+              app: slack
+              url: https://hooks.slack.com/services/your-workspace/your-channel/your-secret
+              types:
+                - loan.overdue
+                - license.expiring
+      responses:
+        "201":
+          description: The channel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Overdue loans
+                app: slack
+                link_hint: Overdue loans link hint
+                types:
+                  - loan.overdue
+                status: active
+                paused_reason: null
+                paused_at: null
+                consecutive_failures: 1
+                failing_since: null
+                last_post_at: "2026-12-08T09:30:00Z"
+                last_post_status: succeeded
+                last_error: Overdue loans last error
+                last_success_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                created_at: "2026-12-08T09:30:00Z"
+                updated_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - plan-feature
+        "409":
+          description: "The organisation has 20 channels already. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/notification-channels" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"name":"IT alerts","app":"slack","url":"https://hooks.slack.com/services/your-workspace/your-channel/your-secret","types":["loan.overdue","license.expiring"]}'
+  /v1/notification-channels/{id}:
+    get:
+      tags:
+        - Notifications
+      operationId: getNotificationChannel
+      summary: Get a Slack or Teams channel
+      description: Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The channel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Overdue loans
+                app: slack
+                link_hint: Overdue loans link hint
+                types:
+                  - loan.overdue
+                status: active
+                paused_reason: null
+                paused_at: null
+                consecutive_failures: 1
+                failing_since: null
+                last_post_at: "2026-12-08T09:30:00Z"
+                last_post_status: succeeded
+                last_error: Overdue loans last error
+                last_success_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                created_at: "2026-12-08T09:30:00Z"
+                updated_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    patch:
+      tags:
+        - Notifications
+      operationId: updateNotificationChannel
+      summary: Edit a Slack or Teams channel
+      description: |-
+        The name, the alerts or the link (left out = kept). The app cannot be changed. A new link replaces the stored one and resets the channel's health; a paused channel stays paused until it is resumed. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. Audited as `notification_channel.updated`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelUpdate"
+            example:
+              name: IT and lab alerts
+      responses:
+        "200":
+          description: The channel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Overdue loans
+                app: slack
+                link_hint: Overdue loans link hint
+                types:
+                  - loan.overdue
+                status: active
+                paused_reason: null
+                paused_at: null
+                consecutive_failures: 1
+                failing_since: null
+                last_post_at: "2026-12-08T09:30:00Z"
+                last_post_status: succeeded
+                last_error: Overdue loans last error
+                last_success_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                created_at: "2026-12-08T09:30:00Z"
+                updated_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - plan-feature
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PATCH "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"name":"IT and lab alerts"}'
+    delete:
+      tags:
+        - Notifications
+      operationId: deleteNotificationChannel
+      summary: Delete a Slack or Teams channel
+      description: |-
+        Deletes the channel, its link and whatever waits to be posted to it. Works on every plan. Audited as `notification_channel.deleted`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H 'If-Match: W/"7"'
+  /v1/notification-channels/{id}/pause:
+    post:
+      tags:
+        - Notifications
+      operationId: pauseNotificationChannel
+      summary: Pause a Slack or Teams channel
+      description: |-
+        Stops posting. Pausing a paused channel changes nothing. Works on every plan. Audited as `notification_channel.paused`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The channel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Overdue loans
+                app: slack
+                link_hint: Overdue loans link hint
+                types:
+                  - loan.overdue
+                status: active
+                paused_reason: null
+                paused_at: null
+                consecutive_failures: 1
+                failing_since: null
+                last_post_at: "2026-12-08T09:30:00Z"
+                last_post_status: succeeded
+                last_error: Overdue loans last error
+                last_success_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                created_at: "2026-12-08T09:30:00Z"
+                updated_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2/pause" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/notification-channels/{id}/resume:
+    post:
+      tags:
+        - Notifications
+      operationId: resumeNotificationChannel
+      summary: Resume a Slack or Teams channel
+      description: |-
+        Posts again from now on; the failure count starts over. Audited as `notification_channel.resumed`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The channel.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannel"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Overdue loans
+                app: slack
+                link_hint: Overdue loans link hint
+                types:
+                  - loan.overdue
+                status: active
+                paused_reason: null
+                paused_at: null
+                consecutive_failures: 1
+                failing_since: null
+                last_post_at: "2026-12-08T09:30:00Z"
+                last_post_status: succeeded
+                last_error: Overdue loans last error
+                last_success_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+                created_at: "2026-12-08T09:30:00Z"
+                updated_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - plan-feature
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2/resume" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/notification-channels/{id}/test:
+    post:
+      tags:
+        - Notifications
+      operationId: testNotificationChannel
+      summary: Send a test to a saved channel
+      description: |-
+        Posts one test message to the channel while the request waits (at most 10 s), also when it is paused. A failed test does not count toward the automatic pause. Audited as `notification_channel.tested`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: What the app answered.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannelTestResult"
+              example:
+                ok: true
+                status: 200
+                message: Delivered.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - plan-feature
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/notification-channels/0193c1a0-1671-7fda-877e-f04afb9577e2/test" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/notification-channels/test:
+    post:
+      tags:
+        - Notifications
+      operationId: testNotificationChannelLink
+      summary: Send a test to a link that is not saved
+      description: |-
+        Posts one test message to the link while the request waits (at most 10 s), to check it before saving. Nothing is stored. A link that cannot be used is `422` at `/url`, with the code `invalid`, `https-required`, `dns`, `blocked-address`, `wrong-app` or `retired-connector`. An app that refuses the message is `200` with `ok: false`.
+
+        Requires permission `notification:manage`.
+      x-permission: notification:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationChannelTest"
+            example:
+              app: slack
+              url: https://hooks.slack.com/services/your-workspace/your-channel/your-secret
+      responses:
+        "200":
+          description: What the app answered.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationChannelTestResult"
+              example:
+                ok: true
+                status: 200
+                message: Delivered.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No permission, or the organisation's plan has no Slack and Teams alerts (`plan-feature` with `feature: chat_alerts`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - plan-feature
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/notification-channels/test" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"app":"slack","url":"https://hooks.slack.com/services/your-workspace/your-channel/your-secret"}'
   /v1/notification-deliveries:
     get:
       tags:
@@ -27229,6 +27946,7 @@ paths:
                   features:
                     location_scoping: true
                     saml: true
+                    chat_alerts: true
                   storage_bytes: 1048576
                   audit_retention_months: 36
                 updated_at: "2026-12-08T09:30:00Z"
@@ -27412,6 +28130,7 @@ paths:
                   features:
                     location_scoping: true
                     saml: true
+                    chat_alerts: true
                   storage_bytes: 1048576
                   audit_retention_months: 36
                 updated_at: "2026-12-08T09:30:00Z"
@@ -34700,6 +35419,7 @@ paths:
                 features:
                   location_scoping: true
                   saml: true
+                  chat_alerts: true
                 addons:
                   - saml
                 api_requests_per_minute: 3
@@ -34723,6 +35443,7 @@ paths:
                     features:
                       location_scoping: true
                       saml: true
+                      chat_alerts: true
                     addons_allowed:
                       - saml
                     api_requests_per_minute: 3
@@ -35080,6 +35801,7 @@ paths:
                 features:
                   location_scoping: true
                   saml: true
+                  chat_alerts: true
                 addons:
                   - saml
                 api_requests_per_minute: 3
@@ -35103,6 +35825,7 @@ paths:
                     features:
                       location_scoping: true
                       saml: true
+                      chat_alerts: true
                     addons_allowed:
                       - saml
                     api_requests_per_minute: 3
@@ -35374,6 +36097,7 @@ paths:
                 features:
                   location_scoping: true
                   saml: true
+                  chat_alerts: true
                 addons:
                   - saml
                 api_requests_per_minute: 3
@@ -35397,6 +36121,7 @@ paths:
                     features:
                       location_scoping: true
                       saml: true
+                      chat_alerts: true
                     addons_allowed:
                       - saml
                     api_requests_per_minute: 3
@@ -35818,6 +36543,7 @@ paths:
                 features:
                   location_scoping: true
                   saml: true
+                  chat_alerts: true
                 addons:
                   - saml
                 api_requests_per_minute: 3
@@ -35841,6 +36567,7 @@ paths:
                     features:
                       location_scoping: true
                       saml: true
+                      chat_alerts: true
                     addons_allowed:
                       - saml
                     api_requests_per_minute: 3
@@ -36122,6 +36849,7 @@ paths:
                 features:
                   location_scoping: true
                   saml: true
+                  chat_alerts: true
                 addons:
                   - saml
                 api_requests_per_minute: 3
@@ -36145,6 +36873,7 @@ paths:
                     features:
                       location_scoping: true
                       saml: true
+                      chat_alerts: true
                     addons_allowed:
                       - saml
                     api_requests_per_minute: 3
@@ -60216,9 +60945,13 @@ components:
         saml:
           type: boolean
           description: "SAML single sign-on: Enterprise, or the `saml` add-on on Pro. (SAML itself is not built yet.)"
+        chat_alerts:
+          type: boolean
+          description: "Alerts in Slack and Microsoft Teams channels (`/v1/notification-channels`): Starter and higher. Without it the channels stay and nothing is posted."
       required:
         - location_scoping
         - saml
+        - chat_alerts
     PlanOffer:
       type: object
       properties:
@@ -66838,6 +67571,227 @@ components:
       required:
         - result
       additionalProperties: false
+    ChannelAlertType:
+      type: string
+      enum:
+        - loan.overdue
+        - consumable.low_stock
+        - accessory.low_stock
+        - asset_model.low_stock
+        - license.expiring
+        - asset.warranty_expiring
+        - attachment.infected
+        - webhook_endpoint.paused
+      description: A team alert. `loan.overdue`, `attachment.infected` and `webhook_endpoint.paused` are posted at once; the others come in one morning summary (08:00 in the organisation's time zone). No post names a person, a file or an asset name.
+    NotificationChannel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        app:
+          type: string
+          enum:
+            - slack
+            - teams
+          description: "`slack`: a Slack channel; `teams`: a Microsoft Teams channel."
+        link_hint:
+          type: string
+          description: "`…` and the last 4 characters of the link: all that is shown of it after it is saved."
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelAlertType"
+        status:
+          type: string
+          enum:
+            - active
+            - paused
+          description: "`paused`: nothing is posted, and alerts that happen meanwhile are not queued for it."
+        paused_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual
+            - failures
+            - null
+          description: "`manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified)."
+        paused_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        consecutive_failures:
+          type: integer
+          minimum: 0
+          description: Failed posts since the last successful one (tests do not count).
+        failing_since:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first failure since the last success (`null` while healthy).
+        last_post_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_post_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - succeeded
+            - failed
+            - null
+          description: The outcome of the last post (tests are not posts).
+        last_error:
+          type:
+            - string
+            - "null"
+          description: Why the last post failed, in a plain sentence; it never holds the link.
+        last_success_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - app
+        - link_hint
+        - types
+        - status
+        - paused_reason
+        - paused_at
+        - consecutive_failures
+        - failing_since
+        - last_post_at
+        - last_post_status
+        - last_error
+        - last_success_at
+        - created_by
+        - created_at
+        - updated_at
+    NotificationChannelList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationChannel"
+      required:
+        - data
+    NotificationChannelCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: What the organisation calls the channel.
+        app:
+          type: string
+          enum:
+            - slack
+            - teams
+          description: "`slack`: a Slack channel; `teams`: a Microsoft Teams channel."
+        url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          format: uri
+          writeOnly: true
+          description: "Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the \"Incoming Webhooks\" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose \"Post to a channel when a webhook request is received\" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped."
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelAlertType"
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          description: The alerts posted to this channel (all eight when left out on create).
+      required:
+        - name
+        - app
+        - url
+      additionalProperties: false
+    NotificationChannelUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: What the organisation calls the channel.
+        url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          format: uri
+          writeOnly: true
+          description: "Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the \"Incoming Webhooks\" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose \"Post to a channel when a webhook request is received\" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped."
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelAlertType"
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          description: The alerts posted to this channel (all eight when left out on create).
+      additionalProperties: false
+    NotificationChannelTest:
+      type: object
+      properties:
+        app:
+          type: string
+          enum:
+            - slack
+            - teams
+          description: "`slack`: a Slack channel; `teams`: a Microsoft Teams channel."
+        url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          format: uri
+          writeOnly: true
+          description: "Write-only: never returned; shown as `link_hint`. The link of the channel. Slack: an incoming webhook (in Slack, add the \"Incoming Webhooks\" app to the channel and copy its link, `https://hooks.slack.com/services/...`). Teams: a Workflows link (in Teams, open the channel's Workflows, choose \"Post to a channel when a webhook request is received\" and copy its link); the retired Office 365 connector links are refused. Spaces and line breaks around a pasted link are dropped."
+      required:
+        - app
+        - url
+      additionalProperties: false
+    NotificationChannelTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: The app accepted the message.
+        status:
+          type:
+            - integer
+            - "null"
+          description: "The HTTP status of the app's answer (`null`: no answer)."
+        message:
+          type: string
+          description: What happened, in a plain sentence; it never holds the link.
+      required:
+        - ok
+        - status
+        - message
 x-problem-codes:
   bad-request:
     status:
@@ -67048,7 +68002,7 @@ x-problem-codes:
   support-not-allowed:
     status:
       - 403
-    description: "A support session (ED-82) may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself. Nothing was changed; the attempt is in the organisation's audit log."
+    description: "A support session (ED-82) may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks, Slack and Teams channels and connections to other systems, the notification rules, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself. Nothing was changed; the attempt is in the organisation's audit log."
     fix: A support session never does this, whatever access was granted. Ask the organisation's Administrator to do it while signed in to their own account.
   support-session-ended:
     status:

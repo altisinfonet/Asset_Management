@@ -1,13 +1,11 @@
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
-import { isIP } from 'node:net';
 import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { TenantJobContext, TenantStepsJobContext } from '../jobs/index.js';
 import {
+  checkOutboundUrl,
   OutboundError,
   OutboundPolicy,
   outboundRequest,
-  parseOutboundUrl,
 } from '../outbound/index.js';
 import type { OutboxDelivery } from '../outbox/index.js';
 import type { AuditWriter, JobQueue, OutboxPublisher, SecretBox } from '../ports/index.js';
@@ -126,43 +124,8 @@ export class WebhookDispatcher {
   async checkUrl(
     text: string,
   ): Promise<{ ok: true; url: string } | { ok: false; code: string; message: string }> {
-    let url: URL;
-    try {
-      url = parseOutboundUrl(text.trim());
-    } catch (err) {
-      return { ok: false, code: 'invalid', message: (err as Error).message };
-    }
-    const allowed = this.policy.hostAllowed(url);
-    if (url.protocol !== 'https:' && !allowed)
-      return {
-        ok: false,
-        code: 'https-required',
-        message: "Use an https:// address: events carry your organisation's data.",
-      };
-    if (!allowed) {
-      const host = url.hostname.replace(/^\[|\]$/g, '');
-      let addresses: string[];
-      try {
-        addresses =
-          isIP(host) !== 0
-            ? [host]
-            : await new Promise<string[]>((resolve, reject) =>
-                (this.deps.resolve ?? dnsLookup)(host, { all: true }, (err, list) =>
-                  err ? reject(err) : resolve((list as LookupAddress[]).map((a) => a.address)),
-                ),
-              );
-      } catch {
-        return { ok: false, code: 'dns', message: 'This host name could not be found.' };
-      }
-      if (addresses.length === 0 || addresses.some((a) => !this.policy.addressAllowed(a)))
-        return {
-          ok: false,
-          code: 'blocked-address',
-          message:
-            'This address is on a private or reserved network (or the cloud metadata service); events are never sent there.',
-        };
-    }
-    return { ok: true, url: url.toString() };
+    const checked = await checkOutboundUrl(this.policy, text, this.deps.resolve);
+    return checked.ok ? { ok: true, url: checked.url.toString() } : checked;
   }
 
   // ------------------------------------------------------------------------------------------ fan-out

@@ -8,6 +8,7 @@ import {
   KeyRound,
   TriangleAlert,
   LogOut,
+  MessageSquare,
   Package,
   Printer,
   ShieldAlert,
@@ -141,6 +142,11 @@ const TYPES: Record<string, TypeInfo> = {
   'webhook_endpoint.paused': {
     icon: Webhook,
     label: 'notifications.types.webhook_endpoint_paused',
+  },
+  // V1.1-3 (ED-108): a Slack or Teams channel paused itself after repeated failure
+  'notification_channel.paused': {
+    icon: MessageSquare,
+    label: 'notifications.types.notification_channel_paused',
   },
   // M5-LIC-03: licence expiry and asset warranty alerts
   'license.expiring': { icon: KeyRound, label: 'notifications.types.license_expiring' },

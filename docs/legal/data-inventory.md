@@ -41,6 +41,7 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 | H | Support access sessions | Our support staff; the granting Administrator | Both | Database (India) | Backups |
 | I | Data exports and list exports | Everything the export contains | Processor | Cloudflare R2 | **Yes** |
 | J | Webhook deliveries and API keys | Whatever the organisation sends | Processor | Database; the organisation's own endpoints | To wherever the organisation points them |
+| J2 | Slack and Microsoft Teams channels | No person by design | Processor | Database; the organisation's own Slack or Teams channel | To Slack or Microsoft, where the organisation points it |
 | K | Sign-up | The person who signs up | Controller | Database (India) | Backups, emails |
 | L | Billing and payments | Payer, billing contact | Controller | Database; payment provider | Paddle or Stripe (outside India); Indian providers in India |
 | M | Security logs and request logs | Anyone who calls the service, incl. failed sign-ins | Controller | Database; server logs; log service (planned) | Depends on log service |
@@ -129,7 +130,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | What | An Administrator grants access for 1 hour, 24 hours (default) or 7 days, read-only by default or "allow changes", with an optional note. One of our staff starts a session with their authenticator code and a typed reason; a session lasts at most 1 hour and never beyond the grant |
 | Stored | Grant (`support_grant`: level, duration, note, who granted, times), session (`support_session`: our staff member's **name**, reason, times), every request of the session in the organisation's audit log and in our operator audit |
 | Who can see | The organisation's Administrators (Settings > Support access, the activity of each session); Administrators get an email and notification when a session starts (our staff member's name, the reason, the end time) |
-| Limits | Never: passwords, two-step, sign-ins, API keys, webhooks, connections, plan and billing, organisation settings, exports and the data export, the audit log screen, licence keys, users and roles |
+| Limits | Never: passwords, two-step, sign-ins, API keys, webhooks, Slack and Teams channels, connections, notification rules, plan and billing, organisation settings, exports and the data export, the audit log screen, licence keys, users and roles |
 
 ### I. Exports
 
@@ -147,6 +148,17 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 - **API keys**: stored as hashes; a person's keys are deleted at erasure.
 - **Snipe-IT importer**: a one-off connection to the organisation's own Snipe-IT; its token is stored encrypted and
   the staging rows are cleared (import rows after **30 days**, `IMPORT_ROW_RETENTION_DAYS`).
+
+### J2. Slack and Microsoft Teams channels (ED-108; unreleased, in 0.8.13)
+
+| Item | Detail |
+| ---- | ------ |
+| Channel (`app.notification_channel`) | A name, the app, the webhook link (**encrypted**; a secret), its last 4 characters, the chosen alerts, status and last error, the ids of the user who added or changed it. Kept until deleted |
+| Waiting alerts (`app.notification_channel_item`) | Alert type, the few values a message shows, a link into the app. Removed **30 days** after they went into a summary; dropped at once if the channel is paused for failures or deleted |
+| Posts (`app.notification_channel_post`) | The message as sent, status, attempts, answer code. Removed after **30 days** (the post of an overdue loan stays while the loan is out) |
+| Personal data | **None by design**: no person's name, file name or asset name. A name the organisation typed for a stock item, model or licence is shown as entered, and could name somebody |
+| Who receives it | Everybody in the channel, in the organisation's own Slack or Teams. Administrators choose the channel |
+| Not included | The data export does not hold these tables |
 
 ### K. Sign-up (`identity.signup_request`, `identity.signup_funnel`)
 
@@ -363,6 +375,7 @@ is to be confirmed with each provider (cookie-notice question in [lawyer-brief.m
 | Logs and metrics (planned) | Grafana Cloud (region to choose) | Operations |
 | Uptime checks (planned) | Better Stack (checks our public URLs; no customer data) | Monitoring |
 | Webhooks | Wherever the organisation points them | Customer's choice |
+| Slack and Teams alerts | Slack or Microsoft, to the channel the organisation chose (no person's name) | Customer's choice |
 | Support mailbox | The mailbox provider (not chosen) | Support |
 
 Not used: the online breached-password check (Have I Been Pwned) is **off by default** (`BREACHED_PASSWORD_ONLINE`);

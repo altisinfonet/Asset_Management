@@ -19,6 +19,7 @@ This guide shows where to see your plan and what you use of it, what happens at 
 | Every module (register, check-out, labels, phone app, stocktakes, loans, repairs, imports, reports, audit log, API, webhooks) | yes | yes | yes | yes |
 | Software licences | up to 25 | unlimited | unlimited | unlimited |
 | Limit a person to a site ([guide 6](06-limit-a-user-to-a-site.md)) | no | yes | yes | yes |
+| Slack and Microsoft Teams alerts ([guide 30](30-slack-and-teams-alerts.md); from 0.8.13) | no | yes | yes | yes |
 | SAML single sign-on (coming soon: not built yet) | no | no | paid add-on | included |
 | API requests a minute | 60 | 120 | 600 | 600 or more |
 | Files and photos | 1 GB | 10 GB | 50 GB | by agreement (250 GB to start) |

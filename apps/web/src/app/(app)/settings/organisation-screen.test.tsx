@@ -129,7 +129,11 @@ describe('Settings > Organisation', () => {
     renderApp(<SettingsSectionScreen section="organisation" />);
     expect(await screen.findByTestId('org-name')).toBeVisible();
     expect(screen.queryByLabelText('Organisation name')).not.toBeInTheDocument();
-    expect(await screen.findByTestId('org-time-zone-value')).toHaveTextContent('Asia/Kolkata');
+    // the field appears before the organisation's settings have loaded: wait for the value itself (it was read empty
+    // on a busy CI machine, 2026-12-23)
+    await waitFor(() =>
+      expect(screen.getByTestId('org-time-zone-value')).toHaveTextContent('Asia/Kolkata'),
+    );
     await screen.findByLabelText(/^Largest upload \(MB\)/);
     expect(screen.queryByRole('button', { name: 'Save file settings' })).not.toBeInTheDocument();
   });

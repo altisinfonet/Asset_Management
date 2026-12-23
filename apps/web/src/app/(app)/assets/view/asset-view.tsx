@@ -4,6 +4,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import {
   Archive,
   ArrowRightLeft,
+  ChevronDown,
+  CopyPlus,
   Copy,
   LogIn,
   MapPinCheck,
@@ -31,7 +33,11 @@ import {
 } from '@/components/lifecycle/lifecycle-dialogs';
 import { AssetRepairs } from '@/components/repairs/asset-repairs';
 import { NoRepairNotice } from '@/components/repairs/no-repair-notice';
-import { AssetDetails, AssetStatusBadge } from '@/components/registry/asset-details';
+import {
+  AssetDetailCards,
+  AssetStatusBadge,
+  AssetWhereAndWho,
+} from '@/components/registry/asset-details';
 import { DepreciationCard } from '@/components/registry/depreciation-card';
 import { AssetPhoto } from '@/components/registry/asset-photo';
 import {
@@ -45,6 +51,13 @@ import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -56,6 +69,7 @@ import { assetsApi } from '@/lib/registry/api';
 import { useLookups } from '@/lib/registry/queries';
 import { availableActions, type CustodyAction } from '@/lib/custody/helpers';
 import { lifecycleActions, type LifecycleAction } from '@/lib/registry/lifecycle';
+import { moreMenuItems } from '@/lib/registry/asset-menu';
 import { routes } from '@/lib/routes';
 import { uiErrorText } from '@/lib/error-text';
 import { copyText } from '@/lib/clipboard';
@@ -245,13 +259,19 @@ function AssetById({ id }: { id: string }) {
     checkin: LogIn,
     transfer: ArrowRightLeft,
   };
-  const holder = value.current_assignment;
   // M2-LIFE-05: lost, found and dispose; "Mark as found" leads when the asset is lost
   const lifecycleOffered = lifecycleActions(value, can);
-  const LIFECYCLE_ICON: Record<LifecycleAction, LucideIcon> = {
-    mark_lost: SearchX,
-    mark_found: MapPinCheck,
-    dispose: Trash2,
+  // 2026-12-23 layout: the rare and destructive actions are in one "More" menu
+  const more = moreMenuItems(value, can, lifecycleOffered);
+  const canEdit = can('asset:update') && !archived;
+  const copyTag = () => {
+    void copyText(value.asset_tag).then((copied) =>
+      toast(
+        copied
+          ? { variant: 'success', title: t('assets.tagCopied', { tag: value.asset_tag }) }
+          : { variant: 'danger', title: t('assets.tagCopyFailed') },
+      ),
+    );
   };
   const disposal = value.disposal;
 
@@ -290,20 +310,6 @@ function AssetById({ id }: { id: string }) {
                 </span>
               ) : null}
               <AssetStatusBadge asset={value} lookups={lookups} />
-              {holder ? (
-                <span data-testid="asset-holder">
-                  {holder.target_type === 'person' ? (
-                    <Link
-                      href={routes.personView(holder.target_id)}
-                      className="rounded-sm text-primary-text underline underline-offset-2"
-                    >
-                      {t('custody.assignedTo', { name: holder.target_name ?? '' })}
-                    </Link>
-                  ) : (
-                    t('custody.assignedTo', { name: holder.target_name ?? '' })
-                  )}
-                </span>
-              ) : null}
               {archived ? (
                 <span className="font-medium text-warning-text">
                   {t('assetView.archivedBadge')}
@@ -326,44 +332,16 @@ function AssetById({ id }: { id: string }) {
                   </Button>
                 );
               })}
-              <Button
-                onClick={() => {
-                  void copyText(value.asset_tag).then((copied) =>
-                    toast(
-                      copied
-                        ? {
-                            variant: 'success',
-                            title: t('assets.tagCopied', { tag: value.asset_tag }),
-                          }
-                        : { variant: 'danger', title: t('assets.tagCopyFailed') },
-                    ),
-                  );
-                }}
-              >
-                <Copy aria-hidden className="size-4" />
-                {t('assetView.copyTag')}
-              </Button>
-              {lifecycleOffered.map((action) => {
-                const Icon = LIFECYCLE_ICON[action];
-                const leads = action === 'mark_found' && actions.length === 0;
-                return (
-                  <Button
-                    key={action}
-                    variant={leads ? 'primary' : 'secondary'}
-                    onClick={() => setLifecycle(action)}
-                  >
-                    <Icon aria-hidden className="size-4" />
-                    {t(`lifecycle.actions.${action}`)}
-                  </Button>
-                );
-              })}
-              {can('asset:label') && !archived ? (
-                <Button onClick={() => labels.open({ kind: 'assets', assets: [value] })}>
-                  <Printer aria-hidden className="size-4" />
-                  {t('labels.print')}
+              {lifecycleOffered.includes('mark_found') ? (
+                <Button
+                  variant={actions.length === 0 ? 'primary' : 'secondary'}
+                  onClick={() => setLifecycle('mark_found')}
+                >
+                  <MapPinCheck aria-hidden className="size-4" />
+                  {t('lifecycle.actions.mark_found')}
                 </Button>
               ) : null}
-              {can('asset:update') && !archived ? (
+              {canEdit ? (
                 <Button asChild>
                   <Link href={routes.assetEdit(id)}>
                     <Pencil aria-hidden className="size-4" />
@@ -371,38 +349,95 @@ function AssetById({ id }: { id: string }) {
                   </Link>
                 </Button>
               ) : null}
-              {can('asset:create') ? (
-                <Button asChild>
-                  <Link href={routes.assetClone(id)}>{t('assetView.clone')}</Link>
+              {can('asset:label') && !archived ? (
+                <Button onClick={() => labels.open({ kind: 'assets', assets: [value] })}>
+                  <Printer aria-hidden className="size-4" />
+                  {t('labels.print')}
                 </Button>
               ) : null}
-              {can('asset:delete') ? (
-                archived ? (
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await assetsApi.restore(id, etag);
-                        await refresh();
-                        toast({ variant: 'success', title: t('assetView.restored') });
-                      } catch (err) {
-                        const ui = getApi().toUiError(err);
-                        toast({
-                          variant: 'danger',
-                          title: uiErrorText(t, ui),
-                          requestId: ui.requestId,
-                        });
+              {can('asset:delete') && archived ? (
+                <Button
+                  onClick={async () => {
+                    try {
+                      await assetsApi.restore(id, etag);
+                      await refresh();
+                      toast({ variant: 'success', title: t('assetView.restored') });
+                    } catch (err) {
+                      const ui = getApi().toUiError(err);
+                      toast({
+                        variant: 'danger',
+                        title: uiErrorText(t, ui),
+                        requestId: ui.requestId,
+                      });
+                    }
+                  }}
+                >
+                  <RotateCcw aria-hidden className="size-4" />
+                  {t('assetView.restore')}
+                </Button>
+              ) : null}
+              {more.length > 0 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button data-testid="asset-more">
+                      {t('assetView.more')}
+                      <ChevronDown aria-hidden className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {more.map((item) => {
+                      switch (item) {
+                        case 'separator':
+                          return <DropdownMenuSeparator key={item} />;
+                        case 'copy_tag':
+                          return (
+                            <DropdownMenuItem key={item} onSelect={copyTag}>
+                              <Copy aria-hidden className="size-4" />
+                              {t('assetView.copyTag')}
+                            </DropdownMenuItem>
+                          );
+                        case 'clone':
+                          return (
+                            <DropdownMenuItem key={item} asChild>
+                              <Link href={routes.assetClone(id)}>
+                                <CopyPlus aria-hidden className="size-4" />
+                                {t('assetView.clone')}
+                              </Link>
+                            </DropdownMenuItem>
+                          );
+                        case 'mark_lost':
+                          return (
+                            <DropdownMenuItem key={item} onSelect={() => setLifecycle('mark_lost')}>
+                              <SearchX aria-hidden className="size-4" />
+                              {t('lifecycle.actions.mark_lost')}
+                            </DropdownMenuItem>
+                          );
+                        case 'dispose':
+                          return (
+                            <DropdownMenuItem
+                              key={item}
+                              className="text-danger-text"
+                              onSelect={() => setLifecycle('dispose')}
+                            >
+                              <Trash2 aria-hidden className="size-4" />
+                              {t('lifecycle.actions.dispose')}
+                            </DropdownMenuItem>
+                          );
+                        case 'archive':
+                          return (
+                            <DropdownMenuItem
+                              key={item}
+                              className="text-danger-text"
+                              onSelect={() => setArchiveOpen(true)}
+                            >
+                              <Archive aria-hidden className="size-4" />
+                              {t('common.archive')}
+                            </DropdownMenuItem>
+                          );
                       }
-                    }}
-                  >
-                    <RotateCcw aria-hidden className="size-4" />
-                    {t('assetView.restore')}
-                  </Button>
-                ) : (
-                  <Button onClick={() => setArchiveOpen(true)}>
-                    <Archive aria-hidden className="size-4" />
-                    {t('common.archive')}
-                  </Button>
-                )
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </>
           }
@@ -441,14 +476,29 @@ function AssetById({ id }: { id: string }) {
           <TabsTrigger value="attachments">{t('assetView.tabs.attachments')}</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
-          <div className="max-w-3xl">
-            <AssetDetails asset={value} lookups={lookups} />
-          </div>
-          <div className="mt-4">
-            <DepreciationCard assetId={value.id} />
-          </div>
-          <div className="mt-4">
-            <LicenseSeatsCard holder="asset" id={value.id} />
+          {/* 2026-12-23 layout: one column below lg (Where and who first), two from lg: the
+              details in the main column, Where and who, Book value and Licences beside them.
+              The grid places them, so the reading order is the same at every width. */}
+          <div
+            data-testid="asset-overview"
+            className="grid max-w-3xl grid-cols-1 items-start gap-4 lg:max-w-none lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_auto_1fr]"
+          >
+            <div className="lg:col-start-2 lg:row-start-1">
+              <AssetWhereAndWho asset={value} lookups={lookups} />
+            </div>
+            <div className="flex flex-col gap-4 lg:col-start-1 lg:row-span-4 lg:row-start-1">
+              <AssetDetailCards
+                asset={value}
+                lookups={lookups}
+                editHref={canEdit ? routes.assetEdit(id) : undefined}
+              />
+            </div>
+            <div className="lg:col-start-2 lg:row-start-2">
+              <DepreciationCard assetId={value.id} />
+            </div>
+            <div className="empty:hidden lg:col-start-2 lg:row-start-3">
+              <LicenseSeatsCard holder="asset" id={value.id} />
+            </div>
           </div>
         </TabsContent>
         <TabsContent value="history">

@@ -809,10 +809,19 @@
     "sections": {
       "details": "التفاصيل",
       "purchase": "الشراء",
-      "customFields": "حقول {category}"
+      "customFields": "حقول {category}",
+      "whereAndWho": "المكان والمستلِم"
     },
+    "notCheckedOut": "غير مُسلَّم",
+    "empty": {
+      "details": "لا توجد تفاصيل بعد.",
+      "purchase": "لا توجد بيانات شراء بعد.",
+      "customFields": "لا توجد قيم لهذه الحقول بعد."
+    },
+    "addThem": "أضِفها",
     "copyTag": "نسخ رمز الأصل",
     "clone": "استنساخ",
+    "more": "المزيد",
     "restore": "استعادة",
     "restored": "تمت استعادة الأصل.",
     "archived": "تمت أرشفة الأصل.",

@@ -321,7 +321,9 @@ test.describe('asset detail (M1-WEB-08)', () => {
 
   test('archive then restore from the detail page', async ({ page }) => {
     await page.goto(`/assets/view?id=${assetId(5)}`);
-    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    // Archive is in the header's More menu (layout of 2026-12-23); Restore stays a button
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
     await page
       .getByRole('dialog', { name: 'Archive AT-00005?' })
       .getByRole('button', { name: 'Archive' })
@@ -330,7 +332,52 @@ test.describe('asset detail (M1-WEB-08)', () => {
     await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Restore' }).click();
-    await expect(page.getByRole('button', { name: 'Archive', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
+  });
+
+  test('the layout of 2026-12-23: two columns from 1024 px, one at 375 px, More from the keyboard', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/assets/view?id=${assetId(124)}`);
+    const where = page.getByRole('region', { name: 'Where and who' });
+    const details = page.getByRole('region', { name: 'Details' });
+    await expect(where).toBeVisible();
+    await expect(details.getByText('Category')).toBeVisible();
+    // side by side: the side column starts where the main column ends (start/end: RTL mirrors it)
+    const [w, d] = [(await where.boundingBox())!, (await details.boundingBox())!];
+    expect(Math.abs(w.y - d.y)).toBeLessThan(2);
+    expect(w.x).toBeGreaterThan(d.x + d.width);
+
+    // the menu opens with Enter and is walked with the arrow keys
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem')).toHaveText([
+      'Copy tag',
+      'Clone',
+      'Mark as lost or stolen',
+      'Dispose',
+      'Archive',
+    ]);
+    await expect(menu.getByRole('menuitem', { name: 'Copy tag' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem', { name: 'Clone' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+
+    // one column on a phone, Where and who first, no sideways scrolling
+    await page.setViewportSize({ width: 375, height: 800 });
+    const [w2, d2] = [(await where.boundingBox())!, (await details.boundingBox())!];
+    expect(d2.y).toBeGreaterThan(w2.y + w2.height);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });
 
@@ -522,7 +569,8 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     page,
   }) => {
     await page.goto(`/assets/view?id=${assetId(124)}`);
-    await page.getByRole('link', { name: 'Clone' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Clone' }).click();
     await expect(page.getByRole('heading', { name: 'Clone asset', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Serial number')).toHaveValue('');
     await expect(page.getByRole('radio', { name: 'Automatic' })).toBeChecked();

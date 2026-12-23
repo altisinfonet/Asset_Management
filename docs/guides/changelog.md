@@ -19,7 +19,7 @@ add an entry for every release a customer can see; the engineering history stays
   marked **beta**, and it appears in the language lists once the people who run the service for you switch it on; a text
   that is missing is shown in English. The help guides stay in English.
 - **Bengali dates and numbers use the digits 0-9.** In Bengali, dates, times, amounts and numbers are always written with
-  the digits 0 to 9 (never ০ to ৯), so amounts and dates read the same as in every other language. If you type Bengali
+  the digits 0 to 9, never the Bengali digits, so amounts and dates read the same as in every other language. If you type Bengali
   digits into an amount, the app reads them as 0-9.
 - **Two new date and number formats:** Bengali (India) and Bengali (Bangladesh). English (India) stays the usual choice
   for India.

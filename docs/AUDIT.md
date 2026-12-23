@@ -7464,6 +7464,23 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   `-u-nu-latn`: the output is converted again and a unit test pins it, a device check is the founder's); a Bengali
   invoice PDF opened in a printer or an accounting program; Paddle's real checkout (English).
 
+### B.150 The nightly Performance check tells why it failed - 2026-12-23 (unreleased, in 0.8.13)
+
+- **Found:** `perf.yml` (nightly, 01:30 UTC) failed on 2026-12-04/05/06, 12-08 to 12-13 and every night since 12-15;
+  it passed on 12-07 and 12-14. Step **Measure budgets** (`scripts/ci/perf-check.mjs`) ended with exit code 1 on
+  every night but 12-18 (that night the in-process budgets failed instead), and the import step after it with exit
+  code 127. The job's log and its uploaded `perf-results.json` need a signed-in GitHub account, so which budget was
+  missed could not be read; the passing nights in between point at a budget close to its limit, not a broken
+  endpoint.
+- **Fixed:** (1) `perf-check.mjs` writes each failure (a p95 over budget, an error rate over its limit, a required
+  endpoint that could not run) as an `::error title=Performance budget::` annotation when `GITHUB_ACTIONS=true`;
+  annotations are public (`GET /repos/{owner}/{repo}/check-runs/{id}/annotations`). Checked against a local fake
+  server answering 503. (2) The setup, build and in-process budget steps of `perf.yml` run with
+  `if: ${{ !cancelled() }}`, so a missed HTTP budget no longer hides the in-process budgets, and the import step no
+  longer runs without pnpm (the exit code 127).
+- **Open:** the missed budget itself, read from the first nightly after the push; then a fix or a budget change with
+  its reason.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

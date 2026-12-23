@@ -58,6 +58,12 @@ const CONNECTIONS = num('PERF_CONNECTIONS', 10);
 const WARMUP = num('PERF_WARMUP', 20);
 const SCALE = num('PERF_BUDGET_SCALE', 1);
 const REQUIRE_REGISTRY = env.PERF_REQUIRE_REGISTRY === '1';
+// On GitHub Actions each failure is also written as an error annotation: annotations are readable without signing
+// in (the run's log is not), so the nightly's failures can be read from the public API (AUDIT B.150).
+const annotate = (msg) => {
+  if (env.GITHUB_ACTIONS === 'true')
+    console.log(`::error title=Performance budget::${msg.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
+};
 const ONLY = env.PERF_ONLY ? new RegExp(env.PERF_ONLY) : null;
 // Dev/demo password and TOTP secret of the seed (apps/api/src/auth/demo-credentials.ts). Not secrets.
 const PASSWORD = env.PERF_PASSWORD ?? 'Demo-Passw0rd-2026';
@@ -277,6 +283,7 @@ try {
       if (status === 'fail') failed = true;
       results.push({ ...base, status, reason });
       console.log(`[perf] ${ep.name.padEnd(28)} ${status.toUpperCase()}: ${reason}`);
+      if (status === 'fail') annotate(`${ep.name} could not run: ${reason}`);
     };
 
     const headers = as ? await principal(as) : null;
@@ -340,6 +347,7 @@ try {
       `[perf] ${ep.name.padEnd(28)} ${status.toUpperCase()}  c=${connections} p50=${m.p50} p95=${m.p95} p99=${m.p99} max=${m.max} ms  ${m.rps} req/s  n=${m.requests} err=${m.errors}  (budget p95 ${budget} ms)` +
         (breaches.length ? `\n[perf]   ${breaches.join('; ')}` : ''),
     );
+    if (status === 'fail') annotate(`${ep.name} (${path}, ${connections} connections): ${breaches.join('; ')}`);
   }
 } finally {
   // the API key of this run is revoked (an organisation may hold 50 usable keys, ED-75)

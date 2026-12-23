@@ -66,6 +66,16 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   Archive under More; the Details tab became a side card (an old `?tab=details` link opens the first tab). Round 2
   (loaner pool, model, webhook) follows.
 
+### Fixed
+
+- **The nightly Performance check** (AUDIT B.150) had failed every night but two since 2026-12-15, and its log is
+  readable only when signed in. `scripts/ci/perf-check.mjs` now also writes each missed budget, or each required
+  endpoint that could not run, as a GitHub error annotation (readable without signing in), and in `perf.yml` the
+  setup, build and in-process budget steps run even when **Measure budgets** failed (before, the import step then ran
+  without pnpm and ended with exit code 127). The cause of the missed budget is read from the next nightly's notes.
+- A web test (`organisation-screen.test.tsx`) waits for the time zone's value instead of the field alone; it read an
+  empty field on a busy CI machine.
+
 ### Docs
 
 - The guide pictures `05-asset-in-repair` and `05-asset-ready` (guide 05) show the old layout until the next run of

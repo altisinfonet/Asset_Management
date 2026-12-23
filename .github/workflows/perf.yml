@@ -83,11 +83,15 @@ jobs:
       # same stack (Postgres 5433, PgBouncer 6432 as published by docker-compose.yml). PERF=1 turns on the
       # real budgets there: in the ordinary e2e run (ci.yml api-e2e) the same tests only record their numbers
       # and assert a generous sanity ceiling, because that job shares its machine with other test files.
+      # B.150: these run even when "Measure budgets" failed, so one missed budget doesn't hide the others (before,
+      # the import step below then ran without pnpm and ended with exit code 127).
       - uses: ./.github/actions/setup
+        if: ${{ !cancelled() }}
         with:
           filter: '@assettracker/api...'
 
       - run: pnpm --filter "@assettracker/api..." run build
+        if: ${{ !cancelled() }}
 
       # M2-OPS-01: also the 500-label PDF (labels-perf), the location-scoped list / search / lookups of a
       # scoped user (ED-26) and scan resolve (registry-perf); each suite writes apps/api/test-results/*.json.
@@ -96,6 +100,7 @@ jobs:
       # M5: reports-perf (11 reports, widgets, overview on 2 x 50,000 assets) and licenses-perf (5,000 licences) run
       # here too and are summarised by perf-summary.mjs.
       - name: Registry, custody, scan, scoped access, labels and import budgets (vitest, PERF=1)
+        if: ${{ !cancelled() }}
         env:
           PERF: '1'
           IMPORT_PERF_ROWS: '100000'

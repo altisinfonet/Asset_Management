@@ -130,7 +130,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | What | An Administrator grants access for 1 hour, 24 hours (default) or 7 days, read-only by default or "allow changes", with an optional note. One of our staff starts a session with their authenticator code and a typed reason; a session lasts at most 1 hour and never beyond the grant |
 | Stored | Grant (`support_grant`: level, duration, note, who granted, times), session (`support_session`: our staff member's **name**, reason, times), every request of the session in the organisation's audit log and in our operator audit |
 | Who can see | The organisation's Administrators (Settings > Support access, the activity of each session); Administrators get an email and notification when a session starts (our staff member's name, the reason, the end time) |
-| Limits | Never: passwords, two-step, sign-ins, API keys, webhooks, connections, plan and billing, organisation settings, exports and the data export, the audit log screen, licence keys, users and roles |
+| Limits | Never: passwords, two-step, sign-ins, API keys, webhooks, Slack and Teams channels, connections, notification rules, plan and billing, organisation settings, exports and the data export, the audit log screen, licence keys, users and roles |
 
 ### I. Exports
 

@@ -647,7 +647,7 @@ session.
    nothing was changed." With **Allow changes** you can change records; the records then name the Administrator who
    granted access as the person who changed them, and the audit log names you, marked support.
 5. **What is always refused**, whatever the grant (`support-not-allowed`): passwords and two-factor, sessions, API
-   keys, webhooks and connections, plan and billing, exports and the data export, the audit log screen, licence keys,
+   keys, webhooks, Slack and Teams channels and connections, the notification rules, plan and billing, exports and the data export, the audit log screen, licence keys,
    users and roles, the organisation's settings and Settings > Support access itself. Ask the customer's Administrator
    to do those.
 6. **End the session** with **End session** in the banner (you return to the console) or **End** in the console's

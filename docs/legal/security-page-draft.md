@@ -68,8 +68,8 @@ what we are still setting up, and how to reach us about security.
 - Nobody on our team can open your organisation's records unless one of your Administrators grants support access,
   for 1 hour, 24 hours or 7 days.
 - Access is read-only unless the Administrator allows changes. Even then, support can never see or change passwords,
-  two-step verification, API keys, billing, users and roles, licence keys or the audit log screen, and cannot export
-  your data.
+  two-step verification, API keys, webhooks, Slack and Teams channels, notification rules, billing, users and roles,
+  licence keys or the audit log screen, and cannot export your data.
 - Each support session lasts at most one hour, needs our staff member's authenticator code and a reason, and is
   announced to your Administrators by email. Every page support opens is recorded; you can see the activity and revoke
   access at once.

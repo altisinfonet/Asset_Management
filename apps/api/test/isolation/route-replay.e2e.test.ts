@@ -2183,6 +2183,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         `insert into identity.password_reset_token (tenant_id, user_id, token_hash, expires_at) values ($1, $2, $3, now() + interval '1 hour')`,
         [A.tenantId, viewer.id, Buffer.from(randomUUID())],
       ],
+      // V1.1-6 (ED-109): the link of a hand-over's confirmation
+      [
+        `insert into identity.receipt_token (token_hash, tenant_id, assignment_id, expires_at) values ($1, $2, $3, now() + interval '14 days')`,
+        [Buffer.from(randomUUID()), A.tenantId, loan.assignment.id],
+      ],
       [
         `insert into identity.security_event (id, tenant_id, event_type) values ($1, $2, 'other')`,
         [randomUUID(), A.tenantId],

@@ -81,8 +81,9 @@ describe('shipped migrations', async () => {
     // payment_provider, payment_route, plan_subscription, payment_mandate, billing_payment, payment_event,
     // billing_profile, invoice_series and billing_invoice (0780, ED-85), billing_refund (0795, ED-85 phase 2), plan_price and
     // billing_currency_rule (0798, ED-88), platform_language (0830, ED-87), tenant_lifecycle and tenant_tombstone
-    // (0890, ED-94), tenant_usage_hourly, tenant_usage_daily and tenant_usage_summary (0940, ED-96), service_setting and service_image (1000, ED-101)
-    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(51);
+    // (0890, ED-94), tenant_usage_hourly, tenant_usage_daily and tenant_usage_summary (0940, ED-96), service_setting and service_image (1000, ED-101),
+    // receipt_token (1080, ED-109)
+    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(52);
     for (const operator of [
       'operator_account',
       'operator_session',

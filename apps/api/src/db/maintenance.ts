@@ -266,6 +266,8 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.auth_throttle': SIUD,
     'identity.mobile_auth_code': SIUD,
     'identity.mobile_token': SIUD,
+    // V1.1-6 (ED-109, migration 1080): the link in the receiver's mail is found before any tenant is known
+    'identity.receipt_token': SIUD,
     // M5-API-02 (ED-75, migration 0440): the rate limit's counters, and the per-organisation override (read only;
     // our staff set it with the CLI as the owner)
     'identity.api_request_window': SIUD,
@@ -515,6 +517,8 @@ export const RETENTION_IDENTITY_TABLES = [
   'mobile_auth_code',
   'password_reset_token',
   'invitation_token',
+  // V1.1-6 (ED-109): the organisation's confirmation links
+  'receipt_token',
   'api_key_lookup',
   'external_identity',
   'security_event',
@@ -585,6 +589,8 @@ export const RETENTION_COLUMNS: Readonly<
     ],
   },
   'identity.tenant_directory': { UPDATE: ['status'] },
+  // V1.1-6 (ED-109, migration 1080): a person's erasure clears what the receiver typed
+  'app.assignment': { UPDATE: ['acceptance_typed_name', 'acceptance_comment'] },
   // M6-TOPS-03 (ED-81, migration 0600): the storage counter's trigger runs when the organisation purge or a person's
   // erasure deletes attachments
   'app.plan_usage': { UPDATE: ['storage_bytes', 'updated_at'] },

@@ -29,8 +29,19 @@ export const HISTORY_EVENT_TYPES = [
   'imported',
   /** M2-UX-02: the undo of a check-out, check-in or transfer; the undone event stays in the history. */
   'custody_undone',
+  /** V1.1-6 (ED-109): the receiver confirmed, or reported it as not right; a staff member sorted the report. */
+  'receipt_confirmed',
+  'receipt_reported',
+  'receipt_sorted',
 ] as const;
 export type HistoryEventType = (typeof HISTORY_EVENT_TYPES)[number];
+
+/** The history events of the receiver's confirmation (ED-109). */
+export const RECEIPT_HISTORY_TYPES = [
+  'receipt_confirmed',
+  'receipt_reported',
+  'receipt_sorted',
+] as const satisfies ReadonlyArray<HistoryEventType>;
 
 export interface HistoryEntry {
   assetId: string;

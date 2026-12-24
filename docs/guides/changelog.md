@@ -24,6 +24,8 @@ add an entry for every release a customer can see; the engineering history stays
   wide screen, with where the asset is and who has it on the side. Empty fields are no longer listed one by one.
 - **The person, licence and stock item pages** have the same calmer look: the details in cards beside the main
   list, and the rarer actions (Archive, Erase, Adjust count) under **More**.
+- **The phone app no longer signs you out by mistake** when it renewed its sign-in twice at the same moment (for
+  example when it came back from the background on a slow connection).
 - **The loaner pool, model and webhook pages** follow. On a model, the units, the minimum in stock and the details
   sit in cards. On a webhook, Rotate secret and Delete are under **More**, and Health and Events sit side by side. On
   a loaner pool, **Archive** is red. Empty values are left blank instead of showing "-".

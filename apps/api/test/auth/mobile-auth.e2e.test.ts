@@ -1,5 +1,6 @@
 import 'reflect-metadata';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { hashToken, IdentityDb } from '../../src/identity/index.js';
 import { mode } from '../support/db.js';
 import {
   type App,
@@ -211,6 +212,40 @@ describe.skipIf(!dbEnabled)(`mobile sign-in (${mode})`, () => {
       anon().post('/v1/auth/mobile/token', refreshGrant(m.refresh, m.deviceId)),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 401]);
+  });
+
+  it('a replay arriving right after the winner spent the token does not take its new tokens away', async () => {
+    const u = await user();
+    const m = await mobileSignIn(app, u.email, u.password);
+    const send = () =>
+      anon()
+        .post('/v1/auth/mobile/token', refreshGrant(m.refresh, m.deviceId))
+        .then((res) => res);
+    // Holds the first refresh just after the commit that spent its token, while the second one runs to its end.
+    const identity = app.get(IdentityDb);
+    const tx = identity.tx.bind(identity);
+    let second: Awaited<ReturnType<typeof send>> | undefined;
+    let held = false;
+    const spy = vi.spyOn(identity, 'tx').mockImplementation(async (fn, options) => {
+      const result = await tx(fn, options);
+      if (held) return result;
+      const spent = await ownerSql(
+        'select 1 from identity.mobile_token where token_hash = $1 and rotated_at is not null',
+        [hashToken(m.refresh)],
+      );
+      if (spent.rows.length > 0 && !held) {
+        held = true;
+        second = await send();
+      }
+      return result;
+    });
+    try {
+      const first = await send();
+      expect([first.status, second?.status]).toEqual([200, 401]);
+      expect(second?.body.code).toBe('refresh-token-reused');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a refresh token used from another device is refused and ends the sign-in', async () => {

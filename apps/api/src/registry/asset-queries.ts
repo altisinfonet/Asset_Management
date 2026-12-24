@@ -66,6 +66,7 @@ export interface AssignmentSummaryDto {
   expected_return: string | null;
   overdue: boolean;
   loaner_pool_id: string | null;
+  acceptance_state: string;
 }
 
 export const ASSET_COLUMNS = Prisma.sql`a.id, a.asset_tag, a.label_code, a.name, a.serial, a.category_id,
@@ -131,9 +132,10 @@ export async function openAssignmentSummaries(
       expected_return: Date | null;
       loaner_pool_id: string | null;
       overdue: boolean;
+      acceptance_state: string;
     }>
   >`select s.id, s.asset_id, s.person_id, s.location_id, s.target_asset_id, s.checked_out_at,
-           s.expected_return, s.loaner_pool_id,
+           s.expected_return, s.loaner_pool_id, s.acceptance_state,
            coalesce(s.expected_return < (select app.tenant_today()), false) as overdue
       from app.assignment s
      where s.asset_id = any(${assetIds}::uuid[]) and s.checked_in_at is null`;
@@ -180,6 +182,7 @@ export async function openAssignmentSummaries(
       expected_return: isoDate(o.expected_return),
       overdue: o.overdue,
       loaner_pool_id: o.loaner_pool_id,
+      acceptance_state: o.acceptance_state,
     });
   }
   return out;
@@ -556,6 +559,16 @@ export function assetConditions(q: AssetListQuery, cf: CustomFieldFilter[]): Pri
   if (q.overdue !== undefined) {
     const overdue = Prisma.sql`${open} and s.expected_return < (select app.tenant_today())`;
     c.push(q.overdue ? Prisma.sql`exists (${overdue})` : Prisma.sql`not exists (${overdue})`);
+  }
+  // V1.1-6 (ED-109): the receiver's confirmation of the open custody: not answered yet, or reported as not right
+  // and not sorted yet (index assignment_acceptance_open_idx)
+  if (q.confirmation?.length) {
+    const states = q.confirmation.map((v) =>
+      v === 'waiting'
+        ? Prisma.sql`s.acceptance_state = 'pending'`
+        : Prisma.sql`(s.acceptance_state = 'declined' and s.acceptance_sorted_at is null)`,
+    );
+    c.push(Prisma.sql`exists (${open} and (${Prisma.join(states, ' or ')}))`);
   }
   // ED-20: loaner pool membership (primary key (tenant_id, asset_id) of app.loaner_pool_member)
   const member = Prisma.sql`select 1 from app.loaner_pool_member m where m.tenant_id = a.tenant_id and m.asset_id = a.id`;

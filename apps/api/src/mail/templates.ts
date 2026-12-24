@@ -1,3 +1,4 @@
+import { languageDirection } from '@assettracker/schemas';
 import { z } from 'zod';
 import { type Translator, resolveLocale, translator } from './i18n.js';
 
@@ -100,6 +101,17 @@ export const TEMPLATE_SCHEMAS = {
     userAgent: shortText(300),
     sentAt: shortText(60),
   }),
+  // V1.1-6 (ED-109): the receiver's confirmation of a hand-over. `asset` is `CB-014 (Chromebook 04)` or the tag
+  // alone; the days are already in the organisation's time zone and regional format (`mailDay`). The link carries the
+  // single-use token; opening it shows the page and answers nothing.
+  'custody.receipt-request': z.object({
+    tenantName: shortText(120),
+    handedOverBy: shortText(200),
+    asset: shortText(300),
+    handedOverOn: shortText(60),
+    confirmUrl: httpUrl,
+    expiresOn: shortText(60),
+  }),
   // M6-TOPS-06 (ED-83): the confirmation to the person who sent a Contact support message
   'support.request-received': z.object({
     userName: shortText(200).optional(),
@@ -162,6 +174,8 @@ interface Layout {
   subject: string;
   preheader: string;
   blocks: Block[];
+  /** A sentence put before the common footer (on whose behalf a mail to a non-user is sent). */
+  footer?: string;
 }
 
 export interface RenderedEmail {
@@ -407,6 +421,26 @@ function layoutFor(
         ],
       };
     }
+    case 'custody.receipt-request': {
+      const vars = {
+        tenantName: d.tenantName,
+        handedOverBy: d.handedOverBy,
+        asset: d.asset,
+        handedOverOn: d.handedOverOn,
+        expiresOn: d.expiresOn,
+      };
+      const intro = t('custody.receipt-request.intro', vars);
+      return {
+        subject: t('custody.receipt-request.subject', vars),
+        preheader: intro,
+        blocks: [
+          { type: 'p', text: intro },
+          { type: 'button', label: t('custody.receipt-request.cta'), url: String(d.confirmUrl) },
+          { type: 'note', text: t('custody.receipt-request.note', vars) },
+        ],
+        footer: t('custody.receipt-request.footer', vars),
+      };
+    }
     case 'notification.message': {
       const items = (d.items as unknown as string[] | undefined) ?? [];
       return {
@@ -477,7 +511,8 @@ export function renderTemplate(
   const resolved = resolveLocale(locale);
   const t = translator(resolved);
   const layout = layoutFor(template, data, t, resolved);
-  const footer = t('common.footer', { product: PRODUCT_NAME });
+  const common = t('common.footer', { product: PRODUCT_NAME });
+  const footer = layout.footer ? `${layout.footer} ${common}` : common;
   return {
     subject: layout.subject,
     text: toText(layout, t, footer),
@@ -526,6 +561,8 @@ export function escapeHtml(value: string): string {
 
 function toHtml(layout: Layout, t: Translator, footer: string, locale: string): string {
   const e = escapeHtml;
+  // ED-87: a right-to-left language (Arabic) is laid out right to left
+  const rtl = languageDirection(locale) === 'rtl' ? ' dir="rtl"' : '';
   const body = layout.blocks
     .map((block) => {
       switch (block.type) {
@@ -559,7 +596,7 @@ function toHtml(layout: Layout, t: Translator, footer: string, locale: string): 
     })
     .join('\n');
   return (
-    `<!doctype html>\n<html lang="${e(locale)}"><head><meta charset="utf-8">` +
+    `<!doctype html>\n<html lang="${e(locale)}"${rtl}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<title>${e(layout.subject)}</title></head>` +
     `<body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a">` +

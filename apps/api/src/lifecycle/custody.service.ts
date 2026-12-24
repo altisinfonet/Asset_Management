@@ -21,6 +21,7 @@ import {
   type AssetDto,
   type AssetRow,
   type HistoryEventDto,
+  RECEIPT_HISTORY_TYPES,
   RegistryBase,
   assertAssetAction,
   assetDto,
@@ -49,6 +50,7 @@ import {
   listAssignments,
   loadAssignment,
 } from './assignments.js';
+import { ReceiptService } from './receipt/index.js';
 import type {
   AssetAssignmentsQuery,
   CheckinBody,
@@ -124,6 +126,7 @@ export class CustodyService extends RegistryBase {
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
     private readonly attachments: AttachmentsService,
+    private readonly receipts: ReceiptService,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -150,6 +153,7 @@ export class CustodyService extends RegistryBase {
       await this.checkDue(trx, body.expected_return, '/expected_return');
       const deployed = await this.checkoutStatus(trx, body.status_label_id);
 
+      const ask = asksReceiver(body, target);
       const assignmentId = uuidv7();
       await trx.assignment.create({
         data: {
@@ -160,7 +164,7 @@ export class CustodyService extends RegistryBase {
           ...(loan ? { loaner_pool_id: loan.poolId } : {}),
           expected_return: dateOrNull(body.expected_return),
           checked_out_by: auth.userId,
-          acceptance_state: body.acceptance_required ? 'pending' : 'not_required',
+          acceptance_state: ask ? 'pending' : 'not_required',
           note: body.note ?? null,
           attachment_ids: body.attachment_ids ?? [],
         },
@@ -168,7 +172,7 @@ export class CustodyService extends RegistryBase {
       await this.linkPhotos(trx, body.attachment_ids, current.id, assignmentId);
       await this.touchAsset(trx, auth, current, { status_id: deployed.id });
       const row = (await loadAsset(trx, current.id))!;
-      const assignment = (await loadAssignment(trx, assignmentId))!;
+      let assignment = (await loadAssignment(trx, assignmentId))!;
 
       const detail = {
         assignment_id: assignmentId,
@@ -209,6 +213,7 @@ export class CustodyService extends RegistryBase {
           ...(body.attachment_ids?.length ? { attachment_ids: body.attachment_ids } : {}),
         },
       });
+      if (ask) assignment = await this.askReceiver(trx, auth, assignmentId);
       return { asset: assetDto(row), assignment: assignmentDto(assignment), version: row.version };
     });
   }
@@ -357,6 +362,7 @@ export class CustodyService extends RegistryBase {
           condition: null,
         });
       }
+      const ask = asksReceiver(body, target);
       const toId = uuidv7();
       await trx.assignment.create({
         data: {
@@ -366,6 +372,7 @@ export class CustodyService extends RegistryBase {
           ...targetColumns(target),
           expected_return: dateOrNull(body.expected_return),
           checked_out_by: auth.userId,
+          acceptance_state: ask ? 'pending' : 'not_required',
           note: body.note ?? null,
           attachment_ids: body.attachment_ids ?? [],
         },
@@ -395,7 +402,7 @@ export class CustodyService extends RegistryBase {
         },
       });
       const row = (await loadAsset(trx, current.id))!;
-      const assignment = (await loadAssignment(trx, toId))!;
+      let assignment = (await loadAssignment(trx, toId))!;
       const transfer = (await trx.transfer.findUnique({ where: { id: transferId } }))!;
 
       const detail = {
@@ -446,6 +453,7 @@ export class CustodyService extends RegistryBase {
           ...(body.attachment_ids?.length ? { attachment_ids: body.attachment_ids } : {}),
         },
       });
+      if (ask) assignment = await this.askReceiver(trx, auth, toId);
       return {
         asset: assetDto(row),
         assignment: assignmentDto(assignment),
@@ -545,7 +553,8 @@ export class CustodyService extends RegistryBase {
    *
    * Guards, all inside the asset lock: `If-Match` (required) is the ETag the action answered with,
    * so any later change of the asset is a 412; the newest history event of the asset must be the
-   * custody event of `assignment_id` (a second undo, or any other event, is `undo-asset-changed` /
+   * custody event of `assignment_id` (the receiver's confirmation events do not count, ED-109; a second
+   * undo, or any other event, is `undo-asset-changed` /
    * `undo-not-possible`); the event is at most {@link UNDO_WINDOW_SECONDS} old (`undo-expired`);
    * the caller needs the permission of the action it reverses; and whatever the inverse needs
    * (the previous holder, the previous status) must still be valid (`undo-not-possible`).
@@ -574,6 +583,7 @@ export class CustodyService extends RegistryBase {
         }>
       >`select id, at, event_type, assignment_id, transfer_id, payload
           from app.asset_history where asset_id = ${assetId}::uuid
+           and event_type <> all(${[...RECEIPT_HISTORY_TYPES]}::text[])
          order by at desc, id desc limit 1`;
       if (last?.event_type === 'custody_undone') {
         throw undoProblem('undo-not-possible', 'This action was already undone.');
@@ -699,6 +709,12 @@ export class CustodyService extends RegistryBase {
       let reopened: AssignmentRow | null = null;
       if (reopenedFrom && holder) {
         const id = uuidv7();
+        // V1.1-6 (ED-109): the receiver's answer stays with the hand-over. Not `acceptance_link_sent_at`: the old
+        // link died with the old assignment, and an undo sends none.
+        const answer = (await trx.assignment.findUnique({
+          where: { id: reopenedFrom.id },
+          select: ANSWER_COLUMNS,
+        }))!;
         await trx.assignment.create({
           data: {
             id,
@@ -708,6 +724,7 @@ export class CustodyService extends RegistryBase {
             expected_return: reopenedFrom.expected_return,
             checked_out_by: auth.userId,
             acceptance_state: reopenedFrom.acceptance_state,
+            ...answer,
             note: reopenedFrom.note ?? note,
           },
         });
@@ -869,6 +886,19 @@ export class CustodyService extends RegistryBase {
 
   // =========================================================================================
   // Building blocks
+
+  /**
+   * V1.1-6 (ED-109): mails the receiver of a new hand-over a one-time link (no address: none), the last step of the
+   * transaction, and reads the assignment again for the answer (`acceptance_link_sent_at`).
+   */
+  private async askReceiver(
+    trx: Tx,
+    auth: AuthContext,
+    assignmentId: string,
+  ): Promise<AssignmentRow> {
+    await this.receipts.onHandOver(trx, auth, assignmentId);
+    return (await loadAssignment(trx, assignmentId))!;
+  }
 
   /** Locks the asset row, 404 when missing, 412 when `If-Match` is stale. */
   private async lock(trx: Tx, assetId: string, ifMatch: IfMatch): Promise<AssetRow> {
@@ -1149,6 +1179,22 @@ const stateOf = (row: AssetRow) => ({
   stateType: row.status_state_type,
   hasAssignment: row.assignment !== null && row.assignment !== undefined,
 });
+
+/** A receiver is asked to confirm only when the caller says so and the new holder is a person (V1.1-6). */
+const asksReceiver = (body: { acceptance_required?: boolean | undefined }, target: Target) =>
+  body.acceptance_required === true && target.type === 'person';
+
+/** The receiver's answer on an assignment, as an undo copies it to the re-opened one. */
+const ANSWER_COLUMNS = {
+  acceptance_answered_at: true,
+  acceptance_via: true,
+  acceptance_device: true,
+  acceptance_typed_name: true,
+  acceptance_staff_user_id: true,
+  acceptance_comment: true,
+  acceptance_sorted_at: true,
+  acceptance_sorted_by: true,
+} as const;
 
 const dateOrNull = (v: string | undefined): Date | null => (v ? new Date(`${v}T00:00:00Z`) : null);
 

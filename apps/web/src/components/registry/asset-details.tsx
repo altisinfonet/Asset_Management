@@ -3,6 +3,7 @@
 import { FileText, ListChecks, MapPin, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ReceiptStatus } from '@/components/custody/receipt-status';
 import { DetailCard } from '@/components/detail/detail-card';
 import { DetailList, type DetailRow } from '@/components/detail/detail-list';
 import { StatusBadge, type StateType as BadgeStateType } from '@/components/ui/badge';
@@ -274,6 +275,9 @@ export function AssetWhereAndWho({ asset, lookups }: { asset: Asset; lookups: Lo
   return (
     <DetailCard title={t('assetView.sections.whereAndWho')} icon={MapPin} testId="asset-where-card">
       <DetailList rows={rows} />
+      {assignment && assignment.acceptance_state !== 'not_required' ? (
+        <ReceiptStatus assignmentId={assignment.assignment_id} />
+      ) : null}
       {assignment ? null : (
         <p className="text-base text-muted" data-testid="asset-not-held">
           {t('assetView.notCheckedOut')}

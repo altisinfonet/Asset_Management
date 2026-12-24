@@ -3,6 +3,8 @@
 import {
   Archive,
   ArrowRightLeft,
+  BadgeCheck,
+  CheckCheck,
   LogIn,
   LogOut,
   MapPin,
@@ -11,6 +13,7 @@ import {
   Printer,
   RotateCcw,
   Tag,
+  TriangleAlert,
   Undo2,
   Upload,
   Wrench,
@@ -47,12 +50,23 @@ const ICONS: Record<EventType, LucideIcon> = {
   label_printed: Printer,
   imported: Upload,
   custody_undone: Undo2,
+  receipt_confirmed: BadgeCheck,
+  receipt_reported: TriangleAlert,
+  receipt_sorted: CheckCheck,
 };
 
 /** The groups of the "event type" filter, each a set of the API's `event_type` values. */
 export const HISTORY_FILTERS = {
   all: [] as EventType[],
-  custody: ['checked_out', 'checked_in', 'transferred', 'custody_undone'] as EventType[],
+  custody: [
+    'checked_out',
+    'checked_in',
+    'transferred',
+    'custody_undone',
+    'receipt_confirmed',
+    'receipt_reported',
+    'receipt_sorted',
+  ] as EventType[],
   changes: ['status_changed', 'location_changed', 'updated'] as EventType[],
   repairs: ['repair_opened', 'repair_completed'] as EventType[],
   lifecycle: ['created', 'archived', 'restored', 'imported', 'label_printed'] as EventType[],
@@ -232,6 +246,17 @@ export function describeEvent(
         add(p.disposal.note);
       }
       break;
+    case 'receipt_confirmed':
+    case 'receipt_reported': {
+      const answer = event.event_type === 'receipt_confirmed' ? 'confirmed' : 'reported';
+      if (p.via === 'email') sentence = t(`history.sentence.${answer}ByEmail`);
+      else if (p.via === 'on_the_spot') {
+        sentence = t(`history.sentence.${answer}OnTheSpot`, {
+          device: t(p.device === 'phone' ? 'history.devicePhone' : 'history.deviceWeb'),
+        });
+      }
+      break;
+    }
     case 'label_printed':
       if (isText(p.template_key)) add(templateName?.(p.template_key));
       if (typeof p.copies === 'number' && p.copies > 1) {

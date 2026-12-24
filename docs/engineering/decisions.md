@@ -6378,3 +6378,49 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** A pasted link needs no review by Slack or Microsoft. Whoever holds the link can post to the channel;
   that is the apps' design, and why we treat it as a secret. The six non-English message texts are machine drafts.
 - **Milestone.** v1.1 (M7); unreleased, in 0.8.13.
+
+## ED-109. The receiver's confirmation: a one-time link or the staff member's screen, stored on the hand-over
+
+- **Context** (V1.1-6; founder 2026-12-23; design
+  [2026-12-23-receiver-confirmation-design.md](../superpowers/specs/2026-12-23-receiver-confirmation-design.md)). The
+  founder chose both ways (e-mail link and on the spot), and that "This isn't right" alerts people and changes nothing.
+  The rest was left to the builder.
+- **Decision.**
+  - **Data** (migration 1080, expand-only). On `app.assignment`, next to `acceptance_state`: `acceptance_answered_at`,
+    `acceptance_via` (`email`, `on_the_spot`), `acceptance_device` (`web`, `phone`), `acceptance_typed_name`,
+    `acceptance_staff_user_id`, `acceptance_comment` (500), `acceptance_link_sent_at`, `acceptance_sorted_at`,
+    `acceptance_sorted_by`. The link is a row of `identity.receipt_token` (SHA-256 of the token, tenant, assignment,
+    expiry, used at, answer), because it is resolved before the tenant is known. The sign-in role reads and writes it,
+    the retention role may only read and delete (the daily retention job, erasure, purge), and the runtime role has no
+    access.
+  - **Six endpoints:** `GET /v1/assignments/{id}/receipt`; `POST .../receipt/confirm-here`, `.../send-link`, `.../sorted`;
+    `GET /v1/receipt-links/{token}`; `POST /v1/receipt-links/answer`.
+  - **The setting** `receiver_confirmation` sits in `tenant.settings.custody` (no category column). A `PUT` that leaves
+    it out keeps it, unlike the two older members, so an older client cannot switch it off.
+  - **Screens apply the setting** and send `acceptance_required`. A check-out without the flag asks nobody. A target that
+    is not a person ignores the flag. Loans send `acceptance_from_setting` instead, because the desk does not know each
+    device's category before the scan. Scan mode applies the setting too.
+  - **Bulk** sends one mail per asset. The "confirm now" view follows a single check-out or transfer only.
+  - **States:** waiting, confirmed, reported. A report can still be confirmed. **Sorted is final.**
+  - **The words of a report stay** (founder, 2026-12-24): a later confirmation keeps `acceptance_comment` and writes no
+    comment of its own. The asset page and the phone's asset card show it as "Earlier report". Erasing the person
+    clears it.
+  - **Who reads the setting:** `GET /v1/settings/custody` takes `catalog:read` **or** `asset:checkout` (contract:
+    `x-or-permission`), so a role or API key that only hands out still gets the tick box right. `PUT` is unchanged.
+  - **Phone without a connection:** it remembers the setting it read last (secure store, removed on sign-out and on a
+    switch of organisation). Under "categories" with an unknown category (offline card) the box starts ticked; with
+    nothing remembered it starts unticked with a hint.
+  - **History, audit and outbox** carry how it was answered, never the typed name or the words.
+  - **Undo** of a check-in or transfer copies the answer to the re-opened hand-over, not the link or when it was sent.
+    Receipt events are ignored by the "newest event" rule of undo, and an answer does not bump the asset's version.
+  - **Throttle** (the password-reset numbers): 60 failed lookups per client address, and 3 **Send the link again** per
+    receiver's address, per `AUTH_THROTTLE_WINDOW_MINUTES` (15). The mail of a check-out itself is not throttled.
+  - **Replay:** a repeated `POST` with the same answer, while the hand-over stands as that answer left it, returns the
+    stored answer and writes nothing. The answer is written first and the token spent after, in one go under the asset's
+    lock, so a failure never leaves a used link without an answer.
+  - **No Referer.** `/confirm-receipt` sets `no-referrer` and its two calls use `referrerPolicy: 'no-referrer'`, and the
+    API masks the token in `/v1/receipt-links/{token}`: the link's token does not reach API logs.
+- **Consequences.** A link dies as soon as its hand-over is answered on screen or a newer one is sent: the old mail then
+  says "not valid", not "already answered". The daily retention job deletes
+  rows 30 days after they expired (storing a later link does the same).
+- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.

@@ -97,3 +97,21 @@ describe('HistoryList day headings', () => {
     expect(within(items[2]!).queryByRole('heading')).toBeNull();
   });
 });
+
+describe("describeEvent: the receiver's confirmation", () => {
+  it('says how a hand-over was confirmed, reported or sorted', () => {
+    expect(describeAs('receipt_confirmed', { via: 'on_the_spot', device: 'web' }).sentence).toBe(
+      'Receipt confirmed, on the spot (web)',
+    );
+    expect(describeAs('receipt_confirmed', { via: 'email' }).sentence).toBe(
+      'Receipt confirmed by e-mail link',
+    );
+    expect(describeAs('receipt_reported', { via: 'on_the_spot', device: 'phone' }).sentence).toBe(
+      'Reported as not right, on the spot (phone)',
+    );
+    expect(describeAs('receipt_reported', { via: 'email' }).sentence).toBe(
+      'Reported as not right by e-mail link',
+    );
+    expect(describeAs('receipt_sorted', {}).sentence).toBe('Report marked as sorted');
+  });
+});

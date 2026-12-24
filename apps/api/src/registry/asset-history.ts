@@ -3,7 +3,13 @@ import { currentBulkSink } from '../context/bulk-writes.js';
 import { currentRequestId } from '../context/request-context.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { type Page, nextTsIdCursor, readTsIdCursor, tsText } from '../platform/index.js';
-import { isLocationScoped, locationScopeSql, Prisma, type Tx } from '../tenancy/index.js';
+import {
+  currentTenantContext,
+  isLocationScoped,
+  locationScopeSql,
+  Prisma,
+  type Tx,
+} from '../tenancy/index.js';
 
 /**
  * The user-facing chain of custody (M2-LIFE-06, ED-09): `app.asset_history`, append-only and
@@ -29,8 +35,19 @@ export const HISTORY_EVENT_TYPES = [
   'imported',
   /** M2-UX-02: the undo of a check-out, check-in or transfer; the undone event stays in the history. */
   'custody_undone',
+  /** V1.1-6 (ED-109): the receiver confirmed, or reported it as not right; a staff member sorted the report. */
+  'receipt_confirmed',
+  'receipt_reported',
+  'receipt_sorted',
 ] as const;
 export type HistoryEventType = (typeof HISTORY_EVENT_TYPES)[number];
+
+/** The history events of the receiver's confirmation (ED-109). */
+export const RECEIPT_HISTORY_TYPES = [
+  'receipt_confirmed',
+  'receipt_reported',
+  'receipt_sorted',
+] as const satisfies ReadonlyArray<HistoryEventType>;
 
 export interface HistoryEntry {
   assetId: string;
@@ -56,20 +73,24 @@ export function historyActor(auth: AuthContext): {
   return { type: 'user', id: auth.userId };
 }
 
+/** The actor of a change no signed-in principal made (an answer from an e-mailed link, ED-109). */
+export const SYSTEM_ACTOR = { system: true } as const;
+
 /** Appends one history row inside the caller's tenant transaction; returns its id. */
 export async function writeAssetHistory(
   trx: Tx,
-  auth: AuthContext,
+  auth: AuthContext | typeof SYSTEM_ACTOR,
   entry: HistoryEntry,
 ): Promise<string> {
   const id = uuidv7();
-  const actor = historyActor(auth);
+  const actor = 'system' in auth ? { type: 'system', id: null } : historyActor(auth);
+  const tenantId = 'system' in auth ? currentTenantContext()!.tenantId : auth.tenantId;
   const payload = JSON.stringify(entry.payload ?? {});
   const sink = currentBulkSink();
   if (sink) {
     sink.history.push({
       id,
-      tenant_id: auth.tenantId,
+      tenant_id: tenantId,
       asset_id: entry.assetId,
       event_type: entry.eventType,
       actor_type: actor.type,
@@ -86,7 +107,7 @@ export async function writeAssetHistory(
     insert into app.asset_history
       (id, tenant_id, asset_id, at, event_type, actor_type, actor_id, assignment_id, transfer_id,
        summary, payload, request_id)
-    values (${id}::uuid, ${auth.tenantId}::uuid, ${entry.assetId}::uuid, clock_timestamp(),
+    values (${id}::uuid, ${tenantId}::uuid, ${entry.assetId}::uuid, clock_timestamp(),
             ${entry.eventType}::text, ${actor.type}::text, ${actor.id}::uuid,
             ${entry.assignmentId ?? null}::uuid, ${entry.transferId ?? null}::uuid,
             ${entry.summary ?? null}::text, ${payload}::jsonb, ${currentRequestId() ?? null}::text)`;

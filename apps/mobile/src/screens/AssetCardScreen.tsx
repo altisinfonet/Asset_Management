@@ -17,6 +17,7 @@ import type { OutboxSnapshot } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { formatMoney, isOpen, type Repair, STATUS_LABELS } from '@/lib/repairs';
 import { listAssetRepairs } from '@/lib/repairs-api';
+import { type ReceiptConfirmation, receiptDetail } from '@/lib/receipt-api';
 import { problemText, resolveCode, type ScanOutcome } from '@/lib/scan';
 import { clock, scanTimings, type ScanTimings } from '@/lib/scan-timings';
 import {
@@ -69,6 +70,7 @@ export function AssetCardScreen({
   canReadLicenses = false,
   canManageLicenses = false,
   onOpenPerson,
+  onConfirmHere,
   now = clock,
   timings = scanTimings,
 }: {
@@ -101,6 +103,8 @@ export function AssetCardScreen({
   canManageLicenses?: boolean;
   /** Opens the person view of the holder (their licences). */
   onOpenPerson?: (id: string, name: string) => void;
+  /** `asset:checkout` (ED-109): opens the hand-over screen of a hand-over waiting for its receiver. */
+  onConfirmHere?: (assignmentId: string) => void;
   now?: () => number;
   timings?: ScanTimings;
 }) {
@@ -113,6 +117,8 @@ export function AssetCardScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [photos, setPhotos] = useState<CustodyPhotos | null>(null);
   const [repairs, setRepairs] = useState<Repair[] | null>(null);
+  // only a reported hand-over is read: whether it was marked as sorted
+  const [report, setReport] = useState<ReceiptConfirmation | null>(null);
   const timed = useRef(false);
   const live = useRef(true);
 
@@ -189,6 +195,21 @@ export function AssetCardScreen({
     auto.current = true;
     if (custody.includes(autoAction) && pending.length === 0) onAction(autoAction, card);
   }, [autoAction, card, custody, pending.length, onAction, onLogRepair]);
+
+  // the report's words: of a report (who sorted it), and of one that was confirmed afterwards
+  const answered =
+    card?.handOver && card.handOver.state !== 'pending' ? card.handOver.assignmentId : null;
+  useEffect(() => {
+    setReport(null);
+    if (!api || !answered) return;
+    let current = true;
+    receiptDetail(api, answered)
+      .then((d) => current && setReport(d))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api, answered, reloadSignal]);
 
   const [pulled, setPulled] = useState(0);
   const refresh = async () => {
@@ -431,6 +452,42 @@ export function AssetCardScreen({
             testID="card-holder-licences"
           />
         </View>
+      ) : null}
+
+      {card.handOver?.state === 'accepted' ? (
+        report?.comment ? (
+          <Card testID="card-receipt">
+            <Text>{i18n.t('custody.receipt.earlierReport', { comment: report.comment })}</Text>
+          </Card>
+        ) : null
+      ) : card.handOver ? (
+        <Card testID="card-receipt" style={{ gap: t.space[3] }}>
+          {report?.sorted_at ? (
+            <Text>
+              {i18n.t('custody.receipt.sortedBy', {
+                user: report.sorted_by?.name ?? '',
+                date: i18n.formatDate(report.sorted_at),
+              })}
+            </Text>
+          ) : (
+            <>
+              <Text>
+                {card.handOver.state === 'declined'
+                  ? i18n.t('custody.receipt.reported', { name: card.holder?.name ?? '' })
+                  : i18n.t('custody.receipt.waiting')}
+              </Text>
+              {onConfirmHere ? (
+                <Button
+                  label={i18n.t('custody.receipt.confirmHere')}
+                  variant="secondary"
+                  size="regular"
+                  onPress={() => onConfirmHere(card.handOver!.assignmentId)}
+                  testID="card-confirm-here"
+                />
+              ) : null}
+            </>
+          )}
+        </Card>
       ) : null}
 
       {card.archived ? (

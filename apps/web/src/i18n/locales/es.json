@@ -640,7 +640,10 @@
       "customValue": "Valor de {field}",
       "clearAll": "Borrar todos los filtros",
       "toggle": "Filtros",
-      "toggleActive": "Filtros (algunos activos)"
+      "toggleActive": "Filtros (algunos activos)",
+      "confirmation": "Confirmación",
+      "confirmationWaiting": "Esperando",
+      "confirmationReported": "Indicado como incorrecto"
     },
     "views": {
       "label": "Vista",
@@ -760,7 +763,10 @@
       "restored": "Restaurado",
       "label_printed": "Etiqueta impresa",
       "imported": "Importado",
-      "custody_undone": "Custodia deshecha"
+      "custody_undone": "Custodia deshecha",
+      "receipt_confirmed": "Recepción confirmada",
+      "receipt_reported": "Indicado como incorrecto",
+      "receipt_sorted": "Informe marcado como resuelto"
     }
   },
   "assetForm": {
@@ -1486,6 +1492,26 @@
     "returnedRow": "Asignado el {out}, devuelto el {back}",
     "conditionNote": "Condición: {condition}"
   },
+  "receiptLink": {
+    "title": "Confirme lo que ha recibido",
+    "loading": "Comprobando su enlace",
+    "handedBy": "{name} le entregó esto el {day}",
+    "handed": "Se le entregó esto el {day}",
+    "received": "Lo he recibido",
+    "notRight": "Algo no está bien",
+    "whatsWrong": "¿Qué ocurre?",
+    "send": "Enviar",
+    "thanksConfirmed": "Gracias. Su confirmación ha quedado registrada.",
+    "thanksReported": "Gracias. Su aviso se ha enviado.",
+    "closedTitle": "Este enlace ya no funciona",
+    "expired": "Este enlace ha caducado. Pida uno nuevo a {name}.",
+    "used": "Este enlace ya se utilizó. Consulte a {name} si hay que cambiar algo.",
+    "ended": "Esta entrega ha finalizado. Si tiene alguna pregunta, consulte a {name}.",
+    "answered": "Esta entrega ya tiene respuesta. Consulte a {name} si hay que cambiar algo.",
+    "invalidTitle": "Este enlace no es válido",
+    "invalid": "Este enlace no es válido. Pregunte a la persona que le entregó el artículo.",
+    "tooMany": "Demasiados intentos. Vuelva a intentarlo en unos minutos."
+  },
   "custody": {
     "title": "Asignar o devolver",
     "titles": {
@@ -1624,6 +1650,51 @@
       "staleTitle": "El activo ha cambiado",
       "stale": "Otra persona modificó este activo después de que usted lo abriera. Vuelva a cargarlo y revise el formulario de nuevo.",
       "retrySafe": "Puede volver a enviar su solicitud sin riesgo: nada se aplica dos veces."
+    },
+    "receipt": {
+      "ask": "Pedir a {name} que confirme",
+      "waitingTitle": "Esperando la confirmación de {name}",
+      "emailed": "Hemos enviado un enlace por correo a {name}.",
+      "noEmail": "{name} no tiene dirección de correo.",
+      "confirmNow": "Que {name} confirme ahora",
+      "done": "Listo",
+      "waitingSent": "Esperando confirmación · enlace enviado el {date}",
+      "waitingNotSent": "Esperando confirmación · enlace aún no enviado",
+      "waitingNoEmail": "Esperando confirmación · no enviado: sin dirección de correo",
+      "confirmedOnScreen": "Confirmado por {name} (en la pantalla de {staff}), {date}",
+      "confirmedByEmail": "Confirmado con el enlace del correo, {date}",
+      "reported": "{name} ha informado de que no es correcto",
+      "reportedWith": "{name} ha informado de que no es correcto: {words}",
+      "earlierReport": "Informe anterior: «{comment}»",
+      "sortedBy": "Resuelto por {user}, {date}",
+      "sendAgain": "Enviar el enlace de nuevo",
+      "confirmHere": "Confirmar en esta pantalla",
+      "markSorted": "Marcar como resuelto",
+      "noEmailReason": "{name} no tiene dirección de correo",
+      "linkSent": "Enlace enviado",
+      "markedSorted": "Marcado como resuelto",
+      "loadFailed": "No hemos podido cargar la confirmación."
+    },
+    "handOver": {
+      "title": "Confirmar en esta pantalla",
+      "giving": "{staff} le está entregando {tag}",
+      "received": "He recibido {tag}",
+      "yourName": "Su nombre",
+      "confirm": "Confirmar",
+      "notRight": "Esto no es correcto",
+      "whatsWrong": "¿Qué pasa?",
+      "counter": "{used} / {max}",
+      "send": "Enviar",
+      "recordedWith": "Esto queda registrado con la cuenta de {staff}.",
+      "thankYou": "Gracias",
+      "thankYouText": "Su respuesta ha quedado registrada.",
+      "back": "Volver al activo",
+      "backToAssets": "Volver a los activos",
+      "confirmed": "Esta entrega ya está confirmada.",
+      "sorted": "Este informe ya se marcó como resuelto.",
+      "ended": "Esta entrega ya ha terminado.",
+      "missing": "No se ha elegido ninguna entrega.",
+      "notAllowed": "Necesita permiso para asignar activos para registrar una confirmación."
     }
   },
   "scan": {
@@ -1754,13 +1825,19 @@
       "undoneCheckin": "Devolución deshecha",
       "undoneTransfer": "Transferencia deshecha",
       "repairCancelled": "Reparación cancelada",
-      "disposed": "Dado de baja"
+      "disposed": "Dado de baja",
+      "confirmedOnTheSpot": "Recepción confirmada en el momento ({device})",
+      "confirmedByEmail": "Recepción confirmada con el enlace del correo",
+      "reportedOnTheSpot": "Indicado como incorrecto en el momento ({device})",
+      "reportedByEmail": "Indicado como incorrecto con el enlace del correo"
     },
     "statusLine": "Estado: {change}",
     "reason": "Motivo: {reason}",
     "photos_one": "{count} foto",
     "photos_many": "{count} fotos",
-    "photos_other": "{count} fotos"
+    "photos_other": "{count} fotos",
+    "deviceWeb": "web",
+    "devicePhone": "teléfono"
   },
   "departments": {
     "title": "Departamentos",
@@ -3810,7 +3887,18 @@
     },
     "custody": {
       "heading": "Valores predeterminados de asignación",
-      "description": "La fecha de devolución con la que empieza una asignación y cuándo se avisa a los prestatarios de un grupo de préstamo."
+      "description": "La fecha de devolución con la que empieza una asignación y cuándo se avisa a los prestatarios de un grupo de préstamo.",
+      "receiver": {
+        "label": "Pedir confirmación a quien recibe",
+        "hint": "Cuando se entrega un activo a una persona, se le puede pedir que confirme que lo ha recibido.",
+        "modes": {
+          "off": "Desactivado",
+          "categories": "Para estas categorías",
+          "always": "Siempre"
+        },
+        "categories": "Categorías",
+        "chooseOne": "Elija al menos una categoría."
+      }
     },
     "files": {
       "heading": "Archivos y fotos",

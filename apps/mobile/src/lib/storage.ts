@@ -27,6 +27,8 @@ export const KEYS = {
   directionReload: 'at.direction-reload.v1',
   /** The support address the server last answered (ED-101), for Help without a connection. */
   supportEmail: 'at.support-email.v1',
+  /** The last "ask the receiver" setting read (ED-109), for a sheet without a connection. Per sign-in. */
+  receiverSetting: 'at.receiver-setting.v1',
 } as const;
 
 export interface StoredTokens {

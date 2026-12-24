@@ -16,8 +16,11 @@ import type { PersonRef } from '@/components/registry/person-picker';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
+import { useAuth } from '@/lib/auth/auth-context';
 import { createKeyKeeper, holderOf } from '@/lib/custody/helpers';
+import { asksConfirmation } from '@/lib/custody/receipt';
 import { uiErrorText } from '@/lib/error-text';
+import { useCustodySettings } from '@/lib/loaners/queries';
 import { isAssetCode, pushRecent } from '@/lib/recent-items';
 import { custodyApi } from '@/lib/registry/api';
 import { routes } from '@/lib/routes';
@@ -147,6 +150,13 @@ export function ScanProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     batchRef.current = batch;
   });
+  // V1.1-6: a scan check-out asks the receiver as the organisation's setting says
+  const { can } = useAuth();
+  const settings = useCustodySettings(batch.mode === 'checkout' && can('catalog:read'));
+  const settingsRef = useRef(settings.data?.value);
+  useEffect(() => {
+    settingsRef.current = settings.data?.value;
+  });
   const queue = useRef<Promise<void>>(Promise.resolve());
   const target = useRef<ScanTarget | null>(null);
   const last = useRef<{ code: string; at: number } | null>(null);
@@ -246,7 +256,10 @@ export function ScanProvider({ children }: { children: ReactNode }) {
           const key = createKeyKeeper().keyFor({ asset: asset.id, person: current.person.id });
           await custodyApi.checkout(
             asset.id,
-            { person_id: current.person.id },
+            {
+              person_id: current.person.id,
+              acceptance_required: asksConfirmation(settingsRef.current, asset.category_id),
+            },
             { idempotencyKey: key },
           );
           done = log({

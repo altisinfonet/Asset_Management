@@ -13,7 +13,10 @@ export interface NavGroup {
 /** The user guides by topic (docs/guides). */
 export const GUIDE_GROUPS: readonly NavGroup[] = [
   { key: 'gettingStarted', slugs: ['22-sign-up', '12-set-up-your-organisation'] },
-  { key: 'assetsCustody', slugs: ['08-schools-k12-mapping', '05-log-a-repair'] },
+  {
+    key: 'assetsCustody',
+    slugs: ['08-schools-k12-mapping', '31-receivers-confirmation', '05-log-a-repair'],
+  },
   { key: 'labelsScanning', slugs: ['03-print-and-apply-labels'] },
   { key: 'stockLicences', slugs: ['09-receive-stock', '14-software-licences'] },
   { key: 'loansStocktakes', slugs: ['04-run-a-loaner-day', '11-stocktake'] },

@@ -620,7 +620,10 @@
       "customValue": "Wert von {field}",
       "clearAll": "Alle Filter löschen",
       "toggle": "Filter",
-      "toggleActive": "Filter (einige aktiv)"
+      "toggleActive": "Filter (einige aktiv)",
+      "confirmation": "Bestätigung",
+      "confirmationWaiting": "Ausstehend",
+      "confirmationReported": "Als nicht richtig gemeldet"
     },
     "views": {
       "label": "Ansicht",
@@ -732,7 +735,10 @@
       "restored": "Wiederhergestellt",
       "label_printed": "Etikett gedruckt",
       "imported": "Importiert",
-      "custody_undone": "Verwahrung rückgängig gemacht"
+      "custody_undone": "Verwahrung rückgängig gemacht",
+      "receipt_confirmed": "Empfang bestätigt",
+      "receipt_reported": "Als nicht richtig gemeldet",
+      "receipt_sorted": "Meldung als geklärt markiert"
     }
   },
   "assetForm": {
@@ -1442,6 +1448,26 @@
     "returnedRow": "Ausgegeben am {out}, zurückgegeben am {back}",
     "conditionNote": "Zustand: {condition}"
   },
+  "receiptLink": {
+    "title": "Bestätigen Sie, was Sie erhalten haben",
+    "loading": "Ihr Link wird geprüft",
+    "handedBy": "{name} hat Ihnen dies am {day} übergeben",
+    "handed": "Dies wurde Ihnen am {day} übergeben",
+    "received": "Ich habe es erhalten",
+    "notRight": "Etwas stimmt nicht",
+    "whatsWrong": "Was stimmt nicht?",
+    "send": "Senden",
+    "thanksConfirmed": "Vielen Dank. Ihre Bestätigung ist gespeichert.",
+    "thanksReported": "Vielen Dank. Ihre Meldung wurde gesendet.",
+    "closedTitle": "Dieser Link funktioniert nicht mehr",
+    "expired": "Dieser Link ist abgelaufen. Bitten Sie {name} um einen neuen.",
+    "used": "Dieser Link wurde bereits verwendet. Wenden Sie sich an {name}, wenn etwas geändert werden muss.",
+    "ended": "Diese Übergabe ist beendet. Bei Fragen wenden Sie sich an {name}.",
+    "answered": "Diese Übergabe wurde bereits beantwortet. Wenden Sie sich an {name}, wenn etwas geändert werden muss.",
+    "invalidTitle": "Dieser Link ist ungültig",
+    "invalid": "Dieser Link ist ungültig. Fragen Sie die Person, die Ihnen den Gegenstand übergeben hat.",
+    "tooMany": "Zu viele Versuche. Versuchen Sie es in einigen Minuten erneut."
+  },
   "custody": {
     "title": "Ausgeben oder zurücknehmen",
     "titles": {
@@ -1571,6 +1597,51 @@
       "staleTitle": "Das Asset wurde geändert",
       "stale": "Jemand hat dieses Asset geändert, nachdem Sie es geöffnet hatten. Laden Sie es neu und prüfen Sie das Formular erneut.",
       "retrySafe": "Ihre Anfrage kann gefahrlos erneut gesendet werden: Nichts wird doppelt ausgeführt."
+    },
+    "receipt": {
+      "ask": "{name} um Bestätigung bitten",
+      "waitingTitle": "Warten auf die Bestätigung von {name}",
+      "emailed": "Wir haben {name} einen Link per E-Mail geschickt.",
+      "noEmail": "{name} hat keine E-Mail-Adresse.",
+      "confirmNow": "{name} jetzt bestätigen lassen",
+      "done": "Fertig",
+      "waitingSent": "Wartet auf Bestätigung · Link gesendet am {date}",
+      "waitingNotSent": "Wartet auf Bestätigung · Link noch nicht gesendet",
+      "waitingNoEmail": "Wartet auf Bestätigung · nicht gesendet: keine E-Mail-Adresse",
+      "confirmedOnScreen": "Bestätigt von {name} (am Bildschirm von {staff}), {date}",
+      "confirmedByEmail": "Per E-Mail-Link bestätigt, {date}",
+      "reported": "Von {name} als nicht richtig gemeldet",
+      "reportedWith": "Von {name} als nicht richtig gemeldet: {words}",
+      "earlierReport": "Frühere Meldung: „{comment}“",
+      "sortedBy": "Geklärt von {user}, {date}",
+      "sendAgain": "Link erneut senden",
+      "confirmHere": "An diesem Bildschirm bestätigen",
+      "markSorted": "Als geklärt markieren",
+      "noEmailReason": "{name} hat keine E-Mail-Adresse",
+      "linkSent": "Link gesendet",
+      "markedSorted": "Als geklärt markiert",
+      "loadFailed": "Die Bestätigung konnte nicht geladen werden."
+    },
+    "handOver": {
+      "title": "An diesem Bildschirm bestätigen",
+      "giving": "{staff} übergibt Ihnen {tag}",
+      "received": "Ich habe {tag} erhalten",
+      "yourName": "Ihr Name",
+      "confirm": "Bestätigen",
+      "notRight": "Das stimmt nicht",
+      "whatsWrong": "Was stimmt nicht?",
+      "counter": "{used} / {max}",
+      "send": "Senden",
+      "recordedWith": "Dies wird mit dem Konto von {staff} erfasst.",
+      "thankYou": "Vielen Dank",
+      "thankYouText": "Ihre Antwort wurde erfasst.",
+      "back": "Zurück zum Asset",
+      "backToAssets": "Zurück zu den Assets",
+      "confirmed": "Diese Übergabe ist bereits bestätigt.",
+      "sorted": "Diese Meldung wurde bereits als geklärt markiert.",
+      "ended": "Diese Übergabe ist beendet.",
+      "missing": "Es wurde keine Übergabe ausgewählt.",
+      "notAllowed": "Zum Erfassen einer Bestätigung brauchen Sie die Berechtigung, Assets auszugeben."
     }
   },
   "scan": {
@@ -1700,12 +1771,18 @@
       "undoneCheckin": "Rücknahme rückgängig gemacht",
       "undoneTransfer": "Übertragung rückgängig gemacht",
       "repairCancelled": "Reparatur abgebrochen",
-      "disposed": "Ausgemustert"
+      "disposed": "Ausgemustert",
+      "confirmedOnTheSpot": "Empfang bestätigt, direkt vor Ort ({device})",
+      "confirmedByEmail": "Empfang per E-Mail-Link bestätigt",
+      "reportedOnTheSpot": "Als nicht richtig gemeldet, direkt vor Ort ({device})",
+      "reportedByEmail": "Per E-Mail-Link als nicht richtig gemeldet"
     },
     "statusLine": "Status: {change}",
     "reason": "Grund: {reason}",
     "photos_one": "{count} Foto",
-    "photos_other": "{count} Fotos"
+    "photos_other": "{count} Fotos",
+    "deviceWeb": "Web",
+    "devicePhone": "Telefon"
   },
   "departments": {
     "title": "Abteilungen",
@@ -3709,7 +3786,18 @@
     },
     "custody": {
       "heading": "Standards für die Ausgabe",
-      "description": "Das Rückgabedatum, mit dem eine Ausgabe beginnt, und wann Entleiher eines Leihgerätepools erinnert werden."
+      "description": "Das Rückgabedatum, mit dem eine Ausgabe beginnt, und wann Entleiher eines Leihgerätepools erinnert werden.",
+      "receiver": {
+        "label": "Empfänger um Bestätigung bitten",
+        "hint": "Wird ein Asset an eine Person übergeben, kann sie gebeten werden, den Empfang zu bestätigen.",
+        "modes": {
+          "off": "Aus",
+          "categories": "Für diese Kategorien",
+          "always": "Immer"
+        },
+        "categories": "Kategorien",
+        "chooseOne": "Wählen Sie mindestens eine Kategorie."
+      }
     },
     "files": {
       "heading": "Dateien und Fotos",

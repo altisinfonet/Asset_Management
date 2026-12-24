@@ -115,6 +115,8 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * and MFA challenge tokens, external identities), the control-plane security events of this organisation that
  * name the address or the user, notifications and preferences, saved views, role assignments, API keys the
  * person created, invitations, stored Idempotency-Key responses, the login's account deletion rows (ED-80).
+ * For a person record also: the confirmation links of their hand-overs are deleted, and the name and comment they
+ * typed when answering are cleared on the custody rows (ED-109).
  * Anonymised in place (the rows other records point at): the person (name "Erased person", every other
  * personal field emptied, inactive, archived) and the login (address `erased-<id>@erased.invalid`, name, disabled,
  * archived); the login's Contact support messages (ED-83: the text becomes "[Message erased]", the user agent goes; the
@@ -245,6 +247,21 @@ async function eraseTarget(
           await trx.$executeRaw`
             delete from app.attachment where entity_type = 'person' and entity_id = ${personId}::uuid`,
         );
+      }
+      if (personId) {
+        // V1.1-6 (ED-109): the links of the person's hand-overs, and what they typed when they answered
+        count(
+          'identity.receipt_token',
+          await trx.$executeRaw`
+            delete from identity.receipt_token
+             where tenant_id = ${tenantId}::uuid
+               and assignment_id in (select id from app.assignment where person_id = ${personId}::uuid)`,
+        );
+        const n = await trx.$executeRaw`
+          update app.assignment set acceptance_typed_name = null, acceptance_comment = null
+           where person_id = ${personId}::uuid
+             and (acceptance_typed_name is not null or acceptance_comment is not null)`;
+        if (n > 0) clearedCounts['app.assignment'] = n;
       }
       const userId = target.userId;
       if (userId) {

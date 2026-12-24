@@ -346,6 +346,7 @@ export function DeskScreen() {
       person_id: borrower.id,
       codes: queue.map((entry) => entry.code),
       expected_return: dueValue,
+      acceptance_from_setting: true,
     };
     setBusy(true);
     try {
@@ -427,7 +428,11 @@ export function DeskScreen() {
     const problem = validDue();
     setDueError(problem ?? '');
     if (problem) return;
-    const body = { person_id: borrower.id, expected_return: dueValue };
+    const body = {
+      person_id: borrower.id,
+      expected_return: dueValue,
+      acceptance_from_setting: true,
+    };
     setBusy(true);
     try {
       const result = await loanersApi.checkoutNext(pool.id, body, nextKeys.current.keyFor(body));

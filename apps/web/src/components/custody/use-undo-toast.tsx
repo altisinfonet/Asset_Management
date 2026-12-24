@@ -36,6 +36,7 @@ const REFRESH_KEYS = [
   'person-held',
   'person-history',
   'locations',
+  'receipt',
 ];
 
 export function useUndoToast() {

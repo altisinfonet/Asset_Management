@@ -219,6 +219,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate', push: true },
   },
+  // V1.1-6 (ED-109): the receiver of a hand-over said it is not right
+  'assignment.receipt_reported': {
+    label: 'Hand-over reported as not right',
+    description: 'The person who received an asset said the hand-over is not right.',
+    recipients:
+      'The user who checked it out and the users who manage the organisation (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate', push: true },
+  },
   'import.completed': {
     label: 'Import finished',
     description: 'An import you started has finished.',

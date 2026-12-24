@@ -18,6 +18,8 @@ export const routes = {
   forgotPassword: '/forgot-password',
   resetPassword: (token: string) => `/reset-password?token=${encodeURIComponent(token)}`,
   invitation: (token: string) => `/invitation?token=${encodeURIComponent(token)}`,
+  /** V1.1-6: public, the receiver's e-mailed link to confirm a hand-over. */
+  confirmReceipt: (token: string) => `/confirm-receipt?token=${encodeURIComponent(token)}`,
   /** M6-TOPS-01 (ED-78): public self-service sign-up and its email link. */
   signup: '/signup',
   signupVerify: (token: string) => `/signup/verify?token=${encodeURIComponent(token)}`,
@@ -120,6 +122,8 @@ export const routes = {
   /** The loaner desk: `lend` (default) or `return` (bulk return by scan). */
   loanerDesk: (mode?: 'lend' | 'return') =>
     mode === 'return' ? '/loaners/desk?mode=return' : '/loaners/desk',
+  /** V1.1-6: the screen turned towards the receiver to confirm one hand-over. */
+  handOver: (assignmentId: string) => `/hand-over?assignment=${encodeURIComponent(assignmentId)}`,
   /** Pools and the organisation's loan defaults. */
   loanerPools: '/loaners/pools',
   /** One pool with its devices; `show` filters them (available, on loan, overdue, due today). */

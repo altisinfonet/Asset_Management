@@ -640,7 +640,10 @@
       "customValue": "Valeur de {field}",
       "clearAll": "Effacer tous les filtres",
       "toggle": "Filtres",
-      "toggleActive": "Filtres (certains actifs)"
+      "toggleActive": "Filtres (certains actifs)",
+      "confirmation": "Confirmation",
+      "confirmationWaiting": "En attente",
+      "confirmationReported": "Signalé comme incorrect"
     },
     "views": {
       "label": "Vue",
@@ -760,7 +763,10 @@
       "restored": "Restauré",
       "label_printed": "Étiquette imprimée",
       "imported": "Importé",
-      "custody_undone": "Attribution annulée"
+      "custody_undone": "Attribution annulée",
+      "receipt_confirmed": "Réception confirmée",
+      "receipt_reported": "Signalé comme incorrect",
+      "receipt_sorted": "Signalement marqué comme réglé"
     }
   },
   "assetForm": {
@@ -1486,6 +1492,26 @@
     "returnedRow": "Attribué le {out}, restitué le {back}",
     "conditionNote": "État : {condition}"
   },
+  "receiptLink": {
+    "title": "Confirmez ce que vous avez reçu",
+    "loading": "Vérification de votre lien",
+    "handedBy": "{name} vous a remis ceci le {day}",
+    "handed": "Ceci vous a été remis le {day}",
+    "received": "Je l’ai reçu",
+    "notRight": "Quelque chose ne va pas",
+    "whatsWrong": "Qu’est-ce qui ne va pas ?",
+    "send": "Envoyer",
+    "thanksConfirmed": "Merci. Votre confirmation est enregistrée.",
+    "thanksReported": "Merci. Votre signalement a été envoyé.",
+    "closedTitle": "Ce lien ne fonctionne plus",
+    "expired": "Ce lien a expiré. Demandez-en un nouveau à {name}.",
+    "used": "Ce lien a déjà été utilisé. Adressez-vous à {name} si quelque chose doit changer.",
+    "ended": "Cette remise est terminée. Adressez-vous à {name} si vous avez une question.",
+    "answered": "Une réponse a déjà été donnée pour cette remise. Adressez-vous à {name} si quelque chose doit changer.",
+    "invalidTitle": "Ce lien n’est pas valide",
+    "invalid": "Ce lien n’est pas valide. Adressez-vous à la personne qui vous a remis l’article.",
+    "tooMany": "Trop de tentatives. Réessayez dans quelques minutes."
+  },
   "custody": {
     "title": "Attribuer ou restituer",
     "titles": {
@@ -1624,6 +1650,51 @@
       "staleTitle": "L'équipement a changé",
       "stale": "Quelqu'un a modifié cet équipement après que vous l'avez ouvert. Rechargez-le et vérifiez de nouveau le formulaire.",
       "retrySafe": "Votre demande peut être renvoyée sans risque : rien n'est appliqué deux fois."
+    },
+    "receipt": {
+      "ask": "Demander à {name} de confirmer",
+      "waitingTitle": "En attente de la confirmation de {name}",
+      "emailed": "Nous avons envoyé un lien par e-mail à {name}.",
+      "noEmail": "{name} n’a pas d’adresse e-mail.",
+      "confirmNow": "Faire confirmer par {name} maintenant",
+      "done": "Terminé",
+      "waitingSent": "En attente de confirmation · lien envoyé le {date}",
+      "waitingNotSent": "En attente de confirmation · lien pas encore envoyé",
+      "waitingNoEmail": "En attente de confirmation · non envoyé : pas d’adresse e-mail",
+      "confirmedOnScreen": "Confirmé par {name} (sur l’écran de {staff}), {date}",
+      "confirmedByEmail": "Confirmé par le lien e-mail, {date}",
+      "reported": "Signalé comme incorrect par {name}",
+      "reportedWith": "Signalé comme incorrect par {name} : {words}",
+      "earlierReport": "Signalement précédent : « {comment} »",
+      "sortedBy": "Réglé par {user}, {date}",
+      "sendAgain": "Renvoyer le lien",
+      "confirmHere": "Confirmer sur cet écran",
+      "markSorted": "Marquer comme réglé",
+      "noEmailReason": "{name} n’a pas d’adresse e-mail",
+      "linkSent": "Lien envoyé",
+      "markedSorted": "Marqué comme réglé",
+      "loadFailed": "Impossible de charger la confirmation."
+    },
+    "handOver": {
+      "title": "Confirmer sur cet écran",
+      "giving": "{staff} vous remet {tag}",
+      "received": "J’ai reçu {tag}",
+      "yourName": "Votre nom",
+      "confirm": "Confirmer",
+      "notRight": "Quelque chose ne va pas",
+      "whatsWrong": "Qu’est-ce qui ne va pas ?",
+      "counter": "{used} / {max}",
+      "send": "Envoyer",
+      "recordedWith": "Ceci est enregistré avec le compte de {staff}.",
+      "thankYou": "Merci",
+      "thankYouText": "Votre réponse est enregistrée.",
+      "back": "Retour à l’actif",
+      "backToAssets": "Retour aux actifs",
+      "confirmed": "Cette remise est déjà confirmée.",
+      "sorted": "Ce signalement est déjà marqué comme réglé.",
+      "ended": "Cette remise est terminée.",
+      "missing": "Aucune remise n’a été choisie.",
+      "notAllowed": "Il faut l’autorisation d’attribuer des actifs pour enregistrer une confirmation."
     }
   },
   "scan": {
@@ -1754,13 +1825,19 @@
       "undoneCheckin": "Retour annulé",
       "undoneTransfer": "Transfert annulé",
       "repairCancelled": "Réparation annulée",
-      "disposed": "Mis au rebut"
+      "disposed": "Mis au rebut",
+      "confirmedOnTheSpot": "Réception confirmée sur place ({device})",
+      "confirmedByEmail": "Réception confirmée par le lien e-mail",
+      "reportedOnTheSpot": "Signalé comme incorrect sur place ({device})",
+      "reportedByEmail": "Signalé comme incorrect par le lien e-mail"
     },
     "statusLine": "Statut : {change}",
     "reason": "Motif : {reason}",
     "photos_one": "{count} photo",
     "photos_many": "{count} de photos",
-    "photos_other": "{count} photos"
+    "photos_other": "{count} photos",
+    "deviceWeb": "web",
+    "devicePhone": "téléphone"
   },
   "departments": {
     "title": "Services",
@@ -3810,7 +3887,18 @@
     },
     "custody": {
       "heading": "Valeurs par défaut des attributions",
-      "description": "La date de retour proposée au départ d'une attribution, et le moment où les emprunteurs d'une réserve de prêt reçoivent un rappel."
+      "description": "La date de retour proposée au départ d'une attribution, et le moment où les emprunteurs d'une réserve de prêt reçoivent un rappel.",
+      "receiver": {
+        "label": "Demander au destinataire de confirmer",
+        "hint": "Quand un actif est remis à une personne, on peut lui demander de confirmer qu’elle l’a reçu.",
+        "modes": {
+          "off": "Désactivé",
+          "categories": "Pour ces catégories",
+          "always": "Toujours"
+        },
+        "categories": "Catégories",
+        "chooseOne": "Choisissez au moins une catégorie."
+      }
     },
     "files": {
       "heading": "Fichiers et photos",

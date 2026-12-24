@@ -232,6 +232,24 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
     });
   }
 
+  /** V1.1-6 (ED-109): a hand-over at the other site, reported as not right on the screen. */
+  async function receiptReported(): Promise<void> {
+    const asset = await newAsset(t.admin, b.categoryId, { location_id: siteOut });
+    const person = await newPerson(t.admin);
+    const out = await t.admin.post(
+      `/v1/assets/${asset.id}/checkout`,
+      { person_id: person.id, acceptance_required: true },
+      keyed(),
+    );
+    expect(out.status, out.raw).toBe(201);
+    const reported = await t.admin.post(
+      `/v1/assignments/${out.body.assignment.id}/receipt/confirm-here`,
+      { answer: 'not_right', typed_name: 'Asha Roy', device: 'web' },
+      keyed(),
+    );
+    expect(reported.status, reported.raw).toBe(200);
+  }
+
   const personal = (reason: string): Case => ({ kind: 'personal', reason });
 
   /** One case per subscription (by outbox event type). */
@@ -284,6 +302,7 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
     'accessory.low_stock': { kind: 'outside-scope', publish: accessoryLow },
     'asset.warranty_expiring': { kind: 'outside-scope', publish: warrantyExpiring },
     'loan.overdue': { kind: 'outside-scope', publish: loanOverdue },
+    'assignment.receipt_reported': { kind: 'outside-scope', publish: receiptReported },
     'attachment.infected': personal('the uploader of the file'),
     'asset.checked_out': personal('the person the asset was checked out to'),
     'loan.due_soon': personal('the borrower'),

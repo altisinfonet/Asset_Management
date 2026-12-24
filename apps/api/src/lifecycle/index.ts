@@ -5,8 +5,16 @@ export {
   type CustodySettings,
   CustodySettingsService,
   DEFAULT_CUSTODY_SETTINGS,
+  RECEIVER_CONFIRMATION_MODES,
+  type ReceiverConfirmationSetting,
+  asksConfirmation,
   parseCustodySettings,
 } from './custody-settings.js';
+export {
+  type ReceiptAnswer,
+  type ReceiptConfirmationDto,
+  ReceiptService,
+} from './receipt/index.js';
 export {
   type AssignmentExtras,
   type AssignmentRow,

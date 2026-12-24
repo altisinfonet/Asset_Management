@@ -608,6 +608,8 @@ export interface paths {
          * Undo the last custody action of an asset
          * @description Reverses the **last** check-out, check-in or transfer of the asset as an inverse action, in one transaction, never as a delete: a check-out is undone by closing its period and restoring the previous status; a check-in by re-opening custody for the same holder (a NEW assignment: a closed period is never re-opened) and restoring the previous status and location; a transfer by moving the asset back to the previous holder (or, for a transfer out of stock, like a check-out). The original event, assignment and audit row stay; the undo adds a `custody_undone` history event, an audit row `asset.custody_undone` and a new version of the asset.
          *
+         *     A re-opened assignment keeps the receiver's answer (V1.1-6); the e-mailed link of the old one stays dead, and an undo sends no mail. The receipt events of the history do not stand in the way of an undo.
+         *
          *     Guards: `If-Match` is required and must be the ETag the action answered with (412 when the asset changed in any way since); `assignment_id` must belong to the newest history event of the asset (409 `undo-asset-changed` otherwise, 409 `undo-not-possible` when that event is already an undo); the action is at most five minutes old (409 `undo-expired`); the caller needs the permission of the action it reverses (`asset:checkout`, `asset:checkin` or `asset:transfer`; 403 otherwise); and the previous holder and status must still be valid (409 `undo-not-possible`, for example the person was deactivated meanwhile). Loaner custody is not undone here. Requires an `Idempotency-Key`: a retry replays the stored answer.
          *
          *     Requires permission `asset:checkout`.
@@ -741,6 +743,94 @@ export interface paths {
         get: operations["getAssetSummary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assignments/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the receiver's confirmation of a hand-over
+         * @description The confirmation of the hand-over (assignment) `id`: waiting, confirmed or reported, how and when, and whether the report was sorted. A hand-over that has ended or was sorted stays readable.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getReceiptConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assignments/{id}/receipt/confirm-here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The receiver answers on the staff member's screen
+         * @description The receiver confirms the hand-over, or says it is not right, on the screen of the signed-in staff member, typing their name. Writes history, audit and outbox; the asset (and its `ETag`) does not change. The unused e-mailed link stops working.
+         *
+         *     Requires permission `asset:checkout`.
+         */
+        post: operations["answerReceiptOnTheSpot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assignments/{id}/receipt/send-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the link to confirm again
+         * @description E-mails the receiver a new one-time link; the older unused one stops working. At most 3 per address in a throttle window.
+         *
+         *     Requires permission `asset:checkout`.
+         */
+        post: operations["sendReceiptLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assignments/{id}/receipt/sorted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a reported hand-over as sorted
+         * @description For a hand-over reported as not right, once staff dealt with it: it leaves the `reported` filter. The report itself stays.
+         *
+         *     Requires permission `asset:checkout`.
+         */
+        post: operations["markReceiptSorted"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5558,6 +5648,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-links/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The page of an e-mailed link to confirm
+         * @description Public. What the receiver sees when they open the link: the organisation, the asset, who handed it over and when. Opening the link changes nothing (mail scanners open links): only `POST /v1/receipt-links/answer` answers. The link works for 14 days.
+         */
+        get: operations["getReceiptLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-links/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer from an e-mailed link
+         * @description Public: the receiver confirms, or says it is not right. A link answers once; sending the same answer again returns the stored one and writes nothing. It works for 14 days.
+         */
+        post: operations["answerReceiptLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repairs": {
         parameters: {
             query?: never;
@@ -5923,14 +6053,16 @@ export interface paths {
         };
         /**
          * Get the custody settings
-         * @description Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).
+         * @description Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).
+         *
+         *     A caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).
          *
          *     Requires permission `catalog:read`.
          */
         get: operations["getCustodySettings"];
         /**
          * Replace the custody settings
-         * @description Replaces both settings (an omitted one is reset to its default). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.
+         * @description Replaces the settings: an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default, but the stored `receiver_confirmation` is kept when the body omits it. `mode: categories` needs at least one category, and every id must be a live category (`422` at `/receiver_confirmation/category_ids`). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.
          *
          *     Requires permission `catalog:manage`.
          */
@@ -8454,6 +8586,11 @@ export interface components {
             overdue?: boolean;
             /** Format: uuid */
             loaner_pool_id?: string | null;
+            /**
+             * @description The receiver's confirmation of the open custody (see `Assignment.acceptance_state`).
+             * @enum {string}
+             */
+            acceptance_state: "not_required" | "pending" | "accepted" | "declined";
         };
         /** @description [M2-W1] Why and when the asset left the inventory. */
         AssetDisposal: {
@@ -8735,7 +8872,10 @@ export interface components {
             checked_in_by?: string | null;
             /** Format: uuid */
             checkin_location_id?: string | null;
-            /** @enum {string} */
+            /**
+             * @description The receiver's confirmation: `not_required` (not asked), `pending` (waiting), `accepted`, `declined` (reported as not right).
+             * @enum {string}
+             */
             acceptance_state: "not_required" | "pending" | "accepted" | "declined";
             note?: string | null;
             checkin_note?: string | null;
@@ -8758,6 +8898,11 @@ export interface components {
             accessory_name?: string | null;
             /** @description Display name of the person, location or asset the units are with; present in the assignment list of an accessory. */
             target_name?: string | null;
+            /**
+             * Format: date-time
+             * @description When the link to confirm was last e-mailed to the receiver; `null` when none was sent.
+             */
+            acceptance_link_sent_at?: string | null;
         };
         AssignmentList: {
             data: components["schemas"]["Assignment"][];
@@ -8772,7 +8917,7 @@ export interface components {
             expected_return?: string;
             note?: string;
             /**
-             * @description Creates the assignment with `acceptance_state=pending`.
+             * @description Ask the receiver to confirm (a person only; ignored for a location or an asset). Sends the e-mail link when the person has an address.
              * @default false
              */
             acceptance_required?: boolean;
@@ -8817,6 +8962,11 @@ export interface components {
             note?: string;
             /** @description Photos uploaded against the asset beforehand; linked to the new assignment (same rules and `422` pointers as at check-out). */
             attachment_ids?: string[];
+            /**
+             * @description Ask the receiver to confirm (a person only; ignored for a location or an asset). Sends the e-mail link when the person has an address.
+             * @default false
+             */
+            acceptance_required?: boolean;
         };
         Transfer: {
             /** Format: uuid */
@@ -8857,7 +9007,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            event_type: "created" | "updated" | "status_changed" | "location_changed" | "checked_out" | "checked_in" | "transferred" | "repair_opened" | "repair_completed" | "archived" | "restored" | "label_printed" | "imported" | "custody_undone";
+            event_type: "created" | "updated" | "status_changed" | "location_changed" | "checked_out" | "checked_in" | "transferred" | "repair_opened" | "repair_completed" | "archived" | "restored" | "label_printed" | "imported" | "custody_undone" | "receipt_confirmed" | "receipt_reported" | "receipt_sorted";
             /** @enum {string} */
             actor_type: "user" | "api_key" | "integration" | "system" | "support";
             /** Format: uuid */
@@ -8886,6 +9036,8 @@ export interface components {
              *     - `checked_in`: `{assignment_id, target_type, target_id, target_name, status: {from, to, from_id, to_id}, location?: {from, to}, condition?: "good"|"fair"|"poor"|"damaged", note?, attachment_ids?}`
              *     - `transferred`: `{from: {type, id, name} | null, to: {type, id, name}, from_assignment_id, to_assignment_id, status?: {from, to, from_id, to_id} (only for a transfer out of stock), location?: {from, to}, reason?, note?, attachment_ids?}`
              *     - `custody_undone` ([M2-UX-02, ED-23]): written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`
+             *     - `receipt_confirmed`, `receipt_reported` (V1.1-6, ED-109): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)
+             *     - `receipt_sorted` (V1.1-6, ED-109): a reported hand-over was marked as sorted: `{assignment_id}`
              *     - `archived`: `{}`; when the asset was disposed of: `{disposal: {disposed_on, reason, note}, from, to, from_name, to_name}`
              *     - `restored`: `{}` or `{was_disposed: true}`
              *     - `label_printed` ([M2-W2 LABELS]): `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch
@@ -9006,6 +9158,11 @@ export interface components {
              */
             expected_return?: string;
             note?: string;
+            /**
+             * @description When true, each device asks the borrower to confirm as the organisation's `receiver_confirmation` setting says for its category (and sends the e-mail link when the borrower has an address). Absent or false: nobody is asked.
+             * @default false
+             */
+            acceptance_from_setting?: boolean;
         };
         /** @description The borrower a scan resolved to. */
         PersonBrief: {
@@ -9034,6 +9191,11 @@ export interface components {
              */
             expected_return?: string;
             note?: string;
+            /**
+             * @description When true, each device asks the borrower to confirm as the organisation's `receiver_confirmation` setting says for its category (and sends the e-mail link when the borrower has an address). Absent or false: nobody is asked.
+             * @default false
+             */
+            acceptance_from_setting?: boolean;
         } & (unknown | unknown);
         /** @description Per-device outcome of a quick check-out, in request order. A device that fails (unknown code, not in this pool, already out, borrower at the pool's limit...) does not stop the others. */
         QuickLoanResult: {
@@ -9241,11 +9403,25 @@ export interface components {
              * @default 2
              */
             loan_reminder_days: number;
+            receiver_confirmation: components["schemas"]["ReceiverConfirmationSetting"];
         };
-        /** @description Replaces the settings; an omitted member is reset to its default (`null` / 2). */
+        /** @description Replaces the settings; an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default (`null` / 2), an omitted `receiver_confirmation` is kept. */
         CustodySettingsUpdate: {
             default_expected_return_days?: number | null;
             loan_reminder_days?: number;
+            /** @description Kept as stored when the body omits it. */
+            receiver_confirmation?: {
+                /**
+                 * @description `off` (default): ask nobody. `categories`: ask for assets of the listed categories. `always`: ask for every asset.
+                 * @enum {string}
+                 */
+                mode: "off" | "categories" | "always";
+                /**
+                 * @description At least one with `mode: categories`; ids of live categories.
+                 * @default []
+                 */
+                category_ids?: string[];
+            };
         };
         RepairCompleteRequest: {
             /**
@@ -9359,6 +9535,8 @@ export interface components {
             updated_since?: string;
             /** @description As the `sort` of `GET /v1/assets` (`asset_tag` by default here, so a sheet reads in tag order). */
             sort?: string;
+            /** @description By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either. */
+            confirmation?: ("waiting" | "reported")[];
         };
         /** @description Exactly one of `asset_ids` and `filter`. At most 2000 assets and 2000 labels (assets x copies) per batch. */
         LabelBatchCreate: {
@@ -16825,6 +17003,142 @@ export interface components {
             /** @description What happened, in a plain sentence; it never holds the link. */
             message: string;
         };
+        /** @description "Ask the receiver to confirm". Screens read it to set `acceptance_required`; the API never applies it to a plain check-out. */
+        ReceiverConfirmationSetting: {
+            /**
+             * @description `off` (default): ask nobody. `categories`: ask for assets of the listed categories. `always`: ask for every asset.
+             * @enum {string}
+             */
+            mode: "off" | "categories" | "always";
+            /** @description The categories of `mode: categories` (at least one then). Each must be a live category. */
+            category_ids: string[];
+        };
+        /** @description The receiver's confirmation of one hand-over. */
+        ReceiptConfirmation: {
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            asset_id: string;
+            asset: {
+                asset_tag: string;
+                name: string | null;
+                model_name: string | null;
+            };
+            /** Format: uuid */
+            person_id: string | null;
+            person_name: string | null;
+            /** Format: date-time */
+            checked_out_at: string;
+            checked_out_by: {
+                /** Format: uuid */
+                id: string;
+                /** @example Ana Silva */
+                name: string;
+            } | null;
+            /** @enum {string} */
+            state: "pending" | "accepted" | "declined";
+            /** Format: date-time */
+            answered_at: string | null;
+            /**
+             * @description From the e-mailed link, or on the staff member's screen.
+             * @enum {string|null}
+             */
+            via: "email" | "on_the_spot" | null;
+            /**
+             * @description The screen of an on-the-spot answer.
+             * @enum {string|null}
+             */
+            device: "web" | "phone" | null;
+            /** @description The name the receiver typed on the staff member's screen. */
+            typed_name: string | null;
+            staff_user: {
+                /** Format: uuid */
+                id: string;
+                /** @example Ana Silva */
+                name: string;
+            } | null;
+            /** @description The receiver's words with "not right". */
+            comment: string | null;
+            /** Format: date-time */
+            sorted_at: string | null;
+            sorted_by: {
+                /** Format: uuid */
+                id: string;
+                /** @example Ana Silva */
+                name: string;
+            } | null;
+            /** Format: date-time */
+            link_sent_at: string | null;
+            /** @description The hand-over still waits for an answer and the receiver has an e-mail address. */
+            can_send_link: boolean;
+        };
+        ReceiptOnTheSpotRequest: {
+            /**
+             * @description `confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff).
+             * @enum {string}
+             */
+            answer: "confirmed" | "not_right";
+            /**
+             * @description The receiver's name as they typed it (no control characters).
+             * @example Maria Lopez
+             */
+            typed_name: string;
+            /**
+             * @description What is wrong; kept with `not_right` only.
+             * @example The charger is missing.
+             */
+            comment?: string;
+            /**
+             * @description The screen the receiver answers on.
+             * @enum {string}
+             */
+            device: "web" | "phone";
+        };
+        /** @description What the receiver sees on the page of the link: the organisation, the asset, who handed it over and when. No name or address of the receiver. */
+        ReceiptLink: {
+            organisation_name: string;
+            /** @example en */
+            language: string;
+            locale: string;
+            time_zone: string;
+            asset: {
+                asset_tag: string;
+                name: string | null;
+                model_name: string | null;
+            };
+            /** @description Name of the staff member; `null` when unknown. */
+            handed_over_by: string | null;
+            /** Format: date-time */
+            handed_over_at: string;
+            /**
+             * Format: date-time
+             * @description The link works until then (14 days after it was sent).
+             */
+            expires_at: string;
+        };
+        ReceiptLinkAnswerRequest: {
+            /** @description The token of the link in the mail. */
+            token: string;
+            /**
+             * @description `confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff).
+             * @enum {string}
+             */
+            answer: "confirmed" | "not_right";
+            /**
+             * @description What is wrong; kept with `not_right` only.
+             * @example The charger is missing.
+             */
+            comment?: string;
+        };
+        ReceiptLinkAnswerResult: {
+            /**
+             * @description `confirmed`: the receiver has it and it is right; `not_right`: something is wrong (reported to staff).
+             * @enum {string}
+             */
+            answer: "confirmed" | "not_right";
+            /** Format: date-time */
+            answered_at: string;
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -17541,7 +17855,8 @@ export interface operations {
                      *           "asset_tag": "LAP-00042",
                      *           "asset_name": "Latitude 7440",
                      *           "accessory_name": "USB-C charger 65 W",
-                     *           "target_name": "Maria Lopez"
+                     *           "target_name": "Maria Lopez",
+                     *           "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
                      *       "page": {
@@ -17630,7 +17945,8 @@ export interface operations {
                      *       "asset_tag": "LAP-00042",
                      *       "asset_name": "Latitude 7440",
                      *       "accessory_name": "USB-C charger 65 W",
-                     *       "target_name": "Maria Lopez"
+                     *       "target_name": "Maria Lopez",
+                     *       "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["Assignment"];
@@ -17735,7 +18051,8 @@ export interface operations {
                      *       "asset_tag": "LAP-00042",
                      *       "asset_name": "Latitude 7440",
                      *       "accessory_name": "USB-C charger 65 W",
-                     *       "target_name": "Maria Lopez"
+                     *       "target_name": "Maria Lopez",
+                     *       "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["Assignment"];
@@ -18319,6 +18636,8 @@ export interface operations {
                 loaner_pool_id?: string;
                 /** @description [LOAN] true = member of any loaner pool, false = in none. */
                 in_loaner_pool?: boolean;
+                /** @description By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either. */
+                confirmation?: ("waiting" | "reported")[];
                 /** @description [ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25). */
                 import_job_id?: string;
                 /** @description [ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`). */
@@ -18401,7 +18720,8 @@ export interface operations {
                      *             "checked_out_at": "2026-12-08T09:30:00Z",
                      *             "expected_return": "2027-06-30",
                      *             "overdue": true,
-                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *             "acceptance_state": "not_required"
                      *           },
                      *           "disposal": null,
                      *           "status": {
@@ -18517,7 +18837,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -18629,7 +18950,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -18778,7 +19100,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -18888,7 +19211,8 @@ export interface operations {
                      *           "asset_tag": "LAP-00042",
                      *           "asset_name": "Latitude 7440",
                      *           "accessory_name": "USB-C charger 65 W",
-                     *           "target_name": "Maria Lopez"
+                     *           "target_name": "Maria Lopez",
+                     *           "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
                      *       "page": {
@@ -18991,7 +19315,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -19037,7 +19362,8 @@ export interface operations {
                      *         "asset_tag": "LAP-00042",
                      *         "asset_name": "Latitude 7440",
                      *         "accessory_name": "USB-C charger 65 W",
-                     *         "target_name": "Maria Lopez"
+                     *         "target_name": "Maria Lopez",
+                     *         "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *       }
                      *     }
                      */
@@ -19156,7 +19482,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -19202,7 +19529,8 @@ export interface operations {
                      *         "asset_tag": "LAP-00042",
                      *         "asset_name": "Latitude 7440",
                      *         "accessory_name": "USB-C charger 65 W",
-                     *         "target_name": "Maria Lopez"
+                     *         "target_name": "Maria Lopez",
+                     *         "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *       }
                      *     }
                      */
@@ -19319,7 +19647,8 @@ export interface operations {
                      *             "checked_out_at": "2026-12-08T09:30:00Z",
                      *             "expected_return": "2027-06-30",
                      *             "overdue": true,
-                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *             "acceptance_state": "not_required"
                      *           },
                      *           "disposal": null,
                      *           "status": {
@@ -19513,7 +19842,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -19570,7 +19900,7 @@ export interface operations {
                 /** @description Page size. */
                 limit?: components["parameters"]["Limit"];
                 /** @description Filter by event type. */
-                event_type?: ("created" | "updated" | "status_changed" | "location_changed" | "checked_out" | "checked_in" | "transferred" | "repair_opened" | "repair_completed" | "archived" | "restored" | "label_printed" | "imported" | "custody_undone")[];
+                event_type?: ("created" | "updated" | "status_changed" | "location_changed" | "checked_out" | "checked_in" | "transferred" | "repair_opened" | "repair_completed" | "archived" | "restored" | "label_printed" | "imported" | "custody_undone" | "receipt_confirmed" | "receipt_reported" | "receipt_sorted")[];
                 /** @description Events at or after. */
                 from?: string;
                 /** @description Events before. */
@@ -19779,7 +20109,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -19907,7 +20238,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -20036,7 +20368,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -20218,7 +20551,8 @@ export interface operations {
                      *         "checked_out_at": "2026-12-08T09:30:00Z",
                      *         "expected_return": "2027-06-30",
                      *         "overdue": true,
-                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "acceptance_state": "not_required"
                      *       },
                      *       "disposal": null,
                      *       "status": {
@@ -20348,7 +20682,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -20406,7 +20741,8 @@ export interface operations {
                      *         "asset_tag": "LAP-00042",
                      *         "asset_name": "Latitude 7440",
                      *         "accessory_name": "USB-C charger 65 W",
-                     *         "target_name": "Maria Lopez"
+                     *         "target_name": "Maria Lopez",
+                     *         "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *       }
                      *     }
                      */
@@ -20522,7 +20858,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -20568,7 +20905,8 @@ export interface operations {
                      *         "asset_tag": "LAP-00042",
                      *         "asset_name": "Latitude 7440",
                      *         "accessory_name": "USB-C charger 65 W",
-                     *         "target_name": "Maria Lopez"
+                     *         "target_name": "Maria Lopez",
+                     *         "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *       },
                      *       "undone": "checkout"
                      *     }
@@ -20686,7 +21024,8 @@ export interface operations {
                      *               "checked_out_at": "2026-12-08T09:30:00Z",
                      *               "expected_return": "2027-06-30",
                      *               "overdue": true,
-                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "acceptance_state": "not_required"
                      *             },
                      *             "disposal": null,
                      *             "status": {
@@ -20834,7 +21173,8 @@ export interface operations {
                      *               "checked_out_at": "2026-12-08T09:30:00Z",
                      *               "expected_return": "2027-06-30",
                      *               "overdue": true,
-                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "acceptance_state": "not_required"
                      *             },
                      *             "disposal": null,
                      *             "status": {
@@ -20981,7 +21321,8 @@ export interface operations {
                      *               "checked_out_at": "2026-12-08T09:30:00Z",
                      *               "expected_return": "2027-06-30",
                      *               "overdue": true,
-                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "acceptance_state": "not_required"
                      *             },
                      *             "disposal": null,
                      *             "status": {
@@ -21150,7 +21491,8 @@ export interface operations {
                      *               "checked_out_at": "2026-12-08T09:30:00Z",
                      *               "expected_return": "2027-06-30",
                      *               "overdue": true,
-                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "acceptance_state": "not_required"
                      *             },
                      *             "disposal": null,
                      *             "status": {
@@ -21322,6 +21664,421 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getReceiptConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset": {
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Example",
+                     *         "model_name": "Example model name"
+                     *       },
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "state": "pending",
+                     *       "answered_at": "2026-12-08T09:30:00Z",
+                     *       "via": "email",
+                     *       "device": "web",
+                     *       "typed_name": "Example typed name",
+                     *       "staff_user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "comment": "Example comment",
+                     *       "sorted_at": "2026-12-08T09:30:00Z",
+                     *       "sorted_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "link_sent_at": "2026-12-08T09:30:00Z",
+                     *       "can_send_link": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptConfirmation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No such hand-over of an asset inside your scope. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirmation was not asked for this hand-over. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    answerReceiptOnTheSpot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "answer": "confirmed",
+                 *       "typed_name": "Maria Lopez",
+                 *       "device": "phone"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReceiptOnTheSpotRequest"];
+            };
+        };
+        responses: {
+            /** @description The answered confirmation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset": {
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Example",
+                     *         "model_name": "Example model name"
+                     *       },
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "state": "pending",
+                     *       "answered_at": "2026-12-08T09:30:00Z",
+                     *       "via": "email",
+                     *       "device": "web",
+                     *       "typed_name": "Example typed name",
+                     *       "staff_user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "comment": "Example comment",
+                     *       "sorted_at": "2026-12-08T09:30:00Z",
+                     *       "sorted_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "link_sent_at": "2026-12-08T09:30:00Z",
+                     *       "can_send_link": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The hand-over has ended, confirmation was not asked, or the report was already marked as sorted; or a request with the same Idempotency-Key is still running. Also: the hand-over is already answered. Codes: `conflict`, `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    sendReceiptLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmation, with the new `link_sent_at`. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset": {
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Example",
+                     *         "model_name": "Example model name"
+                     *       },
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "state": "pending",
+                     *       "answered_at": "2026-12-08T09:30:00Z",
+                     *       "via": "email",
+                     *       "device": "web",
+                     *       "typed_name": "Example typed name",
+                     *       "staff_user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "comment": "Example comment",
+                     *       "sorted_at": "2026-12-08T09:30:00Z",
+                     *       "sorted_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "link_sent_at": "2026-12-08T09:30:00Z",
+                     *       "can_send_link": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptConfirmation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The hand-over takes no answer any more (ended, not asked, answered or sorted), the receiver has no e-mail address, or a request with the same Idempotency-Key is still running. Codes: `conflict`, `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description The link was sent to this address too often, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    markReceiptSorted: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sorted confirmation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset": {
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Example",
+                     *         "model_name": "Example model name"
+                     *       },
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "state": "pending",
+                     *       "answered_at": "2026-12-08T09:30:00Z",
+                     *       "via": "email",
+                     *       "device": "web",
+                     *       "typed_name": "Example typed name",
+                     *       "staff_user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "comment": "Example comment",
+                     *       "sorted_at": "2026-12-08T09:30:00Z",
+                     *       "sorted_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Ana Silva"
+                     *       },
+                     *       "link_sent_at": "2026-12-08T09:30:00Z",
+                     *       "can_send_link": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptConfirmation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The hand-over has ended, confirmation was not asked, or the report was already marked as sorted; or a request with the same Idempotency-Key is still running. Also: the hand-over was not reported as not right. Codes: `conflict`, `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -36523,7 +37280,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -36569,7 +37327,8 @@ export interface operations {
                      *         "asset_tag": "LAP-00042",
                      *         "asset_name": "Latitude 7440",
                      *         "accessory_name": "USB-C charger 65 W",
-                     *         "target_name": "Maria Lopez"
+                     *         "target_name": "Maria Lopez",
+                     *         "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *       }
                      *     }
                      */
@@ -36679,7 +37438,8 @@ export interface operations {
                      *               "checked_out_at": "2026-12-08T09:30:00Z",
                      *               "expected_return": "2027-06-30",
                      *               "overdue": true,
-                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "acceptance_state": "not_required"
                      *             },
                      *             "disposal": null,
                      *             "status": {
@@ -36799,7 +37559,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -36875,7 +37636,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -37051,7 +37813,8 @@ export interface operations {
                      *                 "checked_out_at": "2026-12-08T09:30:00Z",
                      *                 "expected_return": "2027-06-30",
                      *                 "overdue": true,
-                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *                 "acceptance_state": "not_required"
                      *               },
                      *               "disposal": null,
                      *               "status": {
@@ -37208,7 +37971,8 @@ export interface operations {
                      *                 "checked_out_at": "2026-12-08T09:30:00Z",
                      *                 "expected_return": "2027-06-30",
                      *                 "overdue": true,
-                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *                 "acceptance_state": "not_required"
                      *               },
                      *               "disposal": null,
                      *               "status": {
@@ -37372,7 +38136,8 @@ export interface operations {
                      *                 "checked_out_at": "2026-12-08T09:30:00Z",
                      *                 "expected_return": "2027-06-30",
                      *                 "overdue": true,
-                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *                 "acceptance_state": "not_required"
                      *               },
                      *               "disposal": null,
                      *               "status": {
@@ -37418,7 +38183,8 @@ export interface operations {
                      *               "asset_tag": "LAP-00042",
                      *               "asset_name": "Latitude 7440",
                      *               "accessory_name": "USB-C charger 65 W",
-                     *               "target_name": "Maria Lopez"
+                     *               "target_name": "Maria Lopez",
+                     *               "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           },
                      *           "error": {
@@ -37946,7 +38712,8 @@ export interface operations {
                      *                 "checked_out_at": "2026-12-08T09:30:00Z",
                      *                 "expected_return": "2027-06-30",
                      *                 "overdue": true,
-                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *                 "acceptance_state": "not_required"
                      *               },
                      *               "disposal": null,
                      *               "status": {
@@ -37992,7 +38759,8 @@ export interface operations {
                      *               "asset_tag": "LAP-00042",
                      *               "asset_name": "Latitude 7440",
                      *               "accessory_name": "USB-C charger 65 W",
-                     *               "target_name": "Maria Lopez"
+                     *               "target_name": "Maria Lopez",
+                     *               "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           },
                      *           "error": {
@@ -49496,7 +50264,8 @@ export interface operations {
                      *           "asset_tag": "LAP-00042",
                      *           "asset_name": "Latitude 7440",
                      *           "accessory_name": "USB-C charger 65 W",
-                     *           "target_name": "Maria Lopez"
+                     *           "target_name": "Maria Lopez",
+                     *           "acceptance_link_sent_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
                      *       "page": {
@@ -52051,6 +52820,269 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getReceiptLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hand-over to confirm. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "organisation_name": "Oak Valley School",
+                     *       "language": "en",
+                     *       "locale": "en-GB",
+                     *       "time_zone": "Europe/Amsterdam",
+                     *       "asset": {
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Example",
+                     *         "model_name": "Example model name"
+                     *       },
+                     *       "handed_over_by": "Example handed over by",
+                     *       "handed_over_at": "2026-12-08T09:30:00Z",
+                     *       "expires_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptLink"];
+                };
+            };
+            /** @description The token is too short or too long to be one. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown link, or a newer one replaced it. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link no longer works: `reason` is `expired` (after 14 days), `used`, `ended` or `answered`; `ask` names whom to ask. Codes: `receipt-link-closed`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/receipt-link-closed",
+                     *       "title": "receipt link closed",
+                     *       "status": 410,
+                     *       "code": "receipt-link-closed",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many unknown links from this address, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answerReceiptLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "answer": "confirmed"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReceiptLinkAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer as stored. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "answer": "confirmed",
+                     *       "answered_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptLinkAnswerResult"];
+                };
+            };
+            /** @description Malformed body. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown link, or a newer one replaced it. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link no longer works: `reason` is `expired` (after 14 days), `used`, `ended` or `answered`; `ask` names whom to ask. Codes: `receipt-link-closed`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/receipt-link-closed",
+                     *       "title": "receipt link closed",
+                     *       "status": 410,
+                     *       "code": "receipt-link-closed",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No token or answer, or a comment longer than 500 characters. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many unknown links from this address, or the general rate limit. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listRepairs: {
         parameters: {
             query?: {
@@ -53511,7 +54543,8 @@ export interface operations {
                      *           "checked_out_at": "2026-12-08T09:30:00Z",
                      *           "expected_return": "2027-06-30",
                      *           "overdue": true,
-                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "acceptance_state": "not_required"
                      *         },
                      *         "disposal": null,
                      *         "status": {
@@ -53896,7 +54929,13 @@ export interface operations {
                     /**
                      * @example {
                      *       "default_expected_return_days": 14,
-                     *       "loan_reminder_days": 2
+                     *       "loan_reminder_days": 2,
+                     *       "receiver_confirmation": {
+                     *         "mode": "off",
+                     *         "category_ids": [
+                     *           "0193c1a0-f87a-7441-89bd-ac0385a9aa1c"
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["CustodySettings"];
@@ -53949,7 +54988,13 @@ export interface operations {
                     /**
                      * @example {
                      *       "default_expected_return_days": 14,
-                     *       "loan_reminder_days": 2
+                     *       "loan_reminder_days": 2,
+                     *       "receiver_confirmation": {
+                     *         "mode": "off",
+                     *         "category_ids": [
+                     *           "0193c1a0-f87a-7441-89bd-ac0385a9aa1c"
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["CustodySettings"];

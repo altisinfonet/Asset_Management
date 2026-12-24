@@ -281,46 +281,59 @@ model asset_tag_counter {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model assignment {
-  id                                                          String          @id @db.Uuid
-  tenant_id                                                   String          @db.Uuid
-  asset_id                                                    String?         @db.Uuid
-  accessory_id                                                String?         @db.Uuid
-  person_id                                                   String?         @db.Uuid
-  location_id                                                 String?         @db.Uuid
-  target_asset_id                                             String?         @db.Uuid
-  quantity                                                    Int             @default(1)
-  quantity_returned                                           Int             @default(0)
-  loaner_pool_id                                              String?         @db.Uuid
-  checked_out_at                                              DateTime        @default(now()) @db.Timestamptz(6)
-  checked_out_by                                              String?         @db.Uuid
-  expected_return                                             DateTime?       @db.Date
-  checked_in_at                                               DateTime?       @db.Timestamptz(6)
-  checked_in_by                                               String?         @db.Uuid
-  checkin_location_id                                         String?         @db.Uuid
-  acceptance_state                                            String          @default("not_required")
-  note                                                        String?
-  checkin_note                                                String?
-  attachment_ids                                              String[]        @default([]) @db.Uuid
-  checkin_attachment_ids                                      String[]        @default([]) @db.Uuid
-  created_at                                                  DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at                                                  DateTime        @default(now()) @db.Timestamptz(6)
-  version                                                     Int             @default(1)
-  checkin_condition                                           String?
-  asset_history                                               asset_history[]
-  accessory                                                   accessory?      @relation(fields: [tenant_id, accessory_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "assignment_accessory_fk")
-  loaner_pool                                                 loaner_pool?    @relation(fields: [tenant_id, loaner_pool_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "assignment_loaner_pool_fk")
-  asset_assignment_tenant_id_asset_idToasset                  asset?          @relation("assignment_tenant_id_asset_idToasset", fields: [tenant_id, asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  location_assignment_tenant_id_checkin_location_idTolocation location?       @relation("assignment_tenant_id_checkin_location_idTolocation", fields: [tenant_id, checkin_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tenant                                                      tenant          @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  location_assignment_tenant_id_location_idTolocation         location?       @relation("assignment_tenant_id_location_idTolocation", fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  person                                                      person?         @relation(fields: [tenant_id, person_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  asset_assignment_tenant_id_target_asset_idToasset           asset?          @relation("assignment_tenant_id_target_asset_idToasset", fields: [tenant_id, target_asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  loan_alert                                                  loan_alert[]
-  transfer_transfer_tenant_id_from_assignment_idToassignment  transfer[]      @relation("transfer_tenant_id_from_assignment_idToassignment")
-  transfer_transfer_tenant_id_to_assignment_idToassignment    transfer[]      @relation("transfer_tenant_id_to_assignment_idToassignment")
+  id                                                                       String          @id @db.Uuid
+  tenant_id                                                                String          @db.Uuid
+  asset_id                                                                 String?         @db.Uuid
+  accessory_id                                                             String?         @db.Uuid
+  person_id                                                                String?         @db.Uuid
+  location_id                                                              String?         @db.Uuid
+  target_asset_id                                                          String?         @db.Uuid
+  quantity                                                                 Int             @default(1)
+  quantity_returned                                                        Int             @default(0)
+  loaner_pool_id                                                           String?         @db.Uuid
+  checked_out_at                                                           DateTime        @default(now()) @db.Timestamptz(6)
+  checked_out_by                                                           String?         @db.Uuid
+  expected_return                                                          DateTime?       @db.Date
+  checked_in_at                                                            DateTime?       @db.Timestamptz(6)
+  checked_in_by                                                            String?         @db.Uuid
+  checkin_location_id                                                      String?         @db.Uuid
+  acceptance_state                                                         String          @default("not_required")
+  note                                                                     String?
+  checkin_note                                                             String?
+  attachment_ids                                                           String[]        @default([]) @db.Uuid
+  checkin_attachment_ids                                                   String[]        @default([]) @db.Uuid
+  created_at                                                               DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at                                                               DateTime        @default(now()) @db.Timestamptz(6)
+  version                                                                  Int             @default(1)
+  checkin_condition                                                        String?
+  acceptance_answered_at                                                   DateTime?       @db.Timestamptz(6)
+  acceptance_via                                                           String?
+  acceptance_device                                                        String?
+  acceptance_typed_name                                                    String?
+  acceptance_staff_user_id                                                 String?         @db.Uuid
+  acceptance_comment                                                       String?
+  acceptance_link_sent_at                                                  DateTime?       @db.Timestamptz(6)
+  acceptance_sorted_at                                                     DateTime?       @db.Timestamptz(6)
+  acceptance_sorted_by                                                     String?         @db.Uuid
+  asset_history                                                            asset_history[]
+  accessory                                                                accessory?      @relation(fields: [tenant_id, accessory_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "assignment_accessory_fk")
+  loaner_pool                                                              loaner_pool?    @relation(fields: [tenant_id, loaner_pool_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "assignment_loaner_pool_fk")
+  user_account_assignment_tenant_id_acceptance_sorted_byTouser_account     user_account?   @relation("assignment_tenant_id_acceptance_sorted_byTouser_account", fields: [tenant_id, acceptance_sorted_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_assignment_tenant_id_acceptance_staff_user_idTouser_account user_account?   @relation("assignment_tenant_id_acceptance_staff_user_idTouser_account", fields: [tenant_id, acceptance_staff_user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  asset_assignment_tenant_id_asset_idToasset                               asset?          @relation("assignment_tenant_id_asset_idToasset", fields: [tenant_id, asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  location_assignment_tenant_id_checkin_location_idTolocation              location?       @relation("assignment_tenant_id_checkin_location_idTolocation", fields: [tenant_id, checkin_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant                                                                   tenant          @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location_assignment_tenant_id_location_idTolocation                      location?       @relation("assignment_tenant_id_location_idTolocation", fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  person                                                                   person?         @relation(fields: [tenant_id, person_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  asset_assignment_tenant_id_target_asset_idToasset                        asset?          @relation("assignment_tenant_id_target_asset_idToasset", fields: [tenant_id, target_asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  loan_alert                                                               loan_alert[]
+  transfer_transfer_tenant_id_from_assignment_idToassignment               transfer[]      @relation("transfer_tenant_id_from_assignment_idToassignment")
+  transfer_transfer_tenant_id_to_assignment_idToassignment                 transfer[]      @relation("transfer_tenant_id_to_assignment_idToassignment")
+  receipt_token                                                            receipt_token[]
 
   @@unique([tenant_id, asset_id], map: "assignment_one_open_per_asset_uq", where: raw("((asset_id IS NOT NULL) AND (checked_in_at IS NULL))"))
   @@unique([tenant_id, id])
+  @@index([tenant_id, acceptance_state], map: "assignment_acceptance_open_idx", where: raw("((checked_in_at IS NULL) AND (acceptance_state = ANY (ARRAY['pending'::text, 'declined'::text])))"))
   @@index([tenant_id, accessory_id], map: "assignment_accessory_open_idx", where: raw("((accessory_id IS NOT NULL) AND (checked_in_at IS NULL))"))
   @@index([tenant_id, asset_id, checked_out_at(sort: Desc), id(sort: Desc)], map: "assignment_asset_history_idx", where: raw("(asset_id IS NOT NULL)"))
   @@index([tenant_id, checked_out_at(sort: Desc), id(sort: Desc)], map: "assignment_checked_out_idx", where: raw("(asset_id IS NOT NULL)"))
@@ -2200,58 +2213,60 @@ model transfer {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model user_account {
-  id                                                                String                    @id @db.Uuid
-  tenant_id                                                         String                    @db.Uuid
-  email                                                             String
-  display_name                                                      String
-  status                                                            String                    @default("invited")
-  locale                                                            String?
-  timezone                                                          String?
-  mfa_enabled                                                       Boolean                   @default(false)
-  last_login_at                                                     DateTime?                 @db.Timestamptz(6)
-  created_at                                                        DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at                                                        DateTime                  @default(now()) @db.Timestamptz(6)
-  created_by                                                        String?                   @db.Uuid
-  updated_by                                                        String?                   @db.Uuid
-  archived_at                                                       DateTime?                 @db.Timestamptz(6)
-  version                                                           Int                       @default(1)
-  language                                                          String?
-  terms_accepted_at                                                 DateTime?                 @db.Timestamptz(6)
-  terms_version                                                     String?
-  data_export                                                       data_export[]
-  export_job                                                        export_job[]
-  import_job                                                        import_job[]
-  invitation                                                        invitation[]
-  loaner_pool                                                       loaner_pool[]
-  notification                                                      notification[]
-  notification_delivery                                             notification_delivery[]
-  notification_preference                                           notification_preference[]
-  person                                                            person?
-  person_erasure                                                    person_erasure[]
-  push_device                                                       push_device[]
-  push_message                                                      push_message[]
-  role_assignment                                                   role_assignment[]
-  saved_view                                                        saved_view[]
-  snipeit_run                                                       snipeit_run[]
-  stocktake_stocktake_tenant_id_cancelled_byTouser_account          stocktake[]               @relation("stocktake_tenant_id_cancelled_byTouser_account")
-  stocktake_stocktake_tenant_id_completed_byTouser_account          stocktake[]               @relation("stocktake_tenant_id_completed_byTouser_account")
-  stocktake_stocktake_tenant_id_started_byTouser_account            stocktake[]               @relation("stocktake_tenant_id_started_byTouser_account")
-  stocktake_item_stocktake_item_tenant_id_counted_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_counted_byTouser_account")
-  stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
-  stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
-  support_grant                                                     support_grant[]
-  support_request                                                   support_request[]
-  tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  account_deletion                                                  account_deletion?
-  credential                                                        credential?
-  external_identity                                                 external_identity[]
-  login_identity                                                    login_identity?
-  mfa_challenge                                                     mfa_challenge[]
-  mfa_factor                                                        mfa_factor[]
-  mfa_recovery_code                                                 mfa_recovery_code[]
-  mobile_auth_code                                                  mobile_auth_code[]
-  password_reset_token                                              password_reset_token[]
-  session                                                           session[]
+  id                                                                     String                    @id @db.Uuid
+  tenant_id                                                              String                    @db.Uuid
+  email                                                                  String
+  display_name                                                           String
+  status                                                                 String                    @default("invited")
+  locale                                                                 String?
+  timezone                                                               String?
+  mfa_enabled                                                            Boolean                   @default(false)
+  last_login_at                                                          DateTime?                 @db.Timestamptz(6)
+  created_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                                                             DateTime                  @default(now()) @db.Timestamptz(6)
+  created_by                                                             String?                   @db.Uuid
+  updated_by                                                             String?                   @db.Uuid
+  archived_at                                                            DateTime?                 @db.Timestamptz(6)
+  version                                                                Int                       @default(1)
+  language                                                               String?
+  terms_accepted_at                                                      DateTime?                 @db.Timestamptz(6)
+  terms_version                                                          String?
+  assignment_assignment_tenant_id_acceptance_sorted_byTouser_account     assignment[]              @relation("assignment_tenant_id_acceptance_sorted_byTouser_account")
+  assignment_assignment_tenant_id_acceptance_staff_user_idTouser_account assignment[]              @relation("assignment_tenant_id_acceptance_staff_user_idTouser_account")
+  data_export                                                            data_export[]
+  export_job                                                             export_job[]
+  import_job                                                             import_job[]
+  invitation                                                             invitation[]
+  loaner_pool                                                            loaner_pool[]
+  notification                                                           notification[]
+  notification_delivery                                                  notification_delivery[]
+  notification_preference                                                notification_preference[]
+  person                                                                 person?
+  person_erasure                                                         person_erasure[]
+  push_device                                                            push_device[]
+  push_message                                                           push_message[]
+  role_assignment                                                        role_assignment[]
+  saved_view                                                             saved_view[]
+  snipeit_run                                                            snipeit_run[]
+  stocktake_stocktake_tenant_id_cancelled_byTouser_account               stocktake[]               @relation("stocktake_tenant_id_cancelled_byTouser_account")
+  stocktake_stocktake_tenant_id_completed_byTouser_account               stocktake[]               @relation("stocktake_tenant_id_completed_byTouser_account")
+  stocktake_stocktake_tenant_id_started_byTouser_account                 stocktake[]               @relation("stocktake_tenant_id_started_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_counted_byTouser_account       stocktake_item[]          @relation("stocktake_item_tenant_id_counted_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account       stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account      stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
+  support_grant                                                          support_grant[]
+  support_request                                                        support_request[]
+  tenant                                                                 tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account_deletion                                                       account_deletion?
+  credential                                                             credential?
+  external_identity                                                      external_identity[]
+  login_identity                                                         login_identity?
+  mfa_challenge                                                          mfa_challenge[]
+  mfa_factor                                                             mfa_factor[]
+  mfa_recovery_code                                                      mfa_recovery_code[]
+  mobile_auth_code                                                       mobile_auth_code[]
+  password_reset_token                                                   password_reset_token[]
+  session                                                                session[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, status], map: "user_account_status_idx")
@@ -3081,6 +3096,23 @@ model platform_language {
   updated_at DateTime @default(now()) @db.Timestamptz(6)
   updated_by String?
 
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model receipt_token {
+  token_hash    Bytes      @id
+  tenant_id     String     @db.Uuid
+  assignment_id String     @db.Uuid
+  expires_at    DateTime   @db.Timestamptz(6)
+  used_at       DateTime?  @db.Timestamptz(6)
+  answer        String?
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+  assignment    assignment @relation(fields: [tenant_id, assignment_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, assignment_id], map: "receipt_token_assignment_idx")
+  @@index([expires_at], map: "receipt_token_expires_idx")
   @@schema("identity")
 }
 

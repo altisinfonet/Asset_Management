@@ -20,6 +20,7 @@ export default function CustodyRoute() {
   const [start] = useState(() => cardFor(code));
   const mayRepair = can(me?.permissions ?? [], 'repair:manage');
   const readsRepairs = can(me?.permissions ?? [], 'repair:read');
+  const mayConfirm = can(me?.permissions ?? [], 'asset:checkout');
   return (
     <CustodyScreen
       key={`${code}-${kind}`}
@@ -35,6 +36,13 @@ export default function CustodyRoute() {
         router.dismissAll();
         router.navigate('/scan');
       }}
+      {...(mayConfirm
+        ? {
+            onConfirmNow: (assignment: string) =>
+              // push: Back returns to the done screen, where Undo may still be running
+              router.push({ pathname: '/hand-over/[assignment]', params: { assignment } }),
+          }
+        : {})}
       {...(mayRepair
         ? {
             onLogRepair: () =>

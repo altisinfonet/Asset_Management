@@ -107,6 +107,11 @@ lent, the message says so and the list shows the reason next to each one (for in
 
 ![The desk after lending](img/04-desk-lent.png)
 
+**Ask the borrower to confirm.** If your organisation asks receivers to confirm (guide
+[31](31-receivers-confirmation.md)), a loan from the desk asks too, following the setting for each device's category.
+There is no tick box at the desk. A borrower with an e-mail address gets a link, students included. Without one, open
+the device's page and choose **Confirm on this screen**.
+
 ### Lend the next available device
 
 No device in hand, or no preference? Let the pool choose:
@@ -209,4 +214,5 @@ to it.
 
 - [Log a repair](05-log-a-repair.md): a device in repair cannot be lent.
 - [Schools (K-12)](08-schools-k12-mapping.md): student numbers, homerooms and carts.
+- [The receiver's confirmation](31-receivers-confirmation.md): the borrower confirms what they received.
 - [Print and apply labels](03-print-and-apply-labels.md).

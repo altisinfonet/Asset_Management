@@ -124,6 +124,9 @@ open **Locations**, select the place, choose **Edit**, tick **Main site (head of
   people** (default language, default date and number format) and **Money** (currency of costs). The **i** button next
   to a group's heading explains it.
   Organisations created before version 0.6.9 start on **Asia/Kolkata**: change it there if you are elsewhere.
+- **Settings**, **Organisation** also has **Check-out defaults** (not part of the set-up guide). There you can switch on
+  **Ask the receiver to confirm** (since 0.8.13): **Off**, **For these categories** or **Always**, then **Save
+  defaults**. Guide [31](31-receivers-confirmation.md) explains what the receiver sees.
 - The guide is shared by all Administrators of the organisation: a step one of them finishes is finished for everybody.
 
 ## What we see
@@ -145,4 +148,5 @@ the counts of assets and users, never your assets, people, files or history.
 ## Related guides
 
 [1 Import your spreadsheet](01-import-your-spreadsheet.md) · [3 Print and apply labels](03-print-and-apply-labels.md) ·
-[7 People and logins](07-people-and-logins.md) · [10 Try the mobile app](10-mobile-app-testing.md)
+[7 People and logins](07-people-and-logins.md) · [10 Try the mobile app](10-mobile-app-testing.md) ·
+[31 The receiver's confirmation](31-receivers-confirmation.md)

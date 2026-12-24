@@ -36,7 +36,7 @@ Small features moved out of v1 to make room for the phone app; most become v2 Mu
 | Slack and Microsoft Teams notifications (V1.1-3) | Should | S | 🟢 built 2026-12-23, unreleased (in 0.8.13; ED-108) |
 | Import undo (V1.1-4) | Should | M | the dry run already exists |
 | Label template editor (V1.1-5) | Should | M | |
-| End-user acceptance, without e-signature (V1.1-6) | Should | S | e-signature comes in M9 |
+| End-user acceptance, without e-signature (V1.1-6) | Should | S | 🟢 built 2026-12-24, unreleased (in 0.8.13; ED-109); e-signature comes in M9 |
 | Passkeys (V1.1-7) | Could | M | |
 | Installable web app (PWA) (V1.1-8) | Could | S | |
 | SAML single sign-on, if it slipped from M6 (V1.1-10) | Should | L | 👤 the SSO provider (F-18) |

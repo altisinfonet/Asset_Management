@@ -146,6 +146,8 @@ export const PROBLEM_CATALOG = {
   'payload-too-large': { status: 413, title: 'Payload too large' },
   'token-expired': { status: 410, title: 'Token expired' },
   'invitation-expired': { status: 410, title: 'Invitation expired' },
+  // V1.1-6 (ED-109): the receiver's e-mailed link (`reason`: expired, used, ended, answered; `ask`: whom to ask)
+  'receipt-link-closed': { status: 410, title: 'Link no longer works' },
   'unsupported-media-type': { status: 415, title: 'Unsupported media type' },
   validation: { status: 422, title: 'Validation failed' },
   'idempotency-key-reuse': {

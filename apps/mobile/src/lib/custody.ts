@@ -139,6 +139,8 @@ export interface CheckoutForm {
   /** A `deployed` status other than the default; '' = the default. */
   statusId: string;
   note: string;
+  /** ED-109: ask the receiver to confirm; sent only when the target is a person. */
+  askToConfirm: boolean;
 }
 
 export interface CheckinForm {
@@ -156,6 +158,7 @@ export interface TransferForm {
   expectedReturn: string;
   reason: string;
   note: string;
+  askToConfirm: boolean;
 }
 
 export type FieldErrors = Record<string, string>;
@@ -215,9 +218,31 @@ export function targetBody(
       : { target_asset_id: target.id };
 }
 
+export type ReceiverSetting = components['schemas']['ReceiverConfirmationSetting'];
+
+/** Whether the organisation asks for an asset of this category (ED-109; the web's rule). Unknown = no. */
+export function asksConfirmation(
+  setting: ReceiverSetting | null | undefined,
+  categoryId: string | null,
+): boolean {
+  if (!setting) return false;
+  if (setting.mode === 'always') return true;
+  return (
+    setting.mode === 'categories' &&
+    categoryId !== null &&
+    setting.category_ids.includes(categoryId)
+  );
+}
+
+/** `acceptance_required`: a person is asked or not; a location or an asset never is. */
+function acceptance(form: { target: Target | null; askToConfirm: boolean }) {
+  return form.target!.type === 'person' ? { acceptance_required: form.askToConfirm } : {};
+}
+
 export function checkoutBody(form: CheckoutForm): CheckoutRequest {
   return {
     ...targetBody(form.target!),
+    ...acceptance(form),
     ...(form.expectedReturn ? { expected_return: form.expectedReturn } : {}),
     ...(form.statusId ? { status_label_id: form.statusId } : {}),
     ...(form.note.trim() ? { note: form.note.trim() } : {}),
@@ -236,6 +261,7 @@ export function checkinBody(form: CheckinForm): CheckinRequest {
 export function transferBody(form: TransferForm): TransferRequest {
   return {
     ...targetBody(form.target!),
+    ...acceptance(form),
     ...(form.toLocationId ? { to_location_id: form.toLocationId } : {}),
     ...(form.expectedReturn ? { expected_return: form.expectedReturn } : {}),
     ...(form.reason.trim() ? { reason: form.reason.trim() } : {}),

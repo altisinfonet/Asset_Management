@@ -114,4 +114,17 @@ describe('structured logging (M1-OPS-01)', () => {
     expect(logged).not.toContain(secret);
     expect(logged).toContain('/v1/auth/invitations/[REDACTED]');
   });
+
+  it("never logs the token of a receiver's confirmation link: not in the page's path, not in the answer's body (ED-109)", () => {
+    const secret = 'Rc9-receipt-secret_abcdefghijklmnop';
+    expect(maskSecretPath(`/v1/receipt-links/${secret}`)).toBe('/v1/receipt-links/[REDACTED]');
+    expect(maskSecretPath(`/v1/receipt-links/${secret}?x=1`)).toBe(
+      '/v1/receipt-links/[REDACTED]?x=1',
+    );
+    expect(maskSecretPath('/v1/receipt-links/answer')).toBe('/v1/receipt-links/answer');
+    const { logger, output } = capture();
+    logger.info({ req: { body: { token: secret, answer: 'confirmed' } } }, 'answer');
+    expect(output()).not.toContain(secret);
+    expect(output()).toContain('confirmed');
+  });
 });

@@ -48,6 +48,17 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
+- **Receiver's confirmation** (V1.1-6, founder 2026-12-23; design
+  [2026-12-23-receiver-confirmation-design.md](superpowers/specs/2026-12-23-receiver-confirmation-design.md); ED-109,
+  AUDIT B.152; migration 1080; [guide 31](guides/31-receivers-confirmation.md)). Settings > Organisation has **Ask the
+  receiver to confirm** (Off, For these categories, Always). Check-out and transfer to a person have the tick box, scan
+  mode and the loaner desk follow the setting; CSV import, API clients and older phone apps that do not send the flag are
+  not asked. The receiver confirms from an e-mailed one-time link (14 days, no login) or on the staff member's screen
+  (web and phone, with a typed name). The asset page shows the state (send the link again, confirm on this screen, mark
+  as sorted), history has three new events, the asset list and saved views a **Confirmation** filter, and "This isn't
+  right" notifies who checked it out and the Administrators; the words of a report stay after a later confirmation.
+  Six API operations. Seven languages (the new texts in six
+  are machine drafts). All plans.
 - **Slack and Microsoft Teams alerts** (V1.1-3, founder 2026-12-23; design
   [2026-12-23-slack-teams-alerts-design.md](superpowers/specs/2026-12-23-slack-teams-alerts-design.md); ED-108, AUDIT
   B.151; migrations 1060, 1061; [guide 30](guides/30-slack-and-teams-alerts.md)). Settings > Notification rules has a
@@ -63,6 +74,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Security
 
+- The confirmation link is stored only as a hash, works once, opening it answers nothing, failed lookups are throttled and
+  logged, and the token is kept out of API logs (AUDIT B.152).
 - A channel's link is stored encrypted, never returned and never written to a log, the audit log or a job; posts go
   through the SSRF guard with no redirects; names are escaped so they cannot mention a Slack channel or pose as a
   link (AUDIT B.151).

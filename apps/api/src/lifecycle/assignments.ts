@@ -25,6 +25,7 @@ export interface AssignmentRow {
   checked_in_by: string | null;
   checkin_location_id: string | null;
   acceptance_state: string;
+  acceptance_link_sent_at: Date | null;
   note: string | null;
   checkin_note: string | null;
   attachment_ids: string[];
@@ -68,6 +69,7 @@ export function assignmentDto(r: AssignmentRow, extras: AssignmentExtras = {}) {
     checked_in_by: r.checked_in_by,
     checkin_location_id: r.checkin_location_id,
     acceptance_state: r.acceptance_state,
+    acceptance_link_sent_at: r.acceptance_link_sent_at?.toISOString() ?? null,
     note: r.note,
     checkin_note: r.checkin_note,
     attachment_ids: r.attachment_ids,
@@ -83,7 +85,8 @@ export function assignmentDto(r: AssignmentRow, extras: AssignmentExtras = {}) {
 
 export const ASSIGNMENT_COLUMNS = Prisma.sql`s.id, s.asset_id, s.accessory_id, s.person_id, s.location_id,
   s.target_asset_id, s.quantity, s.quantity_returned, s.loaner_pool_id, s.checked_out_at, s.checked_out_by,
-  s.expected_return, s.checked_in_at, s.checked_in_by, s.checkin_location_id, s.acceptance_state, s.note,
+  s.expected_return, s.checked_in_at, s.checked_in_by, s.checkin_location_id, s.acceptance_state,
+  s.acceptance_link_sent_at, s.note,
   s.checkin_note, s.attachment_ids, s.checkin_attachment_ids, s.checkin_condition, s.version,
   coalesce(s.checked_in_at is null and s.expected_return < ${TENANT_TODAY}, false) as overdue`;
 

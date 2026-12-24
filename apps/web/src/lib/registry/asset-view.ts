@@ -6,6 +6,11 @@ import type { AssetListQuery } from './api';
  */
 export type ArchivedFilter = 'exclude' | 'include' | 'only';
 export type AssignedFilter = '' | 'yes' | 'no';
+/** V1.1-6: hand-overs waiting for the receiver's confirmation, or reported as not right. */
+export type ConfirmationFilter = '' | 'waiting' | 'reported';
+
+const confirmationOf = (value: unknown): ConfirmationFilter =>
+  value === 'waiting' || value === 'reported' ? value : '';
 
 /** State types the list can filter by (`state_type`); archived assets have their own filter. */
 export const STATE_TYPE_FILTERS = [
@@ -67,6 +72,8 @@ export interface AssetViewState {
   assigned: AssignedFilter;
   /** Only checked-out assets that are past their expected return date. */
   overdue: boolean;
+  /** By the receiver's confirmation of the current hand-over, or either (``). */
+  confirmation: ConfirmationFilter;
   /** Currently checked out to this person. */
   person_id: string;
   person_name: string;
@@ -142,6 +149,7 @@ export function defaultViewState(): AssetViewState {
     include_sublocations: true,
     assigned: '',
     overdue: false,
+    confirmation: '',
     person_id: '',
     person_name: '',
     archived: 'exclude',
@@ -177,6 +185,7 @@ export function stateFromLink(params: { get(name: string): string | null }): Ass
     state_type: stateTypeFromLink(params.get('state_type')),
     assigned: assigned === 'yes' || assigned === 'no' ? assigned : '',
     overdue: overdue === '1' || overdue === 'true',
+    confirmation: confirmationOf(params.get('confirmation')),
     archived: archived === 'only' || archived === 'include' ? archived : 'exclude',
     receipt_id: params.get('receipt_id') ?? '',
     cf: /^[a-z0-9_]{1,40}$/.test(cfKey)
@@ -219,6 +228,7 @@ export function linkFromState(state: AssetViewState, page = 1): URLSearchParams 
   set('state_type', state.state_type);
   set('assigned', state.assigned);
   set('overdue', state.overdue && '1');
+  set('confirmation', state.confirmation);
   set('archived', state.archived !== 'exclude' && state.archived);
   set('receipt_id', state.receipt_id);
   if (state.cf?.key) {
@@ -281,6 +291,7 @@ export function hasActiveFilters(state: AssetViewState): boolean {
     state.department_id ||
     state.assigned ||
     state.overdue ||
+    state.confirmation ||
     state.person_id ||
     state.archived !== 'exclude' ||
     state.cf
@@ -311,6 +322,7 @@ export function toAssetQuery(state: AssetViewState, cursor?: string): AssetListQ
   if (state.department_id) query.department_id = state.department_id;
   if (state.assigned) query.assigned = state.assigned === 'yes';
   if (state.overdue) query.overdue = true;
+  if (state.confirmation) query.confirmation = [state.confirmation];
   if (state.person_id) query.assigned_person_id = state.person_id;
   if (state.cf?.key && state.cf.value !== '') query.cf = { [state.cf.key]: state.cf.value };
   if (state.sort) query.sort = [state.sort as NonNullable<AssetListQuery['sort']>[number]];
@@ -355,6 +367,7 @@ export function sanitiseState(value: unknown): AssetViewState {
     include_sublocations: raw.include_sublocations !== false,
     assigned: raw.assigned === 'yes' || raw.assigned === 'no' ? raw.assigned : '',
     overdue: raw.overdue === true,
+    confirmation: confirmationOf(raw.confirmation),
     person_id: str(raw.person_id),
     person_name: str(raw.person_name).slice(0, 200),
     archived: archived === 'include' || archived === 'only' ? archived : 'exclude',

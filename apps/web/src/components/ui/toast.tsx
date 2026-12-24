@@ -99,7 +99,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 if (!open) dismiss(item.id);
               }}
               className={cn(
-                'flex items-start gap-3 rounded-lg border bg-surface p-3 text-text shadow-md',
+                // a toast stays usable (its Undo) while a modal dialog makes the page inert
+                'pointer-events-auto flex items-start gap-3 rounded-lg border bg-surface p-3 text-text shadow-md',
                 'data-[state=open]:animate-[at-slide-in-end_160ms_ease-out] data-[state=closed]:animate-[at-fade-out_100ms_ease-out]',
                 style.classes,
               )}

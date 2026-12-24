@@ -413,6 +413,49 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     dedupe: (event) => `asset.checked_out:${String(event.payload.assignmentId ?? event.id)}`,
   },
 
+  // V1.1-6 (ED-109): the receiver reported a hand-over as not right. Payload { assetId, personId, checkedOutBy }.
+  // Recipients: who checked it out and the Administrators.
+  {
+    event: 'assignment.receipt_reported',
+    type: 'assignment.receipt_reported',
+    recipients: anyOf(payloadUser('checkedOutBy'), holdersOf('organisation:manage')),
+    async describe(event, tx) {
+      const handOver = await tx.assignment.findUnique({
+        where: { id: event.aggregateId },
+        select: {
+          asset_id: true,
+          person_id: true,
+          acceptance_state: true,
+          acceptance_sorted_at: true,
+          acceptance_comment: true,
+        },
+      });
+      // confirmed or sorted since the report: nothing left to tell
+      if (!handOver?.asset_id || handOver.acceptance_state !== 'declined') return null;
+      if (handOver.acceptance_sorted_at) return null;
+      const asset = await tx.asset.findUnique({
+        where: { id: handOver.asset_id },
+        select: { id: true, asset_tag: true, name: true },
+      });
+      if (!asset) return null;
+      const person = handOver.person_id
+        ? await tx.person.findUnique({
+            where: { id: handOver.person_id },
+            select: { display_name: true },
+          })
+        : null;
+      return {
+        vars: {
+          asset: assetLabel(asset),
+          ...(person ? { receiver: person.display_name } : {}),
+          comment: handOver.acceptance_comment ?? '',
+        },
+        entity: { type: 'asset', id: asset.id },
+        link: `/assets/view?id=${encodeURIComponent(asset.id)}`,
+      };
+    },
+  },
+
   // A CSV export finished (M2-REG-02, src/exports).
   {
     event: 'export.completed',

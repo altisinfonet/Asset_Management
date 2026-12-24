@@ -189,6 +189,8 @@ export function SessionProvider({
         forgetSignInMemory();
         // ED-95: an ended sign-in took its push token with it on the server; the setting starts off next time
         void store.remove(PUSH_KEY).catch(() => undefined);
+        // ED-109: the remembered setting is this organisation's
+        void store.remove(KEYS.receiverSetting).catch(() => undefined);
         setWorkspaceInactive(false);
         setNotice(reason === 'user' ? null : signOutNotice(reason));
         setPhase('sign-in');
@@ -330,6 +332,7 @@ export function SessionProvider({
       setMe(null);
       setApi(null);
       forgetSignInMemory();
+      await store.remove(KEYS.receiverSetting).catch(() => undefined);
       try {
         await loadMe(auth, server);
       } catch (err) {

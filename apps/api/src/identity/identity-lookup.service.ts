@@ -53,7 +53,9 @@ export interface SecurityEventInput {
     // added by migration 0210 (M3-AUTH-01)
     | 'mobile_grant_invalid'
     | 'refresh_token_reused'
-    | 'access_token_invalid';
+    | 'access_token_invalid'
+    // added by migration 1080 (ED-109)
+    | 'receipt_link_invalid';
   tenantId?: string;
   /** email (lower-cased), key prefix, ...: never a secret. */
   subject?: string;

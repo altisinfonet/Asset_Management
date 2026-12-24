@@ -73,6 +73,9 @@ describe('contract coverage', () => {
         'mobileRevoke',
         'mobileToken',
         'resetPassword',
+        // V1.1-6 (ED-109): the receiver of a hand-over has no login; the token of the e-mailed link decides
+        'getReceiptLink',
+        'answerReceiptLink',
         'uploadLocalFile',
         'verifyMfa',
         // M6-TOPS-01 (ED-78): public self-service sign-up

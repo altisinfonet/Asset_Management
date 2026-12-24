@@ -36,6 +36,7 @@ export const ASSET_SELECTION_KEYS = [
   'overdue',
   'loaner_pool_id',
   'in_loaner_pool',
+  'confirmation',
   'import_job_id',
   'receipt_id',
   'company_id',

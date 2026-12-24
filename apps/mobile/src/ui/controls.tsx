@@ -1,4 +1,5 @@
 import { Pressable, Text as RNText, StyleSheet, Switch, View } from 'react-native';
+import { Icon } from './kit';
 import { useTheme } from './theme';
 
 /**
@@ -128,6 +129,55 @@ export function Chip({
           { color: selected ? t.colors.primary.text : t.colors.text, fontSize: 14 },
         ]}
       >
+        {label}
+      </RNText>
+    </Pressable>
+  );
+}
+
+/** A tick box with its label (ED-109: "Ask to confirm", "I received it"); the whole row is the target. */
+export function CheckboxRow({
+  label,
+  checked,
+  onChange,
+  testID,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  testID?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      onPress={() => onChange(!checked)}
+      testID={testID}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space[3],
+        minHeight: t.size.touchLarge,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 28,
+          aspectRatio: 1,
+          borderRadius: 8,
+          borderWidth: 1.5,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderColor: checked ? t.colors.primary.solid : t.colors.borderStrong,
+          backgroundColor: checked ? t.colors.primary.solid : t.colors.sunken,
+        }}
+      >
+        {checked ? <Icon name="check" size={18} color={t.colors.primary.on} /> : null}
+      </View>
+      <RNText style={[t.text.body, t.font.medium, { color: t.colors.text, flex: 1 }]}>
         {label}
       </RNText>
     </Pressable>

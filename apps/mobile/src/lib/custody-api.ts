@@ -207,13 +207,25 @@ export async function listStatuses(api: TypedClient): Promise<StatusLabel[]> {
   }
 }
 
-/** The organisation's check-out default (`default_expected_return_days`), null when unknown. */
-export async function custodyDefaultDays(api: TypedClient): Promise<number | null> {
+/**
+ * Settings > Organisation as the sheet needs them: the check-out default (`default_expected_return_days`)
+ * and whom to ask to confirm (ED-109). Both null when unknown (offline, not readable); `read` says
+ * whether the server answered.
+ */
+export async function custodySettings(api: TypedClient): Promise<{
+  defaultDays: number | null;
+  receiver: components['schemas']['ReceiverConfirmationSetting'] | null;
+  read: boolean;
+}> {
   try {
     const { data } = await api.GET('/v1/settings/custody');
-    return data?.default_expected_return_days ?? null;
+    return {
+      defaultDays: data?.default_expected_return_days ?? null,
+      receiver: data?.receiver_confirmation ?? null,
+      read: true,
+    };
   } catch {
-    return null;
+    return { defaultDays: null, receiver: null, read: false };
   }
 }
 

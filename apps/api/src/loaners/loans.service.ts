@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
-import { type CustodyResult, CustodyService, CustodySettingsService } from '../lifecycle/index.js';
+import {
+  type CustodyResult,
+  CustodyService,
+  CustodySettingsService,
+  asksConfirmation,
+} from '../lifecycle/index.js';
 import {
   ApiProblem,
   type FieldError,
@@ -244,6 +249,11 @@ export class LoansService extends RegistryBase {
       } else {
         assetId = await this.nextAvailable(trx, poolId);
       }
+      const asks = await this.receiverAsked(trx, body.acceptance_from_setting);
+      const device = await trx.asset.findUnique({
+        where: { id: assetId },
+        select: { category_id: true },
+      });
       return this.custody.checkout(
         auth,
         assetId,
@@ -251,11 +261,22 @@ export class LoansService extends RegistryBase {
         {
           person_id: person.id,
           expected_return: expected,
+          acceptance_required: asks(device?.category_id ?? null),
           ...(body.note ? { note: body.note } : {}),
         },
         { poolId },
       );
     });
+  }
+
+  /**
+   * V1.1-6 (ED-109): whether the loan of a device asks the borrower to confirm. Only a screen that sends
+   * `acceptance_from_setting` asks, and then the organisation's setting decides per category of the device.
+   */
+  private async receiverAsked(trx: Tx, fromSetting: boolean | undefined) {
+    const settings = fromSetting ? await this.settings.read(trx) : null;
+    return (categoryId: string | null) =>
+      settings !== null && asksConfirmation(settings, categoryId);
   }
 
   /**
@@ -303,6 +324,7 @@ export class LoansService extends RegistryBase {
         select count(*) as n from app.assignment
          where person_id = ${person.id}::uuid and loaner_pool_id = ${poolId}::uuid and checked_in_at is null`;
       let held = Number(open!.n);
+      const asks = await this.receiverAsked(trx, body.acceptance_from_setting);
 
       const result = await runBulk(
         body.codes,
@@ -333,6 +355,7 @@ export class LoansService extends RegistryBase {
               {
                 person_id: person.id,
                 expected_return: expected,
+                acceptance_required: asks(hit.row.category_id),
                 ...(body.note ? { note: body.note } : {}),
               },
               { poolId },

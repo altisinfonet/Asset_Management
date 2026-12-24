@@ -242,6 +242,8 @@ export function seedCustody(input: {
     const out = NOW - (3 + (k % 40)) * DAY;
     const due =
       k % 5 === 0 ? '2026-11-02' : k % 5 === 1 ? null : dateOnly(NOW + (5 + (k % 20)) * DAY);
+    // V1.1-6: one hand-over waits for the receiver's confirmation and one was reported
+    const asked = k === 1 ? 'pending' : k === 2 ? 'declined' : 'not_required';
     const assignment: MockAssignment = {
       id: uid('assignment', a),
       asset_id: asset.id,
@@ -258,7 +260,20 @@ export function seedCustody(input: {
       checked_in_at: null,
       checked_in_by: null,
       checkin_location_id: null,
-      acceptance_state: 'not_required',
+      acceptance_state: asked,
+      ...(asked !== 'not_required' && holder.email ? { acceptance_link_sent_at: iso(out) } : {}),
+      ...(asked === 'declined'
+        ? {
+            receipt: {
+              answered_at: iso(out + DAY),
+              via: 'on_the_spot' as const,
+              device: 'web' as const,
+              typed_name: holder.display_name,
+              staff_user_id: actor[0],
+              comment: 'The charger is missing.',
+            },
+          }
+        : {}),
       note: null,
       checkin_note: null,
       checkin_condition: null,
@@ -275,6 +290,7 @@ export function seedCustody(input: {
       checked_out_at: assignment.checked_out_at,
       expected_return: due,
       loaner_pool_id: null,
+      acceptance_state: asked,
     };
     event(
       asset,

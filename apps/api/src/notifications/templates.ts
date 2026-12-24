@@ -149,6 +149,9 @@ export const en: Catalogue = {
   'notification.support.session_started.level.read_only': 'read-only',
   'notification.support.session_started.level.allow_changes': 'changes allowed',
 
+  'notification.assignment.receipt_reported.title': 'Hand-over of {asset} reported as not right',
+  'notification.assignment.receipt_reported.body': '{receiver} said it is not right. {comment}',
+
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',
@@ -157,6 +160,7 @@ export const en: Catalogue = {
   'push.body': 'Open Axemtra to see it.',
   'push.attachment.infected': 'A file you uploaded was blocked',
   'push.asset.checked_out': 'An asset was checked out to you',
+  'push.assignment.receipt_reported': 'A hand-over was reported as not right',
   'push.export.completed': 'Your export is ready',
   'push.data_export.ready': 'Your data export is ready',
   'push.data_export.failed': 'Your data export could not be made',
@@ -539,6 +543,7 @@ const FALLBACKS: Partial<Record<NotificationType, Record<string, string>>> = {
   },
   'webhook_endpoint.paused': { error: 'notification.fallback.unknown' },
   'loan.overdue': { borrower: 'notification.fallback.unknown' },
+  'assignment.receipt_reported': { receiver: 'notification.fallback.unknown' },
   'plan.payment_failed': { grace_ends_on: 'notification.fallback.grace_end' },
   'plan.audit_retention_reduced': { purge_from: 'notification.fallback.notice_end' },
 };

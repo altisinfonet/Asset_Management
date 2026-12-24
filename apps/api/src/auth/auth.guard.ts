@@ -17,6 +17,7 @@ import {
   LIMITED_SESSION_KEY,
   NO_IDEMPOTENCY_KEY,
   decideAccess,
+  permissionUsed,
 } from './access.js';
 import { clientInfo } from './auth-context.js';
 import { AuthenticationService } from './authentication.service.js';
@@ -154,11 +155,8 @@ export class AuthGuard implements CanActivate {
       }
     }
 
-    const decision = decideAccess(rule, {
-      method: auth.method,
-      grants: auth.grants,
-      keyScopes: auth.apiKeyScopes,
-    });
+    const subject = { method: auth.method, grants: auth.grants, keyScopes: auth.apiKeyScopes };
+    const decision = decideAccess(rule, subject);
     if (decision !== 'allow') {
       throw decision === 'unauthorized'
         ? problem.unauthorized()
@@ -173,7 +171,7 @@ export class AuthGuard implements CanActivate {
     // give the route's permission (self-service and authenticated routes: the principal as a whole).
     const locationScope = locationScopeFor(
       auth.grants,
-      rule.kind === 'permission' ? rule.permission : undefined,
+      rule.kind === 'permission' ? permissionUsed(rule, subject) : undefined,
     );
     request.auth = { ...auth, locationScope };
     request.principal = {

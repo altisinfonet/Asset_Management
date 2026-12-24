@@ -41,5 +41,6 @@ describe('recordCutoffs', () => {
     expect(c.notification!.toISOString()).toBe('2025-12-17T00:00:00.000Z');
     expect(c.support_request!.toISOString()).toBe('2024-12-17T00:00:00.000Z');
     expect(c.signup_request!.toISOString()).toBe('2026-11-17T00:00:00.000Z');
+    expect(c.receipt_token!.toISOString()).toBe('2026-11-17T00:00:00.000Z');
   });
 });

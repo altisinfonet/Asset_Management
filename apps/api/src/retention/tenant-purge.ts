@@ -20,6 +20,8 @@ export const IDENTITY_TENANT_TABLES = [
   'external_identity',
   'api_key_lookup',
   'invitation_token',
+  // V1.1-6 (ED-109): the links in the receivers' mails
+  'receipt_token',
   'security_event',
   'session',
   // M5-API-02 (ED-75): the rate limit's counters and the organisation's override (before the directory row)

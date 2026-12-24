@@ -7,6 +7,7 @@ import {
   parseTemplateData,
   renderTemplate,
 } from './templates.js';
+import { mailDay } from './time.js';
 
 const SAMPLE: Record<string, Record<string, unknown>> = {
   'auth.invitation': {
@@ -59,6 +60,7 @@ describe('mail templates (M1-PLAT-09)', () => {
       'auth.mfa-enabled',
       'auth.new-login',
       'auth.password-reset',
+      'custody.receipt-request',
       'notification.message',
       'support.request',
       'support.request-received',
@@ -197,6 +199,48 @@ describe('mail templates (M1-PLAT-09)', () => {
     expect(() =>
       parseTemplateData('auth.invitation', { ...old, siteUrl: 'javascript:alert(1)' }),
     ).toThrow(/siteUrl/);
+  });
+
+  it("the receiver's confirmation link (ED-109): one Open button, every language filled in, Latin digits in Bengali, Arabic right to left", () => {
+    const at = new Date('2026-12-23T10:00:00Z');
+    const data = (locale: string) =>
+      parseTemplateData('custody.receipt-request', {
+        tenantName: 'Acme School',
+        handedOverBy: 'Rahul Das',
+        asset: 'CB-014 (Chromebook 04)',
+        handedOverOn: mailDay(at, 'Asia/Kolkata', locale),
+        confirmUrl: 'https://app.example.com/confirm-receipt?token=R3C31PT',
+        expiresOn: mailDay(new Date('2027-01-06T10:00:00Z'), 'Asia/Kolkata', locale),
+      });
+    const en = renderTemplate('custody.receipt-request', 'en', data('en-IN'));
+    expect(en.subject).toBe('Please confirm you received CB-014 (Chromebook 04)');
+    expect(en.text).toContain('Rahul Das gave you CB-014 (Chromebook 04) on');
+    expect(en.text).toContain('Opening the link changes nothing: you answer on the page.');
+    expect(en.text).toContain('Sent for Acme School.');
+    expect(en.html.match(/font-weight:600">[^<]*<\/a>/g)).toEqual(['font-weight:600">Open</a>']);
+    expect(en.html).toContain('https://app.example.com/confirm-receipt?token=R3C31PT');
+    for (const [language, locale] of [
+      ['en', 'en-IN'],
+      ['hi', 'hi-IN'],
+      ['es', 'es-ES'],
+      ['fr', 'fr-FR'],
+      ['de', 'de-DE'],
+      ['ar', 'ar-EG'],
+      ['bn', 'bn-IN'],
+    ] as const) {
+      const mail = renderTemplate('custody.receipt-request', language, data(locale));
+      expect(mail.locale).toBe(language);
+      expect(`${mail.subject}${mail.text}${mail.html}`, language).not.toMatch(/\{\w+\}/);
+    }
+    const bnDay = mailDay(at, 'Asia/Kolkata', 'bn-IN');
+    expect(bnDay).not.toMatch(/[০-৯]/);
+    const bn = renderTemplate('custody.receipt-request', 'bn', data('bn-IN'));
+    expect(bn.text).toContain(bnDay);
+    expect(bn.text).not.toMatch(/[০-৯]/);
+    expect(renderTemplate('custody.receipt-request', 'ar', data('ar-EG')).html).toContain(
+      'dir="rtl"',
+    );
+    expect(en.html).not.toContain('dir="rtl"');
   });
 
   it('escapes interpolated values in HTML but not in the text part', () => {

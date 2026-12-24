@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type AssetCard, cardFromResolve, formatDay, stateTone } from '@/lib/asset-card';
 import {
+  asksConfirmation,
   CONDITION_LABELS,
   CONDITIONS,
   type Condition,
@@ -33,6 +34,7 @@ import {
   NOTE_MAX,
   PHOTO_MAX,
   REASON_MAX,
+  type ReceiverSetting,
   returnPresets,
   type Target,
   type TargetType,
@@ -47,7 +49,7 @@ import {
 import {
   type Choice,
   type CustodyDone,
-  custodyDefaultDays,
+  custodySettings,
   type FileUploader,
   locationName,
   PhotoError,
@@ -64,11 +66,13 @@ import {
 import type { OutboxValue } from '@/lib/outbox-context';
 import { removeFile } from '@/lib/outbox-files';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
+import { rememberedReceiverSetting, rememberReceiverSetting } from '@/lib/receiver-setting';
 import type { Repair } from '@/lib/repairs';
 import { openRepairOf } from '@/lib/repairs-api';
 import { resolveCode } from '@/lib/scan';
+import { type KeyValueStore, secureStore } from '@/lib/storage';
 import { instantDay } from '@/lib/time-zone';
-import { Chip, Segmented } from '@/ui/controls';
+import { CheckboxRow, Chip, Segmented } from '@/ui/controls';
 import {
   Avatar,
   alpha,
@@ -103,14 +107,28 @@ import { useI18n } from '@/i18n';
 type Step =
   | { kind: 'form' }
   | { kind: 'sending' }
-  | { kind: 'done'; done: CustodyDone; summary: string; notes: string[]; at: number }
-  | { kind: 'queued'; entryId: string; summary: string };
+  | {
+      kind: 'done';
+      done: CustodyDone;
+      summary: string;
+      notes: string[];
+      at: number;
+      /** The person it went to (the "confirm now" button names them). */
+      receiver: string | null;
+    }
+  /** `asked`: the queued request asks the receiver to confirm. */
+  | { kind: 'queued'; entryId: string; summary: string; asked: boolean };
 
 interface Context {
   card: AssetCard;
   etag: string | null;
   statuses: StatusLabel[];
   defaultDays: number | null;
+  /** ED-109: whom to ask, as read when the sheet opened; null = unknown. */
+  receiver: ReceiverSetting | null;
+  /** The server answered the setting; false: the remembered one stands in (ED-109). */
+  receiverRead: boolean;
+  categoryId: string | null;
   locationLabel: string | null;
   /** The asset could not be read again (offline): the form works from the card. */
   stale: boolean;
@@ -145,8 +163,10 @@ export function CustodyScreen({
   onClose,
   onScanNext,
   onLogRepair,
+  onConfirmNow,
   canReadRepairs = false,
   feedback = haptics,
+  store = secureStore,
   pickPicture = pickFromGallery,
   prepare = preparePhoto,
   takePicture,
@@ -164,9 +184,13 @@ export function CustodyScreen({
   onScanNext: () => void;
   /** Roles that manage repairs: after a Poor or Damaged check-in, open the repair sheet (0.3.4). */
   onLogRepair?: () => void;
+  /** `asset:checkout`: after a hand-over that waits for the receiver, open the hand-over screen. */
+  onConfirmNow?: (assignmentId: string) => void;
   /** `repair:read`: a check-out warns when the asset has an open repair (AT-014). */
   canReadRepairs?: boolean;
   feedback?: Feedback;
+  /** Where the last read "ask the receiver" setting is kept (ED-109). */
+  store?: KeyValueStore;
   pickPicture?: () => Promise<Picture | null>;
   prepare?: typeof preparePhoto;
   takePicture?: () => Promise<Picture | null>;
@@ -181,6 +205,9 @@ export function CustodyScreen({
           etag: start.etag ?? null,
           statuses: [],
           defaultDays: null,
+          receiver: null,
+          receiverRead: false,
+          categoryId: null,
           locationLabel: start.location ?? null,
           stale: true,
         }
@@ -209,6 +236,15 @@ export function CustodyScreen({
   const [toLocation, setToLocation] = useState<Choice | null>(null);
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
+  // null: the tick box follows the organisation's setting until it is touched
+  const [askChoice, setAskChoice] = useState<boolean | null>(null);
+  // undefined while being read from the phone
+  const [remembered, setRemembered] = useState<ReceiverSetting | null | undefined>(undefined);
+  useEffect(() => {
+    void rememberedReceiverSetting(store).then((value) => {
+      if (live.current) setRemembered(value);
+    });
+  }, [store]);
   const [photos, setPhotos] = useState<SheetPhoto[]>([]);
   const photosRef = useRef<
     Array<SheetPhoto & { upload: Awaited<ReturnType<typeof preparePhoto>> | null }>
@@ -248,9 +284,11 @@ export function CustodyScreen({
       etag = null;
     }
     if (!locationText && base.locationId) locationText = await locationName(api, base.locationId);
-    const [statuses, defaultDays, repair] = await Promise.all([
+    const [statuses, settings, repair] = await Promise.all([
       listStatuses(api),
-      kind === 'checkin' ? Promise.resolve(null) : custodyDefaultDays(api),
+      kind === 'checkin'
+        ? Promise.resolve({ defaultDays: null, receiver: null, read: false })
+        : custodySettings(api),
       kind === 'checkout' && canReadRepairs ? openRepairOf(api, base.id) : Promise.resolve(null),
     ]);
     if (live.current) setOpenRepair(repair);
@@ -258,16 +296,21 @@ export function CustodyScreen({
       card: { ...base, etag },
       etag,
       statuses,
-      defaultDays,
+      defaultDays: settings.defaultDays,
+      receiver: settings.receiver,
+      receiverRead: settings.read,
+      categoryId: outcome.result.asset.category_id ?? null,
       locationLabel: locationText,
       stale: false,
     };
+    // only while the sheet is open: a sign-out closes it, and must stay the last word on the store
+    if (live.current && settings.read) void rememberReceiverSetting(store, settings.receiver);
     if (live.current) {
       setCtx(next);
       setLoadFailed(false);
     }
     return next;
-  }, [api, code, kind, canReadRepairs]);
+  }, [api, code, kind, canReadRepairs, store]);
 
   useEffect(() => {
     void load();
@@ -376,6 +419,21 @@ export function CustodyScreen({
   const targetValue = (): Target | null =>
     target ? { type: targetType, id: target.id, label: target.label } : null;
 
+  // ED-109: without a live answer, the setting the phone read last. An offline card does not know the
+  // category, so a by-category setting then asks (the safer side of a setting that asks).
+  const receiverSetting = ctx?.receiverRead ? ctx.receiver : remembered;
+  const askDefault =
+    ctx?.stale && receiverSetting?.mode === 'categories'
+      ? true
+      : asksConfirmation(receiverSetting, ctx?.categoryId ?? null);
+  const askToConfirm = askChoice ?? askDefault;
+  // nothing to go by at all: say so (not while the live read may still answer)
+  const settingUnknown =
+    !!ctx &&
+    !ctx.receiverRead &&
+    remembered === null &&
+    (!ctx.stale || !api || loadFailed === 'offline');
+
   const submit = async () => {
     if (!ctx) return;
     setFailure(null);
@@ -383,7 +441,13 @@ export function CustodyScreen({
     let body: CustodyBody;
     let targetLabel: string | null = null;
     if (kind === 'checkout') {
-      const form = { target: targetValue(), expectedReturn: expected.trim(), statusId, note };
+      const form = {
+        target: targetValue(),
+        expectedReturn: expected.trim(),
+        statusId,
+        note,
+        askToConfirm,
+      };
       local = validateCheckout(form);
       body = Object.keys(local).length === 0 ? checkoutBody(form) : ({} as CustodyBody);
       targetLabel = target?.label ?? null;
@@ -403,6 +467,7 @@ export function CustodyScreen({
         expectedReturn: expected.trim(),
         reason,
         note,
+        askToConfirm,
       };
       local = validateTransfer(form, holderId);
       body = Object.keys(local).length === 0 ? transferBody(form) : ({} as CustodyBody);
@@ -448,12 +513,18 @@ export function CustodyScreen({
         summary,
         notes: outcome.notes,
         at: clock(),
+        receiver: targetType === 'person' ? (target?.label ?? null) : null,
       });
       return;
     }
     if (outcome.status === 'queued') {
       feedback.warn();
-      setStep({ kind: 'queued', entryId: outcome.entry.id, summary });
+      setStep({
+        kind: 'queued',
+        entryId: outcome.entry.id,
+        summary,
+        asked: 'acceptance_required' in body && body.acceptance_required === true,
+      });
       return;
     }
     // Refused: nothing was applied. A new key for the corrected request; reload on a conflict.
@@ -487,6 +558,7 @@ export function CustodyScreen({
         clock={clock}
         onScanNext={onScanNext}
         onClose={onClose}
+        {...(onConfirmNow ? { onConfirmNow } : {})}
         {...(kind === 'checkin' && mayNeedRepair(condition) && onLogRepair ? { onLogRepair } : {})}
       />
     );
@@ -574,6 +646,19 @@ export function CustodyScreen({
         error={errors.target ?? errors.person_id ?? errors.location_id ?? errors.target_asset_id}
         testID="custody-target"
       />
+      {targetType === 'person' && target ? (
+        <CheckboxRow
+          label={i18n.t('custody.receipt.ask', { name: target.label })}
+          checked={askToConfirm}
+          onChange={setAskChoice}
+          testID="custody-ask"
+        />
+      ) : null}
+      {targetType === 'person' && target && settingUnknown && !askToConfirm ? (
+        <Text variant="caption" muted testID="custody-ask-unknown">
+          {i18n.t('custody.receipt.settingUnknown', { name: target.label })}
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -1180,6 +1265,7 @@ function DoneView({
   onScanNext,
   onClose,
   onLogRepair,
+  onConfirmNow,
 }: {
   api: TypedClient | null;
   kind: CustodyKind;
@@ -1190,6 +1276,7 @@ function DoneView({
   onScanNext: () => void;
   onClose: () => void;
   onLogRepair?: () => void;
+  onConfirmNow?: (assignmentId: string) => void;
 }) {
   const t = useTheme();
   const i18n = useI18n();
@@ -1211,6 +1298,12 @@ function DoneView({
   const due = done.asset.current_assignment?.expected_return ?? null;
   const statusAfter = done.asset.status ?? null;
   const canUndo = !!api && !!done.etag && left > 0 && undo === 'idle' && !done.replayed;
+
+  // ED-109: the person asked to confirm, and whether they can answer on this phone at once
+  const asked =
+    undo !== 'done' && done.assignment.acceptance_state === 'pending' ? step.receiver : null;
+  const confirmNow =
+    asked && onConfirmNow ? { name: asked, open: () => onConfirmNow(done.assignment.id) } : null;
 
   const runUndo = async () => {
     if (!api || !done.etag) return;
@@ -1293,6 +1386,23 @@ function DoneView({
       ) : null}
 
       <View style={{ flexGrow: 1 }} />
+      {asked ? (
+        <Text muted testID="custody-emailed" style={{ textAlign: 'center' }}>
+          {i18n.t(
+            done.assignment.acceptance_link_sent_at
+              ? 'custody.receipt.emailed'
+              : 'custody.receipt.noEmail',
+            { name: asked },
+          )}
+        </Text>
+      ) : null}
+      {confirmNow ? (
+        <Button
+          label={i18n.t('custody.receipt.confirmNow', { name: confirmNow.name })}
+          onPress={confirmNow.open}
+          testID="custody-confirm-now"
+        />
+      ) : null}
       {onLogRepair && undo !== 'done' ? (
         <Button
           label={i18n.t('custody.done.logRepair')}
@@ -1305,7 +1415,7 @@ function DoneView({
       <Button
         label={i18n.t('custody.done.scanNext')}
         icon="maximize"
-        variant={onLogRepair ? 'secondary' : 'primary'}
+        variant={onLogRepair || confirmNow ? 'secondary' : 'primary'}
         onPress={onScanNext}
         testID="custody-scan-next"
       />
@@ -1443,6 +1553,11 @@ function QueuedView({
           {i18n.t('custody.queued.saved', { summary: step.summary })}
         </Banner>
       )}
+      {step.asked && !sent && entry?.state !== 'failed' ? (
+        <Text muted testID="custody-queued-confirm">
+          {i18n.t('custody.receipt.afterSend')}
+        </Text>
+      ) : null}
       {!sent && entry?.state !== 'failed' ? (
         <Button
           label={i18n.t('common.retryNow')}

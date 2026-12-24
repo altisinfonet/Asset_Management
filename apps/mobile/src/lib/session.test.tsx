@@ -4,7 +4,7 @@ import { FakeServer } from '../test/fake-server';
 import { knownTag, rememberLabel } from './label-names';
 import { scanTimings } from './scan-timings';
 import { SessionProvider, useSession } from './session';
-import type { KeyValueStore } from './storage';
+import { KEYS, type KeyValueStore } from './storage';
 
 function memoryStore(): KeyValueStore {
   const data = new Map<string, string>();
@@ -26,14 +26,14 @@ function Probe() {
 }
 
 let offline = false;
-async function signedInApp(server: FakeServer) {
+async function signedInApp(server: FakeServer, store = memoryStore()) {
   offline = false;
   const fetchFn = ((input: RequestInfo | URL, init?: RequestInit) =>
     offline
       ? Promise.reject(new TypeError('Network request failed'))
       : server.fetch(input, init)) as typeof fetch;
   await render(
-    <SessionProvider store={memoryStore()} fetchFn={fetchFn} serverUrl={server.base}>
+    <SessionProvider store={store} fetchFn={fetchFn} serverUrl={server.base}>
       <Probe />
     </SessionProvider>,
   );
@@ -110,6 +110,22 @@ describe('SessionProvider: an open app notices a sign-in ended elsewhere (checkl
     expect(server.calls.map((c) => c.path)).toEqual(['/v1/auth/mobile/switch', '/v1/auth/me']);
     expect(server.calls[1]!.auth).not.toBe(server.calls[0]!.auth);
   });
+
+  it.each(['sign-out', 'switch'])(
+    '%s forgets the remembered "ask the receiver" setting (ED-109)',
+    async (how) => {
+      const server = new FakeServer();
+      server.switchTargets = [{ slug: 'globex', name: 'Globex', mfa: false }];
+      const store = memoryStore();
+      await signedInApp(server, store);
+      await store.set(KEYS.receiverSetting, '{"mode":"always","category_ids":[]}');
+      await act(async () => {
+        if (how === 'switch') await session.switchOrganisation('globex');
+        else await session.signOut();
+      });
+      await waitFor(async () => expect(await store.get(KEYS.receiverSetting)).toBeNull());
+    },
+  );
 
   it('check() offline keeps the app as it is', async () => {
     const server = new FakeServer();

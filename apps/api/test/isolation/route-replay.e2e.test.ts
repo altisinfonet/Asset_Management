@@ -1047,6 +1047,26 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           },
         },
       ],
+      // [V1.1-6] the receiver's confirmation of A's hand-over (ED-109)
+      'get /v1/assignments/:id/receipt': [notFound('GET', `/v1/assignments/${c.loanId}/receipt`)],
+      'post /v1/assignments/:id/receipt/confirm-here': [
+        custody(`/v1/assignments/${c.loanId}/receipt/confirm-here`, {
+          answer: 'confirmed',
+          typed_name: 'Replay',
+          device: 'web',
+        }),
+      ],
+      'post /v1/assignments/:id/receipt/sorted': [
+        custody(`/v1/assignments/${c.loanId}/receipt/sorted`, {}),
+      ],
+      'post /v1/assignments/:id/receipt/send-link': [
+        custody(`/v1/assignments/${c.loanId}/receipt/send-link`, {}),
+      ],
+      // public, no tenant id in the request: an id of A is not a token
+      'get /v1/receipt-links/:token': [notFound('GET', `/v1/receipt-links/${c.loanId}`)],
+      'post /v1/receipt-links/answer': [
+        notFound('POST', '/v1/receipt-links/answer', { token: c.loanId, answer: 'confirmed' }),
+      ],
       'get /v1/assets/:id/assignments': [notFound('GET', `/v1/assets/${c.assetId}/assignments`)],
       'get /v1/assets/:id/history': [notFound('GET', `/v1/assets/${c.assetId}/history`)],
       'post /v1/assets/:id/move': [
@@ -2182,6 +2202,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       [
         `insert into identity.password_reset_token (tenant_id, user_id, token_hash, expires_at) values ($1, $2, $3, now() + interval '1 hour')`,
         [A.tenantId, viewer.id, Buffer.from(randomUUID())],
+      ],
+      // V1.1-6 (ED-109): the link of a hand-over's confirmation
+      [
+        `insert into identity.receipt_token (token_hash, tenant_id, assignment_id, expires_at) values ($1, $2, $3, now() + interval '14 days')`,
+        [Buffer.from(randomUUID()), A.tenantId, loan.assignment.id],
       ],
       [
         `insert into identity.security_event (id, tenant_id, event_type) values ($1, $2, 'other')`,

@@ -10,14 +10,26 @@ import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NetworkError } from '@/lib/auth-client';
+import { router } from 'expo-router';
+import CustodyRoute from '@/app/(app)/custody/[code]';
 import { sendAction } from '@/lib/actions';
 import { type FileUploader, uploadPhoto } from '@/lib/custody-api';
 import { Outbox, type OutboxSnapshot } from '@/lib/outbox';
+import * as outboxContext from '@/lib/outbox-context';
 import type { OutboxValue } from '@/lib/outbox-context';
+import * as session from '@/lib/session';
 import { OutboxBanner } from '@/ui/OutboxBanner';
+import { cardFromResolve } from '@/lib/asset-card';
+import { KEYS, secureStore } from '@/lib/storage';
 import { CustodyScreen } from './CustodyScreen';
 import { HomeScreen } from './HomeScreen';
 import { QueueScreen } from './QueueScreen';
+
+// only the custody route uses it (the screens take callbacks)
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({ code: 'AB12CD34', action: 'checkout' }),
+}));
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -134,7 +146,13 @@ function server(opts: { asset?: ReturnType<typeof asset>; allowed?: string[]; on
         state.asset = { ...state.asset, current_assignment: target } as never;
         return json(
           201,
-          { asset: state.asset, assignment: { id: 'as1' } },
+          {
+            asset: state.asset,
+            assignment: {
+              id: 'as1',
+              acceptance_state: call.body?.acceptance_required ? 'pending' : 'not_required',
+            },
+          },
           { etag: `W/"${state.version}"` },
         );
       }
@@ -250,6 +268,193 @@ async function choosePerson(name = 'Ana Silva') {
 }
 
 // ------------------------------------------------------------------------------- check-out
+
+const settings =
+  (mode: string, categories: string[] = []): Handler =>
+  (call) =>
+    call.path === '/v1/settings/custody'
+      ? new Response(
+          JSON.stringify({
+            default_expected_return_days: null,
+            loan_reminder_days: 2,
+            receiver_confirmation: { mode, category_ids: categories },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      : undefined;
+
+const ticked = () => screen.getByTestId('custody-ask').props.accessibilityState.checked;
+
+describe('asking the receiver to confirm (ED-109)', () => {
+  it('setting always: ticked for a person; the done screen offers to confirm now', async () => {
+    const s = server({ on: settings('always') });
+    const onConfirmNow = jest.fn();
+    await openSheet('checkout', s, { onConfirmNow });
+    await choosePerson();
+    expect(screen.getByText('Ask Ana Silva to confirm')).toBeTruthy();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await screen.findByTestId('custody-done');
+    expect(s.posts()[0]!.body).toMatchObject({ person_id: 'p1', acceptance_required: true });
+    await fireEvent.press(screen.getByLabelText('Let Ana Silva confirm now'));
+    expect(onConfirmNow).toHaveBeenCalledWith('as1');
+  });
+
+  const emailed =
+    (sentAt: string | null): Handler =>
+    (call) =>
+      call.path === '/v1/assets/a1/checkout'
+        ? new Response(
+            JSON.stringify({
+              asset: asset(),
+              assignment: {
+                id: 'as1',
+                acceptance_state: 'pending',
+                acceptance_link_sent_at: sentAt,
+              },
+            }),
+            { status: 201, headers: { 'content-type': 'application/json' } },
+          )
+        : settings('always')(call);
+
+  it.each([
+    ['2026-12-01T10:00:00.000Z', 'We e-mailed Ana Silva a link.'],
+    [null, 'Ana Silva has no e-mail address.'],
+  ])('the done screen says whether a link went out (sent at %s)', async (sentAt, sentence) => {
+    const s = server({ on: emailed(sentAt) });
+    await openSheet('checkout', s);
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await screen.findByTestId('custody-done');
+    expect(screen.getByTestId('custody-emailed')).toHaveTextContent(sentence);
+  });
+
+  it('confirm now is pushed over the done screen, so Undo is still there on Back', async () => {
+    const s = server({ on: settings('always') });
+    const q = await queueFor(s.api);
+    jest.spyOn(session, 'useSession').mockReturnValue({
+      api: s.api,
+      me: { permissions: ['asset:checkout'] },
+    } as unknown as ReturnType<typeof session.useSession>);
+    jest.spyOn(outboxContext, 'useOutbox').mockReturnValue(q.value);
+    await wrap(<CustodyRoute />);
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await fireEvent.press(await screen.findByTestId('custody-confirm-now'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/hand-over/[assignment]',
+      params: { assignment: 'as1' },
+    });
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('custody-undo')).toBeTruthy();
+  });
+
+  it('by category, and unticked by hand: nobody is asked and there is no button', async () => {
+    const s = server({ on: settings('categories', ['c1']) });
+    await openSheet('checkout', s, { onConfirmNow: jest.fn() });
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-ask'));
+    expect(ticked()).toBe(false);
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await screen.findByTestId('custody-done');
+    expect(s.posts()[0]!.body).toMatchObject({ acceptance_required: false });
+    expect(screen.queryByTestId('custody-confirm-now')).toBeNull();
+  });
+
+  it('settings without the value: unticked; a location has no tick box', async () => {
+    const s = server({ allowed: ['transfer'] });
+    await openSheet('transfer', s);
+    await choosePerson();
+    expect(ticked()).toBe(false);
+    await fireEvent.press(screen.getByTestId('custody-target-type-location'));
+    expect(screen.queryByTestId('custody-ask')).toBeNull();
+  });
+
+  it('queued: says you can confirm once this is sent, with no button', async () => {
+    let offline = false;
+    const s = server({
+      on: (call) => {
+        if (offline && call.method === 'POST') throw new NetworkError('down');
+        return settings('always')(call);
+      },
+    });
+    await openSheet('checkout', s, { onConfirmNow: jest.fn() });
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    offline = true;
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    expect(await screen.findByTestId('custody-queued-banner')).toBeTruthy();
+    expect(screen.getByText('You can confirm once this is sent')).toBeTruthy();
+    expect(screen.queryByTestId('custody-confirm-now')).toBeNull();
+  });
+});
+
+describe('asking the receiver when the setting cannot be read (ED-109)', () => {
+  beforeEach(() => secureStore.remove(KEYS.receiverSetting));
+
+  const down =
+    (...paths: string[]): Handler =>
+    (call) => {
+      if (paths.includes(call.path)) throw new NetworkError('down');
+      return undefined;
+    };
+  const card = () =>
+    cardFromResolve({
+      asset: asset(),
+      allowed_actions: ['checkout'],
+    } as unknown as Parameters<typeof cardFromResolve>[0]);
+  const hint = () => screen.queryByTestId('custody-ask-unknown');
+
+  /** One sheet that reads the setting (and so remembers it), then closed. */
+  async function readOnce(mode: string, categories: string[] = []) {
+    const s = server({ on: settings(mode, categories) });
+    const { view } = await openSheet('checkout', s);
+    await choosePerson();
+    await waitFor(() => expect(secureStore.get(KEYS.receiverSetting)).resolves.toContain(mode));
+    await view.unmount();
+  }
+
+  it('the live read fails and `always` was remembered: ticked, no hint', async () => {
+    await readOnce('always');
+    await openSheet('checkout', server({ on: down('/v1/settings/custody') }));
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    expect(hint()).toBeNull();
+  });
+
+  it('the live read fails and the category is known: the remembered categories decide', async () => {
+    await readOnce('categories', ['other']);
+    await openSheet('checkout', server({ on: down('/v1/settings/custody') }));
+    await choosePerson();
+    expect(ticked()).toBe(false);
+    expect(hint()).toBeNull();
+  });
+
+  it('offline card, categories remembered and the category unknown: ticked', async () => {
+    await readOnce('categories', ['other']);
+    const s = server({ on: down('/v1/scan/resolve', '/v1/settings/custody') });
+    await openSheet('checkout', s, { start: card() });
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+  });
+
+  it('nothing remembered: unticked, with a hint that goes once ticked', async () => {
+    const s = server({ on: down('/v1/scan/resolve', '/v1/settings/custody') });
+    await openSheet('checkout', s, { start: card() });
+    await choosePerson();
+    expect(ticked()).toBe(false);
+    expect(
+      await screen.findByText(
+        "Couldn't read your organisation's setting. Tick to ask Ana Silva to confirm.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('custody-ask'));
+    expect(hint()).toBeNull();
+  });
+});
 
 describe('check-out (MOB-04)', () => {
   it('warns about an open repair and still checks the asset out (AT-014)', async () => {

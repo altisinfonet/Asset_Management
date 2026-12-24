@@ -17,6 +17,7 @@ import { AssetStatusBadge } from '@/components/registry/asset-details';
 import { LocationPicker } from '@/components/registry/location-picker';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,8 @@ import {
   type Condition,
   type CustodyAction,
 } from '@/lib/custody/helpers';
+import { asksConfirmation } from '@/lib/custody/receipt';
+import { receiptKeys } from '@/lib/custody/receipt-api';
 import { uiErrorText } from '@/lib/error-text';
 import { useCustodySettings } from '@/lib/loaners/queries';
 import { assetsApi, custodyApi, type CustodyOutcome } from '@/lib/registry/api';
@@ -73,6 +76,13 @@ export interface CustodyRequest {
   action: CustodyAction;
   /** Called after at least one asset changed hands (refresh whatever lists them). */
   onDone?: () => void;
+}
+
+/** A single hand-over that waits for the receiver: the dialog stays to offer confirming at once. */
+interface HandedOver {
+  assignmentId: string;
+  name: string;
+  emailed: boolean;
 }
 
 const NONE = '__none__';
@@ -132,10 +142,13 @@ function CustodyBody({ request, onClose }: { request: CustodyRequest; onClose: (
   const [chosen, setChosen] = useState<CustodyAction>(request.action);
   const action: CustodyAction = tabs.includes(chosen) ? chosen : (tabs[0] ?? request.action);
   const loading = !bulk && detail.isLoading;
+  const [handedOver, setHandedOver] = useState<HandedOver | null>(null);
 
   const title = bulk
     ? t(`custody.bulkTitles.${action}`, { count: request.assets.length })
     : t(`custody.titles.${action}`, { tag: asset.asset_tag });
+
+  if (handedOver) return <HandedOverView handedOver={handedOver} onClose={onClose} />;
 
   return (
     <>
@@ -188,11 +201,35 @@ function CustodyBody({ request, onClose }: { request: CustodyRequest; onClose: (
                 onReload={reload}
                 onClose={onClose}
                 onDone={request.onDone}
+                onHandedOver={setHandedOver}
               />
             </TabsContent>
           ))}
         </Tabs>
       )}
+    </>
+  );
+}
+
+function HandedOverView({ handedOver, onClose }: { handedOver: HandedOver; onClose: () => void }) {
+  const { t } = useI18n();
+  const { name, emailed, assignmentId } = handedOver;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('custody.receipt.waitingTitle', { name })}</DialogTitle>
+        <DialogDescription>
+          {t(emailed ? 'custody.receipt.emailed' : 'custody.receipt.noEmail', { name })}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button onClick={onClose}>{t('custody.receipt.done')}</Button>
+        <Button asChild variant="primary">
+          <Link href={routes.handOver(assignmentId)} onClick={onClose}>
+            {t('custody.receipt.confirmNow', { name })}
+          </Link>
+        </Button>
+      </DialogFooter>
     </>
   );
 }
@@ -252,6 +289,50 @@ interface FormProps {
   onReload: () => Promise<void>;
   onClose: () => void;
   onDone?: () => void;
+  onHandedOver: (handedOver: HandedOver) => void;
+}
+
+/**
+ * The tick box "Ask {name} to confirm". Untouched, each asset follows its own category (ticked when any asks);
+ * once touched, the choice applies to all of them.
+ */
+function useAskReceiver({ assets, asset }: FormProps) {
+  const { can } = useAuth();
+  const settings = useCustodySettings(can('catalog:read'));
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const followed = (item: Asset) =>
+    asksConfirmation(settings.data?.value, item.category_id ?? null);
+  const items = assets.length === 1 ? [asset] : assets;
+  return {
+    checked: choice ?? items.some(followed),
+    setChoice,
+    /** The body of one asset: a person is asked or not, another target never is. */
+    bodyFor<B extends object>(body: B, target: TargetState, item: Asset) {
+      if (target.type !== 'person') return body;
+      return {
+        ...body,
+        acceptance_required: choice ?? followed(assets.length === 1 ? asset : item),
+      };
+    },
+  };
+}
+
+function AskReceiver({
+  target,
+  ask,
+}: {
+  target: TargetState;
+  ask: ReturnType<typeof useAskReceiver>;
+}) {
+  const { t } = useI18n();
+  if (target.type !== 'person' || !target.person) return null;
+  return (
+    <Checkbox
+      label={t('custody.receipt.ask', { name: target.person.display_name })}
+      checked={ask.checked}
+      onCheckedChange={(v) => ask.setChoice(v === true)}
+    />
+  );
 }
 
 function CustodyForm(props: FormProps) {
@@ -348,7 +429,15 @@ const undoItem = (
 });
 
 /** Shared mechanics of the three forms: submit state, the banner for an error, refresh after success. */
-function useCustodyFlow({ assets, asset, etag, onClose, onDone, onReload }: FormProps) {
+function useCustodyFlow({
+  assets,
+  asset,
+  etag,
+  onClose,
+  onDone,
+  onReload,
+  onHandedOver,
+}: FormProps) {
   const { t } = useI18n();
   const offerUndo = useUndoToast();
   const client = useQueryClient();
@@ -376,20 +465,38 @@ function useCustodyFlow({ assets, asset, etag, onClose, onDone, onReload }: Form
         'locations',
         // the photos moved from the asset's files to the assignment's (B.45)
         'attachments',
+        receiptKeys.all[0],
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   };
 
   /**
    * Run `call` for the asset (or each asset of a bulk action) and report. `describe` is the toast
-   * text of one success. Returns after closing the dialog on success.
+   * text of one success. Returns after closing the dialog on success, except when one person is
+   * now asked to confirm: then the dialog shows that (`onHandedOver`). `bodyOf` may vary by asset.
    */
-  const submit = async <R extends { assignment: { id: string } }>(
-    body: object,
-    call: (asset: Asset, key: string, etag: string | undefined) => Promise<CustodyOutcome<R>>,
+  const submit = async <
+    R extends {
+      assignment: {
+        id: string;
+        acceptance_state?: string;
+        acceptance_link_sent_at?: string | null;
+      };
+    },
+    B extends object,
+  >(
+    bodyOf: (asset: Asset) => B,
+    call: (
+      asset: Asset,
+      body: B,
+      key: string,
+      etag: string | undefined,
+    ) => Promise<CustodyOutcome<R>>,
     describe: (asset: Asset) => string,
     bulkDone: (count: number) => string,
+    receiver?: string,
   ) => {
+    const body = bodyOf(assets[0]!);
     setBusy(true);
     setFailure(null);
     setFieldErrors({});
@@ -397,12 +504,22 @@ function useCustodyFlow({ assets, asset, etag, onClose, onDone, onReload }: Form
     try {
       if (assets.length === 1) {
         const target = assets[0]!;
-        const done = await call(target, keeper.current.keyFor(body), etag);
+        const done = await call(target, body, keeper.current.keyFor(body), etag);
         keeper.current.renew();
+        const { assignment } = done.result;
+        const waiting = receiver !== undefined && assignment.acceptance_state === 'pending';
+        // before the refresh: it changes the tabs and takes this form away
+        if (waiting) {
+          onHandedOver({
+            assignmentId: assignment.id,
+            name: receiver,
+            emailed: !!assignment.acceptance_link_sent_at,
+          });
+        }
         await refresh();
         offerUndo(describe(target), [undoItem(target, done)]);
         onDone?.();
-        onClose();
+        if (!waiting) onClose();
         return;
       }
       const outcome: BulkResult[] = [];
@@ -411,7 +528,8 @@ function useCustodyFlow({ assets, asset, etag, onClose, onDone, onReload }: Form
         const keyKeeper = bulkKeys.current.get(item.id) ?? createKeyKeeper();
         bulkKeys.current.set(item.id, keyKeeper);
         try {
-          const done = await call(item, keyKeeper.keyFor(body), undefined);
+          const itemBody = bodyOf(item);
+          const done = await call(item, itemBody, keyKeeper.keyFor(itemBody), undefined);
           undoable.push(undoItem(item, done));
           bulkKeys.current.delete(item.id);
           outcome.push({ item: { id: item.id, label: item.asset_tag }, ok: true });
@@ -608,6 +726,7 @@ function useDefaultReturn(expected: string, setExpected: (value: string) => void
 function CheckoutForm(props: FormProps) {
   const { t } = useI18n();
   const flow = useCustodyFlow(props);
+  const ask = useAskReceiver(props);
   const [target, setTarget] = useState<TargetState>(EMPTY_TARGET);
   const single = props.assets.length === 1;
   const [expected, setExpected] = useState('');
@@ -644,11 +763,13 @@ function CheckoutForm(props: FormProps) {
         : target.type === 'location'
           ? props.lookups.locationLabel(target.location)
           : (target.asset?.label ?? '');
-    void flow.submit<CustodyResult>(
-      body,
-      (asset, key, etag) => custodyApi.checkout(asset.id, body, { idempotencyKey: key, etag }),
+    void flow.submit<CustodyResult, CheckoutRequest>(
+      (asset) => ask.bodyFor(body, target, asset),
+      (asset, sent, key, etag) =>
+        custodyApi.checkout(asset.id, sent, { idempotencyKey: key, etag }),
       (asset) => t('custody.toast.checkedOut', { tag: asset.asset_tag, name: who }),
       (count) => t('custody.toast.bulkCheckedOut', { count, name: who }),
+      target.type === 'person' ? who : undefined,
     );
   };
 
@@ -664,6 +785,7 @@ function CheckoutForm(props: FormProps) {
         excludeAssetId={props.assets[0]?.id}
         autoFocus
       />
+      <AskReceiver target={target} ask={ask} />
       <ReturnDateField
         label={t('custody.expectedReturn')}
         value={expected}
@@ -789,9 +911,9 @@ function CheckinForm(props: FormProps) {
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(photos.length > 0 ? { attachment_ids: photos } : {}),
     };
-    void flow.submit<CustodyResult>(
-      body,
-      (asset, key, etag) => custodyApi.checkin(asset.id, body, { idempotencyKey: key, etag }),
+    void flow.submit<CustodyResult, CheckinRequest>(
+      () => body,
+      (asset, sent, key, etag) => custodyApi.checkin(asset.id, sent, { idempotencyKey: key, etag }),
       (asset) => t('custody.toast.checkedIn', { tag: asset.asset_tag }),
       (count) => t('custody.toast.bulkCheckedIn', { count }),
     );
@@ -886,6 +1008,7 @@ function CheckinForm(props: FormProps) {
 function TransferForm(props: FormProps) {
   const { t } = useI18n();
   const flow = useCustodyFlow(props);
+  const ask = useAskReceiver(props);
   const holder = holderOf(props.asset);
   const [target, setTarget] = useState<TargetState>(EMPTY_TARGET);
   const [toLocation, setToLocation] = useState('');
@@ -921,11 +1044,13 @@ function TransferForm(props: FormProps) {
         : target.type === 'location'
           ? props.lookups.locationLabel(target.location)
           : (target.asset?.label ?? '');
-    void flow.submit<TransferResult>(
-      body,
-      (asset, key, etag) => custodyApi.transfer(asset.id, body, { idempotencyKey: key, etag }),
+    void flow.submit<TransferResult, TransferRequest>(
+      (asset) => ask.bodyFor(body, target, asset),
+      (asset, sent, key, etag) =>
+        custodyApi.transfer(asset.id, sent, { idempotencyKey: key, etag }),
       (asset) => t('custody.toast.transferred', { tag: asset.asset_tag, name: who }),
       (count) => t('custody.toast.bulkCheckedOut', { count, name: who }),
+      target.type === 'person' ? who : undefined,
     );
   };
 
@@ -944,6 +1069,7 @@ function TransferForm(props: FormProps) {
         excludeAssetId={props.asset.id}
         autoFocus
       />
+      <AskReceiver target={target} ask={ask} />
       <Field
         label={t('custody.transfer.toLocation')}
         hint={t('custody.transfer.toLocationHint')}

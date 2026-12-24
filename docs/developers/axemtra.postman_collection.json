@@ -2980,6 +2980,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "confirmation",
+                  "value": "",
+                  "description": "By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either.",
+                  "disabled": true
+                },
+                {
                   "key": "import_job_id",
                   "value": "",
                   "description": "[ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25).",
@@ -4152,7 +4158,7 @@
                 }
               ]
             },
-            "description": "Reverses the **last** check-out, check-in or transfer of the asset as an inverse action, in one transaction, never as a delete: a check-out is undone by closing its period and restoring the previous status; a check-in by re-opening custody for the same holder (a NEW assignment: a closed period is never re-opened) and restoring the previous status and location; a transfer by moving the asset back to the previous holder (or, for a transfer out of stock, like a check-out). The original event, assignment and audit row stay; the undo adds a `custody_undone` history event, an audit row `asset.custody_undone` and a new version of the asset.\n\nGuards: `If-Match` is required and must be the ETag the action answered with (412 when the asset changed in any way since); `assignment_id` must belong to the newest history event of the asset (409 `undo-asset-changed` otherwise, 409 `undo-not-possible` when that event is already an undo); the action is at most five minutes old (409 `undo-expired`); the caller needs the permission of the action it reverses (`asset:checkout`, `asset:checkin` or `asset:transfer`; 403 otherwise); and the previous holder and status must still be valid (409 `undo-not-possible`, for example the person was deactivated meanwhile). Loaner custody is not undone here. Requires an `Idempotency-Key`: a retry replays the stored answer.\n\nRequires permission `asset:checkout`.",
+            "description": "Reverses the **last** check-out, check-in or transfer of the asset as an inverse action, in one transaction, never as a delete: a check-out is undone by closing its period and restoring the previous status; a check-in by re-opening custody for the same holder (a NEW assignment: a closed period is never re-opened) and restoring the previous status and location; a transfer by moving the asset back to the previous holder (or, for a transfer out of stock, like a check-out). The original event, assignment and audit row stay; the undo adds a `custody_undone` history event, an audit row `asset.custody_undone` and a new version of the asset.\n\nA re-opened assignment keeps the receiver's answer (V1.1-6); the e-mailed link of the old one stays dead, and an undo sends no mail. The receipt events of the history do not stand in the way of an undo.\n\nGuards: `If-Match` is required and must be the ETag the action answered with (412 when the asset changed in any way since); `assignment_id` must belong to the newest history event of the asset (409 `undo-asset-changed` otherwise, 409 `undo-not-possible` when that event is already an undo); the action is at most five minutes old (409 `undo-expired`); the caller needs the permission of the action it reverses (`asset:checkout`, `asset:checkin` or `asset:transfer`; 403 otherwise); and the previous holder and status must still be valid (409 `undo-not-possible`, for example the person was deactivated meanwhile). Loaner custody is not undone here. Requires an `Idempotency-Key`: a retry replays the stored answer.\n\nRequires permission `asset:checkout`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"assignment_id\": \"0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d93\"\n}",
@@ -4161,6 +4167,225 @@
                   "language": "json"
                 }
               }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b55d86b1-cfbf-447e-adf0-af619374c1a2",
+          "name": "Get the receiver's confirmation of a hand-over",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/assignments/:id/receipt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "assignments",
+                ":id",
+                "receipt"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The confirmation of the hand-over (assignment) `id`: waiting, confirmed or reported, how and when, and whether the report was sorted. A hand-over that has ended or was sorted stays readable.\n\nRequires permission `asset:read`."
+          },
+          "response": []
+        },
+        {
+          "id": "e4c48e8b-093d-4017-aff5-3554430add39",
+          "name": "The receiver answers on the staff member's screen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/assignments/:id/receipt/confirm-here",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "assignments",
+                ":id",
+                "receipt",
+                "confirm-here"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The receiver confirms the hand-over, or says it is not right, on the screen of the signed-in staff member, typing their name. Writes history, audit and outbox; the asset (and its `ETag`) does not change. The unused e-mailed link stops working.\n\nRequires permission `asset:checkout`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answer\": \"confirmed\",\n  \"typed_name\": \"Maria Lopez\",\n  \"device\": \"phone\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "96852b49-ad73-422b-aafd-604e09cb6249",
+          "name": "Send the link to confirm again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/assignments/:id/receipt/send-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "assignments",
+                ":id",
+                "receipt",
+                "send-link"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "E-mails the receiver a new one-time link; the older unused one stops working. At most 3 per address in a throttle window.\n\nRequires permission `asset:checkout`."
+          },
+          "response": []
+        },
+        {
+          "id": "05c8143b-38ae-4d7a-a2c7-0995658e9187",
+          "name": "Mark a reported hand-over as sorted",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/assignments/:id/receipt/sorted",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "assignments",
+                ":id",
+                "receipt",
+                "sorted"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "For a hand-over reported as not right, once staff dealt with it: it leaves the `reported` filter. The report itself stays.\n\nRequires permission `asset:checkout`."
+          },
+          "response": []
+        },
+        {
+          "id": "a6c12ac9-0e35-4dc2-aa0e-3d80470c9dae",
+          "name": "The page of an e-mailed link to confirm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/receipt-links/:token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "receipt-links",
+                ":token"
+              ],
+              "variable": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Public. What the receiver sees when they open the link: the organisation, the asset, who handed it over and when. Opening the link changes nothing (mail scanners open links): only `POST /v1/receipt-links/answer` answers. The link works for 14 days.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "e7162d2c-7940-49c7-a410-84d25dad6145",
+          "name": "Answer from an e-mailed link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/receipt-links/answer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "receipt-links",
+                "answer"
+              ]
+            },
+            "description": "Public: the receiver confirms, or says it is not right. A link answers once; sending the same answer again returns the stored one and writes nothing. It works for 14 days.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"answer\": \"confirmed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "response": []
@@ -4182,7 +4407,7 @@
                 "custody"
               ]
             },
-            "description": "Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the \"due soon\" reminder of loaner loans).\n\nRequires permission `catalog:read`."
+            "description": "Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the \"due soon\" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).\n\nA caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).\n\nRequires permission `catalog:read`."
           },
           "response": []
         },
@@ -4219,7 +4444,7 @@
                 "custody"
               ]
             },
-            "description": "Replaces both settings (an omitted one is reset to its default). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.\n\nRequires permission `catalog:manage`.",
+            "description": "Replaces the settings: an omitted `default_expected_return_days` or `loan_reminder_days` is reset to its default, but the stored `receiver_confirmation` is kept when the body omits it. `mode: categories` needs at least one category, and every id must be a live category (`422` at `/receiver_confirmation/category_ids`). `If-Match` is the ETag of `GET` (the tenant settings version). Audited like the other settings.\n\nRequires permission `catalog:manage`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"default_expected_return_days\": 14,\n  \"loan_reminder_days\": 14\n}",

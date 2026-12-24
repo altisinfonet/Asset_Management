@@ -52,6 +52,7 @@ export const RESET_IDENTITY_TABLES = [
   'password_reset_token',
   'account_deletion',
   'external_identity',
+  'receipt_token',
 ] as const satisfies ReadonlyArray<(typeof IDENTITY_TENANT_TABLES)[number]>;
 
 export class ReviewTenantRefusedError extends Error {

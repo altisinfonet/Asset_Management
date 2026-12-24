@@ -24,7 +24,18 @@ export type MockUserRecord = Rec<S['User']> & { invitation_expires_at?: string }
 /** `_system`: the person the system made for a login account (the API's `created_by` null), which linking replaces. */
 export type MockPerson = Rec<S['Person']> & { _system?: boolean };
 export type MockDepartment = Rec<S['Department']>;
-export type MockAssignment = Rec<S['Assignment']>;
+/** The answer of a hand-over's confirmation (V1.1-6), beside `acceptance_state` on the assignment. */
+export interface MockReceipt {
+  answered_at?: string | null;
+  via?: 'email' | 'on_the_spot' | null;
+  device?: 'web' | 'phone' | null;
+  typed_name?: string | null;
+  staff_user_id?: string | null;
+  comment?: string | null;
+  sorted_at?: string | null;
+  sorted_by?: string | null;
+}
+export type MockAssignment = Rec<S['Assignment']> & { receipt?: MockReceipt };
 /** An attachment plus what the mock storage and scanner know about it. */
 export type MockAttachment = Rec<S['Attachment']> & {
   /** Bytes the mock storage received through the presigned PUT (undefined until uploaded). */

@@ -42,6 +42,7 @@ export const GUIDE_GROUPS: readonly NavGroup[] = [
       '18-webhooks',
       '19-api-keys',
       '20-use-the-api',
+      '32-sales-demo-organisation',
     ],
   },
   { key: 'plansBilling', slugs: ['21-plans-and-billing'] },

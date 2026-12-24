@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-24 (unreleased, in 0.8.13: **the receiver's confirmation** (V1.1-6, ED-109, AUDIT B.152), built and tested with fake mail; not tried on a real phone or a real mail provider; **Slack and Microsoft Teams alerts** (V1.1-3, ED-108, AUDIT B.151), built and tested against fake servers only; **a calmer asset page**, the rare actions in a More menu and the
+_Last updated: 2026-12-24 (unreleased, in 0.8.13: **the sales demo organisation** with a reset button (ED-110, AUDIT B.153), built and tested locally; not yet created on the live server; **the receiver's confirmation** (V1.1-6, ED-109, AUDIT B.152), built and tested with fake mail; not tried on a real phone or a real mail provider; **Slack and Microsoft Teams alerts** (V1.1-3, ED-108, AUDIT B.151), built and tested against fake servers only; **a calmer asset page**, the rare actions in a More menu and the
 overview in two columns of cards; v0.8.12 released 2026-12-23: **Bengali as the seventh language, with Latin digits** (ED-106, AUDIT B.149), the domutils security fix, over-the-air fixes decided (ED-107); v0.8.11 released 2026-12-22: **Sign in with Google and Microsoft in the phone app** (ED-105, AUDIT B.148), **PgBouncer 1.26.2** with nine security fixes and libraries brought up to date (AUDIT B.147), Settings > Support access uses the width of the screen; v0.8.10 released 2026-12-22: **the full product on a small shared Coolify server for testers** (ED-104, AUDIT B.145), **retried and checked image uploads and the database image without known weaknesses** (AUDIT B.146), dependency audit findings closed, **SAML single sign-on moved to v1.1** (founder 2026-12-22); v0.8.9 released 2026-12-21: **the operator's logo, browser tab icon and iPhone home screen icon** in the web app, the operator console, the website and the documentation site (ED-103, AUDIT B.141 to B.144); **Storage in the operator console's Settings**, Cloudflare R2 or Amazon S3 (ED-102, AUDIT B.140, migration 1020); v0.8.8 released 2026-12-21: **renewals fixed on the scheduler** (AUDIT B.139); **Settings in the operator console** (Email, Branding, General; ED-101, AUDIT B.137) and **the operator console's side panel** (AUDIT B.136); v0.8.7 released 2026-12-21: **one R2 bucket** for the files and the database backups (ED-97 amended, AUDIT B.135); **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
@@ -1554,6 +1554,16 @@ external pen test wait on the founder.
   provider that took the payment; GST credit note; idempotent; the plan unchanged), migration 0795 (AUDIT B.97).
 - Warnings on the payment routing rules (never used, disabled provider, currency without prices, INR not covered).
 - The API e2e conformance reader accepts a redirect-only operation's 3xx (AUDIT B.96).
+
+### 0.8.13 (unreleased) — the sales demo organisation 🟡 (2026-12-24)
+
+- **Founder request:** an organisation on the live service, full of made-up data, to show prospective customers, with a
+  button that puts it back. ED-110, AUDIT B.153.
+- **Built:** `demo:sales-tenant` (create, reset, new password), the operator console's **Demo** badge and **Reset demo
+  data** (run by the scheduler), payments and irreversible actions refused inside the demo, mail only to the Owner's
+  address. [Guide 32](guides/32-sales-demo-organisation.md), [runbook](engineering/runbooks/sales-demo.md).
+- **Not verified:** not run on the live server or with a real mail provider; the new texts in six languages unread.
+- **Founder:** create it on app.axemtra.com and turn on two-step sign-in (FOUNDER-TODO).
 
 ## 4. Waiting on the founder 👤
 

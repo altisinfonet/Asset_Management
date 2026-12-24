@@ -420,6 +420,12 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
 
 Grouped by contract tag. Tags marked "contract only" are specified but have no routes in the running API yet.
 
+**Sales demo reset** (tag Operator; ED-110, operator session): `POST /v1/operator/organisations/{id}/demo-reset` only
+checks and queues (`202`, `state: running`); the scheduler resets and `GET` on the same path says how it ended. Only the
+organisation marked `sales_demo` can be reset (`409` otherwise), one reset at a time (`409`, also while an earlier one
+still waits for the scheduler; `503` when it cannot be queued). A request with no result after 15 minutes reads as
+`failed`.
+
 **Receiver's confirmation** (tag Custody; ED-109): a check-out or transfer to a person with `acceptance_required: true`
 sets the hand-over to `pending` and, when the person has an e-mail address, mails a one-time link (14 days). The API
 never applies the organisation's setting (`receiver_confirmation` of `/v1/settings/custody`) to a plain check-out; a

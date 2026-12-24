@@ -16,6 +16,8 @@ add an entry for every release a customer can see; the engineering history stays
 
 ## Unreleased, in 0.8.13
 
+- **A demo organisation for showing Axemtra.** Our team can keep an organisation filled with made-up data and reset it
+  with one button. [How it works](32-sales-demo-organisation.md). Nothing changes in your organisation.
 - **Ask the receiver to confirm** (every plan). Switch it on in **Settings > Organisation**, for all assets or for some
   categories. A person who is handed a device gets an e-mail with a link and no login, or confirms on your screen (web
   and phone). The asset page shows who confirmed, when and how. If they press **This isn't right**, the person who

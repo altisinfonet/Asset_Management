@@ -20,9 +20,24 @@ or audit finding numbers (founder, 2026-12-24).
 
 ## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels, the receiver's confirmation
 
-422 operations (15 added: 9 for channels, 6 for the confirmation). Additive.
+424 operations (17 added: 9 for channels, 6 for the confirmation, 2 for the operator console). Additive.
 
 **Builds:** container images are now published for releases, not for every change. No API change.
+
+<!-- docs-site:hide:start -->
+
+**Operator console only: the sales demo organisation**
+
+- **New operations:** `POST /v1/operator/organisations/{id}/demo-reset` (answers `202` with `state: running`; `404`,
+  `409` when it is not the sales demo organisation or a reset is running or waiting, `503` when it cannot be queued) and
+  `GET` on the same path (`state`: `none`, `running`, `succeeded`, `failed`; `requested_at`, `finished_at`, `written`,
+  `reason`).
+- **New field** `demo` (`sales_demo`, `app_review` or `null`) on the operator console's organisations, and two operator
+  audit actions, `operator.organisation.demo_reset_requested` and `operator.organisation.demo_reset`.
+- Inside the sales demo organisation, paying and changing the plan, creating or joining another organisation, deleting
+  an account and changing the Owner login as somebody else answer `403` `forbidden`.
+
+<!-- docs-site:hide:end -->
 
 **The receiver's confirmation**
 

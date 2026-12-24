@@ -9,6 +9,11 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 
 ## 1. Now: testing and small things (no deadline)
 
+- [ ] **Create the sales demo on app.axemtra.com and turn on two-step sign-in** (ED-110, after the deploy of 0.8.13):
+      Coolify > our resource > Terminal > the **scheduler** container:
+      `node dist/cli/main.js demo:sales-tenant --email <an address you read>`. Save the password (shown once), sign in,
+      turn on two-step verification (Account > Security), then try **Reset demo data** in the operator console once
+      ([runbook](engineering/runbooks/sales-demo.md)).
 - [ ] **A native French reviewer** (0.8.1, plan step 2): French is a careful first draft, shown as "Français (beta)"
       once you offer it (operator console > Languages). Ask a French speaker (France, Belgium, Switzerland, Canada or
       Africa) to check, in this order: the [French glossary](translations/glossary-fr.md) (asset = « équipement »,

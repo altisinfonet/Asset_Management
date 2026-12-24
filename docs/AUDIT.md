@@ -7550,6 +7550,33 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
   reset) still send their address as Referer: older, not part of this change.
 
+### B.153 The sales demo organisation and its reset - 2026-12-24 (unreleased, in 0.8.13)
+
+- **Built:** ED-110: the shared demo wipe, `demo:sales-tenant`, migration 1100 (`tenant_overview.demo_kind`, mail status
+  `dropped`), the job `sales_demo.reset`, two operator operations, the Demo badge and dialog, safety inside the demo.
+- **Security points (a new destructive operator action):**
+  - **Only the marked organisation:** the api checks the `sales_demo` mark and the job checks it again, with `app_review`
+    refused and the Owner required to be a login of that organisation, before anything is deleted. Only the CLI writes
+    the mark. The delete runs under that organisation's row-level security.
+  - **Who:** an operator session with two-step sign-in; an advisory lock, `409` while running and a `stately` queue
+    keep one reset at a time.
+  - **Retention role only in the scheduler** (and the CLI run there); the api only queues ids.
+  - **Audit:** a row for each request, refusals included, and one for the result with the counts, or the reason.
+  - **No address in logs:** a dropped mail logs its id and template only; a failed job logs the error class only.
+  - **Mail** is confined to the Owner's address.
+  - **The Owner's login** is no weaker than a normal one: two-step sign-in is available and kept across resets, a new
+    password ends the sessions, and nobody else in the demo can change or delete that login.
+- **Fixed during the build (reviews):** a support grant of another login with an ended session blocked every later
+  reset; another Administrator of the demo could change the Owner's email or delete the login (a takeover path inside
+  the demo); lifecycle mails skipped the mail rule.
+- **Tested** (during the build): API unit and e2e (reset, operator endpoints, safety), web unit and mock Playwright of
+  the operator console with axe; the CLI run by hand on a local database.
+- **Not tested, known limits:** not run on the live server; no real mail provider; pooled (PgBouncer) mode not run for
+  the new tests; the new texts in six languages not read by a native speaker. The queue is outside the operator
+  transaction (audit-trail gap if that commit fails). The CLI reset writes no operator audit row and does not take the
+  console's lock. Another Administrator in the demo can sign the Owner out. Refill warnings carry the database error
+  message. Slack, Teams and webhook links added during a demo are real.
+
 ### B.154 GitHub Actions inside a private repository's Free plan - 2026-12-24 (unreleased, in 0.8.13)
 
 - **Why:** the repository is to become private on the Free plan (about 2,000 minutes a month, 500 MB storage).

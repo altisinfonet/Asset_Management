@@ -84,6 +84,32 @@ export const SALES_USER_APP_TABLES = [
   ['support_grant', 'granted_by'],
 ] as const;
 
+/**
+ * Rows that point at a support grant of another login rather than naming the user: they go with the grant (an ended
+ * support session is kept on its own, so without this every later reset would fail on its foreign key). The grant's
+ * copies on the sign-in side go too, so the operator console never shows a grant that no longer exists.
+ */
+export const SALES_USER_VIA_TABLES = [
+  {
+    table: 'app.support_session',
+    column: 'grant_id',
+    parent: 'app.support_grant',
+    parentUserColumn: 'granted_by',
+  },
+  {
+    table: 'identity.support_session_lookup',
+    column: 'grant_id',
+    parent: 'app.support_grant',
+    parentUserColumn: 'granted_by',
+  },
+  {
+    table: 'identity.support_grant_lookup',
+    column: 'id',
+    parent: 'app.support_grant',
+    parentUserColumn: 'granted_by',
+  },
+] as const;
+
 export class SalesDemoRefusedError extends Error {
   constructor(message: string) {
     super(message);
@@ -100,6 +126,8 @@ export interface SalesDemoDeps {
   identity: IdentityDb;
   storage?: StorageAdapter | null;
   secretBox?: SecretBox;
+  /** Where a failed refill attempt is reported (its error message only). Default: `console.warn`. */
+  warn?: (message: string) => void;
   /** Test seam only: runs in each refill transaction, after the organisation's row is written. */
   beforeRefill?: (attempt: number) => Promise<void>;
 }
@@ -236,6 +264,7 @@ export async function resetSalesDemoTenant(
     keepUserId: ownerId,
     userScopedApp: SALES_USER_APP_TABLES,
     userScopedIdentity: SALES_USER_IDENTITY_TABLES,
+    userScopedVia: SALES_USER_VIA_TABLES,
     dropNonBuiltinRoles: true,
     locationScopedAssignments: true,
   });
@@ -249,6 +278,11 @@ export async function resetSalesDemoTenant(
       written = await refill(deps, tenantId, slug, ownerId, attempts);
       break;
     } catch (err) {
+      (deps.warn ?? ((m: string) => console.warn(m)))(
+        `sales demo reset of ${slug}: refill attempt ${attempts} of ${MAX_REFILL_ATTEMPTS} failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
       if (attempts >= MAX_REFILL_ATTEMPTS) throw err;
     }
   }
@@ -395,6 +429,15 @@ export async function ensureSalesTenant(
       throw new SalesDemoRefusedError(
         `The organisation ${input.slug} has no Owner login of its own (settings.${SALES_DEMO_OWNER_SETTING}): nothing was changed.`,
       );
+    }
+    if (email) {
+      const [taken] = await trx.$queryRaw<Array<{ id: string }>>`
+        select id::text as id from app.user_account where lower(email) = ${email} and id <> ${owner}::uuid limit 1`;
+      if (taken) {
+        throw new SalesDemoRefusedError(
+          `Another login of the organisation ${input.slug} already uses ${email}: nothing was changed.`,
+        );
+      }
     }
     await trx.user_account.update({
       where: { id: owner },

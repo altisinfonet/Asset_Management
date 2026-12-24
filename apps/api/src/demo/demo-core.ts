@@ -36,6 +36,17 @@ export interface DemoWipePlan {
   userScopedApp?: ReadonlyArray<readonly [table: string, column: string]>;
   /** Tables of `identity` (with `user_id`): only the kept user's rows stay. */
   userScopedIdentity?: readonly string[];
+  /**
+   * Rows that hang off a row of a user-scoped table rather than naming the user: `table.column` points at
+   * `parent.id`, and the row goes when the parent's `parentUserColumn` is not the kept user (the parent's own delete
+   * is in `userScopedApp`). Names are `schema.table` of `app` or `identity`.
+   */
+  userScopedVia?: ReadonlyArray<{
+    table: string;
+    column: string;
+    parent: string;
+    parentUserColumn: string;
+  }>;
   /** Deletes the roles that are not built in, with their assignments. */
   dropNonBuiltinRoles?: boolean;
   /** Deletes the role assignments scoped to a company or a location (their targets are written again). */
@@ -45,6 +56,15 @@ export interface DemoWipePlan {
 const ident = (name: string): Prisma.Sql => {
   if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`unexpected relation name ${name}`);
   return Prisma.raw(`"${name}"`);
+};
+
+/** `app.x` or `identity.x`, validated and quoted. */
+const qualified = (name: string): Prisma.Sql => {
+  const [schema, table, ...more] = name.split('.');
+  if (more.length > 0 || (schema !== 'app' && schema !== 'identity') || !table) {
+    throw new Error(`unexpected relation name ${name}`);
+  }
+  return Prisma.sql`${Prisma.raw(schema)}.${ident(table)}`;
 };
 
 /** Every stored file of the organisation, read as the retention role under its own RLS context. */
@@ -103,6 +123,14 @@ export async function wipeDemoTenant(
           add(
             `app.${table}`,
             Prisma.sql`delete from app.${ident(table)} where tenant_id = ${tenantId}::uuid and ${ident(column)} <> ${keep}::uuid returning 1`,
+          );
+        }
+        for (const via of plan.userScopedVia ?? []) {
+          add(
+            via.table,
+            Prisma.sql`delete from ${qualified(via.table)} where tenant_id = ${tenantId}::uuid and ${ident(via.column)} in
+              (select id from ${qualified(via.parent)} where tenant_id = ${tenantId}::uuid
+                  and ${ident(via.parentUserColumn)} <> ${keep}::uuid) returning 1`,
           );
         }
         for (const name of plan.userScopedIdentity ?? []) {

@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureReviewTenant, ReviewTenantRefusedError } from '../../src/app-review/index.js';
 import { PasswordService } from '../../src/auth/index.js';
@@ -219,6 +219,7 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation (${mode})`, () => {
     // German is switched off on the test platform (and switching it on would race the language suite): set directly
     await ownerTenantSql(tenantId, `update app.tenant set language = 'de'`);
     expect(await counts(tenantId)).toMatchObject({ users: 2, custom_roles: 1, api_keys: 1 });
+    expect(await logins(tenantId)).toMatchObject({ logins: 2, key_lookups: 1 });
 
     const first = await resetSalesDemoTenant(deps, { slug });
     const assertDefaults = async () => {
@@ -260,15 +261,108 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation (${mode})`, () => {
     await assertDefaults();
   }, 300_000);
 
+  it("a support grant of another login goes with its ended sessions and sign-in copies; the Owner's stays", async () => {
+    const web = await signIn();
+    const roles = await web.get('/v1/roles');
+    const viewer = roles.body.data.find((r: { key: string }) => r.key === 'viewer');
+    const user = await web.post('/v1/users', {
+      email: `granter@${slug}.example`,
+      display_name: 'Granter',
+      role_assignments: [{ role_id: viewer.id }],
+    });
+    expect(user.status, user.raw).toBe(201);
+    const operatorId = uuidv7();
+    await ownerSql(
+      `insert into identity.operator_account (id, email, display_name, password_hash, totp_secret_encrypted)
+       values ($1, $2, 'Support operator', 'not-a-hash', $3)`,
+      [operatorId, `op-${randomBytes(4).toString('hex')}@operators.example`, randomBytes(16)],
+    );
+    /** A grant by `by`, ended, with an ended support session, on both sides (as the support console leaves them). */
+    const grantWithSession = async (by: string) => {
+      const grantId = uuidv7();
+      const sessionId = uuidv7();
+      await ownerTenantSql(
+        tenantId,
+        `insert into app.support_grant (id, tenant_id, level, duration, granted_by, granted_at, expires_at, ended_at, end_reason)
+         values ($1, $2, 'read_only', '1h', $3, now() - interval '2 hours', now() - interval '1 hour',
+                 now() - interval '90 minutes', 'revoked')`,
+        [grantId, tenantId, by],
+      );
+      await ownerTenantSql(
+        tenantId,
+        `insert into app.support_session (id, tenant_id, grant_id, operator_name, level, reason, started_at, expires_at, ended_at, end_reason)
+         values ($1, $2, $3, 'Support operator', 'read_only', 'Checking a report', now() - interval '2 hours',
+                 now() - interval '1 hour', now() - interval '100 minutes', 'grant_revoked')`,
+        [sessionId, tenantId, grantId],
+      );
+      await ownerSql(
+        `insert into identity.support_grant_lookup (id, tenant_id, level, granted_by, granted_at, expires_at, revoked_at)
+         values ($1, $2, 'read_only', $3, now() - interval '2 hours', now() - interval '1 hour', now() - interval '90 minutes')`,
+        [grantId, tenantId, by],
+      );
+      await ownerSql(
+        `insert into identity.support_session_lookup (id, tenant_id, grant_id, operator_id, operator_name, operator_email,
+           level, reason, token_hash, started_at, expires_at, ended_at, end_reason)
+         values ($1, $2, $3, $4, 'Support operator', 'op@operators.example', 'read_only', 'Checking a report', $5,
+                 now() - interval '2 hours', now() - interval '1 hour', now() - interval '100 minutes', 'grant_revoked')`,
+        [
+          sessionId,
+          tenantId,
+          grantId,
+          operatorId,
+          createHash('sha256').update(randomBytes(32)).digest(),
+        ],
+      );
+      return grantId;
+    };
+    const support = async () => {
+      const app = await ownerTenantSql(
+        tenantId,
+        `select g.granted_by, (select count(*) from app.support_session s where s.grant_id = g.id)::int as sessions
+           from app.support_grant g order by g.granted_by`,
+      );
+      const identity = await ownerSql(
+        `select g.granted_by,
+                (select count(*) from identity.support_session_lookup s where s.grant_id = g.id)::int as sessions
+           from identity.support_grant_lookup g where g.tenant_id = $1 order by g.granted_by`,
+        [tenantId],
+      );
+      return { app: app.rows, identity: identity.rows };
+    };
+    try {
+      await grantWithSession(user.body.id);
+      await grantWithSession(ownerId);
+      expect((await support()).app).toHaveLength(2);
+
+      const result = await resetSalesDemoTenant(deps, { slug });
+      expect(result.deleted['app.support_session']).toBe(1);
+      expect(await support()).toEqual({
+        app: [{ granted_by: ownerId, sessions: 1 }],
+        identity: [{ granted_by: ownerId, sessions: 1 }],
+      });
+      expect((await counts(tenantId)).users).toBe(1);
+      // and the next reset is not blocked by anything left behind
+      expect((await resetSalesDemoTenant(deps, { slug })).attempts).toBe(1);
+    } finally {
+      await ownerSql(`delete from identity.support_session_lookup where operator_id = $1`, [
+        operatorId,
+      ]);
+      await ownerSql(`delete from identity.operator_account where id = $1`, [operatorId]);
+    }
+  }, 240_000);
+
   it('a refill that fails is tried again from the wiped state', async () => {
+    const warnings: string[] = [];
     const result = await resetSalesDemoTenant(
       {
         ...deps,
+        warn: (m) => warnings.push(m),
         beforeRefill: (n) => (n === 1 ? Promise.reject(new Error('boom')) : Promise.resolve()),
       },
       { slug },
     );
     expect(result.attempts).toBe(2);
+    expect(warnings).toEqual([`sales demo reset of ${slug}: refill attempt 1 of 3 failed: boom`]);
     expect(result.written.assets).toBe(DEMO_ASSETS);
     expect(await counts(tenantId)).toMatchObject({
       assets: DEMO_ASSETS,
@@ -304,6 +398,24 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation (${mode})`, () => {
   }, 180_000);
 
   it('another --email changes the one Owner login instead of adding one', async () => {
+    // an address another login of the organisation already uses is refused, not a database error
+    const takenId = uuidv7();
+    await ownerTenantSql(
+      tenantId,
+      `insert into app.user_account (id, tenant_id, email, display_name, status) values ($1, $2, $3, 'Taken', 'active')`,
+      [takenId, tenantId, `taken@${slug}.example`],
+    );
+    try {
+      await expect(
+        ensureSalesTenant(deps, { slug, email: `Taken@${slug}.example` }),
+      ).rejects.toThrow(
+        `Another login of the organisation ${slug} already uses taken@${slug}.example: nothing was changed.`,
+      );
+    } finally {
+      // its person row (written with the login) first
+      await ownerTenantSql(tenantId, `delete from app.person where user_id = $1`, [takenId]);
+      await ownerTenantSql(tenantId, `delete from app.user_account where id = $1`, [takenId]);
+    }
     const again = await ensureSalesTenant(deps, { slug, email: 'Sales.Founder@Example.com' });
     expect(again).toMatchObject({ created: false, password: null });
     expect(again.ownerEmail).toBe('sales.founder@example.com');

@@ -10,6 +10,7 @@ export {
   SALES_RESET_IDENTITY_TABLES,
   SALES_USER_APP_TABLES,
   SALES_USER_IDENTITY_TABLES,
+  SALES_USER_VIA_TABLES,
   SalesDemoRefusedError,
   type DemoWritten,
   type SalesDemoDeps,

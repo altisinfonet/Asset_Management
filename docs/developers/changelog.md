@@ -10,6 +10,14 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+<!-- docs-site:hide:start -->
+
+Repository note: this page is public (the documentation site and the repository). Describe what a client can notice;
+a security fix gets one neutral line, never how the weakness worked, internal limits and thresholds, infrastructure,
+or audit finding numbers (founder, 2026-12-24).
+
+<!-- docs-site:hide:end -->
+
 ## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels, the receiver's confirmation
 
 422 operations (15 added: 9 for channels, 6 for the confirmation). Additive.
@@ -90,7 +98,7 @@ Operations unchanged. Additive.
   another storage: never store a link or its host.
 - **New, operator console only:** `/v1/operator/settings/storage` (read, save, test, the browser's part of the test, switch
   on, back to the server's storage) and the audit actions `operator.settings.storage_*`.
-- File operations can answer `503` `unavailable` with `Retry-After: 60` while the storage's key cannot be read.
+- File operations can answer `503` `unavailable` with `Retry-After: 60` while the file storage is not available.
 
 ## 0.8.8 - 2026-12-21 - Settings in the operator console; the public settings
 
@@ -109,7 +117,7 @@ Operations unchanged. Additive.
 property, six problem codes; request bodies and responses gained optional fields (the sign-up's `accept_terms`,
 Stripe's fields); one field's meaning widened.
 
-- **Changed: the product name is Axemtra and the domain axemtra.com** (was Asset Tracker; ED-100, AUDIT B.134). The
+- **Changed: the product name is Axemtra and the domain axemtra.com** (was Asset Tracker; ED-100). The
   Cloud's API is `https://app.axemtra.com/v1`; the contract's server host defaults to `app.axemtra.com` and the Postman
   collection's `baseUrl` to `https://app.axemtra.com`. The contract's `info.title` is "Axemtra API" and the Postman
   collection's name "Axemtra API"; descriptions and examples say Axemtra. The Postman file is now
@@ -120,7 +128,7 @@ Stripe's fields); one field's meaning widened.
   (`provisioning_uri`) is `Axemtra`. No operation, field or value changed: the problem `type` URLs, the data export's
   `format` (`asset-tracker-data-export`), an invoice's `issuer` (`asset_tracker`) and the package
   `@assettracker/api-client` stay as they are.
-- **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
+- **Changed (sign-up second step):** `SignupOrganisationCreate`, `SignupJoin` and
   `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
   can now be `true` in a sign-up's own step (`POST /v1/signup/verify`, `/password`, `/password/new`, and the
   sign-in's `signup.step`): the sign-up holds no acceptance of the Terms of Service and the Privacy policy in force (a
@@ -168,7 +176,7 @@ Stripe's fields); one field's meaning widened.
   `terms_accepted_at`, `terms_version`) and the `invitation.accepted` audit entry's `meta` has `terms_version`. The
   web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
-- **Added (Create an organisation, signed in; lawyer brief F-6, AUDIT B.129):** `CreateOrganisationStep` gains
+- **Added (Create an organisation, signed in):** `CreateOrganisationStep` gains
   `terms_acceptance_required` (boolean; always `false` in a sign-up's own step), and `NewOrganisationCreate` and
   `NewOrganisationJoin` gain an optional `accept_terms` (`true` only). When none of the signed-in person's logins
   accepted the Terms of Service and the Privacy policy in force, `POST /v1/auth/new-organisation` and
@@ -177,8 +185,7 @@ Stripe's fields); one field's meaning widened.
   time. The `invitation.accepted` audit entry's `meta` adds `terms_source` (`carried` or `accepted`). These routes
   take browser sessions only; existing callers keep working while the person's acceptance is current.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
-  `/readyz` answer on the same address for uptime checks. The database runs on the same server (decided 2026-12-18);
-  nothing changes for API clients.
+  `/readyz` answer on the same address for uptime checks. Nothing changes for API clients.
 - **Added:** `Location.is_main_site` (boolean, default `false`): the organisation's main site (head office), at most one
   location of an organisation and never an archived one. Writable on `POST /v1/locations` and `PATCH
   /v1/locations/{id}`: `true` moves the mark from the previous main site (that location is updated too: new version,
@@ -239,7 +246,7 @@ Stripe's fields); one field's meaning widened.
   `/v1/auth/new-organisation` operations answer `403 forbidden` (documented on the operations).
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to
-  answer `500` where the value reached the database.
+  answer `500`.
 - **Changed:** the Snipe-IT `token` (`POST /v1/integrations/connections`, `PATCH /v1/integrations/connections/{id}`,
   `POST /v1/integrations/snipeit/test`) is trimmed and must be visible ASCII; a control or non-ASCII character is `422`
   (was `500` on Test connection).
@@ -444,7 +451,7 @@ method is chosen before the checkout is created. 360 operations.
   `result`. `ProviderCheckout.form` (`action`, `method`, `fields`, or `null`): a hosted checkout the page submits as a
   form (PayU); `provider` and `payment_provider` may now be `payu`.
 - **Changed, compatible:** `POST /v1/billing/webhooks/{providerId}` also takes `application/x-www-form-urlencoded`
-  (PayU's payment webhook, verified by its reverse hash).
+  (PayU's payment webhook, verified).
 - Integrations that open the checkout themselves: when `form` is present, post its `fields` to its `action` instead
   of opening Razorpay Checkout; afterwards confirm with `checkout_id` alone (`POST /v1/plan/checkout/confirm`, or the
   same sign-up or new-organisation call with `checkout_id` and an empty `provider_response`).

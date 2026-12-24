@@ -69353,7 +69353,7 @@ x-problem-codes:
   account-locked:
     status:
       - 429
-    description: "Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After."
+    description: Too many failed sign-in or re-authentication attempts for this account. The account is locked for a while; see Retry-After.
     fix: Wait for the time in `Retry-After`, then try again with the right password or code.
   too-many-requests:
     status:

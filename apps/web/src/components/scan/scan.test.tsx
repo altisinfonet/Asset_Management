@@ -1,10 +1,13 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
+import { custodySettingsApi } from '@/lib/loaners/api';
 import { assetsApi } from '@/lib/registry/api';
 import type { Asset } from '@/lib/registry/types';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
+import { server } from '@/mocks/server';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -260,6 +263,71 @@ describe('scan panel and batch mode', () => {
     expect((await assetsApi.get(free.id)).value.current_assignment?.target_name).toBe(
       'Maria Reyes',
     );
+  });
+
+  /** The bodies posted to check-out and check-in (the mock answers them as usual). */
+  function custodyBodies() {
+    const bodies: Array<Record<string, unknown>> = [];
+    const spy = async ({ request }: { request: Request }) => {
+      bodies.push((await request.clone().json()) as Record<string, unknown>);
+      return undefined;
+    };
+    server.use(
+      http.post('*/v1/assets/:id/checkout', spy),
+      http.post('*/v1/assets/:id/checkin', spy),
+    );
+    return bodies;
+  }
+
+  it.each([
+    ['always', true],
+    ['off', false],
+  ] as const)(
+    'a scan check-out asks the receiver as the setting says (%s)',
+    async (mode, asked) => {
+      seedSession(MOCK_ACCOUNTS.owner);
+      await custodySettingsApi.put({
+        default_expected_return_days: null,
+        loan_reminder_days: 2,
+        receiver_confirmation: { mode, category_ids: [] },
+      });
+      const bodies = custodyBodies();
+      await shell();
+      const free = await firstAsset({ state_type: ['deployable'], assigned: false });
+      const user = userEvent.setup();
+      const panel = await openPanel(user);
+      await user.click(within(panel).getByRole('combobox', { name: 'When I scan' }));
+      await user.click(await screen.findByRole('option', { name: 'Check out to a person' }));
+      const field = within(panel).getByRole('textbox', { name: 'Scan or type an asset tag' });
+      // the panel takes focus to the scan field 60 ms after a mode change: let that pass first
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await user.click(within(panel).getByRole('combobox', { name: /Check out to/ }));
+      await user.paste('Maria Reyes');
+      await user.click(await screen.findByRole('option', { name: /Maria Reyes/ }));
+      await user.type(field, `${free.asset_tag}{Enter}`);
+      await waitFor(() => expect(bodies).toHaveLength(1));
+      expect(bodies[0]!.acceptance_required).toBe(asked);
+    },
+  );
+
+  it('a scan that hands nothing to a person sends no confirmation flag', async () => {
+    seedSession(MOCK_ACCOUNTS.owner);
+    await custodySettingsApi.put({
+      default_expected_return_days: null,
+      loan_reminder_days: 2,
+      receiver_confirmation: { mode: 'always', category_ids: [] },
+    });
+    const bodies = custodyBodies();
+    await shell();
+    const held = await firstAsset({ assigned: true });
+    const user = userEvent.setup();
+    const panel = await openPanel(user);
+    await user.click(within(panel).getByRole('combobox', { name: 'When I scan' }));
+    await user.click(await screen.findByRole('option', { name: 'Check in' }));
+    const field = within(panel).getByRole('textbox', { name: 'Scan or type an asset tag' });
+    await user.type(field, `${held.asset_tag}{Enter}`);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('acceptance_required');
   });
 
   it('a role without check-out rights is only offered "open"', async () => {

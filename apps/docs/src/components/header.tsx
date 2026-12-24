@@ -17,12 +17,6 @@ export const SECTIONS = [
   { href: '/changelog/', key: 'changelog' },
 ] as const;
 
-/**
- * Sections kept out of the header for now (founder 2026-12-23: the Changelog link shows again later). The page itself
- * stays at /changelog/; to show the link again, empty this set.
- */
-const HIDDEN_SECTIONS: ReadonlySet<(typeof SECTIONS)[number]['key']> = new Set(['changelog']);
-
 /** The header's texts in the page's language (built on the server: the catalogues stay there). */
 export interface HeaderLabels {
   docs: string;
@@ -44,7 +38,7 @@ function isCurrent(pathname: string, href: string) {
 
 export function DocsHeader({ lang, labels }: { lang: DocsLanguage; labels: HeaderLabels }) {
   const pathname = usePathname() ?? '/';
-  const nav = SECTIONS.filter((item) => !HIDDEN_SECTIONS.has(item.key)).map((item) => ({
+  const nav = SECTIONS.map((item) => ({
     href: localePath(lang, item.href),
     current: isCurrent(pathname, item.href),
     label: labels.sections[item.key],

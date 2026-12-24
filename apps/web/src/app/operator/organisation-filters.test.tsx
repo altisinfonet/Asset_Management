@@ -114,7 +114,7 @@ describe('OrganisationsScreen filter bar', () => {
   it('pushes each filter to the address, combines them, and clears them', async () => {
     window.history.pushState({}, '', '/operator/');
     renderConsole();
-    expect(await screen.findByText('6 organisations')).toBeVisible();
+    expect(await screen.findByText('7 organisations')).toBeVisible();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('combobox', { name: 'Plan' }));
@@ -135,7 +135,7 @@ describe('OrganisationsScreen filter bar', () => {
     expect(lastAddress(router.push)).toBe('/operator?owner=pending&support=granted');
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(await screen.findByText('6 organisations')).toBeVisible();
+    expect(await screen.findByText('7 organisations')).toBeVisible();
     expect(lastAddress(router.push)).toBe('/operator');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Owner' })).toHaveTextContent('Any');
@@ -144,7 +144,7 @@ describe('OrganisationsScreen filter bar', () => {
   it("shows each organisation's country and who pays, and filters by both (ED-86)", async () => {
     window.history.pushState({}, '', '/operator/');
     renderConsole();
-    expect(await screen.findByText('6 organisations')).toBeVisible();
+    expect(await screen.findByText('7 organisations')).toBeVisible();
     expect(screen.getByTestId('country-stark-logistics')).toHaveTextContent(
       'IndiaPaid from United Kingdom',
     );
@@ -164,7 +164,7 @@ describe('OrganisationsScreen filter bar', () => {
     expect(await screen.findByText('0 organisations')).toBeVisible();
     expect(lastAddress(router.push)).toBe('/operator?country=IN&paying=none');
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(await screen.findByText('6 organisations')).toBeVisible();
+    expect(await screen.findByText('7 organisations')).toBeVisible();
     // a link keeps them; an unknown code is dropped
     expect(filtersFromParams(new URLSearchParams('country=DE&paying=XX'))).toMatchObject({
       country: 'DE',
@@ -179,13 +179,13 @@ describe('OrganisationsScreen filter bar', () => {
   it('filters by the creation dates and searches the owner email (the address follows, replaced)', async () => {
     window.history.pushState({}, '', '/operator/');
     renderConsole();
-    await screen.findByText('6 organisations');
+    await screen.findByText('7 organisations');
     const user = userEvent.setup();
     await user.type(screen.getByRole('searchbox', { name: 'Search organisations' }), 'pepper@');
     await waitFor(() => expect(names()).toEqual([expect.stringContaining('Stark Logistics')]));
     expect(router.replace).toHaveBeenLastCalledWith('/operator?q=pepper%40', { scroll: false });
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await screen.findByText('6 organisations');
+    await screen.findByText('7 organisations');
     expect(screen.getByRole('searchbox', { name: 'Search organisations' })).toHaveValue('');
 
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
@@ -201,7 +201,7 @@ describe('OrganisationsScreen filter bar', () => {
   it('sorts by a column header (aria-sort) and keeps the sort in the address', async () => {
     window.history.pushState({}, '', '/operator/?sort=-users');
     renderConsole();
-    await screen.findByText('6 organisations');
+    await screen.findByText('7 organisations');
     const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(name) });
     expect(header('Users')).toHaveAttribute('aria-sort', 'descending');
     expect(names()[0]).toContain('Hooli Systems');
@@ -239,13 +239,13 @@ describe('OrganisationsScreen filter bar', () => {
     });
     window.history.pushState({}, '', '/operator/?status=active');
     renderConsole();
-    expect(await screen.findByText('60 organisations')).toBeVisible();
+    expect(await screen.findByText('61 organisations')).toBeVisible();
     const pages = screen.getByRole('navigation', { name: 'Pages of organisations' });
     expect(within(pages).getByRole('button', { name: 'Previous' })).toBeDisabled();
     const user = userEvent.setup();
     await user.click(within(pages).getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(names()).toHaveLength(10));
-    expect(names()[9]).toContain('Bulk 54');
+    await waitFor(() => expect(names()).toHaveLength(11));
+    expect(names()[10]).toContain('Bulk 54');
     expect(within(pages).getByRole('button', { name: 'Next' })).toBeDisabled();
     await user.click(within(pages).getByRole('button', { name: 'Previous' }));
     await waitFor(() => expect(names()).toHaveLength(50));

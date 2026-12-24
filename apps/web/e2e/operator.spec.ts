@@ -1,4 +1,6 @@
+import { LANGUAGES } from '@assettracker/schemas';
 import type { Page } from '@playwright/test';
+import arabic from '../src/i18n/locales/ar.json';
 import { MOCK_OPERATOR } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { alerts, expect, settled, test } from './fixtures';
@@ -237,3 +239,54 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('the sales demo organisation: Reset demo data runs to Done (ED-110)', async ({ page }) => {
+  await signIn(page);
+  await expect(
+    row(page, 'Axemtra Sales Demo').getByTestId('demo-axemtra-sales-demo'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for Axemtra Sales Demo' }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Reset demo data' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reset demo data' });
+  await expect(dialog).toContainText('Your Owner login stays.');
+  await expect(dialog.getByRole('button', { name: 'Reset demo data' })).toBeEnabled();
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Reset demo data' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Resetting…');
+  await expect(dialog.getByRole('status')).toContainText('Done: demo data reset', {
+    timeout: 15_000,
+  });
+  await expect(dialog.getByRole('status')).toContainText('1,240 records written');
+});
+
+test('Reset demo data is accessible right to left, in Arabic (ED-110)', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
+  // the operator console reads the language chosen on the sign-in page; Arabic is off until switched on
+  await page.evaluate(
+    (switches) => {
+      window.localStorage.setItem(
+        'at-mock-languages',
+        JSON.stringify({ switches, organisations: {}, people: {} }),
+      );
+      window.localStorage.setItem('assettracker.language', 'ar');
+    },
+    Object.fromEntries(
+      LANGUAGES.map((l) => [
+        l.code,
+        { available: l.code === 'en' || l.code === 'ar', beta: l.code !== 'en', updated_at: null },
+      ]),
+    ),
+  );
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const demo = arabic.operator.organisations.demo;
+  // the organisation name is wrapped in bidi isolates inside the Arabic label
+  await page.getByRole('button', { name: /Axemtra Sales Demo/ }).click();
+  await page.getByRole('menu').getByRole('menuitem', { name: demo.resetItem }).click();
+  const dialog = page.getByRole('dialog', { name: demo.title });
+  await expect(dialog.getByRole('button', { name: demo.confirmButton })).toBeEnabled();
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});

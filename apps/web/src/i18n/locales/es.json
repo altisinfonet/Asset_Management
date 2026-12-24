@@ -4485,6 +4485,19 @@
           "currencyInvalid": "Use un código de moneda de tres letras, por ejemplo USD."
         }
       },
+      "demo": {
+        "badge": "Demo",
+        "resetItem": "Restablecer datos de demostración",
+        "title": "Restablecer datos de demostración",
+        "confirm": "Esto elimina todo lo que hay en {name} y la llena con datos de demostración nuevos. Su acceso de propietario se mantiene.",
+        "confirmButton": "Restablecer datos de demostración",
+        "running": "Restableciendo…",
+        "done": "Listo: datos de demostración restablecidos",
+        "doneAt": "Finalizado: {time}",
+        "records": "Registros escritos: {records}",
+        "failed": "Error",
+        "lastResult": "Último restablecimiento"
+      },
       "confirm": {
         "suspendTitle": "¿Suspender {name}?",
         "suspendDescription": "Nadie de una organización suspendida puede iniciar sesión y sus tareas programadas se detienen. Sus datos se conservan y puede reactivarla en cualquier momento.",

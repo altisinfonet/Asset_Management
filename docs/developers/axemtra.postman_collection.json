@@ -13473,6 +13473,78 @@
           "response": []
         },
         {
+          "id": "e78f6f39-a486-4e5e-a949-f91a865d76de",
+          "name": "The newest demo data reset of an organisation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/demo-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "demo-reset"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "1ac79b31-9d2f-4045-a347-5a28a3453031",
+          "name": "Reset the demo data of the sales demo organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/demo-reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "demo-reset"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "c6e8d617-f1a8-4205-a8ae-cbc9221bee1b",
           "name": "Put an organisation on legal hold, or lift it",
           "request": {

@@ -74,7 +74,7 @@ export async function provisionJobs(
 
 function queueOptions(def: QueueDefinition): Omit<Queue, 'name'> {
   return {
-    policy: 'standard',
+    policy: def.policy ?? 'standard',
     retryLimit: def.retryLimit,
     retryDelay: def.retryDelay,
     retryBackoff: true,

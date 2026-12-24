@@ -51,6 +51,11 @@ export interface QueueDefinition {
    * `registerTenantSteps` only.
    */
   ownTransactions?: boolean;
+  /**
+   * The pg-boss queue policy, set when the queue is created (default `standard`). `stately`: at most one job waiting
+   * and one running per `singletonKey`.
+   */
+  policy?: 'standard' | 'stately';
 }
 
 export const DEAD_LETTER_QUEUE = 'dead-letter';
@@ -585,6 +590,21 @@ export const QUEUES = {
     retryDelay: 300,
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
+  },
+  /**
+   * ED-110: "Reset demo data" of the operator console puts the sales demo organisation back to its demo data. Queued
+   * by the api (ids only: { organisationId, requestId, operatorId }; `singletonKey` the organisation); a system job of
+   * the scheduler role like `app_review.reset`. Not retried: the operator sees the failure and presses again.
+   */
+  'sales_demo.reset': {
+    name: 'sales_demo.reset',
+    tenantScoped: false,
+    priorityClass: 'interactive',
+    runsIn: 'scheduler',
+    retryLimit: 0,
+    retryDelay: 60,
+    expireInSeconds: 15 * MINUTE,
+    policy: 'stately',
   },
   /**
    * M6-TOPS-02 (ED-94): once a day, the organisation lifecycle: the last notice to the Administrators of a cancelled

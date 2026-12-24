@@ -4379,6 +4379,19 @@
           "currencyInvalid": "Verwenden Sie einen dreistelligen Währungscode, z. B. EUR."
         }
       },
+      "demo": {
+        "badge": "Demo",
+        "resetItem": "Demodaten zurücksetzen",
+        "title": "Demodaten zurücksetzen",
+        "confirm": "Dadurch wird alles in {name} gelöscht, und {name} wird mit neuen Demodaten gefüllt. Ihr Inhaber-Login bleibt erhalten.",
+        "confirmButton": "Demodaten zurücksetzen",
+        "running": "Wird zurückgesetzt…",
+        "done": "Fertig: Demodaten zurückgesetzt",
+        "doneAt": "Abgeschlossen: {time}",
+        "records": "Geschriebene Datensätze: {records}",
+        "failed": "Fehlgeschlagen",
+        "lastResult": "Letztes Zurücksetzen"
+      },
       "confirm": {
         "suspendTitle": "{name} sperren?",
         "suspendDescription": "In einer gesperrten Organisation kann sich niemand anmelden, und ihre geplanten Aufgaben werden angehalten. Ihre Daten bleiben erhalten, und Sie können sie jederzeit reaktivieren.",
@@ -4467,7 +4480,9 @@
         "retention_partitions_dropped": "Alte Audit-Partitionen entfernt",
         "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht",
         "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)",
-        "organisation_usage_viewed": "Nutzung einer Organisation angesehen"
+        "organisation_usage_viewed": "Nutzung einer Organisation angesehen",
+        "organisation_demo_reset_requested": "Zurücksetzen der Demodaten angefordert",
+        "organisation_demo_reset": "Demodaten zurückgesetzt"
       },
       "actionGroups": {
         "access": "Anmeldung",

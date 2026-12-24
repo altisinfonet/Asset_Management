@@ -129,6 +129,7 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `GOOGLE_OIDC_CLIENT_ID`, `GOOGLE_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_CLIENT_ID`, `MICROSOFT_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_TENANT` | api | 0.8.7 (ED-98): Sign in with Google / Microsoft; each provider off until both its id and secret are set (`GET /v1/auth/federated/providers` lists the enabled ones, the web shows only their buttons). Redirect URIs `<WEB_BASE_URL>/auth/callback/google/` and `/auth/callback/microsoft/`. `MICROSOFT_OIDC_TENANT`: `common` (default), `organizations`, `consumers` or a directory id |
 | `GOOGLE_OIDC_ENDPOINT_BASE`, `MICROSOFT_OIDC_ENDPOINT_BASE` | api (tests) | 0.8.7 (ED-98): point the provider's authorize, token and JWKS endpoints at `<base>/authorize`, `/token`, `/jwks` (the e2e suite's `test/support/fake-oidc.ts`); refused when `NODE_ENV=production` |
 | `APP_REVIEW_TENANT_SLUG`, `APP_REVIEW_NIGHTLY_RESET` | scheduler, CLI | 0.8.5 (M6-MOBL-01, ED-95): the App Review demo organisation; with both set (and `RETENTION_DATABASE_URL`), `app_review.reset` resets it at 03:00 UTC. Create it with `pnpm --filter @assettracker/api cli demo:review-tenant` ([store-readiness.md](store-readiness.md) section 6) |
+| `SALES_DEMO_TENANT_SLUG` | CLI | ED-110: the slug `demo:sales-tenant` uses without `--slug` (`sales-demo`). The console's button needs no setting: it goes by the organisation's mark ([runbooks/sales-demo.md](runbooks/sales-demo.md)) |
 | `SERVICE_SETTINGS_REFRESH_SECONDS` | api, worker, scheduler | 0.8.8 (ED-101): how often each process reads the operator console's Settings again (default 20, at most 60). 0 = never read them, the environment alone applies: for tests, refused when `NODE_ENV=production` |
 | `STORAGE_R2_ENDPOINT_BASE`, `STORAGE_S3_ENDPOINT_BASE` | api, worker, scheduler (tests) | 0.8.9 (ED-102): a stand-in (MinIO) for the address the server builds for Cloudflare R2 or Amazon S3; refused when `NODE_ENV=production` |
 | `S3_SECOND_ENDPOINT` | e2e | 0.8.9 (ED-102): a second, separate MinIO (region `ap-south-1`, the same dev key) for the tests that switch the storage from one server to another. CI sets it |
@@ -150,7 +151,7 @@ applies while the console has no value. **Never read these from the config in ne
 The logo and the browser tab icon (Branding) have no variable: without them the built-in ones show. The website and the
 documentation site get them through `BRANDING_API_URL` (above).
 
-**Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`; released in 0.8.9)
+**Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`, `demo:sales-tenant`; released in 0.8.9)
 first find out which storage is in force. They need `OPERATOR_DATABASE_URL` and the api's master key; without them they run
 only when `DATABASE_URL` shows that no account is switched on, else they are refused. The scheduler container has all of it.
 
@@ -171,6 +172,7 @@ pnpm --filter @assettracker/api migrate        # apply migrations as app_owner (
 pnpm --filter @assettracker/api schema:lint    # schema lint + role audit on the migrated database
 pnpm --filter @assettracker/api db:pull        # regenerate prisma/schema.prisma from the migrated database
 pnpm --filter @assettracker/api cli tenant:create --name "Acme" --admin-email admin@acme.example
+pnpm --filter @assettracker/api cli demo:sales-tenant --email you@example.com   # the sales demo (ED-110); --reset, --new-password
 pnpm seed                                      # demo tenants (idempotent)
 docker compose run --rm migrate                # apply new migrations inside compose
 docker compose --profile pooling run --rm pgbouncer-check

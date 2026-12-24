@@ -8119,6 +8119,67 @@ S_.Me.required.push('mfa_policy');
 }
 // [V1.1-RECEIPT] END
 
+// [ED-110] BEGIN - the operator console's "Reset demo data" of the sales demo organisation: two operations and which
+// demo organisation a row of the list is. Additive only.
+{
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+
+  const count = (description) => int({ minimum: 0, description });
+  S_.OperatorDemoWritten = obj({
+    records: count('All of the below together.'),
+    assets: count('Assets.'),
+    people: count('People.'),
+    locations: count('Locations.'),
+    loans: count('Hand-overs and loans.'),
+    licences: count('Software licences.'),
+  }, ['records', 'assets', 'people', 'locations', 'loans', 'licences'], { description: 'How many records a reset wrote.' });
+  S_.OperatorDemoReset = obj({
+    state: en(['none', 'running', 'succeeded', 'failed'], { description: '`none`: no reset was ever asked for.' }),
+    requested_at: ndt({ description: 'When the newest reset was asked for.' }),
+    finished_at: ndt({ description: 'When it ended; `null` while it runs, and when it never reported back.' }),
+    written: { oneOf: [S('OperatorDemoWritten'), { type: 'null' }], description: '`null` unless the reset succeeded.' },
+    reason: nstr({ description: 'Why the reset failed, in a sentence; `null` otherwise.' }),
+  }, ['state', 'requested_at', 'finished_at', 'written', 'reason'], { description: 'The newest demo data reset of an organisation.' });
+
+  addOp('/v1/operator/organisations/{id}/demo-reset', 'post', {
+    tag: 'Operator', id: 'requestOperatorDemoReset', summary: 'Reset the demo data of the sales demo organisation', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: '[ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'Not the sales demo organisation, a reset of it is already running, or an earlier one is still waiting to start.' }, 503: { codes: ['unavailable'], text: 'The reset could not be queued; nothing was changed. Try again.' } },
+    success: { 202: okResp(202, 'The reset is queued.', S('OperatorDemoReset'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/demo-reset', 'get', {
+    tag: 'Operator', id: 'getOperatorDemoReset', summary: 'The newest demo data reset of an organisation', params: [ID], extensions: OPERATOR,
+    description: '[ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The newest reset.', S('OperatorDemoReset'), { replay: false }) },
+  });
+
+  S_.OperatorOrganisation.properties.demo = { type: ['string', 'null'], enum: ['sales_demo', 'app_review', null], readOnly: true, description: '[ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores\' reviewers use; `null`: an ordinary organisation.' };
+  S_.OperatorOrganisation.required.push('demo');
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.demo_reset_requested', 'operator.organisation.demo_reset');
+  // What the demo organisation refuses: the sentence each `403` carries.
+  const refuses = (sentence, paths) => {
+    for (const [path, method] of paths) {
+      const operation = doc.paths[path][method];
+      // an operation with the shared 403 gets its own copy of it
+      if (operation.responses['403'].$ref) operation.responses['403'] = structuredClone(doc.components.responses.Forbidden);
+      const response = operation.responses['403'];
+      response.description = response.description.replace(' Codes: ', ` In the demo organisation: "${sentence}" Codes: `);
+    }
+  };
+  refuses('This is the demo organisation; payments are switched off.', ['checkout', 'checkout/confirm', 'subscription/cancel', 'subscription/approve-renewal'].map((p) => [`/v1/plan/${p}`, 'post']));
+  refuses('Your account cannot be deleted in the demo organisation: a reset could not bring it back.', [['/v1/auth/me/deletion', 'post']]);
+  refuses('The demo organisation\'s account cannot create or join another organisation: a reset could not undo it.', [['/v1/auth/new-organisation', 'get'], ['/v1/auth/new-organisation', 'post'], ['/v1/auth/new-organisation/join', 'post']]);
+  refuses('The demo organisation\'s own login cannot be changed or deleted by someone else: a reset could not undo it.', [
+    ['/v1/users/{id}', 'patch'], ['/v1/users/{id}', 'delete'], ['/v1/users/{id}/deletion', 'post'], ['/v1/users/{id}/mfa', 'delete'],
+    ['/v1/users/{id}/role-assignments', 'post'], ['/v1/users/{id}/role-assignments/{assignment_id}', 'delete'],
+  ]);
+}
+// [ED-110] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

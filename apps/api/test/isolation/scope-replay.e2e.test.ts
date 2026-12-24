@@ -1248,6 +1248,11 @@ describe.skipIf(!dbEnabled)(
       // M6-TOPS-03 (ED-96): one organisation's usage counts (test/operator/usage)
       'get /v1/operator/organisations/:id/usage':
         'operator console (ED-58, ED-96): no tenant credential is accepted, control-plane counts only (test/operator/usage)',
+      // ED-110: "Reset demo data" of the sales demo organisation (test/sales-demo/demo-reset-operator)
+      'post /v1/operator/organisations/:id/demo-reset':
+        'operator console (ED-58, ED-110): no tenant credential is accepted (test/sales-demo/demo-reset-operator)',
+      'get /v1/operator/organisations/:id/demo-reset':
+        'operator console (ED-58, ED-110): no tenant credential is accepted (test/sales-demo/demo-reset-operator)',
       'get /v1/operator/payment-providers':
         'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
       'post /v1/operator/payment-providers':

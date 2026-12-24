@@ -77,5 +77,11 @@ export const POPULAR_GUIDES: readonly string[] = [
   '04-run-a-loaner-day',
 ];
 
-/** Guide files that are not for customers: 10 is the founder's Expo Go test guide (a development set-up). */
-export const EXCLUDED_GUIDES: ReadonlySet<string> = new Set(['10-mobile-app-testing']);
+/**
+ * Guide files that are not for customers: 10 is the founder's Expo Go test guide (a development set-up), 32 is our
+ * own team's guide to the sales demo organisation (an operator tool).
+ */
+export const EXCLUDED_GUIDES: ReadonlySet<string> = new Set([
+  '10-mobile-app-testing',
+  '32-sales-demo-organisation',
+]);

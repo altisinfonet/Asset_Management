@@ -918,3 +918,41 @@ card. The parcel counts as received only when you sign at the counter.
 **Where to look.** Decision ED-109 in [engineering/decisions.md](engineering/decisions.md); AUDIT B.152;
 `apps/api/src/lifecycle/receipt/receipt-links.ts`; the page in `apps/web/src/app/confirm-receipt/`;
 [guide 31](guides/31-receivers-confirmation.md).
+
+## 28. Seed data and resettable demo environments
+
+**What it is.** *Seed data* is made-up but realistic data that a program writes into an empty system: sites, people,
+devices, loans. A *resettable demo environment* is one such set you can spoil and then put back with one press.
+
+**Why we need it.** An empty product sells nothing, and yesterday's demo leftovers ("test test 123") look worse. The
+sales demo lets you click anything in a meeting, because afterwards it is the same again.
+
+**A simple example.** A furniture showroom: visitors open drawers and move chairs, and each evening staff put
+everything back where the floor plan says.
+
+**Four ideas that make it work.**
+
+1. **A deterministic generator.** "Deterministic" means the same input gives the same output. We do not roll dice:
+   asset number 17 is always the same laptop in the same room. So you know what you will find in front of a customer,
+   and a test can count it.
+2. **Dates relative to the reset.** A fixed date such as "due 3 January" is stale a month later. The demo loans are due
+   "today", "two days ago" or "in five days", counted from the moment of the reset.
+3. **Keep list, not delete list.** To reset you can list what to delete, or what to keep and delete the rest. We list
+   what to keep. When a new table is added next month, a delete list forgets it and old data survives; a keep list
+   removes it without anybody remembering.
+4. **Restore settings, not only data.** A visitor who switches the language to Arabic or renames the status "In stock"
+   has changed the demo too. And our seed finds status labels by name, so one renamed label would break the next
+   reset. So the reset writes settings and labels back as well.
+
+**Why the reset runs in a background job.** Deleting data needs a powerful database account. We do not give it to the
+part of the program that answers the internet. The button only leaves a note ("please reset"), and the *scheduler*, a
+separate process with that account, picks it up. This is like a shop assistant writing a ticket for the person who has
+the stockroom key. The screen asks every two seconds "done yet?".
+
+**One honest limit.** A *transaction* means "all of it or none of it". Deleting and refilling use two different database
+accounts, so they cannot be one transaction. We make each half all-or-nothing, retry the refill, and let a second press
+repair what is left.
+
+**Where to look.** Decision ED-110 in [engineering/decisions.md](engineering/decisions.md); AUDIT B.153;
+`apps/api/src/sales-demo/reset.ts` and `apps/api/src/seed/seed.ts`; the
+[runbook](engineering/runbooks/sales-demo.md); [guide 32](guides/32-sales-demo-organisation.md).

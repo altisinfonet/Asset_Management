@@ -20,6 +20,7 @@ import { ZodValidationPipe } from '../platform/index.js';
 import { OperatorAuditService } from './operator-audit.service.js';
 import { OperatorAuthService } from './operator-auth.service.js';
 import { CurrentOperator, type OperatorContext, operatorSessionDto } from './operator-context.js';
+import { OperatorDemoResetService } from './operator-demo-reset.service.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
@@ -70,6 +71,7 @@ export class OperatorController {
     private readonly support: OperatorSupportService,
     private readonly supportRequests: OperatorSupportRequestsService,
     private readonly usage: OperatorUsageService,
+    private readonly demoResets: OperatorDemoResetService,
   ) {}
 
   @Post('auth/login')
@@ -219,6 +221,26 @@ export class OperatorController {
     @Client() client: ClientInfo,
   ) {
     return this.organisations.setLegalHold(params.id, body, operator, client);
+  }
+
+  // ---- ED-110: "Reset demo data" of the sales demo organisation (run by the scheduler)
+
+  @Post('organisations/:id/demo-reset')
+  @OperatorOnly()
+  @HttpCode(202)
+  requestDemoReset(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.demoResets.request(params.id, operator, client);
+  }
+
+  @Get('organisations/:id/demo-reset')
+  @OperatorOnly()
+  @NoStore()
+  demoReset(@Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string }) {
+    return this.demoResets.status(params.id);
   }
 
   @Get('audit-events')

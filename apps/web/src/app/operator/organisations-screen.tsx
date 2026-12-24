@@ -62,6 +62,7 @@ import {
   type OrganisationFilters,
   type SortKey,
 } from './organisation-filters';
+import { DemoResetDialog } from './demo-reset-dialog';
 import { LifecycleDialog, type LifecycleMode } from './lifecycle-dialog';
 import { PaymentsDialog } from './payments-dialog';
 import { PlanDialog } from './plan-dialog';
@@ -129,6 +130,8 @@ export function OrganisationsScreen() {
   } | null>(null);
   // M6-BILL-05 (ED-77): the Plan action
   const [planOf, setPlanOf] = useState<OperatorOrganisation | null>(null);
+  // ED-110: Reset demo data of the sales demo organisation
+  const [demoResetOf, setDemoResetOf] = useState<OperatorOrganisation | null>(null);
   /** 0.7.2: Payments... (the paid payments and Refund...). */
   const [paymentsOf, setPaymentsOf] = useState<OperatorOrganisation | null>(null);
   // M6-TOPS-04 (ED-82): the support access grants in force, and the organisation a session starts in
@@ -271,6 +274,11 @@ export function OrganisationsScreen() {
                     data-testid={`legal-hold-${row.slug}`}
                   >
                     {t('operator.organisations.lifecycle.legalHold')}
+                  </Badge>
+                ) : null}
+                {row.demo === 'sales_demo' ? (
+                  <Badge tone="info" className="mt-1 self-start" data-testid={`demo-${row.slug}`}>
+                    {t('operator.organisations.demo.badge')}
                   </Badge>
                 ) : null}
               </span>
@@ -445,6 +453,11 @@ export function OrganisationsScreen() {
                     onSelect={() => void resend(row)}
                   >
                     {t('operator.organisations.actions.resend')}
+                  </DropdownMenuItem>
+                ) : null}
+                {row.demo === 'sales_demo' ? (
+                  <DropdownMenuItem onSelect={() => setDemoResetOf(row)}>
+                    {t('operator.organisations.demo.resetItem')}
                   </DropdownMenuItem>
                 ) : null}
                 <DropdownMenuItem onSelect={() => setPlanOf(row)}>
@@ -643,6 +656,16 @@ export function OrganisationsScreen() {
           setReload((n) => n + 1);
         }}
       />
+
+      {demoResetOf ? (
+        <DemoResetDialog
+          organisation={demoResetOf}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDemoResetOf(null);
+          }}
+        />
+      ) : null}
 
       <PaymentsDialog
         organisation={paymentsOf}

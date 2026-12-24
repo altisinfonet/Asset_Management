@@ -119,14 +119,14 @@ export abstract class SettingsTab {
     await this.inForce.refresh();
   }
 
-  protected record(
+  protected async record(
     trx: Tx,
     action: OperatorAuditAction,
     by: Change,
     detail: Record<string, unknown>,
     outcome: 'succeeded' | 'failed' = 'succeeded',
   ): Promise<void> {
-    return this.audit.record(
+    await this.audit.record(
       {
         action,
         outcome,

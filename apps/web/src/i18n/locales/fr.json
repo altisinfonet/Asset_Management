@@ -4485,6 +4485,19 @@
           "currencyInvalid": "Utilisez un code de devise à trois lettres, par exemple USD."
         }
       },
+      "demo": {
+        "badge": "Démo",
+        "resetItem": "Réinitialiser les données de démo",
+        "title": "Réinitialiser les données de démo",
+        "confirm": "Cette action supprime tout le contenu de {name} et le remplace par de nouvelles données de démonstration. Votre accès propriétaire est conservé.",
+        "confirmButton": "Réinitialiser les données de démo",
+        "running": "Réinitialisation…",
+        "done": "Terminé : données de démonstration réinitialisées",
+        "doneAt": "Terminé le : {time}",
+        "records": "Enregistrements écrits : {records}",
+        "failed": "Échec",
+        "lastResult": "Dernière réinitialisation"
+      },
       "confirm": {
         "suspendTitle": "Suspendre {name} ?",
         "suspendDescription": "Personne dans une organisation suspendue ne peut se connecter, et ses tâches planifiées s'arrêtent. Ses données sont conservées, et vous pouvez la réactiver à tout moment.",
@@ -4573,7 +4586,9 @@
         "retention_partitions_dropped": "Anciennes partitions d'audit supprimées",
         "retention_audit_purged": "Entrées d'audit expirées supprimées",
         "retention_records_purged": "Enregistrements expirés supprimés (sessions, événements, notifications)",
-        "organisation_usage_viewed": "Utilisation d'une organisation consultée"
+        "organisation_usage_viewed": "Utilisation d'une organisation consultée",
+        "organisation_demo_reset_requested": "Réinitialisation des données de démonstration demandée",
+        "organisation_demo_reset": "Données de démonstration réinitialisées"
       },
       "actionGroups": {
         "access": "Connexion",

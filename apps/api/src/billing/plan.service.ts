@@ -23,6 +23,7 @@ import {
 import { uuidv7 } from '../ids/uuidv7.js';
 import { problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
+import { SalesDemoPolicy } from '../sales-demo/policy.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
 import type { CheckoutResponse, MandateMethod, ProviderKind } from './adapters/adapter.js';
 import { type BillingInterval, NO_PRICES, type PlanPrices } from './catalogue.js';
@@ -262,6 +263,11 @@ export class PlanService {
     private readonly engine: BillingEngine,
   ) {}
 
+  /** ED-110: no payments in the sales demo organisation; asked before any provider call or record. */
+  private assertPayments(auth: AuthContext): Promise<void> {
+    return new SalesDemoPolicy(this.tenancy).assertAllowed(auth, 'payments');
+  }
+
   private tx<T>(auth: AuthContext, fn: (trx: Tx) => Promise<T>): Promise<T> {
     return this.tenancy.withTenantTx({ tenantId: auth.tenantId, actorId: auth.principalId }, fn);
   }
@@ -494,6 +500,7 @@ export class PlanService {
     /** 0.8.3: the client address (location evidence). */
     clientIp?: string | null,
   ) {
+    await this.assertPayments(auth);
     if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
     if (current.payment === 'invoiced') {
@@ -572,6 +579,7 @@ export class PlanService {
 
   /** The provider's checkout answer, verified on the server before the plan changes (ED-85). */
   async confirm(auth: AuthContext, response: CheckoutResponse & { checkout_id?: string }) {
+    await this.assertPayments(auth);
     await this.engine.confirm(
       { kind: 'tenant', tenantId: auth.tenantId },
       response,
@@ -584,6 +592,7 @@ export class PlanService {
 
   /** Cancel at the end of the paid period; audited. */
   async cancelSubscription(auth: AuthContext) {
+    await this.assertPayments(auth);
     await this.engine.cancel(auth.tenantId, auth.principalId);
     return this.get(auth);
   }
@@ -595,6 +604,7 @@ export class PlanService {
     providerId?: string,
     clientIp?: string | null,
   ) {
+    await this.assertPayments(auth);
     const started = await this.engine.approveRenewal(
       auth.tenantId,
       {

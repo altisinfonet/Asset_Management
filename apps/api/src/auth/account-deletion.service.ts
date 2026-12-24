@@ -11,6 +11,11 @@ import {
   OUTBOX_PUBLISHER,
   type OutboxPublisher,
 } from '../ports/index.js';
+import {
+  assertOwnerLoginUntouched,
+  isSalesDemoOwner,
+  SalesDemoPolicy,
+} from '../sales-demo/policy.js';
 import { asBytes, TenancyService, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { loadGrants, lowerEmail } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
@@ -183,6 +188,8 @@ export class AccountDeletionService {
     client: ClientInfo,
   ): Promise<{ body: AccountDeletionResultDto; cookie?: string }> {
     this.assertPerson(auth);
+    // ED-110: never in the sales demo organisation, before anything is counted or written
+    await new SalesDemoPolicy(this.tenancy).assertAllowed(auth, 'account-deletion');
     // checked first: a refusal costs no password attempt (the person sees it on the screen anyway)
     if (await this.ownTx(auth, (trx) => isLastAdministrator(trx, auth.userId))) {
       throw lastAdministrator();
@@ -214,6 +221,8 @@ export class AccountDeletionService {
         { tenantId: login.tenantId, locationScope: null },
         async (trx) => {
           if (await isLastAdministrator(trx, login.userId)) return 'last_administrator' as const;
+          // ED-110: the sales demo Owner's login is left alone: no link, not listed in the answer
+          if (await isSalesDemoOwner(trx, login.userId)) return null;
           const user = await trx.user_account.findUnique({ where: { id: login.userId } });
           if (!user || user.archived_at || user.status !== 'active') return null;
           const token = generateToken();
@@ -540,6 +549,7 @@ export class AccountDeletionService {
     const done = await this.adminTx(auth, async (trx) => {
       const user = await trx.user_account.findUnique({ where: { id: userId } });
       if (!user || user.archived_at) throw problem.notFound('User not found.');
+      await assertOwnerLoginUntouched(trx, auth, user.id);
       const grants = await loadGrants(trx, userId);
       const targetPerms = [...new Set(grants.flatMap((g) => g.permissions))];
       if (

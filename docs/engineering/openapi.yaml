@@ -8417,7 +8417,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`."
+          description: 'Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). In the demo organisation: "Your account cannot be deleted in the demo organisation: a reset could not bring it back." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10412,7 +10412,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10565,7 +10565,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`."
+          description: "Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10737,7 +10737,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26147,6 +26147,8 @@ paths:
               - operator.settings.storage_tested
               - operator.settings.storage_switched_on
               - operator.settings.storage_switched_off
+              - operator.organisation.demo_reset_requested
+              - operator.organisation.demo_reset
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -26353,6 +26355,8 @@ paths:
               - operator.settings.storage_tested
               - operator.settings.storage_switched_on
               - operator.settings.storage_switched_off
+              - operator.organisation.demo_reset_requested
+              - operator.organisation.demo_reset
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -27520,6 +27524,7 @@ paths:
                     legal_hold:
                       reason: Screen cracked.
                       since: "2026-12-08T09:30:00Z"
+                    demo: sales_demo
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -27661,6 +27666,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27837,6 +27843,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27943,6 +27950,239 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"reason":"Customer asked to close the account (ticket 4711)."}'
+  /v1/operator/organisations/{id}/demo-reset:
+    post:
+      tags:
+        - Operator
+      operationId: requestOperatorDemoReset
+      summary: Reset the demo data of the sales demo organisation
+      description: "[ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: The reset is queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorDemoReset"
+              example:
+                state: none
+                requested_at: "2026-12-08T09:30:00Z"
+                finished_at: null
+                written:
+                  records: 1
+                  assets: 1
+                  people: 1
+                  locations: 1
+                  loans: 1
+                  licences: 1
+                reason: Screen cracked.
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "Not the sales demo organisation, a reset of it is already running, or an earlier one is still waiting to start. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: "The reset could not be queued; nothing was changed. Try again. Codes: `unavailable`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unavailable
+                title: unavailable
+                status: 503
+                code: unavailable
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unavailable
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/demo-reset" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorDemoReset
+      summary: The newest demo data reset of an organisation
+      description: "[ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The newest reset.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorDemoReset"
+              example:
+                state: none
+                requested_at: "2026-12-08T09:30:00Z"
+                finished_at: null
+                written:
+                  records: 1
+                  assets: 1
+                  people: 1
+                  locations: 1
+                  loans: 1
+                  licences: 1
+                reason: Screen cracked.
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/demo-reset" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
   /v1/operator/organisations/{id}/legal-hold:
     put:
       tags:
@@ -28029,6 +28269,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -28855,6 +29096,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -29321,6 +29563,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -29497,6 +29740,7 @@ paths:
                 legal_hold:
                   reason: Screen cracked.
                   since: "2026-12-08T09:30:00Z"
+                demo: sales_demo
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -36445,7 +36689,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -36757,7 +37001,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or no online checkout on this server. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: 'No `organisation:manage`, or no online checkout on this server. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -37185,7 +37429,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or the subscription's provider is no longer usable. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: "No `organisation:manage`, or the subscription's provider is no longer usable. In the demo organisation: \"This is the demo organisation; payments are switched off.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -37491,7 +37735,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`."
+          description: 'No `organisation:manage`. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -44974,7 +45218,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          description: "No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -45049,7 +45293,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - support-read-only
+            - support-not-allowed
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -45161,7 +45419,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - support-read-only
+            - support-not-allowed
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -45394,7 +45666,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - support-read-only
+            - support-not-allowed
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -45478,7 +45764,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
+          description: "No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -45587,7 +45873,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: \"The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - support-read-only
+            - support-not-allowed
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -59838,6 +60138,16 @@ components:
                 - since
             - type: "null"
           description: "[ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files."
+        demo:
+          type:
+            - string
+            - "null"
+          enum:
+            - sales_demo
+            - app_review
+            - null
+          readOnly: true
+          description: "[ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores' reviewers use; `null`: an ordinary organisation."
       required:
         - id
         - name
@@ -59856,6 +60166,7 @@ components:
         - paying_country
         - cancellation
         - legal_hold
+        - demo
     OperatorOrganisationList:
       type: object
       properties:
@@ -60006,6 +60317,8 @@ components:
             - operator.settings.storage_tested
             - operator.settings.storage_switched_on
             - operator.settings.storage_switched_off
+            - operator.organisation.demo_reset_requested
+            - operator.organisation.demo_reset
         outcome:
           type: string
           enum:
@@ -68923,6 +69236,81 @@ components:
       required:
         - answer
         - answered_at
+    OperatorDemoWritten:
+      type: object
+      properties:
+        records:
+          type: integer
+          minimum: 0
+          description: All of the below together.
+        assets:
+          type: integer
+          minimum: 0
+          description: Assets.
+        people:
+          type: integer
+          minimum: 0
+          description: People.
+        locations:
+          type: integer
+          minimum: 0
+          description: Locations.
+        loans:
+          type: integer
+          minimum: 0
+          description: Hand-overs and loans.
+        licences:
+          type: integer
+          minimum: 0
+          description: Software licences.
+      required:
+        - records
+        - assets
+        - people
+        - locations
+        - loans
+        - licences
+      description: How many records a reset wrote.
+    OperatorDemoReset:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - none
+            - running
+            - succeeded
+            - failed
+          description: "`none`: no reset was ever asked for."
+        requested_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the newest reset was asked for.
+        finished_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When it ended; `null` while it runs, and when it never reported back.
+        written:
+          oneOf:
+            - $ref: "#/components/schemas/OperatorDemoWritten"
+            - type: "null"
+          description: "`null` unless the reset succeeded."
+        reason:
+          type:
+            - string
+            - "null"
+          description: Why the reset failed, in a sentence; `null` otherwise.
+      required:
+        - state
+        - requested_at
+        - finished_at
+        - written
+        - reason
+      description: The newest demo data reset of an organisation.
 x-problem-codes:
   bad-request:
     status:

@@ -6424,3 +6424,65 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   says "not valid", not "already answered". The daily retention job deletes
   rows 30 days after they expired (storing a later link does the same).
 - **Milestone.** v1.1 (M7); unreleased, in 0.8.13.
+
+## ED-110. The sales demo organisation: a marked organisation, reset from the operator console by the scheduler
+
+- **Context** (founder 2026-12-24; design
+  [2026-12-24-sales-demo-organisation-design.md](../superpowers/specs/2026-12-24-sales-demo-organisation-design.md)).
+  The founder shows the product on the live service and needs realistic data that one press puts back. The founder chose
+  a separate organisation with a button, and mail only to his own address; the plan with the non-atomic reset was
+  approved the same day.
+- **Decision.**
+  - **Shared core.** The App Review wipe moved to `src/demo/` and both demos use it. App Review behaves as before (its
+    keep lists, nightly reset and tests are unchanged); it now also refuses an organisation marked `sales_demo`.
+  - **The mark** is `tenant.settings.sales_demo = true` with `sales_demo_owner` (the Owner's user id), written by the
+    CLI in the organisation's creation transaction. No endpoint writes it. A reset is refused without both, with
+    `app_review`, or when the Owner is not a login of that organisation.
+  - **Kept:** the organisation, its company, built-in roles, the plan and plan usage, the onboarding and daily-job
+    ledgers, the mail queue, the Owner's support grants, and the Owner's login with its role, notification choices,
+    phones, password, sessions, two-step sign-in and federated (Google, Microsoft) links. **Deleted:** every other table
+    of the organisation, every other login, every API key and invitation, reset and receipt links, deletion requests,
+    custom roles, scoped role assignments, the billing details, and other logins' support grants with their sessions and
+    sign-in copies. Then stored files.
+  - **Restored:** name `Axemtra Sales Demo`; `settings` exactly `{sales_demo, sales_demo_owner}`; base currency `USD`,
+    language `en`, locale `en-US`, time zone `UTC`, country `US`, with that country's first day of the week and financial
+    year; the default company (name, no code, not archived); the Owner active with one organisation-wide `tenant_admin`
+    role. Status labels, categories and label templates are written again. Labels are deleted rather than kept because
+    the seed looks them up by name: one renamed or archived label would otherwise break every later reset. **Not
+    restored:** the Owner's own display name, email, language, regional format and time zone (the refill only sets the
+    Owner's status and archive date); they are changed back by hand.
+  - **Data:** the same generator as the local demo (`seedTenantData`, no logins, no webhooks) plus an open stocktake:
+    210 assets (200 and the 10 loaner-pool Chromebooks), dates relative to the reset.
+  - **Atomicity.** The wipe (retention role) and the refill (runtime role) cannot share one transaction: each role is a
+    member of nothing under the role audit (ED-62) and the server runs without prepared transactions. The wipe is one
+    statement; the refill is one all-or-nothing transaction, tried up to 3 times from the same wiped state; files are
+    deleted only after the wipe commits. A failure that survives the tries is shown as Failed, and the next press
+    repairs it.
+  - **Where it runs.** The internet-facing api has no retention role. `POST /v1/operator/organisations/{id}/demo-reset`
+    checks and queues `sales_demo.reset` and answers `202`; the scheduler checks the mark again and resets. The status
+    lives in the two operator audit rows (`demo_reset_requested`, `demo_reset`), joined by a request id.
+  - **Concurrency.** An advisory lock per organisation around the request; `409` while one is running; a `stately` queue
+    with the organisation as singleton key; a request with no result after 15 minutes counts as failed. If the queue
+    then still holds the old job, the answer is `409` "waiting for the scheduler". The queue is the last step before the
+    commit; it cannot join the operator transaction (ED-58), so a failed commit leaves a run with no request row.
+    The work itself is serialised in `resetSalesDemoTenant`, for the job and the CLI alike: a second advisory lock
+    (`sales_demo.reset.run:<id>`), held by an open transaction on the retention pool (a session lock does not survive
+    PgBouncer's transaction mode). A reset that finds it taken is refused with "A reset of this organisation is already
+    running." and changes nothing; a console job then shows Failed with that sentence. The key differs from the request's
+    lock so that a request never waits for a running reset and a job is never refused by its own request.
+  - **Badge.** `identity.tenant_overview.demo_kind` (migration 1100) is a copy of the mark for the operator console. It
+    is never used to authorise.
+  - **Mail.** In the demo, only mail to the Owner's current address is sent; any other is marked `dropped` in
+    `app.mail_outbox` (new status) and its content removed, before rendering; no address is logged. Organisation
+    lifecycle mails, which skip the mail job, apply the same rule. This includes Contact support messages.
+  - **Refused inside the demo** (`403`): the plan and payment operations; creating or joining another organisation;
+    account deletion; and, by anyone but the Owner, changing the Owner's email, status or roles, archiving or deleting
+    that login or removing its two-step sign-in. "Delete all my logins" from another organisation skips it. The
+    operator's Cancel stays, to retire the demo.
+  - **CLI.** `demo:sales-tenant` needs `--email` at creation; a later `--email` changes the one login (refused if
+    another login of the organisation uses the address); `--new-password` also ends the Owner's sessions and push
+    devices and keeps two-step sign-in.
+- **Consequences.** A reset takes seconds and can be repeated at will. Between a failed refill and the next press the
+  demo is empty. Accepted: another Administrator added during a demo can sign the Owner out, and the Owner's person
+  record is not guarded (a reset restores it). Channels and webhooks added during a demo are real until the next reset.
+- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.

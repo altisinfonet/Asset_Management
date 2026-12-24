@@ -8,7 +8,7 @@ import { expect, settled, test } from './fixtures';
  * filtered (status, plan or lapsed, payment, owner, set-up, support access, created dates) and sorted
  * by its column headers, on the server; the filters and the sort live in the address (a link opens the
  * same list, Back returns to the previous filters), with "Clear filters" and the number found. Against
- * the mock API, which filters as the API does over the seed's six organisations.
+ * the mock API, which filters as the API does over the seed's seven organisations.
  */
 test.use({ session: 'none' });
 
@@ -40,8 +40,8 @@ test('filters, sorts and searches on the server; the address keeps them; Back an
   page,
 }) => {
   await signIn(page);
-  await expect(count(page)).toHaveText('6 organisations');
-  await expect(bodyRows(page)).toHaveCount(6);
+  await expect(count(page)).toHaveText('7 organisations');
+  await expect(bodyRows(page)).toHaveCount(7);
 
   // one filter: the address follows
   await choose(page, 'Plan', 'Lapsed (contract ended)');
@@ -73,7 +73,7 @@ test('filters, sorts and searches on the server; the address keeps them; Back an
 
   // Clear filters: everything again, and the button goes away
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(count(page)).toHaveText('6 organisations');
+  await expect(count(page)).toHaveText('7 organisations');
   await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
   expect(query(page)).toBe('');
 
@@ -105,7 +105,7 @@ test('filters, sorts and searches on the server; the address keeps them; Back an
   await expect(bodyRows(page).first()).toContainText('pepper@stark.example');
   expect(query(page)).toBe('q=PEPPER%40');
   await search.fill('');
-  await expect(count(page)).toHaveText('6 organisations');
+  await expect(count(page)).toHaveText('7 organisations');
 
   // sort by a column header: aria-sort, the address, the order
   const header = (name: string) => table(page).getByRole('columnheader', { name });
@@ -128,7 +128,7 @@ test('a bookmarked filtered and sorted list opens as it was; unknown values are 
   page,
 }) => {
   await signIn(page, '/operator?status=active&payment=none&sort=-users&plan=gold');
-  await expect(count(page)).toHaveText('2 organisations');
+  await expect(count(page)).toHaveText('3 organisations');
   await expect(page.getByRole('combobox', { name: 'Status' })).toHaveText('Active');
   await expect(page.getByRole('combobox', { name: 'Payment' })).toHaveText('Nothing to pay');
   await expect(page.getByRole('combobox', { name: 'Plan' })).toHaveText('Any');
@@ -136,11 +136,12 @@ test('a bookmarked filtered and sorted list opens as it was; unknown values are 
     'aria-sort',
     'descending',
   );
-  await expect(bodyRows(page).nth(0)).toContainText('Initech Labs');
-  await expect(bodyRows(page).nth(1)).toContainText('Vandelay Imports');
+  await expect(bodyRows(page).nth(0)).toContainText('Axemtra Sales Demo');
+  await expect(bodyRows(page).nth(1)).toContainText('Initech Labs');
+  await expect(bodyRows(page).nth(2)).toContainText('Vandelay Imports');
   // the plain console address still opens the whole list (the existing links)
   await page.goto('/operator');
-  await expect(count(page)).toHaveText('6 organisations');
+  await expect(count(page)).toHaveText('7 organisations');
 });
 
 for (const scheme of ['light', 'dark'] as const) {

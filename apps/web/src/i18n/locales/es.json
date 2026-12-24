@@ -4485,6 +4485,19 @@
           "currencyInvalid": "Use un código de moneda de tres letras, por ejemplo USD."
         }
       },
+      "demo": {
+        "badge": "Demo",
+        "resetItem": "Restablecer datos de demostración",
+        "title": "Restablecer datos de demostración",
+        "confirm": "Esto elimina todo lo que hay en {name} y la llena con datos de demostración nuevos. Su acceso de propietario se mantiene.",
+        "confirmButton": "Restablecer datos de demostración",
+        "running": "Restableciendo…",
+        "done": "Listo: datos de demostración restablecidos",
+        "doneAt": "Finalizado: {time}",
+        "records": "Registros escritos: {records}",
+        "failed": "Error",
+        "lastResult": "Último restablecimiento"
+      },
       "confirm": {
         "suspendTitle": "¿Suspender {name}?",
         "suspendDescription": "Nadie de una organización suspendida puede iniciar sesión y sus tareas programadas se detienen. Sus datos se conservan y puede reactivarla en cualquier momento.",
@@ -4573,7 +4586,9 @@
         "retention_partitions_dropped": "Eliminó particiones de auditoría antiguas",
         "retention_audit_purged": "Eliminó entradas de auditoría caducadas",
         "retention_records_purged": "Eliminó registros caducados (sesiones, eventos, notificaciones)",
-        "organisation_usage_viewed": "Consultó el uso de una organización"
+        "organisation_usage_viewed": "Consultó el uso de una organización",
+        "organisation_demo_reset_requested": "Solicitó restablecer los datos de demostración",
+        "organisation_demo_reset": "Restableció los datos de demostración"
       },
       "actionGroups": {
         "access": "Inicio de sesión",

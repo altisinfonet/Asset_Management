@@ -1,0 +1,202 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { FormError } from '@/components/auth/form-error';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useI18n } from '@/i18n';
+import type { UiError } from '@/lib/api';
+import { uiErrorText } from '@/lib/error-text';
+import {
+  operatorApi,
+  toOperatorError,
+  type OperatorDemoReset,
+  type OperatorOrganisation,
+} from '@/lib/operator/api';
+import { useOperatorSession } from '@/lib/operator/session';
+
+const POLL_MS = 2000;
+
+/**
+ * ED-110: Reset demo data of the sales demo organisation. The API only queues the reset (the scheduler runs it), so
+ * the dialog reads the newest reset when it opens and then every 2 seconds while one is running, also one started
+ * somewhere else.
+ */
+export function DemoResetDialog({
+  organisation,
+  open,
+  onOpenChange,
+}: {
+  organisation: OperatorOrganisation;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DemoReset
+          key={organisation.id}
+          organisation={organisation}
+          onClose={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The dialog's content: mounted while it is open, so every opening starts afresh. */
+function DemoReset({
+  organisation,
+  onClose,
+}: {
+  organisation: OperatorOrganisation;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const { ended } = useOperatorSession();
+  const { id, name } = organisation;
+  const [reset, setReset] = useState<OperatorDemoReset | null>(null);
+  const [loading, setLoading] = useState(true);
+  /** A reset ran while the dialog was open: its end is this dialog's result, not the "last reset". */
+  const [watched, setWatched] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState<UiError | null>(null);
+  const [polls, setPolls] = useState(0);
+  const running = reset?.state === 'running';
+
+  const show = useCallback((next: OperatorDemoReset) => {
+    setReset(next);
+    if (next.state === 'running') setWatched(true);
+  }, []);
+  const fail = useCallback(
+    (err: unknown) => {
+      const ui = toOperatorError(err);
+      if (ui.status === 401) ended();
+      else setError(ui);
+    },
+    [ended],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    operatorApi
+      .demoResetStatus(id, controller.signal)
+      .then(show)
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) fail(err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id, show, fail]);
+
+  // One read at a time: the next one is planned when this one has answered (or failed).
+  useEffect(() => {
+    if (!running) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      operatorApi
+        .demoResetStatus(id, controller.signal)
+        .then((next) => {
+          setError(null);
+          show(next);
+        })
+        .catch((err: unknown) => {
+          if (!controller.signal.aborted) fail(err);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setPolls((n) => n + 1);
+        });
+    }, POLL_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [running, polls, id, show, fail]);
+
+  const confirm = async () => {
+    setPosting(true);
+    setError(null);
+    try {
+      show(await operatorApi.requestDemoReset(id));
+    } catch (err) {
+      fail(err);
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const finished = reset?.state === 'succeeded' || reset?.state === 'failed';
+  const done = watched && reset?.state === 'succeeded';
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('operator.organisations.demo.title')}</DialogTitle>
+        <DialogDescription>{t('operator.organisations.demo.confirm', { name })}</DialogDescription>
+      </DialogHeader>
+      {!watched && finished ? (
+        <div className="flex flex-col gap-1 text-sm" data-testid="demo-last-reset">
+          <p className="font-medium">{t('operator.organisations.demo.lastResult')}</p>
+          <Outcome reset={reset} />
+        </div>
+      ) : null}
+      <div role="status" className="flex flex-col gap-1">
+        {running ? <p>{t('operator.organisations.demo.running')}</p> : null}
+        {watched && finished ? <Outcome reset={reset} /> : null}
+      </div>
+      <FormError message={error ? uiErrorText(t, error) : null} requestId={error?.requestId} />
+      <DialogFooter>
+        <Button onClick={onClose}>{done ? t('common.close') : t('common.cancel')}</Button>
+        {done ? null : (
+          <Button
+            variant="danger"
+            loading={posting}
+            disabled={loading || posting || running}
+            onClick={() => void confirm()}
+          >
+            {t('operator.organisations.demo.confirmButton')}
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
+/** How a finished reset ended: when and how much was written, or the API's reason. */
+function Outcome({ reset }: { reset: OperatorDemoReset }) {
+  const { t, formatDateTime, formatNumber } = useI18n();
+  if (reset.state === 'failed') {
+    return (
+      <>
+        <p className="font-medium text-danger-text">{t('operator.organisations.demo.failed')}</p>
+        {reset.reason ? <p>{reset.reason}</p> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="font-medium">{t('operator.organisations.demo.done')}</p>
+      {reset.finished_at ? (
+        <p>
+          {t('operator.organisations.demo.doneAt', { time: formatDateTime(reset.finished_at) })}
+        </p>
+      ) : null}
+      {reset.written ? (
+        <p>
+          {t('operator.organisations.demo.records', {
+            records: formatNumber(reset.written.records),
+          })}
+        </p>
+      ) : null}
+    </>
+  );
+}

@@ -19,6 +19,7 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 | [request-log-retention.md](request-log-retention.md) | Setting up the server: how long request logs keep IP addresses (30 days, proposal); checking the daily record retention (0.8.5) |
 | [organisation-lifecycle.md](organisation-lifecycle.md) | `OrganisationPurgeFailed`, `StorageCleanupBlocked`; cancelling an organisation, undo, its data after cancelling, legal hold, the storage clean-up |
 | [move-files.md](move-files.md) | Moving the customers' files to another bucket or provider (R2 to S3) with `rclone`, before the operator switches the storage in the console; going back; a database restored from before the switch (ED-102; released in 0.8.9; its commands not yet run) |
+| [sales-demo.md](sales-demo.md) | No alert: creating the sales demo organisation, resetting it, a new password, a reset that shows Failed, retiring it (ED-110) |
 
 ## Conventions used in the commands
 

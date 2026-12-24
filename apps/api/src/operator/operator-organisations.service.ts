@@ -13,6 +13,7 @@ import {
   type Entitlements,
   type TenantStatus,
 } from '../control-plane/index.js';
+import { type DemoKind, demoKindOf } from '../demo/index.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { recipientRegional } from '../languages/index.js';
 import { mailTime } from '../mail/index.js';
@@ -87,6 +88,8 @@ interface Snapshot {
   activation: Activation;
   /** [ORG-INTL] ED-86: the organisation's country (`app.tenant.country`). */
   country: string | null;
+  /** ED-110: which demo organisation this is (from its settings), null for an ordinary one. */
+  demoKind: DemoKind | null;
 }
 
 export interface CreateOrganisationInput {
@@ -118,6 +121,7 @@ type DirectoryRow = {
         owner_status: string | null;
         refreshed_at: Date;
         country: string | null;
+        demo_kind: string | null;
       } & Activation)
     | null;
   /** M6-TOPS-02 (ED-94): the cancellation and the legal hold, when any. */
@@ -151,7 +155,8 @@ export interface LegalHoldInput {
  *    (`app_user`, a tenant transaction under RLS) through a fixed set of operations: the tenant bootstrap
  *    (bootstrapTenant, the one code path of the CLI and the self-hosted first run), the owner's invitation, the
  *    status change of M1-TEN-07, and the counts (`count(*)` only). No operator input becomes a query of tenant
- *    data, and nothing but the counts and the first owner's email and status ever leaves an organisation.
+ *    data, and nothing but the counts, the first owner's email and status and which demo organisation it is (ED-110)
+ *    ever leaves an organisation.
  * Every action, refused or not, is written to the operator audit log.
  */
 @Injectable()
@@ -428,6 +433,8 @@ export class OperatorOrganisationsService {
       // [ORG-INTL] ED-86
       country: v?.country ?? null,
       paying_country: payingCountry,
+      // ED-110
+      demo: (v?.demo_kind ?? null) as DemoKind | null,
       created_at: row.created_at.toISOString(),
       counted_at: (v?.refreshed_at ?? row.created_at).toISOString(),
       activation: {
@@ -497,7 +504,7 @@ export class OperatorOrganisationsService {
     return this.tenancy.withTenantTx({ tenantId }, async (trx) => {
       const tenant = await trx.tenant.findUnique({
         where: { id: tenantId },
-        select: { name: true, country: true },
+        select: { name: true, country: true, settings: true },
       });
       // M6 (ED-77): active assets as the plans count them (retired, disposed and archived ones never count)
       const counts = { assets: await countActiveAssets(trx), users: await countUsers(trx) };
@@ -513,6 +520,7 @@ export class OperatorOrganisationsService {
         owner: await findOwner(trx, ownerUserId),
         activation: onboarding ?? NO_ACTIVATION,
         country: tenant?.country ?? null,
+        demoKind: demoKindOf(tenant?.settings),
       };
     });
   }
@@ -526,6 +534,7 @@ export class OperatorOrganisationsService {
       owner_email: s.owner?.email ?? null,
       owner_status: s.owner?.status ?? null,
       country: s.country,
+      demo_kind: s.demoKind,
       ...s.activation,
       refreshed_at: new Date(),
     };
@@ -656,6 +665,7 @@ export class OperatorOrganisationsService {
               owner: { id: result.adminUserId, email: ownerEmail, status: 'invited' },
               activation: { ...NO_ACTIVATION, guide_status: 'open' },
               country: initialCountry(input.country),
+              demoKind: null,
             },
             operator.operatorId,
           ),
@@ -1035,6 +1045,7 @@ const DIRECTORY_SELECT = {
       owner_status: true,
       refreshed_at: true,
       country: true,
+      demo_kind: true,
       first_asset_at: true,
       hundred_assets_at: true,
       first_label_printed_at: true,

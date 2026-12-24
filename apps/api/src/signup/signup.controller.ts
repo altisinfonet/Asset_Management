@@ -1,4 +1,5 @@
 import { AppReviewPolicy } from '../app-review/policy.js';
+import { SalesDemoPolicy } from '../sales-demo/policy.js';
 import { TenancyService } from '../tenancy/index.js';
 import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
 import { LANGUAGE_CODES, countryOfLanguages, regionalDefaults } from '@assettracker/schemas';
@@ -390,6 +391,7 @@ export class SignupController {
 @Controller('auth/new-organisation')
 export class NewOrganisationController {
   private readonly review: AppReviewPolicy;
+  private readonly salesDemo: SalesDemoPolicy;
 
   constructor(
     private readonly signups: SignupService,
@@ -397,6 +399,8 @@ export class NewOrganisationController {
   ) {
     // M6-MOBL-01 (ED-95): the App Review demo account never leaves its organisation
     this.review = new AppReviewPolicy(tenancy);
+    // ED-110: nor does a login of the sales demo organisation
+    this.salesDemo = new SalesDemoPolicy(tenancy);
   }
 
   @Get()
@@ -404,6 +408,7 @@ export class NewOrganisationController {
   @NoStore()
   async step(@CurrentAuth() auth: AuthContext, @Client() client: ClientInfo) {
     await this.review.assertAllowed(auth, 'new-organisation');
+    await this.salesDemo.assertAllowed(auth, 'new-organisation');
     return this.signups.inAppStep(auth, client);
   }
 
@@ -420,6 +425,7 @@ export class NewOrganisationController {
     @Headers('accept-language') acceptLanguage?: string,
   ) {
     await this.review.assertAllowed(auth, 'new-organisation');
+    await this.salesDemo.assertAllowed(auth, 'new-organisation');
     const result = await this.signups.createInApp(
       auth,
       {
@@ -447,6 +453,7 @@ export class NewOrganisationController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     await this.review.assertAllowed(auth, 'new-organisation');
+    await this.salesDemo.assertAllowed(auth, 'new-organisation');
     const result = await this.signups.joinInApp(
       auth,
       body.invitation_id,

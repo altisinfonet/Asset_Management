@@ -4379,6 +4379,19 @@
           "currencyInvalid": "तीन अक्षरों वाले मुद्रा कोड का उपयोग करें, उदाहरण के लिए USD।"
         }
       },
+      "demo": {
+        "badge": "डेमो",
+        "resetItem": "डेमो डेटा रीसेट करें",
+        "title": "डेमो डेटा रीसेट करें",
+        "confirm": "इससे {name} का सारा डेटा हट जाएगा और नया डेमो डेटा भर दिया जाएगा। आपका मालिक वाला लॉगिन बना रहेगा।",
+        "confirmButton": "डेमो डेटा रीसेट करें",
+        "running": "रीसेट हो रहा है…",
+        "done": "हो गया: डेमो डेटा रीसेट हुआ",
+        "doneAt": "पूरा हुआ: {time}",
+        "records": "{records} रिकॉर्ड लिखे गए",
+        "failed": "विफल",
+        "lastResult": "पिछला रीसेट"
+      },
       "confirm": {
         "suspendTitle": "{name} निलंबित करें?",
         "suspendDescription": "निलंबित संगठन में कोई भी साइन इन नहीं कर सकता, और उसके शेड्यूल किए गए कार्य रुक जाते हैं। उसका डेटा रखा जाता है, और आप उसे कभी भी फिर से सक्रिय कर सकते हैं।",
@@ -4467,7 +4480,9 @@
         "retention_partitions_dropped": "पुराने ऑडिट पार्टीशन हटाए",
         "retention_audit_purged": "समाप्त ऑडिट प्रविष्टियाँ हटाईं",
         "retention_records_purged": "समाप्त रिकॉर्ड हटाए (सत्र, घटनाएँ, सूचनाएँ)",
-        "organisation_usage_viewed": "किसी संगठन का उपयोग देखा"
+        "organisation_usage_viewed": "किसी संगठन का उपयोग देखा",
+        "organisation_demo_reset_requested": "डेमो डेटा रीसेट करने का अनुरोध किया",
+        "organisation_demo_reset": "डेमो डेटा रीसेट किया"
       },
       "actionGroups": {
         "access": "साइन इन",

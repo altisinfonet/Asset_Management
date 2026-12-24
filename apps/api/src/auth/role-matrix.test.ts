@@ -182,6 +182,9 @@ describe('role x operation matrix', () => {
         'listOperators',
         // M6-TOPS-06 follow-up (ED-83): the Contact support messages of every organisation
         'listOperatorSupportRequests',
+        // ED-110: "Reset demo data" of the sales demo organisation
+        'requestOperatorDemoReset',
+        'getOperatorDemoReset',
         // ED-85: the payment providers and the routing rules
         'listOperatorPaymentProviders',
         'addOperatorPaymentProvider',

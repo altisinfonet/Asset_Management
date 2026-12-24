@@ -36,6 +36,8 @@ export interface MockOperatorOrganisation {
     completed_at: string | null;
     dismissed_at: string | null;
   };
+  /** ED-110: which demo organisation it is (absent: an ordinary one). */
+  demo?: components['schemas']['OperatorOrganisation']['demo'];
   /** M6-TOPS-02 (ED-94): the cancellation and the legal hold (absent: none). */
   cancellation?: components['schemas']['OperatorOrganisation']['cancellation'];
   legal_hold?: components['schemas']['OperatorOrganisation']['legal_hold'];
@@ -77,6 +79,8 @@ export interface OperatorMockState {
   unfinished?: MockUnfinishedSignup[];
   /** ED-82: support access grants of organisations other than Acme (absent: none). */
   supportGrants?: MockOperatorSupportGrant[];
+  /** ED-110: the newest demo data reset of the sales demo (absent: none). `reads`: status reads while running. */
+  demoReset?: { requested_at: string; finished_at: string | null; reads: number };
   /** Newest first. */
   audit: OperatorAuditEvent[];
 }
@@ -100,6 +104,8 @@ export const MOCK_ORGANISATIONS = {
   hooli: '0190a6b2-0000-7000-8000-0000000000dd',
   stark: '0190a6b2-0000-7000-8000-0000000000ee',
   vandelay: '0190a6b2-0000-7000-8000-0000000000ff',
+  // ED-110: the organisation shown to prospective customers
+  salesDemo: '0190a6b2-0000-7000-8000-000000000110',
 } as const;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -267,6 +273,28 @@ function seed(): OperatorMockState {
         status: 'completed',
         started_at: daysAgo(75),
         completed_at: daysAgo(70),
+        dismissed_at: null,
+      },
+    },
+    {
+      // ED-110: the sales demo organisation: the only one whose demo data can be reset here
+      id: MOCK_ORGANISATIONS.salesDemo,
+      name: 'Axemtra Sales Demo',
+      slug: 'axemtra-sales-demo',
+      status: 'active',
+      demo: 'sales_demo',
+      active_assets: 210,
+      users: 6,
+      owner_email: 'demo-owner@axemtra.example',
+      country: 'AE',
+      paying_country: 'AE',
+      owner_status: 'active',
+      base_currency: 'USD',
+      created_at: daysAgo(20),
+      setup_guide: {
+        status: 'not_offered',
+        started_at: null,
+        completed_at: null,
         dismissed_at: null,
       },
     },

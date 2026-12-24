@@ -951,6 +951,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/settings.ts'],
   },
   {
+    operationId: 'getOperatorDemoReset',
+    method: 'GET',
+    path: '/v1/operator/organisations/{id}/demo-reset',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'getOperatorEmailSettings',
     method: 'GET',
     path: '/v1/operator/settings/email',
@@ -1741,6 +1747,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/operator/settings/storage/test/browser',
     usedIn: ['lib/operator/settings.ts'],
+  },
+  {
+    operationId: 'requestOperatorDemoReset',
+    method: 'POST',
+    path: '/v1/operator/organisations/{id}/demo-reset',
+    usedIn: ['lib/operator/api.ts'],
   },
   {
     operationId: 'resendOperatorOwnerInvitation',

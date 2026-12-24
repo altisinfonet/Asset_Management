@@ -11,7 +11,9 @@ import { QueuedMailSender } from '../../src/mail/index.js';
 import { NotificationService } from '../../src/notifications/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
 import { mobileSignIn } from '../auth/mobile-support.js';
-import { dbEnabled, testPorts } from '../auth/support.js';
+import { dbEnabled, env, testPorts } from '../auth/support.js';
+import { signedInOperator } from '../billing/support.js';
+import { ownerTenantSql } from '../lifecycle/support.js';
 import { drainJobs, uploadFile } from '../files/support.js';
 import {
   type ImportHarness,
@@ -53,6 +55,8 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     ih = await startImportApp({
       OUTBOUND_PRIVATE_ALLOWLIST: '127.0.0.1:9',
       PUSH_ENABLED: 'true',
+      // ED-110: the operator console queues the sales demo reset
+      OPERATOR_DATABASE_URL: env.operatorUrl!,
       EXPO_PUSH_API_URL: 'http://127.0.0.1:9/--/api/v2/push',
     });
     t = await createTenant(ih.h.app, tenancy, 'jobs');
@@ -235,6 +239,20 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
         dedupeKey: `job-lint:${randomUUID()}`,
       }),
     );
+
+    // the sales demo reset (sales_demo.reset, ED-110): an operator asks for it; the job is never run here, so the
+    // organisation is marked only for the request
+    const { op } = await signedInOperator(ih.h.app, 'joblint');
+    const mark = (value: boolean) =>
+      ownerTenantSql(
+        t.tenantId,
+        `update app.tenant set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object('sales_demo', $1::boolean)`,
+        [value],
+      );
+    await mark(true);
+    const reset = await op.post(`/v1/operator/organisations/${t.tenantId}/demo-reset`);
+    expect(reset.status, reset.raw).toBe(202);
+    await mark(false);
 
     const produced = new Set(seen.map((j) => j.name));
     const missing = Object.keys(QUEUES).filter((name) => !produced.has(name));

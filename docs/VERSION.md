@@ -51,6 +51,14 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
+- **Sales demo organisation with a reset button** (founder 2026-12-24; design
+  [2026-12-24-sales-demo-organisation-design.md](superpowers/specs/2026-12-24-sales-demo-organisation-design.md);
+  ED-110, AUDIT B.153; migration 1100; [guide 32](guides/32-sales-demo-organisation.md), runbook
+  [sales-demo.md](engineering/runbooks/sales-demo.md)). `demo:sales-tenant` creates **Axemtra Sales Demo** (Pro, one
+  Owner login, 210 assets of made-up data); the operator console shows a **Demo** badge and **Reset demo data**
+  (`POST` and `GET /v1/operator/organisations/{id}/demo-reset`; the scheduler's job `sales_demo.reset` does the work).
+  In the demo, payments and irreversible actions are refused and mail goes only to the Owner. The App Review reset now
+  shares its wipe code and behaves as before. Seven languages (machine drafts).
 - **Receiver's confirmation** (V1.1-6, founder 2026-12-23; design
   [2026-12-23-receiver-confirmation-design.md](superpowers/specs/2026-12-23-receiver-confirmation-design.md); ED-109,
   AUDIT B.152; migration 1080; [guide 31](guides/31-receivers-confirmation.md)). Settings > Organisation has **Ask the

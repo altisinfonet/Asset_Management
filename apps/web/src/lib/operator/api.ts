@@ -37,6 +37,8 @@ export type OperatorPayment = components['schemas']['OperatorPayment'];
 export type OperatorRefund = components['schemas']['OperatorRefund'];
 export type OperatorRefundCreate = components['schemas']['OperatorRefundCreate'];
 export type OperatorRefundResult = components['schemas']['OperatorRefundResult'];
+/** ED-110: the newest demo data reset of the sales demo organisation. */
+export type OperatorDemoReset = components['schemas']['OperatorDemoReset'];
 export type OperatorFunnel = components['schemas']['OperatorFunnel'];
 export type OperatorUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 export type OperatorUnfinishedSignupList = components['schemas']['OperatorUnfinishedSignupList'];
@@ -178,6 +180,22 @@ export const operatorApi = {
       body: reason ? { hold, reason } : { hold },
     });
     return data as OperatorOrganisation;
+  },
+
+  /** ED-110: queue the reset of the sales demo organisation; the scheduler runs it. */
+  async requestDemoReset(id: string): Promise<OperatorDemoReset> {
+    const { data } = await http().POST('/v1/operator/organisations/{id}/demo-reset', {
+      params: { path: { id } },
+    });
+    return data as OperatorDemoReset;
+  },
+
+  async demoResetStatus(id: string, signal?: AbortSignal): Promise<OperatorDemoReset> {
+    const { data } = await http().GET('/v1/operator/organisations/{id}/demo-reset', {
+      params: { path: { id } },
+      signal,
+    });
+    return data as OperatorDemoReset;
   },
 
   /** The Plan action (M6-BILL-05, ED-77): the organisation's plan settings. */

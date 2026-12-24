@@ -43,6 +43,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 29  | [Notifications on your phone](29-phone-notifications.md)                   | turn phone notifications on in Me, allow them, choose the kinds in the Phone column of Notification settings, what a notification shows (and never shows), turn them off (0.8.5) |
 | 30  | [Slack and Microsoft Teams alerts](30-slack-and-teams-alerts.md)           | post the team alerts to a channel: get the link in Slack or Teams, send a test, what is posted and when, what is never shown, pause and resume (0.8.13, paid plans) |
 | 31  | [The receiver's confirmation](31-receivers-confirmation.md)               | ask the person who receives a device to confirm it, by e-mail or on your screen; the report "This isn't right", sending the link again, the Confirmation filter, undo (0.8.13, every plan) |
+| 32  | [The sales demo organisation](32-sales-demo-organisation.md)             | for our own team (the operator): the demo organisation with made-up data, the **Reset demo data** button, what a reset keeps, what is switched off, mail only to your own address, retiring it (0.8.13) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.

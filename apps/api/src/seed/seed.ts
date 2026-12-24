@@ -237,7 +237,7 @@ const VENDORS = [
 ];
 
 /** Status label names in the order of the distribution below (the 7 labels every tenant starts with). */
-const STATUS_WEIGHTS: Array<[string, number]> = [
+export const STATUS_WEIGHTS: Array<[string, number]> = [
   ['Ready to deploy', 24],
   ['Deployed', 52],
   ['Pending', 5],

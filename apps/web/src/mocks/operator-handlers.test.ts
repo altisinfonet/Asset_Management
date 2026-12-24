@@ -101,6 +101,7 @@ describe('mock operator organisations', () => {
     const { data: all, page } = await operatorApi.organisationList();
     expect(all.map((o) => o.name)).toEqual([
       'Initech Labs',
+      'Axemtra Sales Demo',
       'Globex Clinics',
       'Stark Logistics',
       'Acme Schools',
@@ -113,7 +114,7 @@ describe('mock operator organisations', () => {
       owner_status: 'invited',
       plan: { key: 'free', name: 'Free' },
     });
-    expect(all[1]?.status).toBe('suspended');
+    expect(all[2]?.status).toBe('suspended');
     const slugs = async (query: OperatorOrganisationQuery) =>
       (await operatorApi.organisationList(query)).data.map((o) => o.slug);
     expect(await slugs({ q: 'ACME' })).toEqual(['acme-schools']);
@@ -125,18 +126,24 @@ describe('mock operator organisations', () => {
     const slugs = async (query: OperatorOrganisationQuery) =>
       (await operatorApi.organisationList(query)).data.map((o) => o.slug.split('-')[0]);
     expect(await slugs({ status: ['suspended'] })).toEqual(['globex']);
-    expect(await slugs({ plan: ['free'] })).toEqual(['initech', 'globex', 'vandelay']);
+    expect(await slugs({ plan: ['free'] })).toEqual(['initech', 'axemtra', 'globex', 'vandelay']);
     expect(await slugs({ plan: ['starter', 'pro'] })).toEqual(['stark', 'acme']);
     expect(await slugs({ lapsed: true })).toEqual(['hooli']);
     expect(await slugs({ payment: ['invoiced'] })).toEqual(['stark', 'hooli']);
     expect(await slugs({ payment: ['card'] })).toEqual(['acme']);
     expect(await slugs({ owner: ['pending'] })).toEqual(['initech']);
-    expect(await slugs({ owner: ['joined'] })).toEqual(['globex', 'stark', 'acme', 'hooli']);
-    expect(await slugs({ setup_guide: ['not_offered'] })).toEqual(['acme', 'vandelay']);
+    expect(await slugs({ owner: ['joined'] })).toEqual([
+      'axemtra',
+      'globex',
+      'stark',
+      'acme',
+      'hooli',
+    ]);
+    expect(await slugs({ setup_guide: ['not_offered'] })).toEqual(['axemtra', 'acme', 'vandelay']);
     expect(await slugs({ setup_guide: ['open'] })).toEqual(['initech']);
     expect(await slugs({ setup_guide: ['dismissed'] })).toEqual(['hooli']);
     expect(await slugs({ support: 'granted' })).toEqual(['stark']);
-    expect(await slugs({ support: 'none' })).toHaveLength(5);
+    expect(await slugs({ support: 'none' })).toHaveLength(6);
     // ED-86: the organisation's country and the paying country (`none`: not entered)
     expect(await slugs({ country: ['IN'] })).toEqual(['stark', 'acme']);
     expect(await slugs({ paying_country: ['GB'] })).toEqual(['stark']);
@@ -154,6 +161,7 @@ describe('mock operator organisations', () => {
       'vandelay',
       'initech',
       'globex',
+      'axemtra',
       'acme',
       'stark',
       'hooli',
@@ -162,6 +170,7 @@ describe('mock operator organisations', () => {
       'hooli',
       'stark',
       'acme',
+      'axemtra',
       'globex',
       'vandelay',
       'initech',
@@ -175,8 +184,8 @@ describe('mock operator organisations', () => {
       limit: 2,
       include_total: true,
     });
-    expect(first.data.map((o) => o.slug)).toEqual(['acme-schools', 'hooli-systems']);
-    expect(first.page).toMatchObject({ has_more: true, total: 5 });
+    expect(first.data.map((o) => o.slug)).toEqual(['acme-schools', 'axemtra-sales-demo']);
+    expect(first.page).toMatchObject({ has_more: true, total: 6 });
     const second = await operatorApi.organisationList({
       status: ['active'],
       sort: 'name',
@@ -184,7 +193,7 @@ describe('mock operator organisations', () => {
       include_total: true,
       cursor: first.page.next_cursor!,
     });
-    expect(second.data.map((o) => o.slug)).toEqual(['initech-labs', 'stark-logistics']);
+    expect(second.data.map((o) => o.slug)).toEqual(['hooli-systems', 'initech-labs']);
     const other = await fails(
       operatorApi.organisationList({ status: ['suspended'], cursor: first.page.next_cursor! }),
     );
@@ -309,5 +318,39 @@ describe('mock operator organisations', () => {
     ]);
     const operators = await operatorApi.operators();
     expect(operators.map((o) => o.email)).toContain(MOCK_OPERATOR.email);
+  });
+});
+
+describe('mock sales demo reset (ED-110)', () => {
+  beforeEach(() => setOperatorCsrfToken(undefined));
+
+  const salesDemo = MOCK_ORGANISATIONS.salesDemo;
+
+  it('answers 202 running, then running, then succeeded; a second request while running is 409', async () => {
+    await signIn();
+    expect((await operatorApi.demoResetStatus(salesDemo)).state).toBe('none');
+    expect(await operatorApi.requestDemoReset(salesDemo)).toMatchObject({
+      state: 'running',
+      finished_at: null,
+      written: null,
+    });
+    const busy = await fails(operatorApi.requestDemoReset(salesDemo));
+    expect(busy.status).toBe(409);
+    expect((busy.body as { detail: string }).detail).toBe(
+      'A reset of this organisation is already running.',
+    );
+    expect((await operatorApi.demoResetStatus(salesDemo)).state).toBe('running');
+    const done = await operatorApi.demoResetStatus(salesDemo);
+    expect(done).toMatchObject({ state: 'succeeded', written: { records: 1240, assets: 210 } });
+    expect(done.finished_at).toEqual(expect.any(String));
+  });
+
+  it('refuses every other organisation with the not-marked sentence', async () => {
+    await signIn();
+    const refused = await fails(operatorApi.requestDemoReset(MOCK_ORGANISATIONS.initech));
+    expect(refused.status).toBe(409);
+    expect((refused.body as { detail: string }).detail).toBe(
+      'initech-labs is not the sales demo organisation: nothing was reset.',
+    );
   });
 });

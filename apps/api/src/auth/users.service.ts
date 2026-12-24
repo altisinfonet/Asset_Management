@@ -13,6 +13,7 @@ import {
   problem,
 } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
+import { assertOwnerLoginUntouched } from '../sales-demo/policy.js';
 import {
   afterTenantCommit,
   asBytes,
@@ -567,6 +568,13 @@ export class UsersService {
         assertIfMatch(ifMatch, user.version);
         const before = await loadGrants(trx, id);
         this.assertManageable(auth, before);
+        // ED-110: before anything is written, the sales demo Owner's login is the Owner's alone
+        if (
+          (body.status !== undefined && body.status !== user.status) ||
+          (email !== undefined && email !== lowerEmail(user.email))
+        ) {
+          await assertOwnerLoginUntouched(trx, auth, user.id);
+        }
         // Review 2026-12-16 (M2): an Administrator's "disable" of a login being deleted (already switched off) is
         // remembered on the deletion, so the person's cancel link brings the login back DISABLED, not active.
         if (body.status === 'disabled') {
@@ -700,6 +708,7 @@ export class UsersService {
           const removed = [...current.entries()].filter(([k]) => !wanted.has(k));
           const added = [...wanted.entries()].filter(([k]) => !current.has(k));
           if (removed.length > 0 || added.length > 0) {
+            await assertOwnerLoginUntouched(trx, auth, user.id);
             roleChanged = true;
             const willBeAdmin = body.role_assignments.some(
               (a) => a.scope_type === 'tenant' && roles.get(a.role_id)?.permissions.includes('*'),
@@ -810,6 +819,7 @@ export class UsersService {
       if (!user || user.archived_at) throw problem.notFound('User not found.');
       assertIfMatch(ifMatch, user.version);
       if (id === auth.userId) throw problem.conflict('You cannot archive your own account.');
+      await assertOwnerLoginUntouched(trx, auth, user.id);
       const grants = await loadGrants(trx, id);
       this.assertManageable(auth, grants);
       if (this.isAdmin(grants) && user.status === 'active') await this.assertAnotherAdmin(trx, id);
@@ -874,6 +884,7 @@ export class UsersService {
         assertIfMatch(ifMatch, user.version);
         const before = await loadGrants(trx, id);
         this.assertManageable(auth, before);
+        await assertOwnerLoginUntouched(trx, auth, user.id);
         if (before.length >= UsersService.MAX_ASSIGNMENTS) {
           throw problem.conflict(
             `A user can hold at most ${UsersService.MAX_ASSIGNMENTS} role assignments.`,
@@ -966,6 +977,7 @@ export class UsersService {
       assertIfMatch(ifMatch, user.version);
       const before = await loadGrants(trx, id);
       this.assertManageable(auth, before);
+      await assertOwnerLoginUntouched(trx, auth, user.id);
       const removed = before.find((g) => g.assignmentId === assignmentId);
       if (!removed) throw problem.notFound('Role assignment not found.');
       const remaining = before.filter((g) => g.assignmentId !== assignmentId);
@@ -1115,6 +1127,7 @@ export class UsersService {
       if (id === auth.userId) {
         throw problem.conflict('You cannot reset your own MFA this way. Use DELETE /v1/auth/mfa.');
       }
+      await assertOwnerLoginUntouched(trx, auth, user.id);
       // Sessions end first (fail closed); the factor goes last, after the flag and the audit row (ED-61).
       const revoked = await this.identity.tx((itx) =>
         this.sessions.revokeAll(itx, auth.tenantId, id),

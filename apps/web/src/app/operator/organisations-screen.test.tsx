@@ -84,6 +84,20 @@ describe('OrganisationsScreen', () => {
     expect(screen.getByText('Globex Clinics')).toBeVisible();
   });
 
+  it('marks the sales demo organisation and offers Reset demo data only there (ED-110)', async () => {
+    seedOperatorSession();
+    renderConsole();
+    await screen.findByText('Initech Labs');
+    expect(screen.getByTestId('demo-axemtra-sales-demo')).toHaveTextContent('Demo');
+    expect(screen.getAllByTestId(/^demo-/)).toHaveLength(1);
+    const user = userEvent.setup();
+    expect(await openActions(user, 'Initech Labs')).not.toContain('Reset demo data');
+    await user.keyboard('{Escape}');
+    expect(await openActions(user, 'Axemtra Sales Demo')).toContain('Reset demo data');
+    await user.click(screen.getByRole('menuitem', { name: 'Reset demo data' }));
+    expect(await screen.findByRole('dialog', { name: 'Reset demo data' })).toBeVisible();
+  });
+
   it('has one Actions menu per row: Plan, Audit log, Suspend or Reactivate, Resend only while invited', async () => {
     seedOperatorSession();
     const { container } = renderConsole();

@@ -3405,6 +3405,7 @@ model tenant_overview {
   guide_completed_at     DateTime?         @db.Timestamptz(6)
   guide_dismissed_at     DateTime?         @db.Timestamptz(6)
   country                String?
+  demo_kind              String?
   operator_account       operator_account? @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   tenant_directory       tenant_directory  @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 

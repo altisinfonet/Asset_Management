@@ -188,6 +188,21 @@ export const operatorMessages = {
           currencyInvalid: 'Use a three-letter currency code, for example USD.',
         },
       },
+      // ED-110: the Demo badge and Reset demo data of the sales demo organisation
+      demo: {
+        badge: 'Demo',
+        resetItem: 'Reset demo data',
+        title: 'Reset demo data',
+        confirm:
+          'This deletes everything in {name} and fills it with fresh demo data. Your Owner login stays.',
+        confirmButton: 'Reset demo data',
+        running: 'Resetting…',
+        done: 'Done: demo data reset',
+        doneAt: 'Finished: {time}',
+        records: '{records} records written',
+        failed: 'Failed',
+        lastResult: 'Last reset',
+      },
       confirm: {
         suspendTitle: 'Suspend {name}?',
         suspendDescription:
@@ -246,6 +261,9 @@ export const operatorMessages = {
         signup_free_approved: 'Approved a second Free organisation',
         // M6-TOPS-03 (ED-96)
         organisation_usage_viewed: 'Viewed usage of an organisation',
+        // ED-110
+        organisation_demo_reset_requested: 'Asked to reset the demo data',
+        organisation_demo_reset: 'Reset the demo data',
         organisation_plan_set: 'Changed plan',
         // ED-79: written by the system when Razorpay reports a payment (subject `razorpay`)
         organisation_plan_checkout: 'Plan paid by card',

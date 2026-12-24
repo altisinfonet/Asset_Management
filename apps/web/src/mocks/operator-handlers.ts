@@ -1,4 +1,5 @@
 import { defaultCurrency, initialCountry, isCountryCode } from '@assettracker/schemas';
+import type { components } from '@axemtra/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem } from './http';
@@ -290,6 +291,7 @@ function view(org: MockOperatorOrganisation) {
     // M6-TOPS-02 (ED-94)
     cancellation: org.cancellation ?? null,
     legal_hold: org.legal_hold ?? null,
+    demo: org.demo ?? null,
   };
 }
 
@@ -665,6 +667,76 @@ function statusChange(to: 'suspended' | 'active') {
   };
 }
 
+/**
+ * ED-110: the sales demo reset. As the API: the POST queues it (`202`, running); here the scheduler "finishes" at the
+ * second status read after it.
+ */
+function requestDemoReset({
+  request,
+  params,
+}: {
+  request: Request;
+  params: Record<string, unknown>;
+}) {
+  const denied = guard(request, true);
+  if (denied) return denied;
+  const org = findOrganisation(String(params.id));
+  if (!org) return notFound();
+  const action = 'operator.organisation.demo_reset_requested';
+  const refusal =
+    org.demo !== 'sales_demo'
+      ? `${org.slug} is not the sales demo organisation: nothing was reset.`
+      : operatorState().demoReset?.finished_at === null
+        ? 'A reset of this organisation is already running.'
+        : null;
+  if (refusal) {
+    audit(action, 'failed', org);
+    return problem(409, 'conflict', 'Conflict', { detail: refusal });
+  }
+  mutateOperator((state) => {
+    state.demoReset = { requested_at: new Date().toISOString(), finished_at: null, reads: 0 };
+  });
+  audit(action, 'succeeded', org);
+  return HttpResponse.json(demoResetView(org), { status: 202 });
+}
+
+function demoResetStatus({
+  request,
+  params,
+}: {
+  request: Request;
+  params: Record<string, unknown>;
+}) {
+  const denied = guard(request);
+  if (denied) return denied;
+  const org = findOrganisation(String(params.id));
+  if (!org) return notFound();
+  const current = org.demo === 'sales_demo' ? operatorState().demoReset : undefined;
+  if (current && current.finished_at === null) {
+    const reads = current.reads + 1;
+    mutateOperator((state) => {
+      state.demoReset!.reads = reads;
+      if (reads >= 2) state.demoReset!.finished_at = new Date().toISOString();
+    });
+    if (reads >= 2) audit('operator.organisation.demo_reset', 'succeeded', org);
+  }
+  return HttpResponse.json(demoResetView(org));
+}
+
+function demoResetView(org: MockOperatorOrganisation): components['schemas']['OperatorDemoReset'] {
+  const current = org.demo === 'sales_demo' ? operatorState().demoReset : undefined;
+  const done = Boolean(current?.finished_at);
+  return {
+    state: !current ? 'none' : done ? 'succeeded' : 'running',
+    requested_at: current?.requested_at ?? null,
+    finished_at: current?.finished_at ?? null,
+    written: done
+      ? { records: 1240, assets: 210, people: 180, locations: 24, loans: 786, licences: 40 }
+      : null,
+    reason: null,
+  };
+}
+
 /** M6-TOPS-02 (ED-94): the body of a lifecycle change, or the `422` / `400` it answers. */
 async function lifecycleBody(
   request: Request,
@@ -994,6 +1066,9 @@ export const operatorHandlers: HttpHandler[] = [
   http.post('/v1/operator/organisations/:id/cancel', cancelOrganisation),
   http.post('/v1/operator/organisations/:id/undo-cancel', undoCancel),
   http.put('/v1/operator/organisations/:id/legal-hold', legalHold),
+  // ED-110
+  http.post('/v1/operator/organisations/:id/demo-reset', requestDemoReset),
+  http.get('/v1/operator/organisations/:id/demo-reset', demoResetStatus),
 
   http.get('/v1/operator/audit-events', ({ request }) => {
     const denied = guard(request);

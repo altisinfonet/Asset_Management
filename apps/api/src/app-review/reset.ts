@@ -3,9 +3,16 @@ import { bootstrapTenant, ensureDefaultCategories } from '../bootstrap/bootstrap
 import type { IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { SecretBox, StorageAdapter } from '../ports/index.js';
-import { IDENTITY_TENANT_TABLES, tenantObjectKeys } from '../retention/tenant-purge.js';
+import {
+  findTenantBySlug,
+  seedStocktake,
+  tenantObjectKeysOf,
+  tenantSettings,
+  wipeDemoTenant,
+} from '../demo/index.js';
+import { IDENTITY_TENANT_TABLES } from '../retention/tenant-purge.js';
 import { seedTenantData, type SeedTenantSpec } from '../seed/seed.js';
-import { Prisma, type TenancyService, type Tx } from '../tenancy/index.js';
+import type { TenancyService, Tx } from '../tenancy/index.js';
 import { APP_REVIEW_SETTING, isAppReviewSettings } from './policy.js';
 
 /** The organisation's slug unless configured (`APP_REVIEW_TENANT_SLUG`) or given (`--slug`). */
@@ -84,11 +91,6 @@ export interface ResetResult {
   loginRestored: boolean;
 }
 
-const ident = (name: string): Prisma.Sql => {
-  if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`unexpected relation name ${name}`);
-  return Prisma.raw(`"${name}"`);
-};
-
 /** The label code of sheet label `i` (32 hex characters like every label code; the same after every reset). */
 export function reviewLabelCode(slug: string, i: number): string {
   return createHash('sha256').update(`app-review:${slug}:${i}`).digest('hex').slice(0, 32);
@@ -101,16 +103,6 @@ export function generateReviewerPassword(): string {
 
 function seedSpec(slug: string): SeedTenantSpec {
   return { name: REVIEW_ORGANISATION_NAME, slug, domain: `${slug}.example`, plan: 'pro' };
-}
-
-async function directory(
-  tenancy: TenancyService,
-  slug: string,
-): Promise<{ tenantId: string; status: string } | null> {
-  const row = await tenancy.withPreTenantTx((trx) =>
-    trx.tenant_directory.findUnique({ where: { slug }, select: { tenant_id: true, status: true } }),
-  );
-  return row ? { tenantId: row.tenant_id, status: row.status } : null;
 }
 
 /**
@@ -127,18 +119,9 @@ export async function ensureReviewTenant(
   },
   input: { slug: string; email: string; newPassword?: boolean; reset?: boolean },
 ): Promise<ResetResult & { created: boolean; password: string | null; reviewerEmail: string }> {
-  const existing = await directory(deps.tenancy, input.slug);
+  const existing = await findTenantBySlug(deps.tenancy, input.slug);
   if (existing) {
-    const marked = await deps.tenancy.withTenantTx({ tenantId: existing.tenantId }, async (trx) =>
-      isAppReviewSettings(
-        (
-          await trx.tenant.findUnique({
-            where: { id: existing.tenantId },
-            select: { settings: true },
-          })
-        )?.settings,
-      ),
-    );
+    const marked = isAppReviewSettings(await tenantSettings(deps.tenancy, existing.tenantId));
     if (!marked) {
       throw new ReviewTenantRefusedError(
         `The organisation ${input.slug} exists and is not the App Review demo organisation: nothing was changed.`,
@@ -318,15 +301,10 @@ export async function resetReviewTenant(
   deps: ReviewTenantDeps,
   input: { slug: string },
 ): Promise<ResetResult> {
-  const found = await directory(deps.tenancy, input.slug);
+  const found = await findTenantBySlug(deps.tenancy, input.slug);
   if (!found) throw new ReviewTenantRefusedError(`No organisation with the slug ${input.slug}.`);
   const tenantId = found.tenantId;
-  const marked = await deps.tenancy.withTenantTx({ tenantId }, async (trx) =>
-    isAppReviewSettings(
-      (await trx.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }))
-        ?.settings,
-    ),
-  );
+  const marked = isAppReviewSettings(await tenantSettings(deps.tenancy, tenantId));
   if (!marked) {
     throw new ReviewTenantRefusedError(
       `${input.slug} is not the App Review demo organisation (cli demo:review-tenant creates it): nothing was reset.`,
@@ -334,56 +312,13 @@ export async function resetReviewTenant(
   }
 
   // 1. the wipe, as app_retention
-  const keys = await deps.retention.withTenantTx({ tenantId }, (trx) => tenantObjectKeys(trx));
+  const keys = await tenantObjectKeysOf(deps.retention, tenantId);
   if (deps.storage) for (const key of keys) await deps.storage.delete(key);
-  const deleted = await deps.retention.withTenantTx(
-    { tenantId },
-    async (trx) => {
-      const tables = await trx.$queryRaw<Array<{ name: string }>>`
-        select c.relname as name from pg_class c
-         where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition
-           and exists (select 1 from pg_attribute a
-                        where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
-         order by c.relname`;
-      const labels: string[] = [];
-      const parts: Prisma.Sql[] = [];
-      for (const t of tables) {
-        if (KEEP_TABLES.has(t.name)) continue;
-        labels.push(`app.${t.name}`);
-        parts.push(
-          Prisma.sql`delete from app.${ident(t.name)} where tenant_id = ${tenantId}::uuid returning 1`,
-        );
-      }
-      labels.push('app.role_assignment');
-      parts.push(
-        Prisma.sql`delete from app.role_assignment where tenant_id = ${tenantId}::uuid and scope_type <> 'tenant' returning 1`,
-      );
-      for (const name of RESET_IDENTITY_TABLES) {
-        labels.push(`identity.${name}`);
-        parts.push(
-          Prisma.sql`delete from identity.${ident(name)} where tenant_id = ${tenantId}::uuid returning 1`,
-        );
-      }
-      const ctes = Prisma.join(
-        parts.map((p, i) => Prisma.sql`${Prisma.raw(`d${i}`)} as (${p})`),
-        ', ',
-      );
-      const counts = Prisma.join(
-        parts.map((_, i) => Prisma.raw(`(select count(*) from d${i})::int as c${i}`)),
-        ', ',
-      );
-      const [result] = await trx.$queryRaw<Array<Record<string, number>>>(
-        Prisma.sql`with ${ctes} select ${counts}`,
-      );
-      const out: Record<string, number> = {};
-      labels.forEach((label, i) => {
-        const n = Number(result?.[`c${i}`] ?? 0);
-        if (n > 0) out[label] = (out[label] ?? 0) + n;
-      });
-      return out;
-    },
-    { maxWaitMs: 30_000, timeoutMs: 10 * 60_000 },
-  );
+  const deleted = await wipeDemoTenant(deps.retention, tenantId, {
+    keepTables: KEEP_TABLES,
+    identityTables: RESET_IDENTITY_TABLES,
+    locationScopedAssignments: true,
+  });
 
   // 2. the demo data, as app_user
   const seeded = await deps.tenancy.withTenantTx(
@@ -447,60 +382,4 @@ export async function resetReviewTenant(
     people: seeded.people,
     loginRestored,
   };
-}
-
-/** An open stocktake of the first site with a few assets already counted, so the Stocktakes screen has work in it. */
-async function seedStocktake(trx: Tx, tenantId: string, by: string | null): Promise<void> {
-  const place = await trx.location.findFirst({
-    where: { archived_at: null, parent_id: null },
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    select: { id: true, name: true },
-  });
-  if (!place) return;
-  const subtree = await trx.$queryRaw<Array<{ id: string }>>`
-    with recursive t as (
-      select id from app.location where id = ${place.id}::uuid
-      union all
-      select l.id from app.location l join t on l.parent_id = t.id where l.archived_at is null)
-    select id::text as id from t`;
-  const assets = await trx.asset.findMany({
-    where: { archived_at: null, location_id: { in: subtree.map((s) => s.id) } },
-    orderBy: [{ asset_tag: 'asc' }],
-    take: 40,
-    select: { id: true, location_id: true },
-  });
-  const id = uuidv7();
-  await trx.stocktake.create({
-    data: {
-      id,
-      tenant_id: tenantId,
-      name: `${place.name}: monthly count`,
-      status: 'in_progress',
-      location_id: place.id,
-      include_sublocations: true,
-      started_by: by,
-      created_by: by,
-    },
-  });
-  const now = Date.now();
-  await trx.stocktake_item.createMany({
-    data: assets.map((a, i) => ({
-      id: uuidv7(),
-      tenant_id: tenantId,
-      stocktake_id: id,
-      asset_id: a.id,
-      expected: true,
-      expected_location_id: a.location_id,
-      // the first third is counted already; the rest is waiting for the reviewer's scans
-      ...(i % 3 === 0
-        ? {
-            result: 'found',
-            method: 'scan',
-            scanned_location_id: a.location_id,
-            counted_at: new Date(now - (i + 1) * 60_000),
-            counted_by: by,
-          }
-        : {}),
-    })),
-  });
 }

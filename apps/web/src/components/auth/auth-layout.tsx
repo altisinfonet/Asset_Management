@@ -17,13 +17,20 @@ import { cn } from '@/lib/cn';
  * these screens work without a session. The operator's logo stands in for the product's mark (ED-101), on the
  * operator console's sign-in too (founder 2026-12-21).
  */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({
+  children,
+  languageSwitcher = true,
+}: {
+  children: ReactNode;
+  /** Off where the page's language is fixed (the receiver's link speaks the organisation's). */
+  languageSwitcher?: boolean;
+}) {
   const t = useT();
   const logo = useServiceLogo();
   return (
     <div className="auth-backdrop flex min-h-dvh flex-col">
       <header className="flex items-center justify-end gap-2 px-3 py-3 sm:px-6 sm:py-4">
-        <LanguageSwitcher />
+        {languageSwitcher ? <LanguageSwitcher /> : null}
         <ThemeToggle />
       </header>
       <main

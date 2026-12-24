@@ -264,6 +264,27 @@ export const m2Messages = {
     returnedRow: 'Out {out}, returned {back}',
     conditionNote: 'Condition: {condition}',
   },
+  // the public page of the receiver's e-mailed link (V1.1-6)
+  receiptLink: {
+    title: 'Confirm what you received',
+    loading: 'Checking your link',
+    handedBy: '{name} handed this to you on {day}',
+    handed: 'This was handed to you on {day}',
+    received: 'I received it',
+    notRight: "This isn't right",
+    whatsWrong: "What's wrong?",
+    send: 'Send',
+    thanksConfirmed: 'Thank you. Your confirmation is recorded.',
+    thanksReported: 'Thank you. Your report was sent.',
+    closedTitle: 'This link no longer works',
+    expired: 'This link has expired. Ask {name} for a new one.',
+    used: 'This link was already used. Ask {name} if something needs to change.',
+    ended: 'This hand-over has ended. Ask {name} if you have a question.',
+    answered: 'This hand-over was already answered. Ask {name} if something needs to change.',
+    invalidTitle: 'This link is not valid',
+    invalid: 'This link is not valid. Ask the person who handed you the item.',
+    tooMany: 'Too many tries. Try again in a few minutes.',
+  },
   custody: {
     title: 'Check out or check in',
     receipt: {

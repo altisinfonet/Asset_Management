@@ -1448,6 +1448,26 @@
     "returnedRow": "Ausgegeben am {out}, zurückgegeben am {back}",
     "conditionNote": "Zustand: {condition}"
   },
+  "receiptLink": {
+    "title": "Bestätigen Sie, was Sie erhalten haben",
+    "loading": "Ihr Link wird geprüft",
+    "handedBy": "{name} hat Ihnen dies am {day} übergeben",
+    "handed": "Dies wurde Ihnen am {day} übergeben",
+    "received": "Ich habe es erhalten",
+    "notRight": "Etwas stimmt nicht",
+    "whatsWrong": "Was stimmt nicht?",
+    "send": "Senden",
+    "thanksConfirmed": "Vielen Dank. Ihre Bestätigung ist gespeichert.",
+    "thanksReported": "Vielen Dank. Ihre Meldung wurde gesendet.",
+    "closedTitle": "Dieser Link funktioniert nicht mehr",
+    "expired": "Dieser Link ist abgelaufen. Bitten Sie {name} um einen neuen.",
+    "used": "Dieser Link wurde bereits verwendet. Wenden Sie sich an {name}, wenn etwas geändert werden muss.",
+    "ended": "Diese Übergabe ist beendet. Bei Fragen wenden Sie sich an {name}.",
+    "answered": "Diese Übergabe wurde bereits beantwortet. Wenden Sie sich an {name}, wenn etwas geändert werden muss.",
+    "invalidTitle": "Dieser Link ist ungültig",
+    "invalid": "Dieser Link ist ungültig. Fragen Sie die Person, die Ihnen den Gegenstand übergeben hat.",
+    "tooMany": "Zu viele Versuche. Versuchen Sie es in einigen Minuten erneut."
+  },
   "custody": {
     "title": "Ausgeben oder zurücknehmen",
     "titles": {

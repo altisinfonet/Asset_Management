@@ -1492,6 +1492,26 @@
     "returnedRow": "Attribué le {out}, restitué le {back}",
     "conditionNote": "État : {condition}"
   },
+  "receiptLink": {
+    "title": "Confirmez ce que vous avez reçu",
+    "loading": "Vérification de votre lien",
+    "handedBy": "{name} vous a remis ceci le {day}",
+    "handed": "Ceci vous a été remis le {day}",
+    "received": "Je l’ai reçu",
+    "notRight": "Quelque chose ne va pas",
+    "whatsWrong": "Qu’est-ce qui ne va pas ?",
+    "send": "Envoyer",
+    "thanksConfirmed": "Merci. Votre confirmation est enregistrée.",
+    "thanksReported": "Merci. Votre signalement a été envoyé.",
+    "closedTitle": "Ce lien ne fonctionne plus",
+    "expired": "Ce lien a expiré. Demandez-en un nouveau à {name}.",
+    "used": "Ce lien a déjà été utilisé. Adressez-vous à {name} si quelque chose doit changer.",
+    "ended": "Cette remise est terminée. Adressez-vous à {name} si vous avez une question.",
+    "answered": "Une réponse a déjà été donnée pour cette remise. Adressez-vous à {name} si quelque chose doit changer.",
+    "invalidTitle": "Ce lien n’est pas valide",
+    "invalid": "Ce lien n’est pas valide. Adressez-vous à la personne qui vous a remis l’article.",
+    "tooMany": "Trop de tentatives. Réessayez dans quelques minutes."
+  },
   "custody": {
     "title": "Attribuer ou restituer",
     "titles": {

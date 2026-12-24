@@ -420,6 +420,15 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
 
 Grouped by contract tag. Tags marked "contract only" are specified but have no routes in the running API yet.
 
+**Receiver's confirmation** (tag Custody; ED-109): a check-out or transfer to a person with `acceptance_required: true`
+sets the hand-over to `pending` and, when the person has an e-mail address, mails a one-time link (14 days). The API
+never applies the organisation's setting (`receiver_confirmation` of `/v1/settings/custody`) to a plain check-out; a
+loan asks by it only with `acceptance_from_setting: true`. `GET /v1/assignments/{id}/receipt` reads the state
+(`409` when nothing was asked), `confirm-here` records an answer on the staff member's screen (a typed name is
+required), `send-link` mails a new link (at most 3 per address in a throttle window of 15 minutes) and `sorted`
+closes a "not right" report. None of these changes the asset's `ETag`. `/v1/receipt-links/*` needs no credential: the
+`GET` only reads, only the `POST` answers, and failed lookups are limited to 60 per client address per window.
+
 **Slack and Microsoft Teams channels** (tag Notifications; ED-108, `notification:manage`, at most 20 per organisation): the team alerts posted
 to a channel's webhook link. The link is write-only: answers hold only `link_hint`. Adding, changing, resuming and
 testing need the plan feature `chat_alerts` (`403 plan-feature`); listing, pausing and deleting work on every plan. A

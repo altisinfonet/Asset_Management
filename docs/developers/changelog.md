@@ -10,9 +10,28 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels
+## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels, the receiver's confirmation
 
-416 operations (9 added). Additive.
+422 operations (15 added: 9 for channels, 6 for the confirmation). Additive.
+
+**The receiver's confirmation**
+
+- **New operations:** `GET /v1/assignments/{id}/receipt` (`asset:read`); `POST .../receipt/confirm-here`,
+  `.../receipt/send-link` and `.../receipt/sorted` (`asset:checkout`, `Idempotency-Key`); `GET /v1/receipt-links/{token}`
+  and `POST /v1/receipt-links/answer` (no login: the token from the e-mail is the only credential).
+- **`acceptance_required`** on a check-out or a transfer (new on transfer) to a **person** now also e-mails the person a
+  one-time link when they have an address. It is ignored for a location or an asset target. Leaving it out asks nobody.
+- **Loans:** `acceptance_from_setting` (boolean) on `POST /v1/loaner-pools/{id}/checkout` and on the quick loan: the
+  organisation's setting decides per device.
+- **`GET`/`PUT /v1/settings/custody`** has `receiver_confirmation` (`mode`: `off`, `categories`, `always`; `category_ids`).
+  A `PUT` without it keeps the stored value.
+- **New filter** `confirmation` (`waiting`, `reported`) on the asset list, also in saved views.
+- **New fields:** `acceptance_state` on an asset's current assignment, `acceptance_link_sent_at` on an assignment.
+- **New enum values:** history events `receipt_confirmed`, `receipt_reported`, `receipt_sorted` (they do not block
+  `undo-custody`); notification type `assignment.receipt_reported`.
+- **New problem code** `receipt-link-closed` (410, with `reason` and `ask`).
+
+**Slack and Microsoft Teams channels**
 
 - **New operations** (permission `notification:manage`): `GET` and `POST /v1/notification-channels`; `GET`, `PATCH`
   and `DELETE /v1/notification-channels/{id}` (`If-Match` on `PATCH` and `DELETE`); `POST .../{id}/pause`,

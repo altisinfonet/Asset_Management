@@ -7514,6 +7514,39 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   The 20-channel limit is count-then-insert, so two simultaneous creates could reach 21. **Send a test** has only the
   general API rate limit.
 
+### B.152 The receiver's confirmation of a hand-over - 2026-12-24 (unreleased, in 0.8.13)
+
+- **Built:** V1.1-6 (ED-109): migration 1080 (columns on `app.assignment`, `identity.receipt_token`), six API
+  operations, the setting, the web page `/confirm-receipt`, the hand-over screen on web and phone, the asset list filter,
+  one mail template and one notification type.
+- **Security points:**
+  - **Token:** 256 random bits; only its SHA-256 is stored; it is looked up before the tenant is known, on the sign-in
+    role (ED-61), which alone reads and writes the table. Valid 14 days.
+  - **GET never answers**, so a mail scanner cannot confirm; only the `POST` from a button does.
+  - **Single use and replay:** spent under the asset's lock in the same go as the answer; the same answer again is a
+    replay that writes nothing; a different one is refused. A newer link, an on-screen answer or "sorted" deletes the
+    unused one; a returned or transferred hand-over refuses it.
+  - **Throttling:** 60 failed lookups per client address and 3 re-sends per receiver's address per window; an unknown
+    token is recorded as the security event `receipt_link_invalid`, without the token.
+  - **The public page shows no receiver name or address**: the organisation, the asset, who handed it over and when.
+  - **Logs:** the token in `/v1/receipt-links/{token}` is masked; the page sends no Referer (page-level `no-referrer` and
+    `referrerPolicy: 'no-referrer'` on its fetches), so the link's token never reaches API logs. The public answers are
+    `no-store`.
+  - **Isolation:** everything after the lookup runs in the token's tenant under row-level security; route, scope and
+    notification-scope replay tests cover the new routes.
+  - **Permissions:** reading `asset:read`; confirming, sending and sorting `asset:checkout`; the setting `catalog:manage`.
+  - **Personal data:** typed name and words only on the assignment (and the report's words in the notification);
+    cleared by person erasure.
+- **Fixed during the build:** the raw token was written to the request log (the path was not masked); the page sent it to
+  the API as `Referer`; a scan-mode check-out ignored the setting.
+- **Tested** (during the build, fake mail): API unit and e2e, web unit and mock Playwright (the confirmation page with
+  axe, narrow screen and Arabic), phone unit tests.
+- **Not tested, known limits:** no real phone, mailbox or mail provider; the new texts in six languages not read by a
+  native speaker. Scan mode asks nobody if the settings have not loaded or could not be read. The phone's done screen is
+  not refreshed after an on-screen answer. Expired links are removed when the next one is stored. The web server, not the
+  API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
+  reset) still send their address as Referer: older, not part of this change.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

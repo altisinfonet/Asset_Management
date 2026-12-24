@@ -1155,11 +1155,14 @@ directory sync)
 - **What:** design your own label layout (size, fields, logo) instead of the six fixed sheets.
 - **Why:** label design is a differentiator [matrix 4.4]; it was second in the cut order [plan 5.1].
 
-**V1.1-6. End-user acceptance** — v1 Should, parked here [backlog 11]; v2 Must with e-signature
+**V1.1-6. End-user acceptance** — v1 Should, parked here [backlog 11]; v2 Must with e-signature · 🟢 unreleased, in 0.8.13
 
 - **What:** the person receiving an asset confirms they got it (a click in an email or on the phone).
 - **Why:** a differentiator (SIT, ME) [matrix 2.5]; viral inside the organisation through employee acknowledgements
   [plan 10 item 2]. The `acceptance_state` field is already on the hand-over record in the data model [plan 7.3].
+- **Built 2026-12-24, unreleased (in 0.8.13; ED-109,** [guide 31](guides/31-receivers-confirmation.md)**):** an e-mailed
+  one-time link without a login, or on the staff member's screen (web and phone); Off, chosen categories or Always;
+  "This isn't right" alerts people; no signature; every plan.
 
 **V1.1-7. Passkeys** — optional in the v1 checklist, deferred here [backlog 11, 12 item 4]
 
@@ -1889,7 +1892,8 @@ Not in v1, v2 or v3 (Won't in every column of plan 5.2, or "Out" in the module m
 
 Every feature → its version. For v1, the status today and the area code from section 2.6.
 
-- **Acceptance by the receiver** — v1 Should, parked in v1.1 (V1.1-6); v2 Must with e-signature (V2-H1) · ⏳
+- **Acceptance by the receiver** — v1 Should, parked in v1.1 (V1.1-6, built, unreleased in 0.8.13); v2 Must with
+  e-signature (V2-H1) · 🟢 without e-signature
 - **Accessories** — v1 (G1) · ✅ 0.2.2
 - **Accounting (ERP) connectors** — v2 Could (export, V2-E11); v3 Should (V3-F5)
 - **Agent (discovery)** — v2 Must (V2-A1)

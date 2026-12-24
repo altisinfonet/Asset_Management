@@ -32,6 +32,7 @@ Lessons so far:
 24. [Sign in with Google in a phone app: the system browser window and a hand-off](#24-sign-in-with-google-in-a-phone-app-the-system-browser-window-and-a-hand-off)
 25. [Numbering systems: why Bengali needs -u-nu-latn](#25-numbering-systems-why-bengali-needs--u-nu-latn)
 26. [Incoming webhooks: a URL that is a password](#26-incoming-webhooks-a-url-that-is-a-password)
+27. [One-time links, and why opening a link must never press a button](#27-one-time-links-and-why-opening-a-link-must-never-press-a-button)
 
 ---
 
@@ -881,3 +882,39 @@ rewritten so that the app shows them as letters and does not act on them.
 **Where to look.** Decision ED-108 in [engineering/decisions.md](engineering/decisions.md); AUDIT B.151;
 `apps/api/src/notifications/channels/` (`dispatcher.ts` sends and pauses, `message.ts` escapes); the guard in
 `apps/api/src/outbound/`; [guide 30](guides/30-slack-and-teams-alerts.md).
+
+## 27. One-time links, and why opening a link must never press a button
+
+**What it is.** A *one-time link* is a web address with a long random code (a *token*) in it, sent to one person by
+e-mail. Whoever opens it may do one thing, once, without a password. Our invitation and password-reset mails work this
+way, and now the receiver's confirmation does too.
+
+**Why we need it.** A student or a teacher who is handed a Chromebook has no account in Axemtra. The link proves "this
+reader got our mail" without asking them to make a password.
+
+**The surprise: you are not the only one who opens your mail's links.** Many school and company mail systems *follow*
+every link to check it for viruses, and chat apps follow links to draw a preview. If merely opening our link confirmed
+the hand-over, a robot would "confirm" a laptop that nobody ever saw. So the two kinds of web request have two jobs:
+
+- **GET** (opening a page) only **shows**.
+- **POST** (pressing a button on that page) **acts**.
+
+Robots open pages; they do not press buttons.
+
+**A simple example.** A courier leaves a card at your door: "You have a parcel, come to the counter." Anyone may read the
+card. The parcel counts as received only when you sign at the counter.
+
+**How we keep the link safe.**
+
+- **Hash only.** The database stores a one-way fingerprint (SHA-256) of the token, never the token. A stolen database
+  cannot rebuild the link.
+- **Single use.** Once answered, it cannot give a second, different answer.
+- **Expiry.** It stops after 14 days, and earlier if the device comes back or a newer link is sent.
+- **Guessing is limited.** After 60 wrong links from one network address in 15 minutes, we stop looking for a while.
+- **It leaks in small ways if you are careless.** A browser may tell the next server the address of the page you were on
+  (the *Referer* header), token included, and servers keep logs. The page therefore sends no Referer, and our API hides
+  the token in its logs.
+
+**Where to look.** Decision ED-109 in [engineering/decisions.md](engineering/decisions.md); AUDIT B.152;
+`apps/api/src/lifecycle/receipt/receipt-links.ts`; the page in `apps/web/src/app/confirm-receipt/`;
+[guide 31](guides/31-receivers-confirmation.md).

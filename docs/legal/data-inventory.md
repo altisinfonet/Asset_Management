@@ -86,6 +86,17 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Purpose | The organisation's record of who had what, when and where |
 | Retention | Kept while the organisation keeps the asset. `asset_history` monthly partitions are dropped after **84 months** (`ASSET_HISTORY_RETENTION_MONTHS`, service-wide). After erasure of a person these rows stay but point at "Erased person"; **free-text notes are not scrubbed** |
 
+**Receiver's confirmation of a hand-over (ED-109; unreleased, in 0.8.13).** Off unless an organisation asks.
+
+| Item | Detail |
+| ---- | ------ |
+| Personal data | On the hand-over (`app.assignment`): the **name the receiver typed** (confirming on the staff member's screen) and **their words** when they report "This isn't right" (up to 500 characters); also when and how they answered (e-mailed link, or on screen; web or phone), which staff account held the screen, when a link was last mailed, and who marked a report as sorted. Children: students with an e-mail address get the link like anybody else |
+| Source | The receiver, on the public page of the link (no login, no name asked) or on the staff member's screen |
+| Purpose | Proof that the receiver got the asset, or that they disputed it |
+| Who can see | Roles that can read assets; the report's words also go in the notification and e-mail to the user who checked the asset out and to the Administrators. The public page shows no receiver name or address: only the organisation, the asset, who handed it over and when |
+| Retention | Kept with the hand-over, as custody (above). Included in the full data export (`assignments`). **Cleared by the erasure of the person** (typed name and words; links deleted). The copies of the words in notifications follow F (12 months) and the sent e-mail is outside the product. History, audit log and outbox hold the way of answering, not the name or the words; the stored answer to a repeated request (24 hours) does |
+| The link (`identity.receipt_token`) | Only the SHA-256 **hash** of the token, the organisation, the hand-over, expiry, when and how it was used. Unused links of a hand-over are deleted when it is answered or sorted, or a newer link is sent. Rows are deleted **30 days after expiry**, when the next link is stored (no daily job), and with the hand-over, the person's erasure and the organisation purge. Failed lookups go to the security log (M) with the IP address |
+
 ### D. Photos and files (`app.attachment`, object storage)
 
 | Item | Detail |
@@ -273,7 +284,8 @@ deletes nothing. Legal holds: the product has none; invoices and credit notes ar
 
 Runs as the separate retention database role, in one transaction, recorded in the operator audit (ids and counts).
 
-- **Deleted:** the person's own attachments and their stored files; every full data export of the organisation; for a
+- **Deleted:** the person's own attachments and their stored files; every full data export of the organisation; the
+  confirmation links of their hand-overs, and the name and words they typed when answering (ED-109); for a
   login: password, two-step factors and codes, sessions and phone tokens, phone push tokens with their waiting and sent pushes, reset/invitation/challenge links, external
   identities, security events of that organisation naming the person, notifications and preferences, saved views, role
   assignments, API keys the person created, invitations, stored idempotency responses, deletion requests, the operator

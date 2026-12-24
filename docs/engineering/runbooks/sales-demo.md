@@ -3,8 +3,11 @@
 ED-110, AUDIT B.153. The operator's side is [guide 32](../../guides/32-sales-demo-organisation.md). There is no alert:
 you come here to create the demo, to get a new password, or because a reset shows **Failed**.
 
-**Not yet tried on the live server.** The command was tried on a local database only. Correct this page at the first
-real run.
+**Tried on the live server on 2026-12-24:** created from the scheduler container, signed in with the password and with
+Google (linked in Account > Security), `--new-password`, and a reset from the console ("Done", 377 records: 210 assets
+plus the people, locations, loans and licences; accessories, stock and the stocktake are written but not counted).
+"Sign in with Google" before linking answered "No account here uses this Google account" once: sign in with the
+password first, then link Google.
 
 ## 1. Create it (once)
 

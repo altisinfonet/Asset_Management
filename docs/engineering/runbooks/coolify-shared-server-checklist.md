@@ -134,7 +134,8 @@ The database and the app both need them, so this way you enter them only once.
 
 ## Step 2: the images on GitHub
 
-- [ ] GitHub > the repository > **Actions**: the newest **CI** run on `main` is green, with the five **Publish** jobs
+- [ ] GitHub > the repository > **Actions** > **CI**: a release run (tag `v*`) or a **Run workflow** run on `main` is
+      green, with the five **Publish** jobs
 - [ ] GitHub > the `altisinfonet` profile > **Packages**: open `api`, `web`, `site`, `docs` and `postgres`. If one says
       **Private**: Package settings > Change visibility > **Public**
 

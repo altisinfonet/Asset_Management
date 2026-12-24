@@ -1,7 +1,7 @@
 # API changelog
 
 What changed in the REST API, release by release, newest first. Only changes a script or integration can notice are
-listed; the full release notes are [`../VERSION.md`](../VERSION.md).
+listed.
 
 **How to read it.** Releases add to `/v1` (new operations, new optional fields, new problem codes, new enum values);
 0.6.2 removed two one-day-old operations as a founder exception, and the first deprecation is in 0.6.7
@@ -10,9 +10,19 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+<!-- docs-site:hide:start -->
+
+Repository note: this page is public (the documentation site and the repository). Describe what a client can notice;
+a security fix gets one neutral line, never how the weakness worked, internal limits and thresholds, infrastructure,
+or audit finding numbers (founder, 2026-12-24).
+
+<!-- docs-site:hide:end -->
+
 ## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels, the receiver's confirmation
 
 422 operations (15 added: 9 for channels, 6 for the confirmation). Additive.
+
+**Builds:** container images are now published for releases, not for every change. No API change.
 
 **The receiver's confirmation**
 
@@ -52,7 +62,7 @@ Operations unchanged. Additive.
 
 - **New enum value `bn`** (Bengali) in the language fields: `language` of the organisation (`tenant.language` of
   `GET /v1/auth/me` and the organisation settings), `effective_language` of `GET /v1/auth/me`, the `code` of
-  `GET /v1/languages` and the language operations of the operator console (`PATCH /v1/operator/languages/{code}`).
+  `GET /v1/languages`<!-- docs-site:hide:start --> and the language operations of the operator console (`PATCH /v1/operator/languages/{code}`)<!-- docs-site:hide:end -->.
   Adding an enum value is additive under the [deprecation policy](deprecation-policy.md): a client with a strict list of
   the six languages should accept `bn` (a language is offered only when `available` is true, and `bn` starts off).
 - **New regional formats** `bn-IN` and `bn-BD` in `locale` (any BCP 47 tag is accepted; these two are in the list). The
@@ -88,9 +98,11 @@ Operations unchanged. Additive.
   there is none, or when the tab icon was uploaded before 0.8.9.
 - **Keep following the links you are given.** The host of a signed link can change when the service moves its files to
   another storage: never store a link or its host.
+<!-- docs-site:hide:start -->
 - **New, operator console only:** `/v1/operator/settings/storage` (read, save, test, the browser's part of the test, switch
   on, back to the server's storage) and the audit actions `operator.settings.storage_*`.
-- File operations can answer `503` `unavailable` with `Retry-After: 60` while the storage's key cannot be read.
+<!-- docs-site:hide:end -->
+- File operations can answer `503` `unavailable` with `Retry-After: 60` while the file storage is not available.
 
 ## 0.8.8 - 2026-12-21 - Settings in the operator console; the public settings
 
@@ -99,9 +111,11 @@ Operations unchanged. Additive.
 - **New, public:** `GET /v1/public/settings` (no sign-in, cached for a minute): `support_email`, and the `logo` and
   `favicon` with their address and size, or `null` for the built-in ones. `GET /v1/public/images/{file}`: such an image;
   its address changes with the image, so it can be cached for good.
+<!-- docs-site:hide:start -->
 - **New, operator console only:** `/v1/operator/settings/*` (email, branding, general), six audit actions
   `operator.settings.*`, and the problem code `settings-not-ready` (409: a mail account is switched on before a test
   mail went through it).
+<!-- docs-site:hide:end -->
 
 ## 0.8.7 - 2026-12-21 - The product is Axemtra; Sign in with Google and Microsoft; Stripe for customers outside India; the Terms for an old sign-up
 
@@ -109,7 +123,7 @@ Operations unchanged. Additive.
 property, six problem codes; request bodies and responses gained optional fields (the sign-up's `accept_terms`,
 Stripe's fields); one field's meaning widened.
 
-- **Changed: the product name is Axemtra and the domain axemtra.com** (was Asset Tracker; ED-100, AUDIT B.134). The
+- **Changed: the product name is Axemtra and the domain axemtra.com** (was Asset Tracker; ED-100). The
   Cloud's API is `https://app.axemtra.com/v1`; the contract's server host defaults to `app.axemtra.com` and the Postman
   collection's `baseUrl` to `https://app.axemtra.com`. The contract's `info.title` is "Axemtra API" and the Postman
   collection's name "Axemtra API"; descriptions and examples say Axemtra. The Postman file is now
@@ -120,17 +134,19 @@ Stripe's fields); one field's meaning widened.
   (`provisioning_uri`) is `Axemtra`. No operation, field or value changed: the problem `type` URLs, the data export's
   `format` (`asset-tracker-data-export`), an invoice's `issuer` (`asset_tracker`) and the package
   `@assettracker/api-client` stay as they are.
-- **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
+- **Changed (sign-up second step):** `SignupOrganisationCreate`, `SignupJoin` and
   `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
   can now be `true` in a sign-up's own step (`POST /v1/signup/verify`, `/password`, `/password/new`, and the
   sign-in's `signup.step`): the sign-up holds no acceptance of the Terms of Service and the Privacy policy in force (a
   sign-up from before 0.8.5, or the texts changed since). Then `POST /v1/signup/organisation`, `/join` and
   `/checkout` need `accept_terms: true`; without it `422 validation` at `/accept_terms` and nothing is created, paid
   for or used up. A sign-up of the texts in force is unchanged (no field needed).
+<!-- docs-site:hide:start -->
 - **Stripe** (ED-99): the payment provider kind `stripe` can be added (`POST /v1/operator/payment-providers`: `key_id`
   the publishable key, `secrets.secret_key`, `secrets.webhook_secret`, `settings.stripe_tax`); its `settings` answer
   `stripe_tax`, `product_ids`, `account_country`, `account_currency`. Its currencies (`kinds[].currencies`) never
   include INR.
+<!-- docs-site:hide:end -->
 - `ProviderCheckout.redirect_url` (new, optional): for Stripe, go to this address (Stripe Checkout); the browser comes
   back to Settings > Plan and billing (or `/signup/payment-return/`) with `checkout`, `provider=stripe` and `result`.
 - `CardSubscription.renewed_by` (new): `paddle`, `stripe` or null: who renews the subscription (our scheduler when
@@ -168,7 +184,7 @@ Stripe's fields); one field's meaning widened.
   `terms_accepted_at`, `terms_version`) and the `invitation.accepted` audit entry's `meta` has `terms_version`. The
   web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
-- **Added (Create an organisation, signed in; lawyer brief F-6, AUDIT B.129):** `CreateOrganisationStep` gains
+- **Added (Create an organisation, signed in):** `CreateOrganisationStep` gains
   `terms_acceptance_required` (boolean; always `false` in a sign-up's own step), and `NewOrganisationCreate` and
   `NewOrganisationJoin` gain an optional `accept_terms` (`true` only). When none of the signed-in person's logins
   accepted the Terms of Service and the Privacy policy in force, `POST /v1/auth/new-organisation` and
@@ -177,8 +193,7 @@ Stripe's fields); one field's meaning widened.
   time. The `invitation.accepted` audit entry's `meta` adds `terms_source` (`carried` or `accepted`). These routes
   take browser sessions only; existing callers keep working while the person's acceptance is current.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
-  `/readyz` answer on the same address for uptime checks. The database runs on the same server (decided 2026-12-18);
-  nothing changes for API clients.
+  `/readyz` answer on the same address for uptime checks. Nothing changes for API clients.
 - **Added:** `Location.is_main_site` (boolean, default `false`): the organisation's main site (head office), at most one
   location of an organisation and never an archived one. Writable on `POST /v1/locations` and `PATCH
   /v1/locations/{id}`: `true` moves the mark from the previous main site (that location is updated too: new version,
@@ -204,12 +219,16 @@ Stripe's fields); one field's meaning widened.
 - **Changed (sign-in):** `POST /v1/auth/login` and `POST /v1/auth/mfa/verify` may set a second cookie,
   `__Host-at_device` (`at_device` without HTTPS), that recognises the browser for the "New sign-in" email. A sign-in
   from a new browser or phone (not seen for the login in 90 days) emails the person; nothing in the answers changed.
+<!-- docs-site:hide:start -->
 - **Added:** the operator audit action `operator.retention.records_purged` (`OperatorAuditEvent.action`).
+<!-- docs-site:hide:end -->
+<!-- docs-site:hide:start -->
 - **Added (operator console, ED-94):** `POST /v1/operator/organisations/{id}/cancel` (reason required,
   `retention_days` 7-365), `POST /v1/operator/organisations/{id}/undo-cancel` and
   `PUT /v1/operator/organisations/{id}/legal-hold`; `OperatorOrganisation` gains `cancellation` and `legal_hold`
   (nullable); four operator audit actions (`operator.organisation.cancel`, `.cancel_undone`, `.legal_hold`,
   `.purge_notice`). `POST .../reactivate` of a cancelled organisation is `409`.
+<!-- docs-site:hide:end -->
 - **Changed:** a cancelled organisation answers like a suspended one: `403 tenant-inactive` on sign-in and on every
   request of its sessions, phone tokens and API keys, until the cancellation is undone or the organisation is deleted.
 - **Added (ED-94, the storage clean-up, off unless the server switches it on):** `Attachment.removed`
@@ -217,13 +236,17 @@ Stripe's fields); one field's meaning widened.
   plan's file storage for 12 months; the record stays, `download_url` and `thumbnail_url` are `null`.
   `GET /v1/plan` gains `storage_cleanup_on` (date or `null`). A new notification type
   `plan.storage_cleanup_warning`.
+<!-- docs-site:hide:start -->
 - **Added:** `GET /v1/operator/organisations/{id}/usage` (operator console only): one organisation's usage over
   `range` `24h`, `7d` (default), `30d`, `90d` or `13m`: totals, a series by hour or day, the 10 slowest route
   patterns, jobs per queue, import and export runs and its size; audited as `operator.organisation.usage_viewed` (a new
   value of `OperatorAuditEvent.action`).
+<!-- docs-site:hide:end -->
+<!-- docs-site:hide:start -->
 - **Added:** `GET /v1/operator/organisations`: an optional `usage` object on each item (24 h and 7 d requests, 4xx,
   5xx, 429 and p95), the `usage` filter (`server_errors`, `client_errors`, `throttled`, `active`, `idle`; a comma
   list) and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`, `p95_7d` (each with `-`).
+<!-- docs-site:hide:end -->
 - **Added:** `GET`, `PUT` and `DELETE /v1/auth/push-device` (`getPushDevice`, `registerPushDevice`,
   `unregisterPushDevice`; tag Auth): the phone app registers the Expo push token of its own sign-in (`{ token,
   platform }`) and reads `PushDeviceStatus` (`available`, `registered`, `platform`, `registered_at`). A phone sign-in
@@ -239,7 +262,7 @@ Stripe's fields); one field's meaning widened.
   `/v1/auth/new-organisation` operations answer `403 forbidden` (documented on the operations).
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to
-  answer `500` where the value reached the database.
+  answer `500`.
 - **Changed:** the Snipe-IT `token` (`POST /v1/integrations/connections`, `PATCH /v1/integrations/connections/{id}`,
   `POST /v1/integrations/snipeit/test`) is trimmed and must be visible ASCII; a control or non-ASCII character is `422`
   (was `500` on Test connection).
@@ -262,8 +285,10 @@ Stripe's fields); one field's meaning widened.
   Paddle's invoices; `GET /v1/plan/invoices/{id}/pdf` downloads them, `502` when Paddle cannot be reached).
 - **Added:** `502 payment-provider-error` on `POST /v1/plan/subscription/cancel` (a Paddle subscription is cancelled at
   Paddle first).
+<!-- docs-site:hide:start -->
 - **Added (operator):** `settings.tax_category` and `settings.product_ids` of a Paddle provider; Paddle's secrets
   `api_key` and `webhook_secret`.
+<!-- docs-site:hide:end -->
 - **Changed (behaviour):** `POST /v1/plan/checkout` on a live Paddle subscription changes the plan at Paddle and answers
   the plan without `checkout`; through Paddle, a customer the evidence places in India gets `409
   payment-location-mismatch` before anything is charged.
@@ -275,17 +300,18 @@ Stripe's fields); one field's meaning widened.
 - **Added:** the problem `payment-location-mismatch` (`409`, extension members `reason`: `card_issued_in_india` or
   `located_in_india`, and `currency`) on `POST /v1/plan/checkout`, `POST /v1/plan/checkout/confirm`,
   `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`: the
-  payment is not in INR and its evidence places the customer in India (a card or UPI issued in India; or no card
-  country reported and the billing country or the client address's country is India). It was refunded in full and
+  payment is not in INR and its evidence places the customer in India. It was refunded in full and
   nothing was activated or invoiced; set India as the billing country and pay again in INR.
 - **Added:** `location_refusal` (`reason`, `currency`, `at`; `null` otherwise) on `OrganisationPlan`
   (`GET /v1/plan`): the last first payment refused for its location in the last 7 days, unless a plan was paid since.
 - **Added:** `location_action` (`card_issued_in_india` or `null`) on `CardSubscription`: the saved card was issued in
   India and the subscription is not in INR, so it is never charged automatically; the renewal waits for the customer.
+<!-- docs-site:hide:start -->
 - **Added (operator):** `status` (`paid`, `refused`) and `location` (`OperatorPaymentLocation`: `billing_country`,
   `ip_country`, `card_country`, `card_international`, `decided`, `basis`, `mismatch`; `null` before 0.8.3) on
   `OperatorPayment` (`payments[]` of `GET /v1/operator/organisations/{id}/plan`, which now also lists refused
   payments); `location_mismatches` (`total`, `refused`) on `OperatorFunnel` (`GET /v1/operator/funnel`).
+<!-- docs-site:hide:end -->
 - **Changed (behaviour):** a payment in another currency than INR made with a card or UPI issued in India is refunded
   in full instead of being kept as an export.
 
@@ -302,12 +328,12 @@ Stripe's fields); one field's meaning widened.
   `method: upi` for a checkout or renewal approval that is not in INR is `422` at `/method` (`method-unavailable`).
   Outside INR the first payment is by card also when `method` is left out (so a provider whose card needs the mobile
   number answers `phone_required: true`).
-- **Added (operator):** `settings.currencies` ("Currencies accepted", INR when not set) on `PaymentProvider`,
+- <!-- docs-site:hide:start -->**Added (operator):** `settings.currencies` ("Currencies accepted", INR when not set) on `PaymentProvider`,
   `PaymentProviderCreate` and `PaymentProviderUpdate`, and `currencies` on `PaymentProviderList.kinds[]` (the kind's
   own list; `null`: any). A currency the kind cannot take is `422` at `/settings/currencies/{i}`
-  (`currency-unsupported`); Cashfree and PayU take INR only. **Changed:** a new checkout is offered only the
-  providers whose "Currencies accepted" hold its currency (renewals of existing subscriptions are not affected), and
-  `PATCH /v1/operator/payment-providers/{id}` keeps a setting left out of `settings` (it used to replace them all).
+  (`currency-unsupported`); Cashfree and PayU take INR only. <!-- docs-site:hide:end -->**Changed:** a new checkout is offered only the
+  providers whose "Currencies accepted" hold its currency (renewals of existing subscriptions are not affected)<!-- docs-site:hide:start -->, and
+  `PATCH /v1/operator/payment-providers/{id}` keeps a setting left out of `settings` (it used to replace them all)<!-- docs-site:hide:end -->.
 - **Changed (description only):** `tax: local` of `GET /v1/public/prices` means "before tax, no GST for a card issued
   outside India"; nothing local is added.
 
@@ -339,8 +365,10 @@ ED-86, plan decision 37. No operation added (365 with the prices of ED-88). All 
 - **Added:** `financial_year_start` and `depreciated_this_financial_year` on `AssetDepreciation`; the optional
   `depreciated_this_year` column of the `depreciation` report; `first_day_of_week` on `ReportOverview` (weeks start on
   it; Monday for organisations from before 0.8.0).
+<!-- docs-site:hide:start -->
 - **Added (operator):** `country` and `paying_country` on `OperatorOrganisation`; the `country` and `paying_country`
   filters of `GET /v1/operator/organisations` (ISO codes; `none`: no billing details).
+<!-- docs-site:hide:end -->
 
 ## 0.8.0 - 2026-12-15 - Prices per currency, the customer chooses the payment provider
 
@@ -360,12 +388,14 @@ Plan decision 37, ED-88. 365 operations (three added, all for the operator). All
   `provider-unavailable`, before anything is recorded.
 - **Changed, compatible:** prices come from the operator's price list (before tax), no longer from the code; the
   amounts are unchanged for INR.
+<!-- docs-site:hide:start -->
 - **Added (operator):** `GET /v1/operator/prices` (`getOperatorPrices`, `OperatorPriceList`), `PUT
   /v1/operator/prices/{currency}` (`setOperatorCurrencyPrices`, the authenticator code again,
   `OperatorPriceChangeResult` with the `notices` of an increase) and `PUT /v1/operator/country-currencies`
   (`setOperatorCountryCurrencies`); the audit actions `operator.billing.prices_updated` and
   `operator.billing.currency_rules_updated`. `PaymentRouting` is now described as the availability list (same
   fields); its `priced_currencies` come from the price list.
+<!-- docs-site:hide:end -->
 ## 0.8.0 - 2026-12-15 - Language and regional format
 
 ED-87 (plan decision 37). Three operations added (368 with those of ED-88). All changes are additive.
@@ -394,9 +424,11 @@ ED-87 (plan decision 37). Three operations added (368 with those of ED-88). All 
   regional format (its day order and separator, its decimal sign without thousands separators, `;` between the columns
   when the decimal sign is a comma; datetimes as `15.12.2026 23:30` in the organisation's time zone) instead of ISO.
   Ignored for `xlsx`. The default keeps every existing script's files as they were.
+<!-- docs-site:hide:start -->
 - **Added (operator):** `GET /v1/operator/languages` (`listOperatorLanguages`) and `PATCH /v1/operator/languages/{code}`
   (`updateOperatorLanguage`, `OperatorLanguageUpdate` with `available` and `beta`); the operator audit action
   `operator.language.updated`.
+<!-- docs-site:hide:end -->
 - **Unchanged:** API error messages stay English, with their stable `code`.
 
 ## 0.7.2 - 2026-12-15 - Payment follow-ups
@@ -409,10 +441,12 @@ ED-85 phase 2. 362 operations (one added). All changes are additive.
   without a number such a provider needs answers `422 validation` at `/phone` with the code `phone-required` (before,
   Cashfree's answered `/phone` with `required`; PayU's UPI AutoPay went without). `GET /v1/plan/billing-details`
   shows the number given at a paid sign-up until the details are saved.
+<!-- docs-site:hide:start -->
 - **Added (operator):** `POST /v1/operator/organisations/{id}/payments/{paymentId}/refund`
   (`refundOperatorOrganisationPayment`, `OperatorRefundCreate` -> `OperatorRefundResult`); `payments`
   (`OperatorPayment[]`, with `refunds`) on `OperatorPlanDetail`; `priced_currencies` on `PaymentRouting`; the
   operator audit action `operator.billing.payment_refunded`.
+<!-- docs-site:hide:end -->
 
 ## 0.7.1 - 2026-12-14 - Cashfree, PayU; card or UPI AutoPay chosen before the checkout
 
@@ -421,8 +455,8 @@ ED-85 phase 2. 361 operations (PayU adds one).
 - **Changed, compatible:** `ProviderCheckout` gains the optional `session_id` and `environment` (`sandbox`,
   `production`), present only when `provider` is `cashfree` (open Cashfree's hosted subscription checkout with
   cashfree.js `subscriptionsCheckout`); confirm a Cashfree payment with `checkout_id` and
-  `provider_response: { subscription_id }`. The operator's `cashfree` kind is now `available` (app id, `secret_key`,
-  `mode` as chosen; a `TEST...` app id is test). A Cashfree checkout without a payer's mobile number answers `422
+  `provider_response: { subscription_id }`.<!-- docs-site:hide:start --> The operator's `cashfree` kind is now `available` (app id, `secret_key`,
+  `mode` as chosen; a `TEST...` app id is test).<!-- docs-site:hide:end --> A Cashfree checkout without a payer's mobile number answers `422
   validation` with the pointer `/phone`. `provider-not-available` now names Stripe only.
 
 **Card or UPI AutoPay chosen before the checkout.** A recurring Razorpay order carries one payment method (without one, Razorpay Checkout offers cards only), so the
@@ -444,7 +478,7 @@ method is chosen before the checkout is created. 360 operations.
   `result`. `ProviderCheckout.form` (`action`, `method`, `fields`, or `null`): a hosted checkout the page submits as a
   form (PayU); `provider` and `payment_provider` may now be `payu`.
 - **Changed, compatible:** `POST /v1/billing/webhooks/{providerId}` also takes `application/x-www-form-urlencoded`
-  (PayU's payment webhook, verified by its reverse hash).
+  (PayU's payment webhook, verified).
 - Integrations that open the checkout themselves: when `form` is present, post its `fields` to its `action` instead
   of opening Razorpay Checkout; afterwards confirm with `checkout_id` alone (`POST /v1/plan/checkout/confirm`, or the
   same sign-up or new-organisation call with `checkout_id` and an empty `provider_response`).
@@ -456,8 +490,8 @@ ED-85. 360 operations.
 - **Added:** `POST /v1/plan/subscription/approve-renewal` (`approveOrganisationRenewal`), `GET`/`PUT
   /v1/plan/billing-details` (`BillingDetails`, `BillingDetailsUpdate`), `GET /v1/plan/invoices/{id}/pdf`
   (`application/pdf`), `POST /v1/billing/webhooks/{providerId}` (a provider's webhook); problem codes
-  `provider-in-use` (409) and `provider-not-available` (422); ten operator operations (`/v1/operator/payment-providers`,
-  `/v1/operator/payment-routing`).
+  `provider-in-use` (409) and `provider-not-available` (422)<!-- docs-site:hide:start -->; ten operator operations (`/v1/operator/payment-providers`,
+  `/v1/operator/payment-routing`)<!-- docs-site:hide:end -->.
 - **Changed, compatible:** `ProviderCheckout` gains `provider_id`, `checkout_id`, `order_id`, `customer_id`,
   `recurring`, `amount`, `currency`, `prefill.contact`; `provider` and `payment_provider` gain values.
   `CardSubscription` gains `current_period_start`, `approval_required`, `renewal_in_progress`, `next_charge_on`,
@@ -511,9 +545,11 @@ time (`date`) are the organisation's calendar days. 345 operations.
   (`POST /v1/signup/verify`, `GET /v1/auth/new-organisation`, the sign-in's `signup`). Both are always `false` from
   0.6.7 and marked `deprecated: true`; nothing replaces them (a second Free organisation needs a paid plan, as before).
   Ignore them.
+<!-- docs-site:hide:start -->
 - **Removed (operator console only):** `GET /v1/operator/signup-approvals` and `POST /v1/operator/signup-approvals`
   (founder decision 2026-12-11; ED-78 amendment). `/v1/operator/*` is our internal tool and is not covered by the
   deprecation promise. 340 operations (was 342).
+<!-- docs-site:hide:end -->
 
 ## Unreleased (in 0.6.2) - Sign in finishes a sign-up
 
@@ -522,7 +558,7 @@ time (`date`) are the organisation's calendar days. 345 operations.
   `POST /v1/auth/new-organisation`); there is no request for approval any more. Both now answer `404`. Removed at
   once, without a deprecation period, as a founder exception: one day old, no external API users yet (ED-76,
   amendment of 2026-12-10). The `approval_requested` field of the step and of `403 second-free-organisation` stays
-  (`true` only for a request made before). The operator's `GET`/`POST /v1/operator/signup-approvals` are unchanged.
+  (`true` only for a request made before).<!-- docs-site:hide:start --> The operator's `GET`/`POST /v1/operator/signup-approvals` are unchanged.<!-- docs-site:hide:end -->
 - **Changed:** the deprecation promise is **6 months** (was 12) from 2026-12-10 (ED-76, amendment). See the
   [deprecation policy](deprecation-policy.md).
 - **Changed:** the `second-free-organisation` problem says "choose a paid plan" (title, detail and `fix`).

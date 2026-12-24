@@ -109,7 +109,7 @@ The **Where and who** card shows one line:
 
 While it is waiting or reported, the buttons are **Confirm on this screen** and **Send the link again**. A reported
 hand-over also has **Mark as sorted** (see Part 5). **Send the link again** e-mails a new link; the old one stops
-working. It needs an e-mail address, and it can be pressed three times in about 15 minutes for one address.
+working. It needs an e-mail address, and it can be pressed only a few times in a short while for one address.
 
 The phone's asset card shows **Waiting for confirmation** or the report, with **Confirm on this screen**. After a report
 is marked as sorted, it shows **Sorted by** and no button. A confirmed hand-over shows no line on the phone, unless there
@@ -154,8 +154,8 @@ CB-014 ... reported as not right**, with the person's words. Then somebody sorts
 | "This link is not valid."                             | A newer link was sent, or the hand-over was answered on screen. Use the newest e-mail, or check the asset page.     |
 | "This link was already used."                         | The answer is recorded. If it needs to change, a report can still be confirmed on screen or with a new link.        |
 | "This hand-over has ended."                           | The asset was returned, moved on, or the action was undone. Nothing to confirm.                                     |
-| "The link was sent to this address too often."        | Wait about 15 minutes, or use **Confirm on this screen**.                                                           |
-| "Too many tries. Try again in a few minutes."         | Too many wrong links were opened from the same network. Wait about 15 minutes.                                      |
+| "The link was sent to this address too often."        | Wait a few minutes, or use **Confirm on this screen**.                                                              |
+| "Too many tries. Try again in a few minutes."         | Too many wrong links were opened. Wait a few minutes, then try again.                                               |
 | Did a mail scanner confirm it?                        | No. Many mail systems open links to check them. Opening only shows the page; an answer needs a button press.        |
 
 ## Related guides

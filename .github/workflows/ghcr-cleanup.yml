@@ -1,0 +1,49 @@
+# Deletes old image versions in GHCR (scripts/ci/ghcr-cleanup.mjs). By hand only, and a dry run unless you untick it:
+# first read what it would delete, and check that no version a server runs is in the list. Put those commit ids in the
+# repository variable GHCR_KEEP_TAGS (DB_IMAGE_TAG especially: the database image is changed rarely).
+# docs/engineering/ci.md.
+name: GHCR clean-up
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what would be deleted
+        type: boolean
+        default: true
+      keep:
+        description: Newest versions to keep per image (at least 3)
+        default: '3'
+      keep_tags:
+        description: More tags to keep (commit ids a server runs), besides the variable GHCR_KEEP_TAGS
+        default: ''
+
+concurrency:
+  group: ghcr-cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Delete old image versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Clean up
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          KEEP: ${{ inputs.keep }}
+          KEEP_TAGS: ${{ vars.GHCR_KEEP_TAGS }} ${{ inputs.keep_tags }}
+        run: node scripts/ci/ghcr-cleanup.mjs

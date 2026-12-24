@@ -1,7 +1,6 @@
 # SAST (M1-CI-03): CodeQL for JavaScript/TypeScript, plus the workflow files themselves ("actions").
-# Code scanning on a PRIVATE repository needs GitHub Advanced Security; if it is not available, set the
-# repository variable CODEQL_DISABLED=true (Settings > Secrets and variables > Actions > Variables) instead
-# of deleting this file. See docs/engineering/ci.md.
+# Code scanning on a PRIVATE repository needs GitHub Advanced Security, which we do not have: the job is skipped
+# when the repository is private. CODEQL_DISABLED=true (repository variable) skips it too. See docs/engineering/ci.md.
 name: CodeQL
 
 on:
@@ -22,7 +21,8 @@ permissions:
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
-    if: vars.CODEQL_DISABLED != 'true'
+    # toJSON: only a payload that really says `private: false` runs it (a missing value would compare equal to false)
+    if: vars.CODEQL_DISABLED != 'true' && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

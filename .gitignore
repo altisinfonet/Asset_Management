@@ -61,3 +61,7 @@ client_secret_*.json
 
 # The founder's filled-in copy of docs/engineering/runbooks/coolify-shared-server-checklist.md (server address, ids)
 docs/COOLIFY-SETUP.md
+
+# scripts/ci/local-full.sh
+/sbom/
+/apps/api/e2e-*.json

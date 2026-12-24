@@ -46,7 +46,7 @@ const doc = {
       '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
       '- The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.',
       '- **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.',
-      '- **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and its own database role that cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.',
+      '- **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and it cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.',
       '- **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.',
       '',
       '## Account security',
@@ -193,7 +193,7 @@ const PROBLEM_CODES = {
   // [M6-RAZORPAY] ED-79: Razorpay payments
   'payment-verification-failed': [[400], 'A payment (Razorpay Checkout\'s `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.'],
   // [PAY-LOCATION] 0.8.3, ED-88 amendment: the evidence places the customer in India, the payment is not in INR
-  'payment-location-mismatch': [[409], "The payment's evidence places the customer in India (the card or UPI was issued in India: `reason` `card_issued_in_india`; or the provider did not say and the billing or client address's country is India: `located_in_india`) and the payment is not in INR. A customer in India pays in rupees with GST, so the payment was refunded in full and nothing was activated or invoiced. Extension members: `reason`, `currency`."],
+  'payment-location-mismatch': [[409], "The payment's evidence places the customer in India (`reason`: `card_issued_in_india` or `located_in_india`) and the payment is not in INR. A customer in India pays in rupees with GST, so the payment was refunded in full and nothing was activated or invoiced. Extension members: `reason`, `currency`."],
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
   'settings-not-ready': [[409], 'The change needs a step before it: a mail or storage account must be saved before it is tested, and pass its test unchanged before it is switched on; and a change of the storage is refused while files are missing in the new one.'],
@@ -633,7 +633,7 @@ defineResource('LoanerPool', {
 });
 S_.LoanerPool.required.push('effective_default_loan_days', 'email_borrowers_without_login', 'member_count', 'available_count', 'checked_out_count', 'overdue_count', 'due_today_count');
 defineResource('Repair', {
-  description: 'Repair / maintenance log entry (table `maintenance_record`).',
+  description: 'Repair / maintenance log entry.',
   props: {
     asset_id: uuid(),
     kind: en(['repair', 'maintenance', 'inspection', 'upgrade'], { default: 'repair' }),
@@ -1968,7 +1968,7 @@ addOp('/v1/assets/{id}/assignments', 'get', {
 });
 addOp('/v1/scan/resolve', 'get', {
   tag: 'Assets', id: 'resolveScan', summary: 'Resolve a scanned code', perm: 'asset:read', hasId: true,
-  description: 'Accepts the opaque QR `label_code`, the whole label URL (`<PUBLIC_URL>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or (M2 wave 2) `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller\'s tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing (60 per throttle window by default) is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.',
+  description: 'Accepts the opaque QR `label_code`, the whole label URL (`<PUBLIC_URL>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or (M2 wave 2) `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller\'s tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.',
   problems: { 409: { codes: ['conflict'], text: 'The serial number belongs to several assets; use the label or the asset tag.' } },
   params: [{ name: 'code', in: 'query', required: true, description: 'Scanned value.', schema: str({ minLength: 1, maxLength: 200 }) }],
   success: { 200: okResp(200, 'The matching asset, accessory or consumable.', S('ScanResolveResponse'), { replay: false }) },
@@ -2541,8 +2541,8 @@ addOp('/v1/files/{token}', 'get', {
 addOp('/v1/audit-log', 'get', {
   tag: 'Audit', id: 'listAuditLog', summary: 'Query the audit log', perm: 'audit:read', hasId: false,
   description: [
-    'Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation\'s own entries only (row-level security); `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation\'s audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).',
-    'Secrets never appear: `diff` was redacted when it was written and the redaction runs again on every read (passwords and their hashes, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.',
+    'Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation\'s own entries only; `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation\'s audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).',
+    'Secrets never appear (passwords, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.',
   ].join('\n\n'),
   params: [P('Cursor'), P('Limit'), qp('entity_type', str({ maxLength: 60 }), 'Filter by entity type, e.g. `asset`.'), qp('entity_id', uuid(), 'Filter by entity id.'), qp('actor_user_id', uuid(), 'Filter by acting user.'), qp('actor_type', en(['user', 'api_key', 'integration', 'system']), '[M5-AUD-01] Filter by the kind of actor.'), qp('action', str({ maxLength: 100 }), 'Exact action, e.g. `asset.checkout`.'), qp('request_id', str({ maxLength: 200 }), 'Everything done by one request.'), qp('from', dt(), 'At or after.'), qp('to', dt(), 'Before.')],
   success: { 200: okResp(200, 'A page of audit entries.', S('AuditEntryList'), { replay: false }) },
@@ -4411,7 +4411,7 @@ S_.Me.required.push('mfa_policy');
     '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).';
   const locked = doc['x-problem-codes']?.['account-locked'] ?? null;
   if (locked && typeof locked === 'object' && 'description' in locked) {
-    locked.description = 'Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After.';
+    locked.description = 'Too many failed sign-in or re-authentication attempts for this account. The account is locked for a while; see Retry-After.';
   }
 }
 // [ED-68 amendment 2026-12-07] END
@@ -4514,7 +4514,7 @@ S_.Me.required.push('mfa_policy');
       { name: 'filters', in: 'query', style: 'form', explode: true, description: 'The report\'s filters (`ReportDefinition.filters`) as query parameters, lists comma-separated. A name that is neither a filter of the report nor a paging parameter is refused (`400`, field code `unknown-filter`), so a misspelled filter never shows every row.', schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) } },
     ],
     description: [
-      'One page of the report over what the caller may read: tenant isolation by row-level security, the location scope of `report:read` narrowed to the scope of each permission the report `requires` (a site-limited user\'s report covers their sites only). Rows are computed when asked (`as_of`).',
+      'One page of the report over what the caller may read: the organisation\'s own records only, the location scope of `report:read` narrowed to the scope of each permission the report `requires` (a site-limited user\'s report covers their sites only). Rows are computed when asked (`as_of`).',
       'Money is never summed across currencies: each row has one `currency`, and `totals` has one entry per currency.',
     ].join('\n\n'),
     problems: { 403: { codes: ['forbidden'], text: 'Missing `report:read` or a permission the report requires.' } },
@@ -5204,7 +5204,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/signup/password', 'post', {
     tag: 'Sign-up', id: 'confirmSignupPassword', summary: 'Confirm the password you chose at sign-up', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`), five a window per sign-up `429`, each in the security log. Only the link\'s token (`403` for a sign-in\'s).',
+    description: 'Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`); too many wrong ones answer `429`. Only the link\'s token (`403` for a sign-in\'s).',
     body: jsonBody(S('SignupPassword'), true, { token: 'tok_from_the_email_link_example_only', password: 'correct horse battery staple' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'forbidden'], text: 'Sign-up is off, or the token is a sign-in\'s.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'Not the password chosen at sign-up (`/password`, code `incorrect`).' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'Confirmed: the step, `password_confirmed` true.', S('CreateOrganisationStep'), { replay: false }) },
@@ -5460,7 +5460,7 @@ S_.Me.required.push('mfa_policy');
       { name: 'X-Razorpay-Signature', in: 'header', required: true, description: 'Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
       { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
     ],
-    description: '**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation\'s plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.',
+    description: '**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation\'s plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.',
     body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'subscription.charged', contains: ['subscription', 'payment'], payload: { subscription: { entity: { id: 'sub_EXAMPLEonly0001', status: 'active' } } }, created_at: 1765359000 }),
     problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'This server does not use Razorpay.' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
@@ -5496,7 +5496,7 @@ S_.Me.required.push('mfa_policy');
   const WHAT = 'The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone\'s next request is `401 device-signed-out`), every API key the login created is revoked. ' +
     `After ${GRACE} the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). ` +
     'Kept, without the person\'s details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. ' +
-    'Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation\'s only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation.';
+    'Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation\'s only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation.';
   const OTHER = obj({
     slug: str({ description: 'The organisation\'s short name.' }),
     name: str(),
@@ -6000,7 +6000,7 @@ S_.Me.required.push('mfa_policy');
       description: 'Only with `group=support_session`: this entry stands for every request (`operator.support.request`) of one support session; its other fields are those of the latest request. `null` for an ordinary entry.',
     },
   });
-  S_.OperatorAuditEvent.properties.detail.description = 'What the action recorded, redacted like the organisation\'s audit log (a value under a key that names a secret is `[REDACTED]`, and so is a token-like segment of a support request\'s `path`). A plan change: `before` and `after`; a suspension: `reason`; a support session: `session_id`, `level`, `reason`, `expires_at`, `end_reason`; a support request: `session_id`, `method`, `path`, `status` and `refused` when it was refused.';
+  S_.OperatorAuditEvent.properties.detail.description = 'What the action recorded, redacted like the organisation\'s audit log (secrets show as `[REDACTED]`). A plan change: `before` and `after`; a suspension: `reason`; a support session: `session_id`, `level`, `reason`, `expires_at`, `end_reason`; a support request: `session_id`, `method`, `path`, `status` and `refused` when it was refused.';
   S_.OperatorAuditEvent.required.push('user_agent', 'request_id', 'group');
   S_.OperatorList = obj({ data: arr(S('Operator')) }, ['data']);
 
@@ -6065,7 +6065,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/support-requests', 'get', {
     tag: 'Operator', id: 'listOperatorSupportRequests', summary: 'Contact support messages of every organisation', hasId: false, extensions: OPERATOR,
-    description: 'The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read from the control-plane copy the api writes with each message (the console never reads an organisation\'s own tables); read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).',
+    description: 'The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).',
     params: [
       P('Cursor'), P('Limit'),
       qp('organisation_id', uuid(), 'Only the messages of this organisation.'),
@@ -6257,7 +6257,7 @@ S_.Me.required.push('mfa_policy');
       { name: 'X-Razorpay-Signature', in: 'header', required: false, description: 'Razorpay: hex HMAC-SHA256 of the raw body under the provider\'s webhook secret, checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
       { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once per provider (a replay answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
     ],
-    description: '**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider\'s signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription\'s period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.',
+    description: '**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider\'s signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription\'s period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.',
     body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'payment.captured', contains: ['payment'], payload: { payment: { entity: { id: 'pay_EXAMPLEonly0001', order_id: 'order_EXAMPLEonly0001', status: 'captured' } } }, created_at: 1765359000 }),
     problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'No such payment provider (or it was removed).' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
@@ -6290,17 +6290,17 @@ S_.Me.required.push('mfa_policy');
   // the webhook also takes PayU's form (its fields and reverse hash, no signature header)
   const payuHook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
   payuHook.requestBody.content['application/x-www-form-urlencoded'] = {
-    schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }), description: 'PayU: the payment\'s fields as PayU posts them (`mihpayid`, `status`, `txnid`, `amount`, `key`, `udf1`..., `hash`); the reverse hash `sha512(SALT|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)` is checked in constant time before anything is read.' },
+    schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }), description: 'PayU: the payment\'s fields as PayU posts them (`mihpayid`, `status`, `txnid`, `amount`, `key`, `udf1`..., `hash`); verified before anything is read.' },
     example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' },
   };
-  payuHook.description += ' PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted.';
+  payuHook.description += ' PayU (`application/x-www-form-urlencoded`): verified before anything is read.';
 
   addOp('/v1/billing/checkout-return/{checkoutId}', 'post', {
     tag: 'Billing', id: 'returnFromHostedCheckout', summary: 'Return from a hosted checkout (PayU)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
     params: [
       { name: 'checkoutId', in: 'path', required: true, description: 'Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider.', schema: uuid() },
     ],
-    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
+    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation, also with the provider itself. A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
     body: { required: false, content: { 'application/x-www-form-urlencoded': { schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) }, example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' } } } },
     problems: { 400: { codes: ['bad-request'], text: 'Not a form, or the checkout id is not a uuid.' } },
     success: { 303: { description: 'To the web app\'s page that confirms the payment (`Location`), with `checkout` and `result`.', headers: { 'X-Request-Id': H('RequestId'), Location: { description: 'The web app: `/settings/plan/?checkout=...&result=paid|pending|failed` or `/signup/payment-return/?...`.', schema: str({ format: 'uri' }) } } } },
@@ -6375,7 +6375,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/operator/payment-providers', 'post', {
     tag: 'Operator', id: 'addOperatorPaymentProvider', summary: 'Add a payment provider', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: 'Adds a provider account, DISABLED (test it, then enable it). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only).',
+    description: 'Adds a provider account, DISABLED (test it, then enable it). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only).',
     body: jsonBody(S('PaymentProviderCreate'), true, { kind: 'razorpay', label: 'Razorpay India (test)', key_id: 'rzp_test_EXAMPLEonlyKeyId', secrets: { key_secret: 'EXAMPLE-only-secret', webhook_secret: 'EXAMPLE-only-webhook' }, code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation', 'mfa-invalid-code', 'provider-not-available'], text: 'A missing or malformed key, a wrong authenticator code, or a kind not built yet.' }, 429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' } },
     success: { 201: okResp(201, 'The provider.', S('PaymentProvider'), { replay: false }) },
@@ -6906,18 +6906,18 @@ S_.Me.required.push('mfa_policy');
     type: ['string', 'null'],
     enum: ['stopped', 'refund_when_debited', 'refunded', null],
     examples: ['refund_when_debited'],
-    description: 'After Cancel subscription (0.8.1, AUDIT B.102): what happened to a renewal debit that was already under way (inside the debit window, about 2 days before `current_period_end`). `stopped`: the provider stopped it, nothing is debited; `refund_when_debited`: it could no longer be stopped (Razorpay, or a debit already made), so it is refunded in full when it comes, with a credit note, and the plan still ends at the period end; `refunded`: it came and was refunded. `null` otherwise. Clients must accept values they do not know.',
+    description: 'After Cancel subscription (0.8.1): what happened to a renewal debit that was already under way (inside the debit window, about 2 days before `current_period_end`). `stopped`: the provider stopped it, nothing is debited; `refund_when_debited`: it could no longer be stopped (Razorpay, or a debit already made), so it is refunded in full when it comes, with a credit note, and the plan still ends at the period end; `refunded`: it came and was refunded. `null` otherwise. Clients must accept values they do not know.',
   };
   const cancelOp = doc.paths['/v1/plan/subscription/cancel'].post;
-  cancelOp.description += ' A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1, AUDIT B.102).';
-  const LIMIT_TEXT = ' Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`.';
+  cancelOp.description += ' A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1).';
+  const LIMIT_TEXT = ' Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`.';
   for (const p of ['/v1/billing/webhooks/{providerId}', '/v1/billing/checkout-return/{checkoutId}', '/v1/billing/razorpay/webhook']) {
     const op = doc.paths[p].post;
     op.responses['429'] = R('TooManyRequests');
     op.description += LIMIT_TEXT;
   }
   const hook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
-  hook.description += ' Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU\'s refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`).';
+  hook.description += ' Since 0.8.1: a notice that cannot be verified never changes a state; a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event never makes a cancelled mandate active again (`mandate_stays_cancelled`).';
   S_.RazorpayWebhookReceived.properties.outcome.description = 'What was done: `paid`, `failed`, `pending`, `refunded` (a payment that must not count, or a second payment of one: given back), `refund_failed`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `amount_mismatch`, `mandate_<status>`, `mandate_stays_cancelled`, `refund_noted`, `ignored`, ... Clients must accept values they do not know.';
 }
 // [PAY-REVIEW] END
@@ -6946,7 +6946,7 @@ S_.Me.required.push('mfa_policy');
       qp('country', str({ pattern: '^[A-Za-z]{2}$', examples: ['DE'] }), 'ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor\'s browser language: `currency` is the one a checkout from it pays in. Left out: the server\'s default country.'),
       { name: 'If-None-Match', in: 'header', required: false, description: 'The `ETag` of a cached copy: unchanged, the answer is `304` with no body.', schema: str({ maxLength: 200 }) },
     ],
-    description: '[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console\'s **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor\'s browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website\'s origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`.',
+    description: '[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console\'s **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor\'s browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website\'s origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address; over it `429 too-many-requests` with `Retry-After`.',
     success: { 200: okResp(200, 'The price list and the country\'s currency.', S('PublicPrices'), { replay: false }) },
   });
   const op = doc.paths['/v1/public/prices'].get;
@@ -6983,7 +6983,7 @@ S_.Me.required.push('mfa_policy');
   P.currency_reason = { type: ['string', 'null'], enum: ['billing_country', 'default_country', 'fallback', null], examples: ['billing_country'], description: '0.8.2: why `currency`: `billing_country` (the currency of the country in the billing details), `default_country` (no billing details yet: the server\'s default country, `paying_country`), `fallback` (INR, because `wanted_currency`, the paying country\'s own currency, has no price at all yet). Say it above the plans ("Prices in USD because your billing country is United States"). `null` when it cannot be worked out. Clients must accept values they do not know.' };
   P.paying_country = nstr({ pattern: '^[A-Z]{2}$', examples: ['US'], description: '0.8.2: the paying country the currency comes from: the billing details\' country, else the server\'s default country (`BILLING_DEFAULT_COUNTRY`).' });
   P.wanted_currency = { ...CURRENCY, type: ['string', 'null'], description: '0.8.2: the paying country\'s own currency (the operator\'s exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.' };
-  P.tax_note = { type: ['string', 'null'], enum: ['gst', 'before_tax', null], examples: ['before_tax'], description: '0.8.2: the tax sentence under the prices. `gst`: the prices are in INR, before GST, and GST (18 %) is added to the payment (an Indian card or UPI always pays it; a card issued outside India gets the GST part refunded at once, AUDIT B.103). `before_tax`: another currency, before tax; such a payment is taken from a card issued outside India and is an export of services without GST. Clients must accept values they do not know.' };
+  P.tax_note = { type: ['string', 'null'], enum: ['gst', 'before_tax', null], examples: ['before_tax'], description: '0.8.2: the tax sentence under the prices. `gst`: the prices are in INR, before GST, and GST (18 %) is added to the payment (an Indian card or UPI always pays it; a card issued outside India gets the GST part refunded at once). `before_tax`: another currency, before tax; such a payment is taken from a card issued outside India and is an export of services without GST. Clients must accept values they do not know.' };
   P.no_payment_option = bool({ description: '0.8.2: `true` when online payment works on this server but no payment provider takes `currency` yet (no provider\'s "Currencies accepted" has it): say "There is no way to pay in USD online yet" instead of the plans\' buttons; `checkout_available` is `false`.' });
   S_.OrganisationPlan.required.push('currency_reason', 'paying_country', 'wanted_currency', 'tax_note', 'no_payment_option');
   // ---- (2) UPI AutoPay only in INR
@@ -7024,7 +7024,7 @@ S_.Me.required.push('mfa_policy');
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
     throw new Error(`[PAY-LOCATION] no operation ${id}`);
   };
-  const REASON = { type: 'string', enum: ['card_issued_in_india', 'located_in_india'], examples: ['card_issued_in_india'], description: '`card_issued_in_india`: the provider reported the card (or UPI) as Indian; `located_in_india`: the provider did not say, and the billing country or the client address\'s country is India. Clients must accept values they do not know.' };
+  const REASON = { type: 'string', enum: ['card_issued_in_india', 'located_in_india'], examples: ['card_issued_in_india'], description: '`card_issued_in_india`: the card (or UPI) was issued in India; `located_in_india`: other evidence places the customer in India. Clients must accept values they do not know.' };
   const MISMATCH_TEXT = 'The payment\'s evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST).';
   for (const id of ['checkoutOrganisationPlan', 'confirmOrganisationPlanCheckout', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
     const op = opById(id);
@@ -7035,7 +7035,7 @@ S_.Me.required.push('mfa_policy');
     } else {
       op.responses['409'] = specificProblem('409', ['payment-location-mismatch'], MISMATCH_TEXT);
     }
-    op.description += ' **Location evidence** (0.8.3): the client address\'s country is recorded when the checkout starts, the card\'s country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).';
+    op.description += ' **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).';
   }
   const P = S_.OrganisationPlan.properties;
   P.location_refusal = {
@@ -7077,7 +7077,7 @@ S_.Me.required.push('mfa_policy');
     refused: int({ minimum: 0, description: 'Of them, refused and refunded in full (not INR, the customer in India).' }),
   }, ['total', 'refused'], { description: '0.8.3: location mismatches of the payments paid in the period (the founder checks them).' });
   S_.OperatorFunnel.required.push('location_mismatches');
-  doc.info.description += '\n\n## The customer\'s location (0.8.3)\nThe billing country is typed by the customer, so it is never the only evidence of where the customer is: the client address\'s country (when the checkout starts) and the card\'s issuing country (when it is paid) are recorded with the payment and its invoice. An Indian card or UPI places the customer in India: a payment not in INR is refunded in full and answered `409 payment-location-mismatch` (`GET /v1/plan` `location_refusal` says it afterwards too); a saved Indian card is never charged in another currency (`subscription.location_action`).';
+  doc.info.description += '\n\n## The customer\'s location (0.8.3)\nA customer in India pays in INR with GST. When the evidence places the customer in India (for example an Indian card or UPI), a payment not in INR is refunded in full and answered `409 payment-location-mismatch` (`GET /v1/plan` `location_refusal` says it afterwards too); a saved Indian card is never charged in another currency (`subscription.location_action`).';
 }
 // [PAY-LOCATION] END
 // [PADDLE] BEGIN - Paddle (Paddle Billing) as the Merchant of Record for customers outside India (0.8.3, ED-89,
@@ -7156,7 +7156,7 @@ S_.Me.required.push('mfa_policy');
   // ---- the checkout and the webhooks
   for (const id of ['checkoutOrganisationPlan']) {
     const op = opById(id);
-    op.description += ` **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India (the billing country, the client address's country, the card of the organisation's last payment) is refused before anything is recorded (\`409 payment-location-mismatch\`); Paddle's own country of the customer is checked again after the payment (refunded through Paddle and the subscription ended when it is India). Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.`;
+    op.description += ` **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India is refused before anything is recorded (\`409 payment-location-mismatch\`); a payment Paddle places in India is refunded through Paddle and the subscription ended. Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.`;
   }
   const wh = opById('receivePaymentWebhook');
   wh.description += ' **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once.';
@@ -7251,19 +7251,18 @@ S_.Me.required.push('mfa_policy');
   }, [], { additionalProperties: false, description: '[0.8.2] Optional body of `POST /v1/auth/mfa/enrol`.' });
   const enrol = doc.paths['/v1/auth/mfa/enrol'].post;
   enrol.requestBody = jsonBody(S('MfaEnrolStartRequest'), false, { password: 'your-current-password' });
-  enrol.description += ' Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.';
+  enrol.description += ' Since 0.8.2: on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.';
   enrol.responses['400'] = R('BadRequest');
   enrol.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'reauth-failed'], 'Needs a browser session (not an API key) with a valid `X-CSRF-Token`; on a limited session, the password sent is wrong.');
   enrol.responses['422'] = specificProblem('422', ['validation'], 'A limited session sent no `password` (pointer `/password`).');
   enrol.responses = Object.fromEntries(Object.entries(enrol.responses).sort(([a], [b]) => a.localeCompare(b)));
-  doc.paths['/v1/auth/mfa/enrol/confirm'].post.description += ' Since 0.8.2 (security review 2026-12-16): every OTHER sign-in of the person (browser sessions and phone sign-ins) ends at once (`sessions_revoked` in the audit row `auth.mfa.enabled`): one opened with the password alone must not become a full sign-in; they sign in again with the factor. A browser or phone sign-in that never passed the second factor is never accepted while the login has one (`401 session-expired`, the phone `401 device-signed-out`).';
-  doc.paths['/v1/auth/login'].post.description += ' Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.';
+  doc.paths['/v1/auth/mfa/enrol/confirm'].post.description += ' Since 0.8.2: every OTHER sign-in of the person (browser sessions and phone sign-ins) ends at once (`sessions_revoked` in the audit row `auth.mfa.enabled`): one opened with the password alone must not become a full sign-in; they sign in again with the factor. A browser or phone sign-in that never passed the second factor is never accepted while the login has one (`401 session-expired`, the phone `401 device-signed-out`).';
   const me = S_.Me.properties.support;
   const principal = S_.SupportPrincipal;
   principal.properties.operator_email = {
     ...principal.properties.operator_email,
     deprecated: true,
-    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email (security review 2026-12-16): the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
+    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email: the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
   };
   me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address, not the operator\'s.';
   S_.Me.properties.mfa_policy.properties.scope.description = 'Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.';
@@ -7275,7 +7274,7 @@ S_.Me.required.push('mfa_policy');
     '`notification:manage`, `integration:manage` (ED-71),',
     '`notification:manage`, `integration:manage` (ED-71), `organisation:manage` (the organisation\'s own settings, its data export and the set-up guide),',
   );
-  doc.info.description += '\n\n## Invalid credentials (0.8.2)\nA request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; from one address, more than `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (120 by default) of them in a minute answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.';
+  doc.info.description += '\n\n## Invalid credentials (0.8.2)\nA request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; too many of them from one address answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.';
 }
 // [AUTH-REVIEW] END
 
@@ -7864,7 +7863,7 @@ S_.Me.required.push('mfa_policy');
   for (const name of ['PublicSettings', 'OperatorBrandingSettings']) {
     S_[name].properties.touch_icon = {
       oneOf: [S('PublicImage'), { type: 'null' }],
-      description: '[AUDIT B.144, 0.8.9] The favicon for a phone\'s home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9.',
+      description: '[0.8.9] The favicon for a phone\'s home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9.',
     };
     S_[name].required.push('touch_icon');
   }
@@ -8065,7 +8064,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp(`${HERE}/send-link`, 'post', {
     tag: 'Custody', id: 'sendReceiptLink', summary: 'Send the link to confirm again', perm: 'asset:checkout', params: [ID], idem: 'required',
-    description: 'E-mails the receiver a new one-time link; the older unused one stops working. At most 3 per address in a throttle window.',
+    description: 'E-mails the receiver a new one-time link; the older unused one stops working. Sending is limited per address (`429`).',
     problems: {
       409: { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The hand-over takes no answer any more (ended, not asked, answered or sorted), the receiver has no e-mail address, or a request with the same Idempotency-Key is still running.' },
       429: { codes: ['too-many-requests'], text: 'The link was sent to this address too often, or the general rate limit. See `Retry-After`.' },

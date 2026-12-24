@@ -22,7 +22,8 @@ describe('time zones (ED-84)', () => {
     expect(TIME_ZONES).not.toContain('Asia/Calcutta');
     for (const z of TIME_ZONES)
       expect(() => new Intl.DateTimeFormat('en', { timeZone: z })).not.toThrow();
-  });
+    // ~400 formatters, the first ones loading the time zone data: over 5 s on a busy CI runner
+  }, 30_000);
 
   it('normalises letter case and old names, and refuses what is not a zone', () => {
     expect(normaliseTimeZone('asia/kolkata')).toBe('Asia/Kolkata');

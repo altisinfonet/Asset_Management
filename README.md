@@ -208,7 +208,8 @@ each file in a transaction with `lock_timeout`/`statement_timeout`, history in
 
 `.github/workflows/ci.yml` (`check`, `api-e2e` on Postgres 16 and 18 direct and through PgBouncer,
 `image`, `compose-smoke`, `web-e2e-real`, `image-scan` with SBOM, `publish`, `ci-gate`), `security.yml` (dependency
-audit, gitleaks), `codeql.yml` and the nightly `perf.yml`. Required checks, security exceptions,
+audit, gitleaks) and `codeql.yml`. Pull requests and pushes run the quick checks; the long jobs run on release tags,
+by hand, or locally (`scripts/ci/local-full.sh`). Required checks, security exceptions,
 performance budgets and what only GitHub can verify: [`docs/engineering/ci.md`](docs/engineering/ci.md).
 Developer reference (setup per OS, ports, e2e modes, troubleshooting):
 [`docs/engineering/developer-guide.md`](docs/engineering/developer-guide.md); threat model:

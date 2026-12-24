@@ -7550,6 +7550,17 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
   reset) still send their address as Referer: older, not part of this change.
 
+### B.154 GitHub Actions inside a private repository's Free plan - 2026-12-24 (unreleased, in 0.8.13)
+
+- **Why:** the repository is to become private on the Free plan (about 2,000 minutes a month, 500 MB storage).
+- **Change:** pull requests and pushes to `main` run `check`, the dependency audit and the secret scan; the long jobs
+  and the image publish run on `v*` tags and by hand; `perf`, `dast` and `upgrade` are manual; CodeQL is skipped on a
+  private repository; `scripts/ci/local-full.sh` and the manual `ghcr-cleanup.yml` are new ([ci.md](engineering/ci.md)
+  section 10).
+- **Given up:** no nightly performance, DAST or upgrade run; no weekly image scan of an unchanged commit; a broken e2e
+  test shows only at a full run; no SAST once private.
+- **Not tested:** nothing here has run on GitHub yet, including the clean-up against the real package API.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

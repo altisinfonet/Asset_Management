@@ -1621,7 +1621,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       hosted failures were one login timing test, made stable in B.43. The repository is **public**, so Actions minutes are
       free; making it private needs a plan for the Free plan's monthly minutes first.
 - [x] 2026-12-24: CI fits the Free plan of a private repository (quick checks per push; long jobs and images on release
-      tags or by hand; [ci.md](engineering/ci.md) section 10, AUDIT B.153). Not yet run on GitHub.
+      tags or by hand; [ci.md](engineering/ci.md) section 10, AUDIT B.154). Not yet run on GitHub.
 - [x] 2026-12-02: v0.3.5 pushed; CI on `main` fully green (every job, the optional mock web e2e, Security and CodeQL) after
       a test fix (the stocktake mock e2e matched a toast twice). The mobile redesign arrived as two commits authored by
       Claude; at the founder's request they were re-authored to user4 (same files) and `main` was force-pushed (backup

@@ -7550,7 +7550,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
   reset) still send their address as Referer: older, not part of this change.
 
-### B.153 GitHub Actions inside a private repository's Free plan - 2026-12-24 (unreleased, in 0.8.13)
+### B.154 GitHub Actions inside a private repository's Free plan - 2026-12-24 (unreleased, in 0.8.13)
 
 - **Why:** the repository is to become private on the Free plan (about 2,000 minutes a month, 500 MB storage).
 - **Change:** pull requests and pushes to `main` run `check`, the dependency audit and the secret scan; the long jobs

@@ -1182,6 +1182,8 @@ export const de: Catalogue = {
     },
     receipt: {
       ask: '{name} um Bestätigung bitten',
+      emailed: 'Wir haben {name} einen Link per E-Mail geschickt.',
+      noEmail: '{name} hat keine E-Mail-Adresse.',
       confirmNow: '{name} jetzt bestätigen lassen',
       afterSend: 'Sie können bestätigen, sobald dies gesendet wurde',
       waiting: 'Wartet auf Bestätigung',

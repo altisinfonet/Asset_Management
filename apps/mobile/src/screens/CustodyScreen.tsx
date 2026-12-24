@@ -1263,14 +1263,11 @@ function DoneView({
   const statusAfter = done.asset.status ?? null;
   const canUndo = !!api && !!done.etag && left > 0 && undo === 'idle' && !done.replayed;
 
-  // ED-109: the receiver can answer on this phone at once
+  // ED-109: the person asked to confirm, and whether they can answer on this phone at once
+  const asked =
+    undo !== 'done' && done.assignment.acceptance_state === 'pending' ? step.receiver : null;
   const confirmNow =
-    onConfirmNow &&
-    step.receiver &&
-    undo !== 'done' &&
-    done.assignment.acceptance_state === 'pending'
-      ? { name: step.receiver, open: () => onConfirmNow(done.assignment.id) }
-      : null;
+    asked && onConfirmNow ? { name: asked, open: () => onConfirmNow(done.assignment.id) } : null;
 
   const runUndo = async () => {
     if (!api || !done.etag) return;
@@ -1353,6 +1350,16 @@ function DoneView({
       ) : null}
 
       <View style={{ flexGrow: 1 }} />
+      {asked ? (
+        <Text muted testID="custody-emailed" style={{ textAlign: 'center' }}>
+          {i18n.t(
+            done.assignment.acceptance_link_sent_at
+              ? 'custody.receipt.emailed'
+              : 'custody.receipt.noEmail',
+            { name: asked },
+          )}
+        </Text>
+      ) : null}
       {confirmNow ? (
         <Button
           label={i18n.t('custody.receipt.confirmNow', { name: confirmNow.name })}

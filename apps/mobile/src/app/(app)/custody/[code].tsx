@@ -39,7 +39,8 @@ export default function CustodyRoute() {
       {...(mayConfirm
         ? {
             onConfirmNow: (assignment: string) =>
-              router.replace({ pathname: '/hand-over/[assignment]', params: { assignment } }),
+              // push: Back returns to the done screen, where Undo may still be running
+              router.push({ pathname: '/hand-over/[assignment]', params: { assignment } }),
           }
         : {})}
       {...(mayRepair

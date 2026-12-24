@@ -10,14 +10,24 @@ import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NetworkError } from '@/lib/auth-client';
+import { router } from 'expo-router';
+import CustodyRoute from '@/app/(app)/custody/[code]';
 import { sendAction } from '@/lib/actions';
 import { type FileUploader, uploadPhoto } from '@/lib/custody-api';
 import { Outbox, type OutboxSnapshot } from '@/lib/outbox';
+import * as outboxContext from '@/lib/outbox-context';
 import type { OutboxValue } from '@/lib/outbox-context';
+import * as session from '@/lib/session';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { CustodyScreen } from './CustodyScreen';
 import { HomeScreen } from './HomeScreen';
 import { QueueScreen } from './QueueScreen';
+
+// only the custody route uses it (the screens take callbacks)
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({ code: 'AB12CD34', action: 'checkout' }),
+}));
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -286,6 +296,57 @@ describe('asking the receiver to confirm (ED-109)', () => {
     expect(s.posts()[0]!.body).toMatchObject({ person_id: 'p1', acceptance_required: true });
     await fireEvent.press(screen.getByLabelText('Let Ana Silva confirm now'));
     expect(onConfirmNow).toHaveBeenCalledWith('as1');
+  });
+
+  const emailed =
+    (sentAt: string | null): Handler =>
+    (call) =>
+      call.path === '/v1/assets/a1/checkout'
+        ? new Response(
+            JSON.stringify({
+              asset: asset(),
+              assignment: {
+                id: 'as1',
+                acceptance_state: 'pending',
+                acceptance_link_sent_at: sentAt,
+              },
+            }),
+            { status: 201, headers: { 'content-type': 'application/json' } },
+          )
+        : settings('always')(call);
+
+  it.each([
+    ['2026-12-01T10:00:00.000Z', 'We e-mailed Ana Silva a link.'],
+    [null, 'Ana Silva has no e-mail address.'],
+  ])('the done screen says whether a link went out (sent at %s)', async (sentAt, sentence) => {
+    const s = server({ on: emailed(sentAt) });
+    await openSheet('checkout', s);
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await screen.findByTestId('custody-done');
+    expect(screen.getByTestId('custody-emailed')).toHaveTextContent(sentence);
+  });
+
+  it('confirm now is pushed over the done screen, so Undo is still there on Back', async () => {
+    const s = server({ on: settings('always') });
+    const q = await queueFor(s.api);
+    jest.spyOn(session, 'useSession').mockReturnValue({
+      api: s.api,
+      me: { permissions: ['asset:checkout'] },
+    } as unknown as ReturnType<typeof session.useSession>);
+    jest.spyOn(outboxContext, 'useOutbox').mockReturnValue(q.value);
+    await wrap(<CustodyRoute />);
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await fireEvent.press(await screen.findByTestId('custody-confirm-now'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/hand-over/[assignment]',
+      params: { assignment: 'as1' },
+    });
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId('custody-undo')).toBeTruthy();
   });
 
   it('by category, and unticked by hand: nobody is asked and there is no button', async () => {

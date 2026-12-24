@@ -1143,6 +1143,8 @@ export const hi: Catalogue = {
     },
     receipt: {
       ask: '{name} से पुष्टि करने को कहें',
+      emailed: 'हमने {name} को एक लिंक ई-मेल किया है।',
+      noEmail: '{name} का कोई ई-मेल पता नहीं है।',
       confirmNow: '{name} से अभी पुष्टि कराएँ',
       afterSend: 'यह भेजे जाने के बाद आप पुष्टि कर सकते हैं',
       waiting: 'पुष्टि का इंतज़ार',

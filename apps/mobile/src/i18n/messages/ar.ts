@@ -1196,6 +1196,8 @@ export const ar = {
     },
     receipt: {
       ask: 'اطلب من {name} التأكيد',
+      emailed: 'أرسلنا رابطًا بالبريد الإلكتروني إلى {name}.',
+      noEmail: 'ليس لدى {name} عنوان بريد إلكتروني.',
       confirmNow: 'دع {name} يؤكد الآن',
       afterSend: 'يمكنك التأكيد بعد إرسال هذا',
       waiting: 'في انتظار التأكيد',

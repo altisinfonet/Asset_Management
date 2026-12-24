@@ -1192,6 +1192,8 @@ export const fr = {
     },
     receipt: {
       ask: 'Demander à {name} de confirmer',
+      emailed: 'Nous avons envoyé un lien par e-mail à {name}.',
+      noEmail: '{name} n’a pas d’adresse e-mail.',
       confirmNow: 'Faire confirmer par {name} maintenant',
       afterSend: 'Vous pourrez confirmer une fois l’envoi effectué',
       waiting: 'En attente de confirmation',

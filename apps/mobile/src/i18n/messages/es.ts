@@ -1172,6 +1172,8 @@ export const es: Catalogue = {
     },
     receipt: {
       ask: 'Pedir a {name} que confirme',
+      emailed: 'Hemos enviado un enlace por correo a {name}.',
+      noEmail: '{name} no tiene dirección de correo.',
       confirmNow: 'Que {name} confirme ahora',
       afterSend: 'Podrá confirmar cuando esto se haya enviado',
       waiting: 'Esperando confirmación',

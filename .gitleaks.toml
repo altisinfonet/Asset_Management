@@ -66,12 +66,12 @@ paths = [
 regexes = ['''thermal-2x1in-qr''', '''tenants/other/2026/x''']
 
 [[allowlists]]
-description = "Test fixture: a made-up invitation-link secret ('Zx9-invitation-secret_abc') in the log-masking unit test of SR-07 (ED-65), which proves such secrets are redacted"
+description = "Test fixtures: made-up link secrets ('Zx9-invitation-secret_abc', SR-07, ED-65; 'Rc9-receipt-secret_abcdefghijklmnop', receiver's confirmation, ED-109) in the log-masking unit tests, which prove such secrets are redacted"
 targetRules = ["generic-api-key"]
 condition = "AND"
 regexTarget = "line"
 paths = ['''(^|/)apps/api/src/logging/logger\.test\.ts$''']
-regexes = ['''Zx9-invitation-secret_abc''']
+regexes = ['''Zx9-invitation-secret_abc''', '''Rc9-receipt-secret_abcdefghijklmnop''']
 
 [[allowlists]]
 description = "Mock data: made-up licence keys of the web mock API's demo licences (M5-LIC, ED-66), e.g. 'M365-ACME-7Q4K-PL2X-99ZT'; the mock never talks to a real server"

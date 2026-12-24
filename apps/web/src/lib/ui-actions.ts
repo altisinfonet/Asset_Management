@@ -51,6 +51,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'answerReceiptLink',
+    method: 'POST',
+    path: '/v1/receipt-links/answer',
+    usedIn: ['lib/custody/receipt-link-api.ts'],
+  },
+  {
     operationId: 'answerReceiptOnTheSpot',
     method: 'POST',
     path: '/v1/assignments/{id}/receipt/confirm-here',
@@ -1033,6 +1039,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/assignments/{id}/receipt',
     usedIn: ['lib/custody/receipt-api.ts'],
+  },
+  {
+    operationId: 'getReceiptLink',
+    method: 'GET',
+    path: '/v1/receipt-links/{token}',
+    usedIn: ['lib/custody/receipt-link-api.ts'],
   },
   {
     operationId: 'getRepair',

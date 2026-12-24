@@ -39,7 +39,28 @@ const REFUSED = {
     "The demo organisation's account cannot create or join another organisation: a reset could not undo it.",
   'account-deletion':
     'Your account cannot be deleted in the demo organisation: a reset could not bring it back.',
+  'owner-login':
+    "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.",
 } as const;
+
+/** In a tenant transaction: is `userId` the Owner's login of the sales demo organisation? */
+export async function isSalesDemoOwner(trx: Tx, userId: string): Promise<boolean> {
+  const settings = await settingsOf(trx);
+  return isSalesDemoSettings(settings) && salesDemoOwnerOf(settings) === userId.toLowerCase();
+}
+
+/**
+ * In the caller's tenant transaction, before anything is written: nobody but the Owner changes or deletes the Owner's
+ * login of the sales demo organisation (the demo's mail goes to its address, and a reset keeps it as it is).
+ */
+export async function assertOwnerLoginUntouched(
+  trx: Tx,
+  auth: AuthContext,
+  targetUserId: string,
+): Promise<void> {
+  if (targetUserId === auth.userId) return;
+  if (await isSalesDemoOwner(trx, targetUserId)) throw problem.forbidden(REFUSED['owner-login']);
+}
 
 /**
  * What the sales demo organisation refuses (ED-110), whatever the role: paying, creating or joining another
@@ -48,7 +69,10 @@ const REFUSED = {
 export class SalesDemoPolicy {
   constructor(private readonly tenancy: TenancyService) {}
 
-  async assertAllowed(auth: AuthContext, action: keyof typeof REFUSED): Promise<void> {
+  async assertAllowed(
+    auth: AuthContext,
+    action: Exclude<keyof typeof REFUSED, 'owner-login'>,
+  ): Promise<void> {
     const demo = await this.tenancy.withTenantTx({ tenantId: auth.tenantId }, (trx) =>
       isSalesDemoTenant(trx, auth.tenantId),
     );

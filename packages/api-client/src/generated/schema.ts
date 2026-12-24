@@ -25186,7 +25186,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`. */
+            /** @description Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). In the demo organisation: "Your account cannot be deleted in the demo organisation: a reset could not bring it back." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27190,7 +27190,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`. */
+            /** @description Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: "The demo organisation's account cannot create or join another organisation: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27358,7 +27358,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`. */
+            /** @description Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. In the demo organisation: "The demo organisation's account cannot create or join another organisation: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27533,7 +27533,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`. */
+            /** @description Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: "The demo organisation's account cannot create or join another organisation: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -51668,7 +51668,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
+            /** @description No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -52016,7 +52016,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description No `organisation:manage`, or no online checkout on this server. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
+            /** @description No `organisation:manage`, or no online checkout on this server. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -52474,7 +52474,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description No `organisation:manage`, or the subscription's provider is no longer usable. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
+            /** @description No `organisation:manage`, or the subscription's provider is no longer usable. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -52809,7 +52809,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description No `organisation:manage`. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`. */
+            /** @description No `organisation:manage`. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -59654,7 +59654,16 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
@@ -59735,7 +59744,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            /** @description No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -59845,7 +59854,16 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description The user is the organisation's only active Administrator (`last-administrator`), it is your own account, the account is already being deleted, or it was never taken up (`conflict`). Codes: `last-administrator`, `conflict`. */
             409: {
@@ -60047,7 +60065,16 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             426: components["responses"]["AppUpdateRequired"];
@@ -60125,7 +60152,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
+            /** @description No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-feature`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -60216,7 +60243,16 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];

@@ -8,6 +8,7 @@ import { generateMasterKey } from '../../src/crypto/index.js';
 import { IdentityDb } from '../../src/identity/index.js';
 import { JobHandlerRegistry, type TenantJobContext } from '../../src/jobs/index.js';
 import { MAIL_JOB, type MailTransport, type OutgoingMail } from '../../src/mail/index.js';
+import { mailLifecycleNotice } from '../../src/organisation-lifecycle/index.js';
 import { MAIL_TRANSPORT } from '../../src/platform/index.js';
 import { FakeStorageAdapter } from '../../src/ports/fakes.js';
 import { MAIL_SENDER, type MailSender } from '../../src/ports/index.js';
@@ -28,8 +29,8 @@ import {
 } from '../lifecycle/support.js';
 
 /**
- * ED-110: what the sales demo organisation refuses (payments, account deletion, another organisation: a reset could
- * not undo them) and its mail rule: only the Owner's own address gets mail.
+ * ED-110: what the sales demo organisation refuses (payments, account deletion, another organisation, changing the
+ * Owner's login: a reset could not undo them) and its mail rule: only the Owner's own address gets mail.
  */
 const PAYMENTS = 'This is the demo organisation; payments are switched off.';
 const NEW_ORGANISATION =
@@ -37,12 +38,14 @@ const NEW_ORGANISATION =
 const DELETION =
   'Your account cannot be deleted in the demo organisation: a reset could not bring it back.';
 
-const OWNER_EMAIL = 'founder@example.com';
-
 describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
   const tenancy = newTenancy();
   const retention = newPool(env.retentionUrl!, 2);
   const slug = `sds-${randomBytes(4).toString('hex')}`;
+  // one address per run: "all my logins" reaches every login of an address
+  const OWNER_EMAIL = `founder-${slug}@example.com`;
+  let secondAdmin: Client;
+  let ownerId: string;
   let app: App;
   let other: TenantFixture;
   let owner: Client;
@@ -74,6 +77,7 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
     password = created.password!;
     tenantId = created.tenantId;
     owner = await signIn(app);
+    ownerId = (await ownerTenantSql(tenantId, `select id from app.user_account`)).rows[0].id;
   }, 240_000);
   afterAll(async () => {
     await app.close();
@@ -154,6 +158,7 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
     });
     expect(accepted.status, accepted.raw).toBe(200);
     second.csrf = accepted.body.csrf_token;
+    secondAdmin = second;
 
     for (const web of [owner, second]) {
       const res = await web.post('/v1/auth/me/deletion', { password: newPassword() });
@@ -173,6 +178,175 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
       [tenantId],
     );
     expect(scheduled.rows[0].n).toBe(0);
+  });
+
+  const OWNER_LOGIN =
+    "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it.";
+
+  const ownerRow = async () => ({
+    user: (
+      await ownerTenantSql(
+        tenantId,
+        `select email, status, archived_at, display_name, mfa_enabled, version,
+                (select array_agg(r.key || ':' || ra.scope_type) from app.role_assignment ra
+                   join app.role r on r.id = ra.role_id where ra.user_id = u.id) as roles
+           from app.user_account u where id = $1`,
+        [ownerId],
+      )
+    ).rows[0],
+    signIn: (
+      await ownerSql(
+        `select (select email_lower from identity.login_identity where user_id = $1) as email,
+                (select count(*) from identity.credential where user_id = $1)::int as credentials,
+                (select count(*) from identity.account_deletion where user_id = $1)::int as deletions`,
+        [ownerId],
+      )
+    ).rows[0],
+  });
+
+  it('lets no one but the Owner change or delete the Owner’s login', async () => {
+    const before = await ownerRow();
+    const roles = await owner.get('/v1/roles?limit=200');
+    const roleId = (key: string) =>
+      (roles.body.data as Array<{ id: string; key: string }>).find((r) => r.key === key)!.id;
+    const url = `/v1/users/${ownerId}`;
+    const current = await secondAdmin.get(url);
+    expect(current.status, current.raw).toBe(200);
+    const match = ifMatch(current.headers.etag);
+    const assignment = (current.body.role_assignments as Array<{ id: string }>)[0]!.id;
+    const calls = [
+      () => secondAdmin.patch(url, { email: `taker-${slug}@example.com` }, match),
+      // the same login, its id written in capitals
+      () =>
+        secondAdmin.patch(
+          `/v1/users/${ownerId.toUpperCase()}`,
+          { email: `taker-${slug}@example.com` },
+          match,
+        ),
+      () => secondAdmin.patch(url, { status: 'disabled' }, match),
+      () => secondAdmin.patch(url, { role_assignments: [{ role_id: roleId('viewer') }] }, match),
+      () => secondAdmin.del(url, undefined, match),
+      () => secondAdmin.post(`${url}/role-assignments`, { role_id: roleId('viewer') }, match),
+      () => secondAdmin.del(`${url}/role-assignments/${assignment}`, undefined, match),
+      () => secondAdmin.post(`${url}/deletion`, {}),
+      () => secondAdmin.del(`${url}/mfa`),
+    ];
+    await expectRefused(calls, OWNER_LOGIN);
+    expect(await ownerRow()).toEqual(before);
+  });
+
+  it('lets the Owner rename the own login, and nothing else changes', async () => {
+    const url = `/v1/users/${ownerId}`;
+    const current = await owner.get(url);
+    const renamed = await owner.patch(
+      url,
+      { display_name: 'Founder in a meeting' },
+      ifMatch(current.headers.etag),
+    );
+    expect(renamed.status, renamed.raw).toBe(200);
+    expect(renamed.body.display_name).toBe('Founder in a meeting');
+  });
+
+  it('leaves the demo Owner out of "delete all my logins" asked from another organisation', async () => {
+    // the same person's login in an ordinary organisation; the demo has a second Administrator by now
+    const roles = await other.admin.get('/v1/roles?limit=200');
+    const viewer = (roles.body.data as Array<{ id: string; key: string }>).find(
+      (r) => r.key === 'viewer',
+    )!;
+    const created = await other.admin.post('/v1/users', {
+      email: OWNER_EMAIL,
+      display_name: 'Founder elsewhere',
+      role_assignments: [{ role_id: viewer.id }],
+    });
+    expect(created.status, created.raw).toBe(201);
+    const mail = testPorts.mail.sent.find(
+      (m) => m.to === OWNER_EMAIL && m.template === 'auth.invitation',
+    )!;
+    const elsewhere = new Client(app);
+    const elsewherePassword = newPassword();
+    const accepted = await elsewhere.post('/v1/auth/invitations/accept', {
+      token: mailToken(mail),
+      password: elsewherePassword,
+      display_name: 'Founder elsewhere',
+      accept_terms: true,
+    });
+    expect(accepted.status, accepted.raw).toBe(200);
+    elsewhere.csrf = accepted.body.csrf_token;
+
+    const preview = await elsewhere.get('/v1/auth/me/deletion');
+    const sent = testPorts.mail.sent.length;
+    const res = await elsewhere.post('/v1/auth/me/deletion', {
+      password: elsewherePassword,
+      all_organisations: true,
+    });
+    expect(res.status, res.raw).toBe(202);
+    // the demo was one of the logins it could reach, and nothing was sent or recorded for it
+    expect(preview.body.other_organisations.map((o: { slug: string }) => o.slug)).toContain(slug);
+    expect(res.body.other_organisations).toEqual([]);
+    expect(testPorts.mail.sent.slice(sent).filter((m) => m.template.includes('confirm'))).toEqual(
+      [],
+    );
+    expect((await ownerRow()).signIn.deletions).toBe(0);
+  });
+
+  it('keeps the old answers for an ordinary organisation’s Administrator about another login', async () => {
+    const roles = await other.admin.get('/v1/roles?limit=200');
+    const role = (key: string) =>
+      (roles.body.data as Array<{ id: string; key: string }>).find((r) => r.key === key)!.id;
+    const created = await other.admin.post('/v1/users', {
+      email: `colleague-${slug}@example.com`,
+      display_name: 'Colleague',
+      role_assignments: [{ role_id: role('viewer') }],
+    });
+    expect(created.status, created.raw).toBe(201);
+    const url = `/v1/users/${created.body.id}`;
+    const patched = await other.admin.patch(
+      url,
+      { email: `renamed-${slug}@example.com` },
+      ifMatch((await other.admin.get(url)).headers.etag),
+    );
+    expect(patched.status, patched.raw).toBe(200);
+    const added = await other.admin.post(
+      `${url}/role-assignments`,
+      { role_id: role('asset_manager') },
+      ifMatch(patched.headers.etag),
+    );
+    expect(added.status, added.raw).toBe(201);
+    const mfa = await other.admin.del(`${url}/mfa`);
+    expect(mfa.status, mfa.raw).toBe(204);
+    const archived = await other.admin.del(
+      url,
+      undefined,
+      ifMatch((await other.admin.get(url)).headers.etag),
+    );
+    expect(archived.status, archived.raw).toBe(204);
+  });
+
+  it('mails a lifecycle notice of the demo to the Owner’s address only', async () => {
+    const at = { cancelledAt: new Date(), purgeAfter: new Date(Date.now() + 30 * 86_400_000) };
+    const notify = async (id: string) => {
+      const to: string[] = [];
+      const result = await mailLifecycleNotice(
+        {
+          tenancy: tenancy as TenancyService,
+          mailer: {
+            send: async (address: string) => {
+              to.push(address);
+              return true;
+            },
+          },
+          supportEmail: 'support@example.com',
+        },
+        id,
+        'cancelled',
+        at,
+      );
+      return { to, result };
+    };
+    const demo = await notify(tenantId);
+    expect(demo).toEqual({ to: [OWNER_EMAIL], result: { recipients: 1, sent: 1 } });
+    const ordinary = await notify(other.tenantId);
+    expect(ordinary.to).toEqual([other.adminEmail.toLowerCase()]);
   });
 
   it('refuses to create or join another organisation', async () => {
@@ -281,7 +455,7 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
     });
 
     it('in the demo, delivers only the mail to the Owner’s address and drops the rest unnamed', async () => {
-      const own = await queue(tenantId, 'FOUNDER@Example.com');
+      const own = await queue(tenantId, OWNER_EMAIL.toUpperCase());
       const ceo = await queue(tenantId, 'ceo@prospect.com');
       const fake = await queue(tenantId, 'asha.rao@sales-demo.example');
       lines = [];
@@ -289,6 +463,12 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation: safety (${mode})`, () => {
       for (const id of [own, ceo, fake]) await run(tenantId, id);
       // a redelivery of a dropped mail is a no-op
       await run(tenantId, ceo);
+      const again = JSON.parse(lines.at(-1)!) as Record<string, unknown>;
+      expect([again.msg, again.mail_id, again.status]).toEqual([
+        'mail already handled, skipping',
+        ceo,
+        'dropped',
+      ]);
 
       const rows = new Map((await outbox(tenantId)).map((r) => [r.id, r]));
       expect(rows.get(own)).toMatchObject({ status: 'sent', cleared: true });

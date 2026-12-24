@@ -2,6 +2,8 @@ import type { ControlPlaneMailer } from '../billing/index.js';
 import { recipientRegional } from '../languages/index.js';
 import { mailDay, mailText } from '../mail/index.js';
 import { usersWithPermission } from '../notifications/index.js';
+import { salesDemoAllows } from '../sales-demo/mail-rule.js';
+import { isSalesDemoTenant, salesDemoOwnerEmail } from '../sales-demo/policy.js';
 import { type TenancyService, tenantTimeZone } from '../tenancy/index.js';
 
 /** Which notice: at the cancellation, or the last one before the purge (M6-TOPS-02, ED-94). */
@@ -17,7 +19,8 @@ interface Recipient {
  * The organisation-wide Administrators (holders of `organisation:manage` across the organisation: location
  * Administrators never get organisation-only news, AUDIT B.109) with their language and regional format, read as the
  * runtime role in the organisation's own transaction. A suspended or cancelled organisation is still readable this
- * way (only requests and jobs check the status).
+ * way (only requests and jobs check the status). In the sales demo organisation only the Owner's address is kept
+ * (ED-110).
  */
 async function administrators(
   tenancy: TenancyService,
@@ -34,8 +37,12 @@ async function administrators(
             select: { id: true, email: true },
             orderBy: { created_at: 'asc' },
           });
+    // ED-110: these mails skip the mail job, so its rule is applied here
+    const demo = await isSalesDemoTenant(trx, tenantId);
+    const ownerEmail = demo ? await salesDemoOwnerEmail(trx) : null;
     const to: Recipient[] = [];
     for (const u of users) {
+      if (demo && !salesDemoAllows(u.email, ownerEmail)) continue;
       const regional = await recipientRegional(trx, { userId: u.id });
       to.push({ email: u.email, language: regional.language, locale: regional.locale });
     }

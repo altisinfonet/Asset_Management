@@ -8164,13 +8164,20 @@ S_.Me.required.push('mfa_policy');
   // What the demo organisation refuses: the sentence each `403` carries.
   const refuses = (sentence, paths) => {
     for (const [path, method] of paths) {
-      const response = doc.paths[path][method].responses['403'];
+      const operation = doc.paths[path][method];
+      // an operation with the shared 403 gets its own copy of it
+      if (operation.responses['403'].$ref) operation.responses['403'] = structuredClone(doc.components.responses.Forbidden);
+      const response = operation.responses['403'];
       response.description = response.description.replace(' Codes: ', ` In the demo organisation: "${sentence}" Codes: `);
     }
   };
   refuses('This is the demo organisation; payments are switched off.', ['checkout', 'checkout/confirm', 'subscription/cancel', 'subscription/approve-renewal'].map((p) => [`/v1/plan/${p}`, 'post']));
   refuses('Your account cannot be deleted in the demo organisation: a reset could not bring it back.', [['/v1/auth/me/deletion', 'post']]);
   refuses('The demo organisation\'s account cannot create or join another organisation: a reset could not undo it.', [['/v1/auth/new-organisation', 'get'], ['/v1/auth/new-organisation', 'post'], ['/v1/auth/new-organisation/join', 'post']]);
+  refuses('The demo organisation\'s own login cannot be changed or deleted by someone else: a reset could not undo it.', [
+    ['/v1/users/{id}', 'patch'], ['/v1/users/{id}', 'delete'], ['/v1/users/{id}/deletion', 'post'], ['/v1/users/{id}/mfa', 'delete'],
+    ['/v1/users/{id}/role-assignments', 'post'], ['/v1/users/{id}/role-assignments/{assignment_id}', 'delete'],
+  ]);
 }
 // [ED-110] END
 

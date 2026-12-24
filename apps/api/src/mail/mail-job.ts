@@ -17,7 +17,7 @@ interface MailRow {
  * The worker side of `MailSender.send` (queue `mail.send`, payload `{ tenantId, mailId }`).
  * Runs inside the job wrapper's tenant transaction:
  *
- *   lock the row (FOR UPDATE) -> already sent? done (idempotent redelivery)
+ *   lock the row (FOR UPDATE) -> already sent or dropped? done (idempotent redelivery)
  *   -> decrypt (context `<tenant>:mail:<id>`)
  *   -> sales demo organisation and not the Owner's address? mark dropped, DROP the message, done (ED-110)
  *   -> render (locale, plain text + HTML) -> SMTP
@@ -43,7 +43,7 @@ export function registerMailJob(
     const row = rows[0];
     if (!row) throw new Error(`mail ${mailId} not found for tenant ${ctx.tenantId}`);
     if (row.status === 'sent' || !row.message_enc) {
-      ctx.logger.info({ mail_id: mailId }, 'mail already sent, skipping');
+      ctx.logger.info({ mail_id: mailId, status: row.status }, 'mail already handled, skipping');
       return;
     }
 

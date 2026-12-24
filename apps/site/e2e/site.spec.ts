@@ -149,9 +149,10 @@ test('help: the index lists the guides, a guide shows its screenshots and links 
 }) => {
   await page.goto('/help/');
   const list = page.getByTestId('guide-list');
-  // every customer guide of docs/guides (guide 10, the Expo Go test guide, is left out)
+  // every customer guide of docs/guides (guide 10, the Expo Go test guide, and guide 32, the sales demo for our own
+  // team, are left out)
   const guides = readdirSync(path.resolve(process.cwd(), '../../docs/guides')).filter(
-    (f) => /^\d{2}-[a-z0-9-]+\.md$/.test(f) && !f.startsWith('10-'),
+    (f) => /^\d{2}-[a-z0-9-]+\.md$/.test(f) && !f.startsWith('10-') && !f.startsWith('32-'),
   );
   expect(guides.length).toBeGreaterThan(20);
   await expect(list.getByRole('listitem')).toHaveCount(guides.length);

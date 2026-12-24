@@ -28,11 +28,11 @@ are the labels on the screen.
 Open **Settings**, **Organisation**, **Check-out defaults** (the same choice is under **Loaners**, **Pools**, **Loan
 defaults**). Under **Ask the receiver to confirm**, choose:
 
-| Choice                   | What happens                                                    |
-| ------------------------ | --------------------------------------------------------------- |
-| **Off** (the start)      | Nobody is asked, unless you tick the box for one hand-over.     |
+| Choice                   | What happens                                                       |
+| ------------------------ | ------------------------------------------------------------------ |
+| **Off** (the start)      | Nobody is asked, unless you tick the box for one hand-over.        |
 | **For these categories** | Tick the categories, for example Chromebooks. Choose at least one. |
-| **Always**               | Every asset handed to a person is asked for.                    |
+| **Always**               | Every asset handed to a person is asked for.                       |
 
 Press **Save defaults**.
 
@@ -103,12 +103,13 @@ The **Where and who** card shows one line:
 - A red **Reported as not right by Asha**, with their words.
 - **Sorted by** a user and a date.
 
-While it is waiting or reported, the buttons are **Confirm on this screen** and **Send the link again**. **Send the link
-again** e-mails a new link; the old one stops working. It needs an e-mail address, and it can be pressed three times in
-about 15 minutes for one address.
+While it is waiting or reported, the buttons are **Confirm on this screen** and **Send the link again**. A reported
+hand-over also has **Mark as sorted** (see Part 5). **Send the link again** e-mails a new link; the old one stops
+working. It needs an e-mail address, and it can be pressed three times in about 15 minutes for one address.
 
-The phone's asset card shows **Waiting for confirmation**, the report or **Sorted by**, with **Confirm on this screen**.
-A confirmed hand-over shows no line on the phone. Sending the link again and marking as sorted are done on the web.
+The phone's asset card shows **Waiting for confirmation** or the report, with **Confirm on this screen**. After a report
+is marked as sorted, it shows **Sorted by** and no button. A confirmed hand-over shows no line on the phone. Sending the
+link again and marking as sorted are done on the web.
 
 The **History** tab shows **Receipt confirmed**, **Reported as not right** and **Report marked as sorted**, with the way
 (on the spot, or by e-mail link) and the time.
@@ -132,24 +133,24 @@ CB-014 ... reported as not right**, with the person's words. Then somebody sorts
 
 ## What undo does
 
-- **Undo a check-out:** the hand-over, its answer and its link are removed.
+- **Undo a check-out:** the hand-over is closed. It stays in the records with its answer, and its link no longer works.
 - **Undo a check-in or a transfer:** the earlier hand-over comes back with its earlier answer. A hand-over that was still
   waiting stays waiting, but its old link is dead: press **Send the link again**. Undo sends no e-mail.
 - A confirmation does not stop you from using **Undo** on the check-out while the Undo button is on the screen.
 
 ## If something goes wrong
 
-| What you see                                         | What to do                                                                                                                                   |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Asha has no e-mail address."                        | Add the address on their person page and press **Send the link again**, or let them use **Confirm on this screen**.                           |
-| The receiver finds no e-mail                         | Ask them to look in the spam folder. Check the address on their person page, then press **Send the link again**.                              |
-| "This link has expired. Ask Rahul Das for a new one." | The link is older than 14 days. Press **Send the link again**.                                                                               |
-| "This link is not valid."                            | A newer link was sent, the hand-over was answered on screen, or it was undone. Use the newest e-mail, or check the asset page.                |
-| "This link was already used."                        | The answer is recorded. If it needs to change, a report can still be confirmed on screen or with a new link.                                  |
-| "This hand-over has ended."                          | The asset was returned or moved on. Nothing to confirm.                                                                                      |
-| "The link was sent to this address too often."       | Wait about 15 minutes, or use **Confirm on this screen**.                                                                                    |
-| "Too many tries. Try again in a few minutes."        | Too many wrong links were opened from the same network. Wait about 15 minutes.                                                               |
-| Did a mail scanner confirm it?                       | No. Many mail systems open links to check them. Opening only shows the page; an answer needs a button press.                                  |
+| What you see                                          | What to do                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| "Asha has no e-mail address."                         | Add the address on their person page and press **Send the link again**, or let them use **Confirm on this screen**. |
+| The receiver finds no e-mail                          | Ask them to look in the spam folder. Check the address on their person page, then press **Send the link again**.    |
+| "This link has expired. Ask Rahul Das for a new one." | The link is older than 14 days. Press **Send the link again**.                                                      |
+| "This link is not valid."                             | A newer link was sent, or the hand-over was answered on screen. Use the newest e-mail, or check the asset page.     |
+| "This link was already used."                         | The answer is recorded. If it needs to change, a report can still be confirmed on screen or with a new link.        |
+| "This hand-over has ended."                           | The asset was returned, moved on, or the action was undone. Nothing to confirm.                                     |
+| "The link was sent to this address too often."        | Wait about 15 minutes, or use **Confirm on this screen**.                                                           |
+| "Too many tries. Try again in a few minutes."         | Too many wrong links were opened from the same network. Wait about 15 minutes.                                      |
+| Did a mail scanner confirm it?                        | No. Many mail systems open links to check them. Opening only shows the page; an answer needs a button press.        |
 
 ## Related guides
 

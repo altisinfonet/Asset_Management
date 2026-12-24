@@ -7521,7 +7521,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   one mail template and one notification type.
 - **Security points:**
   - **Token:** 256 random bits; only its SHA-256 is stored; it is looked up before the tenant is known, on the sign-in
-    role (ED-61), which alone reads and writes the table. Valid 14 days.
+    role (ED-61), which reads and writes the table; the retention role may only read and delete (erasure, purge); the
+    runtime role has no access. Valid 14 days.
   - **GET never answers**, so a mail scanner cannot confirm; only the `POST` from a button does.
   - **Single use and replay:** spent under the asset's lock in the same go as the answer; the same answer again is a
     replay that writes nothing; a different one is refused. A newer link, an on-screen answer or "sorted" deletes the

@@ -6390,7 +6390,8 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     `acceptance_via` (`email`, `on_the_spot`), `acceptance_device` (`web`, `phone`), `acceptance_typed_name`,
     `acceptance_staff_user_id`, `acceptance_comment` (500), `acceptance_link_sent_at`, `acceptance_sorted_at`,
     `acceptance_sorted_by`. The link is a row of `identity.receipt_token` (SHA-256 of the token, tenant, assignment,
-    expiry, used at, answer), readable by the sign-in role only, because it is resolved before the tenant is known.
+    expiry, used at, answer), because it is resolved before the tenant is known. The sign-in role reads and writes it,
+    the retention role may only read and delete (erasure, purge), and the runtime role has no access.
   - **Six endpoints:** `GET /v1/assignments/{id}/receipt`; `POST .../receipt/confirm-here`, `.../send-link`, `.../sorted`;
     `GET /v1/receipt-links/{token}`; `POST /v1/receipt-links/answer`.
   - **The setting** `receiver_confirmation` sits in `tenant.settings.custody` (no category column). A `PUT` that leaves

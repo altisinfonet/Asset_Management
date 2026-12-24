@@ -25,3 +25,5 @@ export {
   type SalesDemoResetRun,
 } from './reset-job.js';
 export { DEFAULT_STATUS_LABELS } from './status-labels.js';
+export { salesDemoAllows } from './mail-rule.js';
+export { isSalesDemoTenant, salesDemoOwnerEmail, SalesDemoPolicy } from './policy.js';

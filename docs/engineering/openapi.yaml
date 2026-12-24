@@ -8417,7 +8417,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`."
+          description: 'Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). In the demo organisation: "Your account cannot be deleted in the demo organisation: a reset could not bring it back." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10412,7 +10412,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10565,7 +10565,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`."
+          description: "Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -10737,7 +10737,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. In the demo organisation: \"The demo organisation's account cannot create or join another organisation: a reset could not undo it.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -36672,7 +36672,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -36984,7 +36984,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or no online checkout on this server. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: 'No `organisation:manage`, or no online checkout on this server. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -37412,7 +37412,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or the subscription's provider is no longer usable. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: "No `organisation:manage`, or the subscription's provider is no longer usable. In the demo organisation: \"This is the demo organisation; payments are switched off.\" Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -37718,7 +37718,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`."
+          description: 'No `organisation:manage`. In the demo organisation: "This is the demo organisation; payments are switched off." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`.'
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"

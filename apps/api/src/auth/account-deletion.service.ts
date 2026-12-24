@@ -11,6 +11,7 @@ import {
   OUTBOX_PUBLISHER,
   type OutboxPublisher,
 } from '../ports/index.js';
+import { SalesDemoPolicy } from '../sales-demo/policy.js';
 import { asBytes, TenancyService, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { loadGrants, lowerEmail } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
@@ -183,6 +184,8 @@ export class AccountDeletionService {
     client: ClientInfo,
   ): Promise<{ body: AccountDeletionResultDto; cookie?: string }> {
     this.assertPerson(auth);
+    // ED-110: never in the sales demo organisation, before anything is counted or written
+    await new SalesDemoPolicy(this.tenancy).assertAllowed(auth, 'account-deletion');
     // checked first: a refusal costs no password attempt (the person sees it on the screen anyway)
     if (await this.ownTx(auth, (trx) => isLastAdministrator(trx, auth.userId))) {
       throw lastAdministrator();

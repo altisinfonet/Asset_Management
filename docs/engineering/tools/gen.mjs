@@ -8161,6 +8161,16 @@ S_.Me.required.push('mfa_policy');
   S_.OperatorOrganisation.properties.demo = { type: ['string', 'null'], enum: ['sales_demo', 'app_review', null], readOnly: true, description: '[ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores\' reviewers use; `null`: an ordinary organisation.' };
   S_.OperatorOrganisation.required.push('demo');
   S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.demo_reset_requested', 'operator.organisation.demo_reset');
+  // What the demo organisation refuses: the sentence each `403` carries.
+  const refuses = (sentence, paths) => {
+    for (const [path, method] of paths) {
+      const response = doc.paths[path][method].responses['403'];
+      response.description = response.description.replace(' Codes: ', ` In the demo organisation: "${sentence}" Codes: `);
+    }
+  };
+  refuses('This is the demo organisation; payments are switched off.', ['checkout', 'checkout/confirm', 'subscription/cancel', 'subscription/approve-renewal'].map((p) => [`/v1/plan/${p}`, 'post']));
+  refuses('Your account cannot be deleted in the demo organisation: a reset could not bring it back.', [['/v1/auth/me/deletion', 'post']]);
+  refuses('The demo organisation\'s account cannot create or join another organisation: a reset could not undo it.', [['/v1/auth/new-organisation', 'get'], ['/v1/auth/new-organisation', 'post'], ['/v1/auth/new-organisation/join', 'post']]);
 }
 // [ED-110] END
 

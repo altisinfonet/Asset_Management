@@ -266,13 +266,9 @@ language** and the **Default date and number format** for everybody. Guide [28](
   passwords from lists of breached or common passwords, and (since 0.5.1) passwords made of a short repeated pattern
   or a plain sequence, such as `Aa1!Aa1!Aa1!`, `abcabcabcabc`, `123456789012` or `qwertyuiop12`. The screen says
   "This password repeats a short pattern or a simple sequence. Use a longer passphrase."
-- **Lockout** (since 0.5.1): after 5 wrong passwords for one email address **from one network address** within 15
-  minutes, that address is locked out of that login until 15 minutes after the last wrong try. Somebody guessing
-  elsewhere does not lock the owner out at their own desk. After 50 wrong passwords for one login **from all
-  addresses together**, the login is locked everywhere, until 15 minutes after the last one. Resetting the password
-  ends a lockout at once. 30 wrong passwords from one address (for any logins) block that address for 15 minutes.
-  Since 0.8.2 every try is counted before it is checked, so trying many passwords at the same moment gets no more
-  tries.
+- **Lockout** (since 0.5.1): after too many wrong passwords, signing in is paused for a while; the screen says when
+  to try again. Somebody guessing elsewhere does not lock the owner out at their own desk. Resetting the password
+  ends a lockout at once.
 
 ### Sign in with Google or Microsoft (since 0.8.7)
 
@@ -325,7 +321,7 @@ verification**), then the person sets a new password with **Forgot password?** a
 
 When someone signs in to your account from a browser or a phone that has not signed in to it in the last 90 days, you
 get an email **New sign-in to your account** with the time and the device (the phone's name, or the browser and
-system), in your language. It is not sent for the very first sign-in of a new account, and at most 3 times an hour. If
+system), in your language. It is not sent for the very first sign-in of a new account. If
 it was not you, press **This wasn't me: secure my account** in the email: it opens **Account** > **Security**, where you
 change your password, sign out everywhere and turn on two-step verification.
 

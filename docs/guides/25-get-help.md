@@ -67,7 +67,7 @@ a new tab). The user menu has **Terms and privacy** too, and the sign-in page li
 ## If something goes wrong
 
 - **"Write at least 10 characters."** The message is too short: add what you were doing and what happened.
-- **"You have sent several messages in the last hour."** One person can send 5 messages an hour. Wait a while, or
+- **"You have sent several messages in the last hour."** One person can send only a few messages an hour. Wait a while, or
   email us at the address on the page.
 - **The confirmation email does not arrive.** Look in the spam folder. If it is not there, email us at the address on
   the page; your message was still received if the page showed a reference.

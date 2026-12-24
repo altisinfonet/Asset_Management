@@ -7,7 +7,9 @@ Changes for developers (the API) are in the [API changelog](../developers/change
 
 Repository note: this is the **customer** changelog, published on the documentation site at `/changelog/`
 (apps/docs, ADR 0013). It is written by hand, in the words of the user guides: what a person on the web or the phone
-notices, never audit numbers, decisions or endpoints. The release steps (docs/engineering/contributing.md, "Release")
+notices, never audit numbers, decisions or endpoints. The page is public: a security fix gets one neutral line (for
+example "Security improvements to sign-in"), never how the weakness worked, limits and thresholds, or internal names
+(founder, 2026-12-24). The release steps (docs/engineering/contributing.md, "Release")
 add an entry for every release a customer can see; the engineering history stays in docs/VERSION.md.
 
 <!-- docs-site:hide:end -->

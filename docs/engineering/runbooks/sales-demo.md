@@ -36,7 +36,8 @@ docker exec "$SCHED" node dist/cli/main.js demo:sales-tenant --email you@example
 - **The button:** operator console > Organisations > the demo's row menu > **Reset demo data**. The api checks and
   queues; the scheduler runs the job `sales_demo.reset`.
 - **The command** (when the console cannot): the same as above with `--reset`. It prints `sales-demo: reset` and the
-  counts, and writes no operator audit row. Do not run it while the console shows **Resetting…**.
+  counts, and writes no operator audit row. One reset runs at a time: if one is already running, the command (or the
+  console's job) is refused with `A reset of this organisation is already running.` and changes nothing.
 
 A reset takes the same data every time (210 assets). What it keeps is in guide 32 and ED-110. It does not restore the
 Owner's own name, email, language, regional format or time zone: change those back by hand (Account > Preferences for the

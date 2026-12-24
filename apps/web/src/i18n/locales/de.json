@@ -4383,7 +4383,7 @@
         "badge": "Demo",
         "resetItem": "Demodaten zurücksetzen",
         "title": "Demodaten zurücksetzen",
-        "confirm": "Dadurch wird alles in {name} gelöscht und mit neuen Demodaten gefüllt. Ihre Anmeldung als Inhaber bleibt bestehen.",
+        "confirm": "Dadurch wird alles in {name} gelöscht, und {name} wird mit neuen Demodaten gefüllt. Ihr Inhaber-Login bleibt erhalten.",
         "confirmButton": "Demodaten zurücksetzen",
         "running": "Wird zurückgesetzt…",
         "done": "Fertig: Demodaten zurückgesetzt",

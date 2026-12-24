@@ -6442,8 +6442,8 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     ledgers, the mail queue, the Owner's support grants, and the Owner's login with its role, notification choices,
     phones, password, sessions, two-step sign-in and federated (Google, Microsoft) links. **Deleted:** every other table
     of the organisation, every other login, every API key and invitation, reset and receipt links, deletion requests,
-    custom roles, scoped role assignments, and other logins' support grants with their sessions and sign-in copies. Then
-    stored files.
+    custom roles, scoped role assignments, the billing details, and other logins' support grants with their sessions and
+    sign-in copies. Then stored files.
   - **Restored:** name `Axemtra Sales Demo`; `settings` exactly `{sales_demo, sales_demo_owner}`; base currency `USD`,
     language `en`, locale `en-US`, time zone `UTC`, country `US`, with that country's first day of the week and financial
     year; the default company (name, no code, not archived); the Owner active with one organisation-wide `tenant_admin`
@@ -6465,6 +6465,11 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     with the organisation as singleton key; a request with no result after 15 minutes counts as failed. If the queue
     then still holds the old job, the answer is `409` "waiting for the scheduler". The queue is the last step before the
     commit; it cannot join the operator transaction (ED-58), so a failed commit leaves a run with no request row.
+    The work itself is serialised in `resetSalesDemoTenant`, for the job and the CLI alike: a second advisory lock
+    (`sales_demo.reset.run:<id>`), held by an open transaction on the retention pool (a session lock does not survive
+    PgBouncer's transaction mode). A reset that finds it taken is refused with "A reset of this organisation is already
+    running." and changes nothing; a console job then shows Failed with that sentence. The key differs from the request's
+    lock so that a request never waits for a running reset and a job is never refused by its own request.
   - **Badge.** `identity.tenant_overview.demo_kind` (migration 1100) is a copy of the mark for the operator console. It
     is never used to authorise.
   - **Mail.** In the demo, only mail to the Owner's current address is sent; any other is marked `dropped` in

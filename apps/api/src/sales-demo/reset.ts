@@ -59,6 +59,7 @@ export const SALES_RESET_IDENTITY_TABLES = [
   'password_reset_token',
   'account_deletion',
   'receipt_token',
+  'billing_profile',
 ] as const satisfies ReadonlyArray<(typeof IDENTITY_TENANT_TABLES)[number]>;
 
 /** Sign-in rows of every login but the Owner's: the Owner keeps the password, sessions, two-step sign-in and links. */
@@ -193,6 +194,32 @@ async function setOwnerRole(trx: Tx, tenantId: string, userId: string): Promise<
   });
 }
 
+/**
+ * One reset of an organisation at a time, whoever asked (the console's job or the CLI). The lock is held by a
+ * transaction of its own on the retention pool (which therefore needs a second connection for the wipe): the pool
+ * goes through PgBouncer in transaction mode, where a session-level advisory lock would not stay with its caller.
+ * The end of that transaction releases it, also after a failure or a lost process. Its key is not the console's
+ * request lock: a request must answer while a reset runs, and a job must not be refused by its own request.
+ */
+function withResetLock<T>(
+  retention: TenancyService,
+  tenantId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return retention.withPreTenantTx(
+    async (trx) => {
+      const [lock] = await trx.$queryRaw<Array<{ taken: boolean }>>`
+        select pg_try_advisory_xact_lock(hashtextextended(${`sales_demo.reset.run:${tenantId}`}, 0)) as taken`;
+      if (!lock?.taken) {
+        throw new SalesDemoRefusedError('A reset of this organisation is already running.');
+      }
+      return fn();
+    },
+    // longer than the wipe and every refill attempt together
+    { maxWaitMs: 30_000, timeoutMs: 60 * 60_000 },
+  );
+}
+
 /** The marked organisation and its Owner, or a refusal. Nothing is changed before this passes. */
 async function salesDemoTarget(
   deps: SalesDemoDeps,
@@ -241,7 +268,7 @@ async function salesDemoTarget(
 }
 
 /**
- * Puts the sales demo organisation back to its demo data (ED-110):
+ * Puts the sales demo organisation back to its demo data (ED-110), one reset at a time ({@link withResetLock}):
  *  1. refused unless it is marked `sales_demo` (and not `app_review`) with an Owner who is a login of its own;
  *  2. as the retention role, in ONE statement: every row of every tenant table but {@link SALES_KEEP_TABLES}, every
  *     login but the Owner's (app and sign-in rows), the roles that are not built in, the scoped role assignments and
@@ -255,8 +282,14 @@ export async function resetSalesDemoTenant(
   deps: SalesDemoDeps,
   target: { tenantId: string } | { slug: string },
 ): Promise<SalesResetResult> {
-  const { tenantId, slug, ownerId } = await salesDemoTarget(deps, target);
+  const found = await salesDemoTarget(deps, target);
+  return withResetLock(deps.retention, found.tenantId, () => resetTarget(deps, found));
+}
 
+async function resetTarget(
+  deps: SalesDemoDeps,
+  { tenantId, slug, ownerId }: { tenantId: string; slug: string; ownerId: string },
+): Promise<SalesResetResult> {
   const keys = await tenantObjectKeysOf(deps.retention, tenantId);
   const deleted = await wipeDemoTenant(deps.retention, tenantId, {
     keepTables: SALES_KEEP_TABLES,

@@ -56,6 +56,7 @@ Arabic under **Account** > **Preferences**), change it back by hand.
 - Every other login, API key and invitation is deleted, and so are webhooks, Slack and Teams channels and custom roles.
 - The organisation's name, language, currency, country, time zone and other settings, its status labels, categories
   and label templates go back to the demo's defaults.
+- Billing details typed in the demo (**Settings** > **Plan and billing** > **Billing details**) are removed.
 
 So prepare what you want to show **after** the last reset.
 

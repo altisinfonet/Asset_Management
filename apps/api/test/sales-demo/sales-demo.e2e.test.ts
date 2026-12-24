@@ -430,6 +430,49 @@ describe.skipIf(!dbEnabled)(`Sales demo organisation (${mode})`, () => {
     ]);
   });
 
+  it('a reset is refused while another one holds the lock, and nothing is deleted', async () => {
+    const holder = newPool(env.retentionUrl!, 1);
+    const marker = uuidv7();
+    await ownerTenantSql(
+      tenantId,
+      `insert into app.role (id, tenant_id, key, name, is_builtin) values ($1, $2, 'custom_lock', 'Kept by a refusal', false)`,
+      [marker, tenantId],
+    );
+    try {
+      const before = await counts(tenantId);
+      await holder.withPreTenantTx(
+        async (trx) => {
+          await trx.$executeRaw`
+            select pg_advisory_xact_lock(hashtextextended(${`sales_demo.reset.run:${tenantId}`}, 0))`;
+          await expect(resetSalesDemoTenant(deps, { slug })).rejects.toThrow(
+            new SalesDemoRefusedError('A reset of this organisation is already running.'),
+          );
+        },
+        { timeoutMs: 60_000 },
+      );
+      expect(await counts(tenantId)).toEqual(before);
+    } finally {
+      await holder.onModuleDestroy();
+    }
+    // the lock is gone with its holder
+    const result = await resetSalesDemoTenant(deps, { slug });
+    expect(result.deleted['app.role']).toBe(1);
+  }, 180_000);
+
+  it('a reset removes the billing details typed during a demo', async () => {
+    await ownerSql(
+      `insert into identity.billing_profile (tenant_id, legal_name, address_line1, city, country, updated_by)
+       values ($1, 'A prospect', '1 Example Street', 'Springfield', 'US', 'test')`,
+      [tenantId],
+    );
+    const result = await resetSalesDemoTenant(deps, { slug });
+    expect(result.deleted['identity.billing_profile']).toBe(1);
+    const left = await ownerSql(`select 1 from identity.billing_profile where tenant_id = $1`, [
+      tenantId,
+    ]);
+    expect(left.rows).toEqual([]);
+  }, 180_000);
+
   it('refuses an ordinary organisation, the App Review organisation and a wrong Owner, and leaves them untouched', async () => {
     const before = await counts(other.tenantId);
     await expect(resetSalesDemoTenant(deps, { slug: other.slug })).rejects.toBeInstanceOf(

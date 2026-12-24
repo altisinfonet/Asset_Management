@@ -5,6 +5,7 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import type { SecretBox, StorageAdapter } from '../ports/index.js';
 import {
   findTenantBySlug,
+  isSalesDemoSettings,
   seedStocktake,
   tenantObjectKeysOf,
   tenantSettings,
@@ -121,8 +122,14 @@ export async function ensureReviewTenant(
 ): Promise<ResetResult & { created: boolean; password: string | null; reviewerEmail: string }> {
   const existing = await findTenantBySlug(deps.tenancy, input.slug);
   if (existing) {
-    const marked = isAppReviewSettings(await tenantSettings(deps.tenancy, existing.tenantId));
-    if (!marked) {
+    const settings = await tenantSettings(deps.tenancy, existing.tenantId);
+    // ED-110: the sales demo organisation is never made the App Review organisation
+    if (isSalesDemoSettings(settings) && !isAppReviewSettings(settings)) {
+      throw new ReviewTenantRefusedError(
+        `The organisation ${input.slug} is the sales demo organisation: nothing was changed.`,
+      );
+    }
+    if (!isAppReviewSettings(settings)) {
       throw new ReviewTenantRefusedError(
         `The organisation ${input.slug} exists and is not the App Review demo organisation: nothing was changed.`,
       );

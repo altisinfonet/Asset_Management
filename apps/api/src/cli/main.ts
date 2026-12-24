@@ -53,6 +53,11 @@ import {
   reviewSheetLabels,
   ReviewTenantRefusedError,
 } from '../app-review/index.js';
+import {
+  DEFAULT_SALES_SLUG,
+  ensureSalesTenant,
+  SalesDemoRefusedError,
+} from '../sales-demo/index.js';
 import { writeFile } from 'node:fs/promises';
 
 const USAGE = `usage: cli <command> [options]
@@ -126,6 +131,16 @@ const USAGE = `usage: cli <command> [options]
       belongs to another organisation is refused. Uses DATABASE_URL, IDENTITY_DATABASE_URL, RETENTION_DATABASE_URL
       (the reset's wipe), MASTER_KEY / MASTER_KEY_FILE and the file storage (below). --email defaults to
       app-review@<slug>.example.
+  demo:sales-tenant [--slug sales-demo] [--email <email>] [--reset] [--new-password]
+      The sales demo organisation the founder shows to prospective customers (ED-110). Creates it ("Axemtra Sales
+      Demo", Pro, fake data only, marked sales_demo) with ONE Owner login (Administrator), or makes sure it is
+      complete. --email is needed the first time: an address you read, the demo sends mail only to it; another
+      --email later changes the Owner's address. --reset puts the demo data and the default settings back now (the
+      Owner keeps the login, sessions and two-step sign-in). The password is generated on creation or with
+      --new-password and printed ONCE (it ends the Owner's sign-ins, two-step sign-in stays). An organisation that is
+      not the sales demo organisation, or is the App Review one, is refused. --slug defaults to SALES_DEMO_TENANT_SLUG,
+      else sales-demo. Uses DATABASE_URL, IDENTITY_DATABASE_URL, RETENTION_DATABASE_URL (the reset's wipe),
+      MASTER_KEY / MASTER_KEY_FILE and the file storage (below).
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
@@ -621,6 +636,69 @@ ${USAGE}`);
         return 0;
       } catch (err) {
         if (err instanceof ReviewTenantRefusedError) {
+          console.error(`refused: ${err.message}`);
+          return 1;
+        }
+        throw err;
+      } finally {
+        await files.close();
+        await tenancy.onModuleDestroy();
+        await retention.onModuleDestroy();
+        await identity.close();
+      }
+    }
+
+    case 'demo:sales-tenant': {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          slug: { type: 'string' },
+          email: { type: 'string' },
+          reset: { type: 'boolean' },
+          'new-password': { type: 'boolean' },
+        },
+      });
+      const slug = values.slug ?? process.env.SALES_DEMO_TENANT_SLUG ?? DEFAULT_SALES_SLUG;
+      const config = loadConfig({
+        ...process.env,
+        APP_ROLE: 'api',
+        DATABASE_URL: need('DATABASE_URL'),
+        IDENTITY_DATABASE_URL: need('IDENTITY_DATABASE_URL'),
+      });
+      const tenancy = new TenancyService({
+        connectionString: need('DATABASE_URL'),
+        poolMax: 2,
+        applicationName: 'assettracker-cli',
+      });
+      const retention = retentionDb();
+      const identity = identityDb();
+      const passwords = new PasswordService(config);
+      const files = await storageInForce(config);
+      try {
+        const result = await ensureSalesTenant(
+          {
+            tenancy,
+            retention,
+            identity,
+            storage: files.storage,
+            secretBox: createStandaloneSecretBox(config, (m) => console.warn(m)),
+            hashPassword: (p) => passwords.hash(p),
+          },
+          { slug, email: values.email, reset: values.reset, newPassword: values['new-password'] },
+        );
+        const { password, ...summary } = result;
+        console.log(JSON.stringify(summary, null, 2));
+        console.log(`${slug}: ${result.created ? 'created' : values.reset ? 'reset' : 'checked'}`);
+        console.log(`owner:     ${result.ownerEmail}`);
+        if (password) {
+          console.log(`password:  ${password}`);
+          console.log(
+            'Shown ONCE. Turn on two-step sign-in for this login now (Account > Security).',
+          );
+        }
+        return 0;
+      } catch (err) {
+        if (err instanceof SalesDemoRefusedError) {
           console.error(`refused: ${err.message}`);
           return 1;
         }

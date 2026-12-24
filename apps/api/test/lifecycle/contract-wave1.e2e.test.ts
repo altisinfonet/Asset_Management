@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Client, dbEnabled, type Resp } from '../auth/support.js';
+import { Client, dbEnabled, type Resp, testPorts } from '../auth/support.js';
 import { contractViolations } from '../support/contract-observer.js';
 import {
   DEPT_TAGS,
@@ -473,6 +473,102 @@ describe.skipIf(!dbEnabled)(`wave-1 contract (live, ${mode})`, () => {
       body: { default_expected_return_days: 14, loan_reminder_days: 3 },
       headers: { 'if-match': String(got.headers.etag) },
     });
+  });
+
+  it("walks the receiver's confirmation (ED-109, tag Custody): the staff and the link operations", async () => {
+    const uuid = () => randomUUID();
+    const { categoryId } = await basics(t);
+    const anon = new Client(app);
+    const yes = { answer: 'confirmed', typed_name: 'Asha Roy', device: 'web' };
+
+    /** A check-out that asks the receiver; the token is the one of the mail, when there is an address. */
+    async function handOver(extra: { email?: string; ask?: boolean } = {}) {
+      const asset = await newAsset(t.admin, categoryId);
+      const person = await newPerson(t.admin, extra.email ? { email: extra.email } : {});
+      const before = testPorts.mail.sent.length;
+      const res = await t.admin.post(
+        `/v1/assets/${asset.id}/checkout`,
+        { person_id: person.id, acceptance_required: extra.ask ?? true },
+        keyed(),
+      );
+      expect(res.status, res.raw).toBe(201);
+      const mail = testPorts.mail.sent.slice(before).find((m) => m.to === extra.email);
+      const token = mail
+        ? new URL(String(mail.data.confirmUrl)).searchParams.get('token')!
+        : undefined;
+      return { url: `/v1/assignments/${res.body.assignment.id}/receipt`, token };
+    }
+
+    const mailed = await handOver({ email: `${unique('rcpt').toLowerCase()}@wave1.example` });
+    const silent = await handOver();
+    const notAsked = await handOver({ ask: false });
+
+    // ---- staff: read and send the link again
+    await hit('getReceiptConfirmation', 'GET', mailed.url, 200);
+    await hit('getReceiptConfirmation', 'GET', `/v1/assignments/${uuid()}/receipt`, 404);
+    await hit('getReceiptConfirmation', 'GET', notAsked.url, 409);
+    const before = testPorts.mail.sent.length;
+    await hit('sendReceiptLink', 'POST', `${mailed.url}/send-link`, 200, keyed());
+    const token = new URL(String(testPorts.mail.sent[before]!.data.confirmUrl)).searchParams.get(
+      'token',
+    )!;
+    await hit('sendReceiptLink', 'POST', `${silent.url}/send-link`, 409, keyed());
+    await hit('sendReceiptLink', 'POST', `${mailed.url}/send-link`, 400);
+    await hit(
+      'sendReceiptLink',
+      'POST',
+      `/v1/assignments/${uuid()}/receipt/send-link`,
+      404,
+      keyed(),
+    );
+
+    // ---- the receiver: no login, the token of the mail
+    const link = { client: anon };
+    await hit('getReceiptLink', 'GET', `/v1/receipt-links/${token}`, 200, link);
+    await hit('getReceiptLink', 'GET', `/v1/receipt-links/${'x'.repeat(43)}`, 404, link);
+    await hit('answerReceiptLink', 'POST', '/v1/receipt-links/answer', 422, {
+      ...link,
+      body: { token, answer: 'maybe' },
+    });
+    await hit('answerReceiptLink', 'POST', '/v1/receipt-links/answer', 404, {
+      ...link,
+      body: { token: 'x'.repeat(43), answer: 'confirmed' },
+    });
+    await hit('markReceiptSorted', 'POST', `${mailed.url}/sorted`, 409, keyed());
+    await hit('answerReceiptLink', 'POST', '/v1/receipt-links/answer', 200, {
+      ...link,
+      body: { token, answer: 'not_right', comment: 'No charger' },
+    });
+    await hit('answerReceiptLink', 'POST', '/v1/receipt-links/answer', 410, {
+      ...link,
+      body: { token, answer: 'confirmed' },
+    });
+
+    // ---- staff: the report sorted; an answer on the screen
+    await hit('markReceiptSorted', 'POST', `${mailed.url}/sorted`, 200, keyed());
+    await hit('markReceiptSorted', 'POST', `${mailed.url}/sorted`, 400);
+    await hit(
+      'markReceiptSorted',
+      'POST',
+      `/v1/assignments/${uuid()}/receipt/sorted`,
+      404,
+      keyed(),
+    );
+    const here = `${silent.url}/confirm-here`;
+    await hit('answerReceiptOnTheSpot', 'POST', here, 422, { ...keyed(), body: {} });
+    await hit('answerReceiptOnTheSpot', 'POST', here, 400, { body: yes });
+    await hit(
+      'answerReceiptOnTheSpot',
+      'POST',
+      `/v1/assignments/${uuid()}/receipt/confirm-here`,
+      404,
+      {
+        ...keyed(),
+        body: yes,
+      },
+    );
+    await hit('answerReceiptOnTheSpot', 'POST', here, 200, { ...keyed(), body: yes });
+    await hit('answerReceiptOnTheSpot', 'POST', here, 409, { ...keyed(), body: yes });
   });
 
   it('the walk covered every operation of the wave-1 tags and of the Departments tag', () => {

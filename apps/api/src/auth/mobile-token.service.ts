@@ -79,8 +79,9 @@ export interface MobileTokenLookup {
  *  - Revoking the session (sign out, the Security page, an admin, password change, MFA reset, a
  *    disabled user) is checked on every request, so it takes effect at once, not after 15 minutes.
  *  - Codes, tokens and sessions are rows of the sign-in pool (role `app_identity`, M4-DB-01, ED-61), never in a
- *    tenant transaction: what is spent (a code, a refresh token) commits first; what is issued commits before the
- *    audit row, and its secret leaves the server only when that tenant transaction committed too.
+ *    tenant transaction: a spent code commits first; a refresh spends the old token and issues the new pair in one
+ *    identity transaction; what is issued commits before the audit row, and its secret leaves the server only when
+ *    that tenant transaction committed too.
  */
 @Injectable()
 export class MobileTokenService {
@@ -484,33 +485,31 @@ export class MobileTokenService {
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: found.tenantId, actorId: found.userId },
       async (trx) => {
-        // Spend the presented token (committed on the sign-in pool whatever follows); the loser of two
-        // parallel refreshes is a replay.
-        const spent = await this.identity.tx((itx) =>
-          itx.mobile_token.updateMany({
-            where: { token_hash: asBytes(hashToken(body.refresh_token)), rotated_at: null },
-            data: { rotated_at: new Date() },
-          }),
-        );
-        if (spent.count === 0) return { kind: 'replayed' as const };
         const user = await trx.user_account.findUnique({ where: { id: found.userId } });
         // Review 2026-12-16 (H1): a family opened with the password alone ends once the login has a second factor.
-        if (
-          !user ||
-          user.archived_at ||
-          user.status !== 'active' ||
-          (user.mfa_enabled && session.mfaVerifiedAt === null)
-        ) {
-          await this.identity.tx((itx) =>
-            this.sessions.revokeOne(itx, found.tenantId, found.userId, found.sessionId),
-          );
-          return { kind: 'inactive' as const };
-        }
-        const grants = await loadGrants(trx, user.id);
+        const usable =
+          user &&
+          !user.archived_at &&
+          user.status === 'active' &&
+          !(user.mfa_enabled && session.mfaVerifiedAt === null)
+            ? { user, grants: await loadGrants(trx, user.id) }
+            : null;
         const idleExpiresAt = new Date(
           Math.min(Date.now() + this.refreshIdleMs, session.expiresAt.getTime()),
         );
-        const pair = await this.identity.tx(async (itx) => {
+        // One identity transaction, spend first: of two parallel refreshes the second waits on the token's row
+        // lock until the first has committed its new pair, and only then is a replay. A spend committed on its own
+        // would let that replay revoke the family before the first one revived it, and both would be refused.
+        return this.identity.tx(async (itx) => {
+          const spent = await itx.mobile_token.updateMany({
+            where: { token_hash: asBytes(hashToken(body.refresh_token)), rotated_at: null },
+            data: { rotated_at: new Date() },
+          });
+          if (spent.count === 0) return { kind: 'replayed' as const };
+          if (!usable) {
+            await this.sessions.revokeOne(itx, found.tenantId, found.userId, found.sessionId);
+            return { kind: 'inactive' as const };
+          }
           const revived = await itx.session.updateMany({
             where: { id: found.sessionId, revoked_at: null },
             data: {
@@ -520,15 +519,14 @@ export class MobileTokenService {
               user_agent: client.userAgent,
             },
           });
-          if (revived.count === 0) return null;
+          if (revived.count === 0) return { kind: 'revoked' as const };
           // Earlier access tokens of this device end with the refresh that replaces them.
           await itx.mobile_token.deleteMany({
             where: { session_id: found.sessionId, kind: 'access' },
           });
-          return this.issuePair(itx, found.sessionId, idleExpiresAt);
+          const pair = await this.issuePair(itx, found.sessionId, idleExpiresAt);
+          return { kind: 'ok' as const, pair, idleExpiresAt, ...usable };
         });
-        if (!pair) return { kind: 'revoked' as const };
-        return { kind: 'ok' as const, pair, idleExpiresAt, user, grants };
       },
     );
     if (outcome.kind === 'replayed') return this.replayed(found, client);

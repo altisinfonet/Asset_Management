@@ -56,7 +56,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   not asked. The receiver confirms from an e-mailed one-time link (14 days, no login) or on the staff member's screen
   (web and phone, with a typed name). The asset page shows the state (send the link again, confirm on this screen, mark
   as sorted), history has three new events, the asset list and saved views a **Confirmation** filter, and "This isn't
-  right" notifies who checked it out and the Administrators. Six API operations. Seven languages (the new texts in six
+  right" notifies who checked it out and the Administrators; the words of a report stay after a later confirmation.
+  Six API operations. Seven languages (the new texts in six
   are machine drafts). All plans.
 - **Slack and Microsoft Teams alerts** (V1.1-3, founder 2026-12-23; design
   [2026-12-23-slack-teams-alerts-design.md](superpowers/specs/2026-12-23-slack-teams-alerts-design.md); ED-108, AUDIT

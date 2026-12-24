@@ -66,9 +66,11 @@ import {
 import type { OutboxValue } from '@/lib/outbox-context';
 import { removeFile } from '@/lib/outbox-files';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
+import { rememberedReceiverSetting, rememberReceiverSetting } from '@/lib/receiver-setting';
 import type { Repair } from '@/lib/repairs';
 import { openRepairOf } from '@/lib/repairs-api';
 import { resolveCode } from '@/lib/scan';
+import { type KeyValueStore, secureStore } from '@/lib/storage';
 import { instantDay } from '@/lib/time-zone';
 import { CheckboxRow, Chip, Segmented } from '@/ui/controls';
 import {
@@ -124,6 +126,8 @@ interface Context {
   defaultDays: number | null;
   /** ED-109: whom to ask, as read when the sheet opened; null = unknown. */
   receiver: ReceiverSetting | null;
+  /** The server answered the setting; false: the remembered one stands in (ED-109). */
+  receiverRead: boolean;
   categoryId: string | null;
   locationLabel: string | null;
   /** The asset could not be read again (offline): the form works from the card. */
@@ -162,6 +166,7 @@ export function CustodyScreen({
   onConfirmNow,
   canReadRepairs = false,
   feedback = haptics,
+  store = secureStore,
   pickPicture = pickFromGallery,
   prepare = preparePhoto,
   takePicture,
@@ -184,6 +189,8 @@ export function CustodyScreen({
   /** `repair:read`: a check-out warns when the asset has an open repair (AT-014). */
   canReadRepairs?: boolean;
   feedback?: Feedback;
+  /** Where the last read "ask the receiver" setting is kept (ED-109). */
+  store?: KeyValueStore;
   pickPicture?: () => Promise<Picture | null>;
   prepare?: typeof preparePhoto;
   takePicture?: () => Promise<Picture | null>;
@@ -199,6 +206,7 @@ export function CustodyScreen({
           statuses: [],
           defaultDays: null,
           receiver: null,
+          receiverRead: false,
           categoryId: null,
           locationLabel: start.location ?? null,
           stale: true,
@@ -230,6 +238,13 @@ export function CustodyScreen({
   const [note, setNote] = useState('');
   // null: the tick box follows the organisation's setting until it is touched
   const [askChoice, setAskChoice] = useState<boolean | null>(null);
+  // undefined while being read from the phone
+  const [remembered, setRemembered] = useState<ReceiverSetting | null | undefined>(undefined);
+  useEffect(() => {
+    void rememberedReceiverSetting(store).then((value) => {
+      if (live.current) setRemembered(value);
+    });
+  }, [store]);
   const [photos, setPhotos] = useState<SheetPhoto[]>([]);
   const photosRef = useRef<
     Array<SheetPhoto & { upload: Awaited<ReturnType<typeof preparePhoto>> | null }>
@@ -272,7 +287,7 @@ export function CustodyScreen({
     const [statuses, settings, repair] = await Promise.all([
       listStatuses(api),
       kind === 'checkin'
-        ? Promise.resolve({ defaultDays: null, receiver: null })
+        ? Promise.resolve({ defaultDays: null, receiver: null, read: false })
         : custodySettings(api),
       kind === 'checkout' && canReadRepairs ? openRepairOf(api, base.id) : Promise.resolve(null),
     ]);
@@ -283,16 +298,19 @@ export function CustodyScreen({
       statuses,
       defaultDays: settings.defaultDays,
       receiver: settings.receiver,
+      receiverRead: settings.read,
       categoryId: outcome.result.asset.category_id ?? null,
       locationLabel: locationText,
       stale: false,
     };
+    // only while the sheet is open: a sign-out closes it, and must stay the last word on the store
+    if (live.current && settings.read) void rememberReceiverSetting(store, settings.receiver);
     if (live.current) {
       setCtx(next);
       setLoadFailed(false);
     }
     return next;
-  }, [api, code, kind, canReadRepairs]);
+  }, [api, code, kind, canReadRepairs, store]);
 
   useEffect(() => {
     void load();
@@ -401,7 +419,20 @@ export function CustodyScreen({
   const targetValue = (): Target | null =>
     target ? { type: targetType, id: target.id, label: target.label } : null;
 
-  const askToConfirm = askChoice ?? asksConfirmation(ctx?.receiver, ctx?.categoryId ?? null);
+  // ED-109: without a live answer, the setting the phone read last. An offline card does not know the
+  // category, so a by-category setting then asks (the safer side of a setting that asks).
+  const receiverSetting = ctx?.receiverRead ? ctx.receiver : remembered;
+  const askDefault =
+    ctx?.stale && receiverSetting?.mode === 'categories'
+      ? true
+      : asksConfirmation(receiverSetting, ctx?.categoryId ?? null);
+  const askToConfirm = askChoice ?? askDefault;
+  // nothing to go by at all: say so (not while the live read may still answer)
+  const settingUnknown =
+    !!ctx &&
+    !ctx.receiverRead &&
+    remembered === null &&
+    (!ctx.stale || !api || loadFailed === 'offline');
 
   const submit = async () => {
     if (!ctx) return;
@@ -622,6 +653,11 @@ export function CustodyScreen({
           onChange={setAskChoice}
           testID="custody-ask"
         />
+      ) : null}
+      {targetType === 'person' && target && settingUnknown && !askToConfirm ? (
+        <Text variant="caption" muted testID="custody-ask-unknown">
+          {i18n.t('custody.receipt.settingUnknown', { name: target.label })}
+        </Text>
       ) : null}
     </View>
   );

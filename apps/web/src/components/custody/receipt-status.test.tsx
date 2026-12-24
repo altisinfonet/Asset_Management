@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReceiptConfirmation } from '@/lib/custody/receipt';
@@ -99,6 +100,46 @@ describe('ReceiptStatus', () => {
     });
     expect(await screen.findByText(/^Sorted by Alice Owner, .*Dec/)).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('keeps the words of an earlier report under the confirmation', async () => {
+    show({
+      state: 'accepted',
+      via: 'email',
+      answered_at: '2026-12-23T10:42:00Z',
+      comment: 'No charger',
+    });
+    expect(await screen.findByText(/^Confirmed by e-mail link, .*Dec/)).toBeVisible();
+    expect(screen.getByText('Earlier report: “No charger”')).toBeVisible();
+  });
+
+  it('says nothing of a report when there was none', async () => {
+    show({ state: 'accepted', via: 'email', answered_at: '2026-12-23T10:42:00Z' });
+    expect(await screen.findByText(/^Confirmed by e-mail link/)).toBeVisible();
+    expect(screen.queryByText(/^Earlier report/)).not.toBeInTheDocument();
+  });
+
+  it("shows a refusal in the reader's language, not the API's sentence", async () => {
+    server.use(
+      http.post('*/v1/assignments/:id/receipt/send-link', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Too Many Requests',
+            status: 429,
+            code: 'rate-limited',
+            detail: 'Too many e-mails were sent to this address.',
+          },
+          { status: 429, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    show({});
+    await userEvent.click(await screen.findByRole('button', { name: 'Send the link again' }));
+    expect(
+      await screen.findByText('Too many requests. Wait a moment and try again.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/Too many e-mails were sent/)).not.toBeInTheDocument();
   });
 
   it('offers no buttons to somebody who may not check out', async () => {

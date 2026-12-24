@@ -1192,6 +1192,9 @@ export const fr = {
     },
     receipt: {
       ask: 'Demander à {name} de confirmer',
+      earlierReport: 'Signalement précédent : « {comment} »',
+      settingUnknown:
+        'Impossible de lire le réglage de votre organisation. Cochez pour demander à {name} de confirmer.',
       emailed: 'Nous avons envoyé un lien par e-mail à {name}.',
       noEmail: '{name} n’a pas d’adresse e-mail.',
       confirmNow: 'Faire confirmer par {name} maintenant',

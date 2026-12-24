@@ -1612,6 +1612,7 @@
       "confirmedByEmail": "ই-মেইল লিঙ্কে নিশ্চিত করা হয়েছে, {date}",
       "reported": "{name} ঠিক নেই বলে জানিয়েছেন",
       "reportedWith": "{name} ঠিক নেই বলে জানিয়েছেন: {words}",
+      "earlierReport": "আগের রিপোর্ট: “{comment}”",
       "sortedBy": "{user} সমাধান করেছেন, {date}",
       "sendAgain": "লিঙ্ক আবার পাঠান",
       "confirmHere": "এই স্ক্রিনে নিশ্চিত করুন",

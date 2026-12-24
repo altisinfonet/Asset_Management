@@ -1,3 +1,4 @@
+import { RECEIPT_TOKEN_KEEP_DAYS } from '../config/receipt-token.js';
 import type { Queryable } from '../db/maintenance.js';
 import type { RetentionActor } from './actor.js';
 import { insertOperatorAudit } from './partitions.js';
@@ -65,6 +66,8 @@ export function recordCutoffs(now: Date, r: RecordRetention): Record<string, Dat
     notification: monthsBefore(now, r.notificationMonths),
     support_request: monthsBefore(now, r.supportRequestMonths),
     signup_request: new Date(now.getTime() - r.signupDays * DAY_MS),
+    // ED-109: not configurable; the same period the next stored link applies (receipt-links.ts)
+    receipt_token: new Date(now.getTime() - RECEIPT_TOKEN_KEEP_DAYS * DAY_MS),
   };
 }
 
@@ -86,6 +89,8 @@ export function recordCutoffs(now: Date, r: RecordRetention): Record<string, Dat
  *  - Sign-ups (`identity.signup_request`): a request still waiting more than a day after its link or step expired loses
  *    its password and link hashes at once (status `expired`); requests that ended (expired or finished) or were left
  *    waiting more than `signupDays` ago are deleted. This replaces the api's sweep that only about 1 in 100 sign-ups ran.
+ *  - The receiver's confirmation links (`identity.receipt_token`, ED-109): those expired more than
+ *    `RECEIPT_TOKEN_KEEP_DAYS` days ago.
  *
  * Invoices and credit notes are never touched (the role has no grant on them). There is no legal hold in the product
  * yet; when one exists, it must be excluded here.
@@ -179,6 +184,15 @@ export async function purgeExpiredRecords(
           where at < $1 and action <> all ($3::text[]) and action not like $4
           limit $2)`,
       [c, limit, [...KEPT_OPERATOR_AUDIT_ACTIONS], `${KEPT_OPERATOR_AUDIT_PREFIX}%`],
+    ),
+  );
+
+  // ---- the e-mailed confirmation links (ED-109)
+  await sweep('identity.receipt_token', cut.receipt_token!, (c) =>
+    count(
+      `delete from identity.receipt_token where token_hash in (
+         select token_hash from identity.receipt_token where expires_at < $1 limit $2)`,
+      [c, limit],
     ),
   );
 

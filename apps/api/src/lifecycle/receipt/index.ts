@@ -4,11 +4,11 @@ export {
   RECEIPT_LINK_MAX_FAILURES_PER_IP,
   RECEIPT_LINK_TTL_DAYS,
   RECEIPT_SEND_MAX_PER_ADDRESS,
-  RECEIPT_TOKEN_KEEP_DAYS,
   type ReceiptLinkAnswerDto,
   type ReceiptLinkDto,
   type ReceiptLinkReason,
 } from './receipt-links.js';
+export { RECEIPT_TOKEN_KEEP_DAYS } from '../../config/receipt-token.js';
 export { ReceiptMailer } from './receipt-mailer.js';
 export {
   type ReceiptAnswerInput,

@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dbEnabled, ownerSql } from '../auth/support.js';
-import { mode } from '../support/db.js';
+import { env, mode } from '../support/db.js';
+import { FakeStorageAdapter } from '../../src/ports/fakes.js';
+import { erasePerson } from '../../src/retention/index.js';
 import { OutboxRelay, OutboxSubscribers } from '../../src/outbox/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
 import {
@@ -218,14 +220,50 @@ describe.skipIf(!dbEnabled)(`receiver's confirmation on the spot (${mode})`, () 
     expect(await reports(bystander.client)).toHaveLength(0);
     expect(await reports(viewer.client)).toHaveLength(0);
 
-    // the receiver changes their mind: confirmed, the words are cleared, both events stay
+    // the receiver changes their mind: confirmed, the words stay, both events stay
     const later = await answer(h.id, yes, tech.client);
-    expect(later.body).toMatchObject({ state: 'accepted', comment: null });
+    expect(later.body).toMatchObject({ state: 'accepted', comment: 'No charger' });
     expect((await history(h.asset.id)).map((e) => e.event_type).sort()).toEqual([
       'receipt_confirmed',
       'receipt_reported',
     ]);
   });
+
+  it.skipIf(!env.retentionUrl)(
+    "keeps the report's words after a later confirmation, out of the history, until the person is erased",
+    async () => {
+      const h = await pending();
+      expect((await answer(h.id, { ...no, comment: 'Charger is missing' })).status).toBe(200);
+      // the confirmation brings words of its own: they are not written
+      const res = await answer(h.id, { ...yes, comment: 'All good now' });
+      expect(res.status, res.raw).toBe(200);
+      expect(res.body).toMatchObject({ state: 'accepted', comment: 'Charger is missing' });
+      expect((await detail(h.id)).body.comment).toBe('Charger is missing');
+      for (const rows of [
+        await history(h.asset.id),
+        await auditRows(t.tenantId, `entity_id = '${h.id}'`),
+        await outboxRows(t.tenantId, `aggregate_id = '${h.id}'`),
+      ]) {
+        expect(JSON.stringify(rows)).not.toContain('Charger');
+      }
+
+      const retention = newTenancy(env.retentionUrl!, 3);
+      try {
+        const slug = (
+          await ownerSql('select slug from identity.tenant_directory where tenant_id = $1', [
+            t.tenantId,
+          ])
+        ).rows[0]!.slug as string;
+        await erasePerson(
+          { retention, storage: new FakeStorageAdapter() },
+          { slug, who: h.person.id, confirm: h.person.id, actor: { subject: 'e2e' } },
+        );
+      } finally {
+        await retention.onModuleDestroy();
+      }
+      expect((await detail(h.id)).body).toMatchObject({ state: 'accepted', comment: null });
+    },
+  );
 
   it('marks a report as sorted, which is final', async () => {
     const h = await pending();

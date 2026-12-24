@@ -301,6 +301,7 @@ export const m2Messages = {
       confirmedByEmail: 'Confirmed by e-mail link, {date}',
       reported: 'Reported as not right by {name}',
       reportedWith: 'Reported as not right by {name}: {words}',
+      earlierReport: 'Earlier report: “{comment}”',
       sortedBy: 'Sorted by {user}, {date}',
       sendAgain: 'Send the link again',
       confirmHere: 'Confirm on this screen',

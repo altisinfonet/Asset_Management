@@ -1665,6 +1665,7 @@
       "confirmedByEmail": "Confirmé par le lien e-mail, {date}",
       "reported": "Signalé comme incorrect par {name}",
       "reportedWith": "Signalé comme incorrect par {name} : {words}",
+      "earlierReport": "Signalement précédent : « {comment} »",
       "sortedBy": "Réglé par {user}, {date}",
       "sendAgain": "Renvoyer le lien",
       "confirmHere": "Confirmer sur cet écran",

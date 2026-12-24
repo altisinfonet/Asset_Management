@@ -1,7 +1,9 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '@/lib/query-client';
 import { assetsApi, custodyApi, peopleApi } from '@/lib/registry/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { server } from '@/mocks/server';
@@ -102,6 +104,19 @@ describe('HandOverForm', () => {
     expect(bodies).toEqual([
       { answer: 'not_right', typed_name: 'Asha', device: 'web', comment: 'No charger' },
     ]);
+  });
+
+  it("does not cache its unexpanded asset under the asset page's key", async () => {
+    const { asset, assignmentId } = await handedOver();
+    const client = createQueryClient({ retry: false });
+    renderApp(
+      <QueryClientProvider client={client}>
+        <HandOverForm assignmentId={assignmentId} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('button', { name: 'Confirm' });
+    expect(client.getQueryData(['asset', asset.id, 'hand-over'])).toBeDefined();
+    expect(client.getQueryData(['asset', asset.id])).toBeUndefined();
   });
 
   it('shows one sentence for a hand-over that has ended', async () => {

@@ -1612,6 +1612,7 @@
       "confirmedByEmail": "ई-मेल लिंक से पुष्टि हुई, {date}",
       "reported": "{name} ने गड़बड़ी की सूचना दी",
       "reportedWith": "{name} ने गड़बड़ी की सूचना दी: {words}",
+      "earlierReport": "पिछली रिपोर्ट: “{comment}”",
       "sortedBy": "{user} ने सुलझाया, {date}",
       "sendAgain": "लिंक दोबारा भेजें",
       "confirmHere": "इस स्क्रीन पर पुष्टि करें",

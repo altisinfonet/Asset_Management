@@ -33,8 +33,8 @@ export interface AssetCard {
   serial: string | null;
   status: { name: string; stateType: string } | null;
   holder: { type: 'person' | 'location' | 'asset'; id: string; name: string } | null;
-  /** ED-109: the open hand-over, while the receiver's confirmation is pending or declined. */
-  handOver?: { assignmentId: string; state: 'pending' | 'declined' } | null;
+  /** ED-109: the open hand-over, when the receiver was asked to confirm it. */
+  handOver?: { assignmentId: string; state: 'pending' | 'declined' | 'accepted' } | null;
   /** The asset's location id (the check-in's "Location now" default). */
   locationId: string | null;
   /** `YYYY-MM-DD` of the expected return, when checked out with one. */
@@ -75,7 +75,9 @@ function basics(asset: Asset): Omit<AssetCard, 'allowed'> {
         }
       : null,
     handOver:
-      holder?.acceptance_state === 'pending' || holder?.acceptance_state === 'declined'
+      holder?.acceptance_state === 'pending' ||
+      holder?.acceptance_state === 'declined' ||
+      holder?.acceptance_state === 'accepted'
         ? { assignmentId: holder.assignment_id, state: holder.acceptance_state }
         : null,
     locationId: asset.location_id ?? null,

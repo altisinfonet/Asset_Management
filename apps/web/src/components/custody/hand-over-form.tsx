@@ -44,7 +44,8 @@ export function HandOverForm({ assignmentId }: { assignmentId: string }) {
   const assetId = detail.data?.asset_id;
   // whether the hand-over still is the asset's current one (an ended one stays readable)
   const asset = useQuery({
-    queryKey: ['asset', assetId],
+    // its own key: this copy has no expansions, which the asset page (`['asset', id]`) needs
+    queryKey: ['asset', assetId, 'hand-over'],
     queryFn: () => assetsApi.get(assetId!),
     enabled: !!assetId,
     retry: false,

@@ -5,6 +5,7 @@ import {
   type SecurityLogService,
   type ThrottleService,
 } from '../../auth/index.js';
+import { RECEIPT_TOKEN_KEEP_DAYS } from '../../config/receipt-token.js';
 import { hashToken, type IdentityDb } from '../../identity/index.js';
 import { organisationRegional } from '../../languages/index.js';
 import { ApiProblem } from '../../platform/index.js';
@@ -22,7 +23,6 @@ import type { ReceiptAnswerInput } from './receipt.service.js';
  * throttle window (`AUTH_THROTTLE_WINDOW_MINUTES`).
  */
 export const RECEIPT_LINK_TTL_DAYS = 14;
-export const RECEIPT_TOKEN_KEEP_DAYS = 30;
 export const RECEIPT_SEND_MAX_PER_ADDRESS = 3;
 export const RECEIPT_LINK_MAX_FAILURES_PER_IP = 60;
 

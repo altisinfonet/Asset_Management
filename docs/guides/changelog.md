@@ -17,7 +17,8 @@ add an entry for every release a customer can see; the engineering history stays
 - **Ask the receiver to confirm** (every plan). Switch it on in **Settings > Organisation**, for all assets or for some
   categories. A person who is handed a device gets an e-mail with a link and no login, or confirms on your screen (web
   and phone). The asset page shows who confirmed, when and how. If they press **This isn't right**, the person who
-  checked it out and the Administrators are told, and the asset list can show what is still waiting.
+  checked it out and the Administrators are told, and the asset list can show what is still waiting. Their words stay
+  on the hand-over even if they confirm later.
   [How it works](31-receivers-confirmation.md).
 - **Alerts in Slack and Microsoft Teams** (Starter, Pro and Enterprise). In **Settings > Notification rules**, under
   **Channels**, an Administrator pastes a channel's link and presses **Send a test**. Overdue loans, blocked files and

@@ -276,6 +276,16 @@ describe('the asset card: the open confirmation (ED-109)', () => {
     expect(screen.queryByTestId('card-confirm-here')).toBeNull();
   });
 
+  it('accepted after a report: keeps the earlier words', async () => {
+    await card('accepted', (call) =>
+      call.path.endsWith('/receipt')
+        ? json(200, detail({ state: 'accepted', comment: 'No charger' }))
+        : null,
+    );
+    await waitFor(() => expect(screen.getByText('Earlier report: “No charger”')).toBeTruthy());
+    expect(screen.queryByTestId('card-confirm-here')).toBeNull();
+  });
+
   it('accepted: no line', async () => {
     await card('accepted');
     expect(screen.queryByTestId('card-receipt')).toBeNull();

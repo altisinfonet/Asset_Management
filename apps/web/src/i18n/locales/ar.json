@@ -1824,6 +1824,7 @@
       "confirmedByEmail": "تم التأكيد عبر رابط البريد الإلكتروني، {date}",
       "reported": "أبلغ {name} أن هناك خطأ",
       "reportedWith": "أبلغ {name} أن هناك خطأ: {words}",
+      "earlierReport": "بلاغ سابق: «{comment}»",
       "sortedBy": "عالجه {user}، {date}",
       "sendAgain": "إرسال الرابط مرة أخرى",
       "confirmHere": "التأكيد على هذه الشاشة",

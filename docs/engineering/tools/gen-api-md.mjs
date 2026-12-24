@@ -73,7 +73,8 @@ function table(headers, rows) {
 
 function permissionOf(op) {
   if (op['x-permission']) {
-    const base = `\`${op['x-permission']}\``;
+    const either = op['x-or-permission'] ? ` or \`${op['x-or-permission']}\`` : '';
+    const base = `\`${op['x-permission']}\`${either}`;
     return op['x-permission-by-type'] ? `${base} (per type, see schema)` : base;
   }
   if (op['x-operator']) return 'operator session (ED-58)';

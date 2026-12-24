@@ -2402,7 +2402,8 @@ addOp('/v1/loaners/dashboard', 'get', {
 // [LOAN] BEGIN - tenant custody settings (M2-LIFE-09)
 addOp('/v1/settings/custody', 'get', {
   tag: 'Custody', id: 'getCustodySettings', summary: 'Get the custody settings', perm: 'catalog:read', hasId: false,
-  description: 'Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).',
+  description: 'Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).\n\nA caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).',
+  extensions: { 'x-or-permission': 'asset:checkout' },
   success: { 200: okResp(200, 'The settings.', S('CustodySettings'), { etag: true, replay: false }) },
 });
 addOp('/v1/settings/custody', 'put', {

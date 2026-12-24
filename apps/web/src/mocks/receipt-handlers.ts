@@ -129,7 +129,7 @@ export const receiptHandlers: HttpHandler[] = [
           device: input.device,
           typed_name: typed,
           staff_user_id: userId,
-          comment: confirmed ? null : (input.comment?.trim() ?? null),
+          comment: confirmed ? (row.receipt?.comment ?? null) : (input.comment?.trim() ?? null),
         };
       });
       mutateRegistry((data) =>

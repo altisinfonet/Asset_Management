@@ -1182,6 +1182,9 @@ export const de: Catalogue = {
     },
     receipt: {
       ask: '{name} um Bestätigung bitten',
+      earlierReport: 'Frühere Meldung: „{comment}“',
+      settingUnknown:
+        'Die Einstellung Ihrer Organisation konnte nicht gelesen werden. Setzen Sie das Häkchen, um {name} um Bestätigung zu bitten.',
       emailed: 'Wir haben {name} einen Link per E-Mail geschickt.',
       noEmail: '{name} hat keine E-Mail-Adresse.',
       confirmNow: '{name} jetzt bestätigen lassen',

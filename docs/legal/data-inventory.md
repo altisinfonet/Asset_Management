@@ -94,8 +94,8 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Source | The receiver, on the public page of the link (no login, no name asked) or on the staff member's screen |
 | Purpose | Proof that the receiver got the asset, or that they disputed it |
 | Who can see | Roles that can read assets; the report's words also go in the notification and e-mail to the user who checked the asset out and to the Administrators. The public page shows no receiver name or address: only the organisation, the asset, who handed it over and when |
-| Retention | Kept with the hand-over, as custody (above). Included in the full data export (`assignments`). **Cleared by the erasure of the person** (typed name and words; links deleted). The copies of the words in notifications follow F (12 months) and the sent e-mail is outside the product. History, audit log and outbox hold the way of answering, not the name or the words; the stored answer to a repeated request (24 hours) does |
-| The link (`identity.receipt_token`) | Only the SHA-256 **hash** of the token, the organisation, the hand-over, expiry, when and how it was used. Unused links of a hand-over are deleted when it is answered or sorted, or a newer link is sent. Rows are deleted **30 days after expiry**, when the next link is stored (no daily job), and with the hand-over, the person's erasure and the organisation purge. Failed lookups go to the security log (M) with the IP address |
+| Retention | Kept with the hand-over, as custody (above). A report's words stay after a later confirmation. Included in the full data export (`assignments`). **Cleared by the erasure of the person** (typed name and words; links deleted). The copies of the words in notifications follow F (12 months) and the sent e-mail is outside the product. History, audit log and outbox hold the way of answering, not the name or the words; the stored answer to a repeated request (24 hours) does |
+| The link (`identity.receipt_token`) | Only the SHA-256 **hash** of the token, the organisation, the hand-over, expiry, when and how it was used. Unused links of a hand-over are deleted when it is answered or sorted, or a newer link is sent. The daily retention job deletes rows **30 days after expiry** (storing a later link does the same); they also go with the hand-over, the person's erasure and the organisation purge. Failed lookups go to the security log (M) with the IP address |
 
 ### D. Photos and files (`app.attachment`, object storage)
 
@@ -262,6 +262,7 @@ organisation's records.
 | Webhook delivery log | 3 months | monthly partitions dropped |
 | Audit log | plan maximum (1/12/36 months) or less | daily job, whole months |
 | Asset history | 84 months | monthly partitions dropped |
+| Receiver's confirmation links (`receipt_token`, hash only) | 30 days after expiry (link valid 14 days) | daily retention job |
 | Ended sign-ups | secrets 1 day after expiry; row 30 days after ending (proposal, `RETENTION_SIGNUP_DAYS`) | daily retention job (0.8.5) |
 | Ended sessions (browser, phone, operator) | 90 days after they ended (proposal, `RETENTION_SESSION_DAYS`) | daily retention job (0.8.5) |
 | Security log (`security_event`) | 12 months (proposal, `RETENTION_SECURITY_EVENT_MONTHS`) | daily retention job (0.8.5) |

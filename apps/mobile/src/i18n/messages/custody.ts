@@ -250,6 +250,8 @@ export const custodyMessages = {
     /** ED-109: the receiver's confirmation (tick box, done screen, asset card). */
     receipt: {
       ask: 'Ask {name} to confirm',
+      earlierReport: 'Earlier report: “{comment}”',
+      settingUnknown: "Couldn't read your organisation's setting. Tick to ask {name} to confirm.",
       emailed: 'We e-mailed {name} a link.',
       noEmail: '{name} has no e-mail address.',
       confirmNow: 'Let {name} confirm now',

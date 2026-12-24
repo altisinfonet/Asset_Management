@@ -80,7 +80,9 @@ export function ReceiptStatus({ assignmentId }: { assignmentId: string }) {
       });
     } catch (err) {
       const ui = getApi().toUiError(err);
-      toast({ variant: 'danger', title: ui.detail ?? uiErrorText(t, ui) });
+      // a rate limit's `detail` is the API's English: the translated sentence instead
+      const title = ui.kind === 'rate_limited' ? t(ui.messageKey) : uiErrorText(t, ui);
+      toast({ variant: 'danger', title });
     } finally {
       await Promise.all(
         [receiptKeys.all[0], 'asset-history'].map((name) =>
@@ -102,6 +104,11 @@ export function ReceiptStatus({ assignmentId }: { assignmentId: string }) {
       >
         {sentence(data)}
       </p>
+      {view === 'confirmed' && data.comment ? (
+        <p className="text-base wrap-anywhere text-muted">
+          {t('custody.receipt.earlierReport', { comment: data.comment })}
+        </p>
+      ) : null}
       {open && can('asset:checkout') ? (
         <>
           <div className="flex flex-wrap gap-2">

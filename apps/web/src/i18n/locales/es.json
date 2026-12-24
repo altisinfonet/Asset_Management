@@ -1665,6 +1665,7 @@
       "confirmedByEmail": "Confirmado con el enlace del correo, {date}",
       "reported": "{name} ha informado de que no es correcto",
       "reportedWith": "{name} ha informado de que no es correcto: {words}",
+      "earlierReport": "Informe anterior: «{comment}»",
       "sortedBy": "Resuelto por {user}, {date}",
       "sendAgain": "Enviar el enlace de nuevo",
       "confirmHere": "Confirmar en esta pantalla",

@@ -24,6 +24,8 @@ import {
   uniq,
 } from '../auth/support.js';
 import { mobileSignIn, newDeviceId } from '../auth/mobile-support.js';
+import { newPerson } from '../lifecycle/support.js';
+import * as registry from '../registry/support.js';
 import { dbEnabled, env, mode, withClient } from '../support/db.js';
 
 /**
@@ -177,7 +179,42 @@ describe.skipIf(!dbEnabled || !env.retentionUrl || !env.adminUrl)(
             );
           }
 
+          // ED-109: two e-mailed confirmation links of one hand-over, expired 31 and 29 days ago
+          const R = await registry.createTenant(app, tenancy, 'privacy-links');
+          const basics = await registry.seedBasics(R.admin);
+          await registry.insertAssets(
+            R.tenantId,
+            basics.category.id,
+            await registry.defaultStatusId(R.admin),
+            1,
+            { tagPrefix: 'RCT-', modelId: basics.model.id },
+          );
+          const assetId = (await R.admin.get('/v1/assets?limit=1')).body.data[0].id as string;
+          const assignmentId = uuidv7();
+          await ownerTenantSql(
+            R.tenantId,
+            `insert into app.assignment (id, tenant_id, asset_id, person_id) values ($1, $2, $3, $4)`,
+            [assignmentId, R.tenantId, assetId, (await newPerson(R.admin)).id],
+          );
+          const [oldLink, recentLink] = [randomBytes(32), randomBytes(32)];
+          for (const [hash, days] of [
+            [oldLink, 31],
+            [recentLink, 29],
+          ] as const) {
+            await ownerSql(
+              `insert into identity.receipt_token (token_hash, tenant_id, assignment_id, expires_at)
+               values ($1, $2, $3, now() - make_interval(days => $4))`,
+              [hash, R.tenantId, assignmentId, days],
+            );
+          }
+
           const first = await purge();
+          // no count: a receipt test running alongside may delete the old row first (the next stored link does too)
+          const links = await ownerSql(
+            'select token_hash from identity.receipt_token where assignment_id = $1',
+            [assignmentId],
+          );
+          expect(links.rows.map((r) => r.token_hash)).toEqual([recentLink]);
           expect(first.deleted['identity.session']).toBeGreaterThanOrEqual(1);
           expect(first.deleted['identity.security_event']).toBeGreaterThanOrEqual(3);
           expect(first.deleted['identity.operator_audit']).toBeGreaterThanOrEqual(1);

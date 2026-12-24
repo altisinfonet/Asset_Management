@@ -313,7 +313,8 @@ export class ReceiptService extends RegistryBase {
         acceptance_device: input.device ?? null,
         acceptance_typed_name: input.typedName ?? null,
         acceptance_staff_user_id: input.staffUserId ?? null,
-        acceptance_comment: input.answer === 'not_right' ? (input.comment ?? null) : null,
+        // only a report writes words; a later confirmation keeps them (founder, 2026-12-24)
+        ...(input.answer === 'not_right' ? { acceptance_comment: input.comment ?? null } : {}),
         version: { increment: 1 },
       },
     });

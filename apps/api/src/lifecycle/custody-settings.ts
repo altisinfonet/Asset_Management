@@ -215,8 +215,9 @@ export class CustodySettingsService {
 export class CustodySettingsController {
   constructor(private readonly settings: CustodySettingsService) {}
 
+  // ED-109: whoever hands assets out reads it too (the "ask the receiver" tick box follows it)
   @Get()
-  @RequirePermission('catalog:read')
+  @RequirePermission('catalog:read', 'asset:checkout')
   async get(@CurrentAuth() auth: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
     const { data, version } = await this.settings.get(auth);
     setEtag(reply, version);

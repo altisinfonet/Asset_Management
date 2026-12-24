@@ -1612,6 +1612,7 @@
       "confirmedByEmail": "Per E-Mail-Link bestätigt, {date}",
       "reported": "Von {name} als nicht richtig gemeldet",
       "reportedWith": "Von {name} als nicht richtig gemeldet: {words}",
+      "earlierReport": "Frühere Meldung: „{comment}“",
       "sortedBy": "Geklärt von {user}, {date}",
       "sendAgain": "Link erneut senden",
       "confirmHere": "An diesem Bildschirm bestätigen",

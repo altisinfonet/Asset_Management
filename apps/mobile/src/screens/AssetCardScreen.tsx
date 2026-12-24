@@ -196,18 +196,20 @@ export function AssetCardScreen({
     if (custody.includes(autoAction) && pending.length === 0) onAction(autoAction, card);
   }, [autoAction, card, custody, pending.length, onAction, onLogRepair]);
 
-  const declined = card?.handOver?.state === 'declined' ? card.handOver.assignmentId : null;
+  // the report's words: of a report (who sorted it), and of one that was confirmed afterwards
+  const answered =
+    card?.handOver && card.handOver.state !== 'pending' ? card.handOver.assignmentId : null;
   useEffect(() => {
     setReport(null);
-    if (!api || !declined) return;
+    if (!api || !answered) return;
     let current = true;
-    receiptDetail(api, declined)
+    receiptDetail(api, answered)
       .then((d) => current && setReport(d))
       .catch(() => undefined);
     return () => {
       current = false;
     };
-  }, [api, declined, reloadSignal]);
+  }, [api, answered, reloadSignal]);
 
   const [pulled, setPulled] = useState(0);
   const refresh = async () => {
@@ -452,7 +454,13 @@ export function AssetCardScreen({
         </View>
       ) : null}
 
-      {card.handOver ? (
+      {card.handOver?.state === 'accepted' ? (
+        report?.comment ? (
+          <Card testID="card-receipt">
+            <Text>{i18n.t('custody.receipt.earlierReport', { comment: report.comment })}</Text>
+          </Card>
+        ) : null
+      ) : card.handOver ? (
         <Card testID="card-receipt" style={{ gap: t.space[3] }}>
           {report?.sorted_at ? (
             <Text>

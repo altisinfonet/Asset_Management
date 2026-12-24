@@ -577,20 +577,20 @@ The asset registry: CRUD, search, scan resolution and history.
 
 Check-out, check-in and transfer of assets.
 
-| Method | Path                                        | Permission       | Requires                  | Purpose                                           |
-| ------ | ------------------------------------------- | ---------------- | ------------------------- | ------------------------------------------------- |
-| POST   | `/v1/assets/{id}/checkin`                   | `asset:checkin`  | Idempotency-Key           | Check in an asset                                 |
-| POST   | `/v1/assets/{id}/checkout`                  | `asset:checkout` | Idempotency-Key           | Check out an asset                                |
-| POST   | `/v1/assets/{id}/transfer`                  | `asset:transfer` | Idempotency-Key           | Transfer an asset to a new holder                 |
-| POST   | `/v1/assets/{id}/undo-custody`              | `asset:checkout` | If-Match, Idempotency-Key | Undo the last custody action of an asset          |
-| GET    | `/v1/assignments/{id}/receipt`              | `asset:read`     | -                         | Get the receiver's confirmation of a hand-over    |
-| POST   | `/v1/assignments/{id}/receipt/confirm-here` | `asset:checkout` | Idempotency-Key           | The receiver answers on the staff member's screen |
-| POST   | `/v1/assignments/{id}/receipt/send-link`    | `asset:checkout` | Idempotency-Key           | Send the link to confirm again                    |
-| POST   | `/v1/assignments/{id}/receipt/sorted`       | `asset:checkout` | Idempotency-Key           | Mark a reported hand-over as sorted               |
-| GET    | `/v1/receipt-links/{token}`                 | public           | -                         | The page of an e-mailed link to confirm           |
-| POST   | `/v1/receipt-links/answer`                  | public           | -                         | Answer from an e-mailed link                      |
-| GET    | `/v1/settings/custody`                      | `catalog:read`   | -                         | Get the custody settings                          |
-| PUT    | `/v1/settings/custody`                      | `catalog:manage` | If-Match                  | Replace the custody settings                      |
+| Method | Path                                        | Permission                         | Requires                  | Purpose                                           |
+| ------ | ------------------------------------------- | ---------------------------------- | ------------------------- | ------------------------------------------------- |
+| POST   | `/v1/assets/{id}/checkin`                   | `asset:checkin`                    | Idempotency-Key           | Check in an asset                                 |
+| POST   | `/v1/assets/{id}/checkout`                  | `asset:checkout`                   | Idempotency-Key           | Check out an asset                                |
+| POST   | `/v1/assets/{id}/transfer`                  | `asset:transfer`                   | Idempotency-Key           | Transfer an asset to a new holder                 |
+| POST   | `/v1/assets/{id}/undo-custody`              | `asset:checkout`                   | If-Match, Idempotency-Key | Undo the last custody action of an asset          |
+| GET    | `/v1/assignments/{id}/receipt`              | `asset:read`                       | -                         | Get the receiver's confirmation of a hand-over    |
+| POST   | `/v1/assignments/{id}/receipt/confirm-here` | `asset:checkout`                   | Idempotency-Key           | The receiver answers on the staff member's screen |
+| POST   | `/v1/assignments/{id}/receipt/send-link`    | `asset:checkout`                   | Idempotency-Key           | Send the link to confirm again                    |
+| POST   | `/v1/assignments/{id}/receipt/sorted`       | `asset:checkout`                   | Idempotency-Key           | Mark a reported hand-over as sorted               |
+| GET    | `/v1/receipt-links/{token}`                 | public                             | -                         | The page of an e-mailed link to confirm           |
+| POST   | `/v1/receipt-links/answer`                  | public                             | -                         | Answer from an e-mailed link                      |
+| GET    | `/v1/settings/custody`                      | `catalog:read` or `asset:checkout` | -                         | Get the custody settings                          |
+| PUT    | `/v1/settings/custody`                      | `catalog:manage`                   | If-Match                  | Replace the custody settings                      |
 
 ### Categories
 

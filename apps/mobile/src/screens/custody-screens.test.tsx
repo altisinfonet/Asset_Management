@@ -19,6 +19,8 @@ import * as outboxContext from '@/lib/outbox-context';
 import type { OutboxValue } from '@/lib/outbox-context';
 import * as session from '@/lib/session';
 import { OutboxBanner } from '@/ui/OutboxBanner';
+import { cardFromResolve } from '@/lib/asset-card';
+import { KEYS, secureStore } from '@/lib/storage';
 import { CustodyScreen } from './CustodyScreen';
 import { HomeScreen } from './HomeScreen';
 import { QueueScreen } from './QueueScreen';
@@ -387,6 +389,70 @@ describe('asking the receiver to confirm (ED-109)', () => {
     expect(await screen.findByTestId('custody-queued-banner')).toBeTruthy();
     expect(screen.getByText('You can confirm once this is sent')).toBeTruthy();
     expect(screen.queryByTestId('custody-confirm-now')).toBeNull();
+  });
+});
+
+describe('asking the receiver when the setting cannot be read (ED-109)', () => {
+  beforeEach(() => secureStore.remove(KEYS.receiverSetting));
+
+  const down =
+    (...paths: string[]): Handler =>
+    (call) => {
+      if (paths.includes(call.path)) throw new NetworkError('down');
+      return undefined;
+    };
+  const card = () =>
+    cardFromResolve({
+      asset: asset(),
+      allowed_actions: ['checkout'],
+    } as unknown as Parameters<typeof cardFromResolve>[0]);
+  const hint = () => screen.queryByTestId('custody-ask-unknown');
+
+  /** One sheet that reads the setting (and so remembers it), then closed. */
+  async function readOnce(mode: string, categories: string[] = []) {
+    const s = server({ on: settings(mode, categories) });
+    const { view } = await openSheet('checkout', s);
+    await choosePerson();
+    await waitFor(() => expect(secureStore.get(KEYS.receiverSetting)).resolves.toContain(mode));
+    await view.unmount();
+  }
+
+  it('the live read fails and `always` was remembered: ticked, no hint', async () => {
+    await readOnce('always');
+    await openSheet('checkout', server({ on: down('/v1/settings/custody') }));
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+    expect(hint()).toBeNull();
+  });
+
+  it('the live read fails and the category is known: the remembered categories decide', async () => {
+    await readOnce('categories', ['other']);
+    await openSheet('checkout', server({ on: down('/v1/settings/custody') }));
+    await choosePerson();
+    expect(ticked()).toBe(false);
+    expect(hint()).toBeNull();
+  });
+
+  it('offline card, categories remembered and the category unknown: ticked', async () => {
+    await readOnce('categories', ['other']);
+    const s = server({ on: down('/v1/scan/resolve', '/v1/settings/custody') });
+    await openSheet('checkout', s, { start: card() });
+    await choosePerson();
+    await waitFor(() => expect(ticked()).toBe(true));
+  });
+
+  it('nothing remembered: unticked, with a hint that goes once ticked', async () => {
+    const s = server({ on: down('/v1/scan/resolve', '/v1/settings/custody') });
+    await openSheet('checkout', s, { start: card() });
+    await choosePerson();
+    expect(ticked()).toBe(false);
+    expect(
+      await screen.findByText(
+        "Couldn't read your organisation's setting. Tick to ask Ana Silva to confirm.",
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('custody-ask'));
+    expect(hint()).toBeNull();
   });
 });
 

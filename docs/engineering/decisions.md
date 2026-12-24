@@ -6391,7 +6391,8 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     `acceptance_staff_user_id`, `acceptance_comment` (500), `acceptance_link_sent_at`, `acceptance_sorted_at`,
     `acceptance_sorted_by`. The link is a row of `identity.receipt_token` (SHA-256 of the token, tenant, assignment,
     expiry, used at, answer), because it is resolved before the tenant is known. The sign-in role reads and writes it,
-    the retention role may only read and delete (erasure, purge), and the runtime role has no access.
+    the retention role may only read and delete (the daily retention job, erasure, purge), and the runtime role has no
+    access.
   - **Six endpoints:** `GET /v1/assignments/{id}/receipt`; `POST .../receipt/confirm-here`, `.../send-link`, `.../sorted`;
     `GET /v1/receipt-links/{token}`; `POST /v1/receipt-links/answer`.
   - **The setting** `receiver_confirmation` sits in `tenant.settings.custody` (no category column). A `PUT` that leaves
@@ -6401,6 +6402,14 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     device's category before the scan. Scan mode applies the setting too.
   - **Bulk** sends one mail per asset. The "confirm now" view follows a single check-out or transfer only.
   - **States:** waiting, confirmed, reported. A report can still be confirmed. **Sorted is final.**
+  - **The words of a report stay** (founder, 2026-12-24): a later confirmation keeps `acceptance_comment` and writes no
+    comment of its own. The asset page and the phone's asset card show it as "Earlier report". Erasing the person
+    clears it.
+  - **Who reads the setting:** `GET /v1/settings/custody` takes `catalog:read` **or** `asset:checkout` (contract:
+    `x-or-permission`), so a role or API key that only hands out still gets the tick box right. `PUT` is unchanged.
+  - **Phone without a connection:** it remembers the setting it read last (secure store, removed on sign-out and on a
+    switch of organisation). Under "categories" with an unknown category (offline card) the box starts ticked; with
+    nothing remembered it starts unticked with a hint.
   - **History, audit and outbox** carry how it was answered, never the typed name or the words.
   - **Undo** of a check-in or transfer copies the answer to the re-opened hand-over, not the link or when it was sent.
     Receipt events are ignored by the "newest event" rule of undo, and an answer does not bump the asset's version.
@@ -6412,5 +6421,6 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   - **No Referer.** `/confirm-receipt` sets `no-referrer` and its two calls use `referrerPolicy: 'no-referrer'`, and the
     API masks the token in `/v1/receipt-links/{token}`: the link's token does not reach API logs.
 - **Consequences.** A link dies as soon as its hand-over is answered on screen or a newer one is sent: the old mail then
-  says "not valid", not "already answered". Expired rows are removed when a later link is stored, not by a daily job.
+  says "not valid", not "already answered". The daily retention job deletes
+  rows 30 days after they expired (storing a later link does the same).
 - **Milestone.** v1.1 (M7); unreleased, in 0.8.13.

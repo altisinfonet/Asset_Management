@@ -1138,6 +1138,8 @@ export const bn: Catalogue = {
     },
     receipt: {
       ask: '{name}-কে নিশ্চিত করতে বলুন',
+      earlierReport: 'আগের রিপোর্ট: “{comment}”',
+      settingUnknown: 'আপনার প্রতিষ্ঠানের সেটিং পড়া যায়নি। {name}-কে নিশ্চিত করতে বলতে টিক দিন।',
       emailed: 'আমরা {name}-কে ই-মেইলে একটি লিঙ্ক পাঠিয়েছি।',
       noEmail: '{name}-এর কোনো ই-মেইল ঠিকানা নেই।',
       confirmNow: '{name}-কে এখনই নিশ্চিত করতে দিন',

@@ -17,6 +17,8 @@ export interface ContractOperation {
   /** `security: []` in the contract: callable without a credential. */
   public: boolean;
   permission: string | null;
+  /** `x-or-permission`: a second permission that is enough on its own. */
+  orPermission: string | null;
   selfService: boolean;
   /** `x-operator: true`: needs an operator-console session (ED-58), never a tenant credential. */
   operator: boolean;
@@ -44,6 +46,7 @@ interface RawOperation {
   tags?: string[];
   security?: unknown[];
   'x-permission'?: string;
+  'x-or-permission'?: string;
   'x-self-service'?: boolean;
   'x-operator'?: boolean;
   'x-plan-module'?: string;
@@ -93,6 +96,7 @@ export function loadContract(): { operations: ContractOperation[]; permissions: 
         tag: op.tags?.[0] ?? '',
         public: Array.isArray(op.security) && op.security.length === 0,
         permission: op['x-permission'] ?? null,
+        orPermission: op['x-or-permission'] ?? null,
         selfService: op['x-self-service'] === true,
         operator: op['x-operator'] === true,
         planModule: op['x-plan-module'] ?? null,
@@ -111,7 +115,13 @@ export function loadContract(): { operations: ContractOperation[]; permissions: 
 export function ruleOf(op: ContractOperation): AccessRule {
   if (op.public) return { kind: 'public' };
   if (op.operator) return { kind: 'operator' };
-  if (op.permission) return { kind: 'permission', permission: op.permission };
+  if (op.permission) {
+    return {
+      kind: 'permission',
+      permission: op.permission,
+      ...(op.orPermission ? { orPermission: op.orPermission } : {}),
+    };
+  }
   if (op.selfService) return { kind: 'self-service' };
   return { kind: 'authenticated' };
 }

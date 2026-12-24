@@ -1172,6 +1172,9 @@ export const es: Catalogue = {
     },
     receipt: {
       ask: 'Pedir a {name} que confirme',
+      earlierReport: 'Informe anterior: «{comment}»',
+      settingUnknown:
+        'No se pudo leer la configuración de su organización. Marque la casilla para pedir a {name} que confirme.',
       emailed: 'Hemos enviado un enlace por correo a {name}.',
       noEmail: '{name} no tiene dirección de correo.',
       confirmNow: 'Que {name} confirme ahora',

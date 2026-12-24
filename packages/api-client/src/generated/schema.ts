@@ -6055,6 +6055,8 @@ export interface paths {
          * Get the custody settings
          * @description Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).
          *
+         *     A caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).
+         *
          *     Requires permission `catalog:read`.
          */
         get: operations["getCustodySettings"];

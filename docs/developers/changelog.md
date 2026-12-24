@@ -24,7 +24,8 @@ release on; earlier entries are listed for completeness.
 - **Loans:** `acceptance_from_setting` (boolean) on `POST /v1/loaner-pools/{id}/checkout` and on the quick loan: the
   organisation's setting decides per device.
 - **`GET`/`PUT /v1/settings/custody`** has `receiver_confirmation` (`mode`: `off`, `categories`, `always`; `category_ids`).
-  A `PUT` without it keeps the stored value.
+  A `PUT` without it keeps the stored value. The `GET` now also takes `asset:checkout` (without `catalog:read`).
+- **A report's `comment` stays** on `GET /v1/assignments/{id}/receipt` after a later confirmation.
 - **New filter** `confirmation` (`waiting`, `reported`) on the asset list, also in saved views.
 - **New fields:** `acceptance_state` on an asset's current assignment, `acceptance_link_sent_at` on an assignment.
 - **New enum values:** history events `receipt_confirmed`, `receipt_reported`, `receipt_sorted` (they do not block

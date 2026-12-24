@@ -7521,7 +7521,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   one mail template and one notification type.
 - **Security points:**
   - **Token:** 256 random bits; only its SHA-256 is stored; it is looked up before the tenant is known, on the sign-in
-    role (ED-61), which reads and writes the table; the retention role may only read and delete (erasure, purge); the
+    role (ED-61), which reads and writes the table; the retention role may only read and delete (daily retention job,
+    erasure, purge); the
     runtime role has no access. Valid 14 days.
   - **GET never answers**, so a mail scanner cannot confirm; only the `POST` from a button does.
   - **Single use and replay:** spent under the asset's lock in the same go as the answer; the same answer again is a
@@ -7535,16 +7536,17 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
     `no-store`.
   - **Isolation:** everything after the lookup runs in the token's tenant under row-level security; route, scope and
     notification-scope replay tests cover the new routes.
-  - **Permissions:** reading `asset:read`; confirming, sending and sorting `asset:checkout`; the setting `catalog:manage`.
+  - **Permissions:** reading `asset:read`; confirming, sending and sorting `asset:checkout`; changing the setting
+    `catalog:manage`, reading it `catalog:read` or `asset:checkout`.
   - **Personal data:** typed name and words only on the assignment (and the report's words in the notification);
-    cleared by person erasure.
+    cleared by person erasure. The words of a report are kept after a later confirmation (founder, 2026-12-24).
 - **Fixed during the build:** the raw token was written to the request log (the path was not masked); the page sent it to
   the API as `Referer`; a scan-mode check-out ignored the setting.
 - **Tested** (during the build, fake mail): API unit and e2e, web unit and mock Playwright (the confirmation page with
   axe, narrow screen and Arabic), phone unit tests.
 - **Not tested, known limits:** no real phone, mailbox or mail provider; the new texts in six languages not read by a
   native speaker. Scan mode asks nobody if the settings have not loaded or could not be read. The phone's done screen is
-  not refreshed after an on-screen answer. Expired links are removed when the next one is stored. The web server, not the
+  not refreshed after an on-screen answer. The daily retention job deletes links 30 days after they expired. The web server, not the
   API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
   reset) still send their address as Referer: older, not part of this change.
 

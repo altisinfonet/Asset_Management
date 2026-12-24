@@ -55,7 +55,10 @@ After one asset is checked out or transferred on the web and confirmation is ask
 to confirm**. Under it: **We e-mailed Asha a link.** or **Asha has no e-mail address.** Press **Done**, or **Let Asha
 confirm now** to hand them your screen. After a bulk action or a scan, use the asset page.
 
-On the phone, the box is the same. If the phone could not read the setting (no connection), it starts unticked. The done
+On the phone, the box is the same. Without a connection the phone uses the setting it read last. If that setting is
+**For these categories** and the phone cannot see the asset's category, the box starts ticked. If the phone has never
+read the setting, the box starts unticked and says **Couldn't read your organisation's setting. Tick to ask Asha to
+confirm.** The done
 screen says whether a link was e-mailed or the person has no e-mail address, and offers **Let Asha confirm now**. **Undo**
 is still there when you come back. If the check-out is waiting to be sent because you are offline, the screen says
 **You can confirm once this is sent**. After it has synced, use **Confirm on this screen** on the asset.
@@ -101,6 +104,7 @@ The **Where and who** card shows one line:
   address**.
 - **Confirmed by** the typed name **(on Rahul Das's screen)** and the date and time, or **Confirmed by e-mail link**.
 - A red **Reported as not right by Asha**, with their words.
+- After a report that was confirmed later, a second line under **Confirmed by**: **Earlier report:** with their words.
 - **Sorted by** a user and a date.
 
 While it is waiting or reported, the buttons are **Confirm on this screen** and **Send the link again**. A reported
@@ -108,7 +112,8 @@ hand-over also has **Mark as sorted** (see Part 5). **Send the link again** e-ma
 working. It needs an e-mail address, and it can be pressed three times in about 15 minutes for one address.
 
 The phone's asset card shows **Waiting for confirmation** or the report, with **Confirm on this screen**. After a report
-is marked as sorted, it shows **Sorted by** and no button. A confirmed hand-over shows no line on the phone. Sending the
+is marked as sorted, it shows **Sorted by** and no button. A confirmed hand-over shows no line on the phone, unless there
+was an earlier report: then it shows **Earlier report:** with the words. Sending the
 link again and marking as sorted are done on the web.
 
 The **History** tab shows **Receipt confirmed**, **Reported as not right** and **Report marked as sorted**, with the way
@@ -127,7 +132,8 @@ CB-014 ... reported as not right**, with the person's words. Then somebody sorts
 
 - **Fix the hand-over:** check the asset in and check out the right one.
 - **Ask again:** **Confirm on this screen** or **Send the link again**, for example after you gave them the missing
-  charger. A later confirmation replaces the report. Both stay in the history.
+  charger. A later confirmation makes the hand-over confirmed. The words of the report stay with it, shown as **Earlier
+  report**, and both answers stay in the history (the history never holds the words).
 - **Mark as sorted:** the report stays on record with your name and the date, and leaves the **Reported as not right**
   filter. The hand-over does **not** count as confirmed, and it takes no further answer.
 

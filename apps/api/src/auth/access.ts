@@ -11,7 +11,7 @@ import { PolicyService, type PolicySubject } from './policy.service.js';
  *  - public:        no credential (login, invitation lookup, password policy...)
  *  - authenticated: any signed-in principal, session or API key (`/auth/me`, `/auth/logout`)
  *  - self-service:  a signed-in PERSON (browser session or mobile app token, not an API key), no permission needed (`x-self-service: true`)
- *  - permission:    a `resource:action` permission (`x-permission`)
+ *  - permission:    a `resource:action` permission (`x-permission`); `orPermission` (`x-or-permission`) also admits
  *  - operator:      an OPERATOR session of the operator console (`x-operator`, M4-TOPS-01, ED-58). No tenant
  *                   credential ever satisfies it: the auth guard leaves these routes to the operator module's
  *                   guard, which reads only the operator cookie.
@@ -20,7 +20,7 @@ export type AccessRule =
   | { kind: 'public' }
   | { kind: 'authenticated' }
   | { kind: 'self-service' }
-  | { kind: 'permission'; permission: string }
+  | { kind: 'permission'; permission: string; orPermission?: string }
   | { kind: 'operator' };
 
 export const ACCESS_RULE_KEY = 'auth:access-rule';
@@ -34,9 +34,16 @@ export const Authenticated = () =>
   SetMetadata(ACCESS_RULE_KEY, { kind: 'authenticated' } satisfies AccessRule);
 export const SelfService = () =>
   SetMetadata(ACCESS_RULE_KEY, { kind: 'self-service' } satisfies AccessRule);
-/** `@RequirePermission('asset:update')`: also what feeds the role matrix test. */
-export const RequirePermission = (permission: string) =>
-  SetMetadata(ACCESS_RULE_KEY, { kind: 'permission', permission } satisfies AccessRule);
+/**
+ * `@RequirePermission('asset:update')`: also what feeds the role matrix test. A second permission means either of
+ * the two is enough (a read that another job needs too).
+ */
+export const RequirePermission = (permission: string, orPermission?: string) =>
+  SetMetadata(ACCESS_RULE_KEY, {
+    kind: 'permission',
+    permission,
+    ...(orPermission ? { orPermission } : {}),
+  } satisfies AccessRule);
 /** Operator console route (ED-58): authenticated by the operator guard, never by a tenant credential. */
 export const OperatorOnly = () =>
   SetMetadata(ACCESS_RULE_KEY, { kind: 'operator' } satisfies AccessRule);
@@ -71,6 +78,16 @@ export type AccessDecision = 'allow' | 'unauthorized' | 'forbidden';
 
 const policy = new PolicyService();
 
+/** The permission of the rule that the principal holds (the location scope comes from its grants), if any. */
+export function permissionUsed(
+  rule: Extract<AccessRule, { kind: 'permission' }>,
+  subject: PolicySubject,
+): string | undefined {
+  return [rule.permission, rule.orPermission].find(
+    (p): p is string => p !== undefined && policy.can(subject, p),
+  );
+}
+
 /**
  * The decision the guard takes for a route rule and a principal (`null` = no credential). Pure, so
  * the role matrix test calls exactly what production calls.
@@ -86,7 +103,7 @@ export function decideAccess(rule: AccessRule, subject: AccessSubject | null): A
       // support session (ED-82: a person's own settings are never support's).
       return subject.method === 'api_key' || subject.method === 'support' ? 'forbidden' : 'allow';
     case 'permission':
-      return policy.can(subject, rule.permission) ? 'allow' : 'forbidden';
+      return permissionUsed(rule, subject) ? 'allow' : 'forbidden';
     case 'operator':
       // A tenant principal (session, phone token, API key) is never an operator.
       return 'forbidden';

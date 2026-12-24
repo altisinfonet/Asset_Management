@@ -11,6 +11,7 @@ import {
   createUser,
   ifMatch,
   newTenancy,
+  ownerTenantSql,
   startRegistryApp,
   unique,
 } from './support.js';
@@ -154,6 +155,26 @@ describe.skipIf(!dbEnabled)(`the setting Ask the receiver to confirm (${mode})`,
     const technician = await createUser(app, t, 'technician');
     expect((await technician.client.get(URL)).status).toBe(200);
     const res = await technician.client.put(
+      URL,
+      { receiver_confirmation: { mode: 'always' } },
+      ifMatch('*'),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('a role with asset:checkout but not catalog:read reads it and cannot change it', async () => {
+    // custom roles have no route yet: the row a custom role will be
+    t.roles.handout = uuidv7();
+    await ownerTenantSql(
+      t.tenantId,
+      'insert into app.role (id, tenant_id, key, name, permissions) values ($1, $2, $3, $4, $5)',
+      [t.roles.handout, t.tenantId, 'handout', unique('Hand out only'), ['asset:checkout']],
+    );
+    const user = await createUser(app, t, 'handout');
+    const got = await user.client.get(URL);
+    expect(got.status).toBe(200);
+    expect(got.body.receiver_confirmation).toBeDefined();
+    const res = await user.client.put(
       URL,
       { receiver_confirmation: { mode: 'always' } },
       ifMatch('*'),

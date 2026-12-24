@@ -255,7 +255,15 @@ export function OrganisationsScreen() {
           return (
             <span className="flex items-center justify-between gap-3">
               <span className="flex min-w-0 flex-col">
-                <span className="font-medium">{row.name}</span>
+                {/* the Demo badge right after the name, seen first (founder 2026-12-24) */}
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  <span className="font-medium">{row.name}</span>
+                  {row.demo === 'sales_demo' ? (
+                    <Badge tone="info" data-testid={`demo-${row.slug}`}>
+                      {t('operator.organisations.demo.badge')}
+                    </Badge>
+                  ) : null}
+                </span>
                 <span className="font-tag text-sm text-muted">{row.slug}</span>
                 {row.cancellation ? (
                   <span className="text-sm text-danger-text" data-testid={`cancelled-${row.slug}`}>
@@ -274,11 +282,6 @@ export function OrganisationsScreen() {
                     data-testid={`legal-hold-${row.slug}`}
                   >
                     {t('operator.organisations.lifecycle.legalHold')}
-                  </Badge>
-                ) : null}
-                {row.demo === 'sales_demo' ? (
-                  <Badge tone="info" className="mt-1 self-start" data-testid={`demo-${row.slug}`}>
-                    {t('operator.organisations.demo.badge')}
                   </Badge>
                 ) : null}
               </span>

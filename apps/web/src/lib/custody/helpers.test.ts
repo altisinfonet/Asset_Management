@@ -34,6 +34,7 @@ const held = {
   checked_out_at: '2026-11-01T09:00:00Z',
   expected_return: '2026-11-10',
   overdue: true,
+  acceptance_state: 'not_required' as const,
 };
 
 describe('availableActions', () => {

@@ -269,3 +269,17 @@ describe('views kept in this browser by the earlier version', () => {
     });
   });
 });
+
+describe('the Confirmation filter', () => {
+  it('reads it from a link, sends it to the API and keeps it in a saved view', () => {
+    const state = stateFromLink(new URLSearchParams('confirmation=reported'));
+    expect(state.confirmation).toBe('reported');
+    expect(toAssetQuery(state).confirmation).toEqual(['reported']);
+    expect(linkFromState(state).toString()).toBe('confirmation=reported');
+    expect(hasActiveFilters(state)).toBe(true);
+    expect(sanitiseState({ confirmation: 'waiting' }).confirmation).toBe('waiting');
+    expect(sanitiseState({ confirmation: 'maybe' }).confirmation).toBe('');
+    expect(stateFromLink(new URLSearchParams('confirmation=nope')).confirmation).toBe('');
+    expect(toAssetQuery(defaultViewState())).not.toHaveProperty('confirmation');
+  });
+});

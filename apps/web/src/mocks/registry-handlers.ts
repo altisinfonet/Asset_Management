@@ -1458,6 +1458,20 @@ export function assetFilter(a: MockAsset, p: URLSearchParams): boolean {
     const current = a.current_assignment;
     if (!(current?.target_type === 'person' && current.target_id === holder)) return false;
   }
+  // V1.1-6: by the receiver's confirmation of the open custody (either value matches)
+  const confirmation = csv(p, 'confirmation');
+  if (confirmation.length > 0) {
+    const current = a.current_assignment;
+    const sorted = data.assignments.find((x) => x.id === current?.assignment_id)?.receipt
+      ?.sorted_at;
+    const is =
+      current?.acceptance_state === 'pending'
+        ? 'waiting'
+        : current?.acceptance_state === 'declined' && !sorted
+          ? 'reported'
+          : null;
+    if (!is || !confirmation.includes(is)) return false;
+  }
   if (p.get('vendor_id') && a.vendor_id !== p.get('vendor_id')) return false;
   if (p.get('department_id') && a.department_id !== p.get('department_id')) return false;
   // ED-38: the assets an import created
@@ -1606,8 +1620,12 @@ const assetHandlers: HttpHandler[] = [
   http.get('/v1/assets', ({ request }) => {
     const guard = requireSession(request, { permission: 'asset:read' });
     if (!guard.ok) return guard.response;
-    const expand = csv(new URL(request.url).searchParams, 'expand');
+    const search = new URL(request.url).searchParams;
+    const expand = csv(search, 'expand');
     const scope = guard.user.locationScope;
+    if (csv(search, 'confirmation').some((v) => v !== 'waiting' && v !== 'reported')) {
+      return problem(400, 'bad-request', 'Bad Request', { detail: 'Unknown confirmation filter.' });
+    }
     return paginate(
       request,
       registry().assets,

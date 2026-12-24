@@ -700,7 +700,10 @@
       "customValue": "قيمة {field}",
       "clearAll": "مسح كل عوامل التصفية",
       "toggle": "عوامل التصفية",
-      "toggleActive": "عوامل التصفية (بعضها مفعّل)"
+      "toggleActive": "عوامل التصفية (بعضها مفعّل)",
+      "confirmation": "التأكيد",
+      "confirmationWaiting": "قيد الانتظار",
+      "confirmationReported": "مُبلَّغ عن خطأ"
     },
     "views": {
       "label": "العرض",
@@ -844,7 +847,10 @@
       "restored": "تمت الاستعادة",
       "label_printed": "تمت طباعة الملصق",
       "imported": "تم الاستيراد",
-      "custody_undone": "تم التراجع عن العهدة"
+      "custody_undone": "تم التراجع عن العهدة",
+      "receipt_confirmed": "تم تأكيد الاستلام",
+      "receipt_reported": "تم الإبلاغ عن خطأ",
+      "receipt_sorted": "وضع علامة على البلاغ: تمت المعالجة"
     }
   },
   "assetForm": {
@@ -1783,6 +1789,50 @@
       "staleTitle": "تغيّر الأصل",
       "stale": "غيّر شخص ما هذا الأصل بعد أن فتحته. أعد تحميله وراجع النموذج مرة أخرى.",
       "retrySafe": "يمكن إرسال طلبك مرة أخرى بأمان: لن يُطبَّق أي شيء مرتين."
+    },
+    "receipt": {
+      "ask": "اطلب من {name} التأكيد",
+      "waitingTitle": "في انتظار تأكيد {name}",
+      "emailed": "أرسلنا رابطًا بالبريد الإلكتروني إلى {name}.",
+      "noEmail": "ليس لدى {name} عنوان بريد إلكتروني.",
+      "confirmNow": "دع {name} يؤكد الآن",
+      "done": "تم",
+      "waitingSent": "في انتظار التأكيد · أُرسل الرابط في {date}",
+      "waitingNotSent": "في انتظار التأكيد · لم يُرسل الرابط بعد",
+      "waitingNoEmail": "في انتظار التأكيد · لم يُرسل: لا يوجد بريد إلكتروني",
+      "confirmedOnScreen": "أكده {name} (على شاشة {staff})، {date}",
+      "confirmedByEmail": "تم التأكيد عبر رابط البريد الإلكتروني، {date}",
+      "reported": "أبلغ {name} أن هناك خطأ",
+      "reportedWith": "أبلغ {name} أن هناك خطأ: {words}",
+      "sortedBy": "عالجه {user}، {date}",
+      "sendAgain": "إرسال الرابط مرة أخرى",
+      "confirmHere": "التأكيد على هذه الشاشة",
+      "markSorted": "وضع علامة: تمت المعالجة",
+      "noEmailReason": "ليس لدى {name} عنوان بريد إلكتروني",
+      "linkSent": "تم إرسال الرابط",
+      "markedSorted": "تم وضع علامة: تمت المعالجة",
+      "loadFailed": "تعذر تحميل التأكيد."
+    },
+    "handOver": {
+      "title": "التأكيد على هذه الشاشة",
+      "giving": "{staff} يسلّمك {tag}",
+      "received": "استلمت {tag}",
+      "yourName": "اسمك",
+      "confirm": "تأكيد",
+      "notRight": "هناك خطأ",
+      "whatsWrong": "ما المشكلة؟",
+      "counter": "{used} / {max}",
+      "send": "إرسال",
+      "recordedWith": "يُسجَّل هذا بحساب {staff}.",
+      "thankYou": "شكرًا لك",
+      "thankYouText": "تم تسجيل ردك.",
+      "back": "العودة إلى الأصل",
+      "backToAssets": "العودة إلى الأصول",
+      "confirmed": "تم تأكيد هذا التسليم من قبل.",
+      "sorted": "سبق وضع علامة على هذا البلاغ بأنه تمت معالجته.",
+      "ended": "انتهى هذا التسليم.",
+      "missing": "لم يتم اختيار أي تسليم.",
+      "notAllowed": "تحتاج إلى إذن تسليم الأصول لتسجيل تأكيد."
     }
   },
   "scan": {
@@ -1912,7 +1962,11 @@
       "undoneCheckin": "أُلغي الاستلام",
       "undoneTransfer": "أُلغي النقل",
       "repairCancelled": "أُلغي الإصلاح",
-      "disposed": "تم التخلص منه"
+      "disposed": "تم التخلص منه",
+      "confirmedOnTheSpot": "تم تأكيد الاستلام في الحال ({device})",
+      "confirmedByEmail": "تم تأكيد الاستلام عبر رابط البريد الإلكتروني",
+      "reportedOnTheSpot": "تم الإبلاغ عن خطأ في الحال ({device})",
+      "reportedByEmail": "تم الإبلاغ عن خطأ عبر رابط البريد الإلكتروني"
     },
     "statusLine": "الحالة: {change}",
     "reason": "السبب: {reason}",
@@ -1925,7 +1979,9 @@
     "copies_zero": "{count} نسخة",
     "copies_two": "نسختان ({count})",
     "copies_few": "{count} نسخ",
-    "copies_many": "{count} نسخة"
+    "copies_many": "{count} نسخة",
+    "deviceWeb": "الويب",
+    "devicePhone": "الهاتف"
   },
   "departments": {
     "title": "الأقسام",
@@ -4113,7 +4169,18 @@
     },
     "custody": {
       "heading": "الإعدادات الافتراضية للتسليم",
-      "description": "تاريخ الإرجاع الذي تبدأ به عملية التسليم، وموعد تذكير مستعيري مجموعة الإعارة."
+      "description": "تاريخ الإرجاع الذي تبدأ به عملية التسليم، وموعد تذكير مستعيري مجموعة الإعارة.",
+      "receiver": {
+        "label": "اطلب من المستلم التأكيد",
+        "hint": "عند تسليم أصل إلى شخص، يمكن أن يُطلب منه تأكيد استلامه.",
+        "modes": {
+          "off": "إيقاف",
+          "categories": "لهذه الفئات",
+          "always": "دائمًا"
+        },
+        "categories": "الفئات",
+        "chooseOne": "اختر فئة واحدة على الأقل."
+      }
     },
     "files": {
       "heading": "الملفات والصور",

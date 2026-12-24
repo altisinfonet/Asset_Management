@@ -51,6 +51,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'answerReceiptOnTheSpot',
+    method: 'POST',
+    path: '/v1/assignments/{id}/receipt/confirm-here',
+    usedIn: ['lib/custody/receipt-api.ts'],
+  },
+  {
     operationId: 'applyImportTemplate',
     method: 'POST',
     path: '/v1/imports/{id}/apply-template',
@@ -1023,6 +1029,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/public-settings.tsx'],
   },
   {
+    operationId: 'getReceiptConfirmation',
+    method: 'GET',
+    path: '/v1/assignments/{id}/receipt',
+    usedIn: ['lib/custody/receipt-api.ts'],
+  },
+  {
     operationId: 'getRepair',
     method: 'GET',
     path: '/v1/repairs/{id}',
@@ -1587,6 +1599,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/notifications/api.ts'],
   },
   {
+    operationId: 'markReceiptSorted',
+    method: 'POST',
+    path: '/v1/assignments/{id}/receipt/sorted',
+    usedIn: ['lib/custody/receipt-api.ts'],
+  },
+  {
     operationId: 'markStocktakeItem',
     method: 'POST',
     path: '/v1/stocktakes/{id}/items/{item_id}/mark',
@@ -1867,6 +1885,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/search',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'sendReceiptLink',
+    method: 'POST',
+    path: '/v1/assignments/{id}/receipt/send-link',
+    usedIn: ['lib/custody/receipt-api.ts'],
   },
   {
     operationId: 'sendWebhookTest',

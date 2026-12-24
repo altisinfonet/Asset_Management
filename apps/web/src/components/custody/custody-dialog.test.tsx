@@ -61,7 +61,11 @@ describe('CustodyDialog', () => {
   });
 
   it('starts the expected return at the organisation default and lets the person clear it', async () => {
-    await custodySettingsApi.put({ default_expected_return_days: 14, loan_reminder_days: 2 });
+    await custodySettingsApi.put({
+      default_expected_return_days: 14,
+      loan_reminder_days: 2,
+      receiver_confirmation: { mode: 'off', category_ids: [] },
+    });
     const [asset] = await ready();
     const { user } = await openDialog([asset!], 'checkout');
     const dialog = await screen.findByRole('dialog', { name: `Check out ${asset!.asset_tag}` });
@@ -318,5 +322,98 @@ describe('CustodyDialog', () => {
     const { user: _user } = await openDialog([page.data[0]!], 'checkout');
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText(/Nothing can be done/)).toBeVisible();
+  });
+});
+
+describe("CustodyDialog: the receiver's confirmation", () => {
+  beforeEach(() => {
+    resetRouter();
+    seedSession(MOCK_ACCOUNTS.owner);
+  });
+
+  async function setting(mode: 'off' | 'categories' | 'always', category_ids: string[] = []) {
+    await custodySettingsApi.put({
+      default_expected_return_days: null,
+      loan_reminder_days: 2,
+      receiver_confirmation: { mode, category_ids },
+    });
+  }
+
+  function checkoutBodies() {
+    const bodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post('*/v1/assets/:id/checkout', async ({ request }) => {
+        bodies.push((await request.clone().json()) as Record<string, unknown>);
+        return undefined;
+      }),
+    );
+    return bodies;
+  }
+
+  it('asks by the setting, then offers to confirm now', async () => {
+    await setting('always');
+    const bodies = checkoutBodies();
+    const [asset] = await ready();
+    const { user, view } = await openDialog([asset!], 'checkout');
+    const dialog = await screen.findByRole('dialog', { name: `Check out ${asset!.asset_tag}` });
+    await choosePerson(user, dialog, 'Maria Reyes');
+    const ask = await within(dialog).findByRole('checkbox', { name: 'Ask Maria Reyes to confirm' });
+    await waitFor(() => expect(ask).toBeChecked());
+    await user.click(within(dialog).getByRole('button', { name: 'Check out' }));
+
+    const now = await screen.findByRole('link', { name: 'Let Maria Reyes confirm now' });
+    expect(bodies[0]!.acceptance_required).toBe(true);
+    const after = (await assetsApi.get(asset!.id)).value;
+    expect(now).toHaveAttribute(
+      'href',
+      `/hand-over?assignment=${after.current_assignment!.assignment_id}`,
+    );
+    expect(
+      screen.getByText(/^(We e-mailed Maria Reyes a link\.|Maria Reyes has no e-mail address\.)$/),
+    ).toBeVisible();
+    // the undo is still offered
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await expectNoA11yViolations(view.container.ownerDocument.body);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('hides the tick box for a location and sends false once unticked', async () => {
+    await setting('always');
+    const bodies = checkoutBodies();
+    const [asset] = await ready();
+    const { user } = await openDialog([asset!], 'checkout');
+    const dialog = await screen.findByRole('dialog', { name: `Check out ${asset!.asset_tag}` });
+    await user.click(within(dialog).getByRole('radio', { name: 'Location' }));
+    expect(within(dialog).queryByRole('checkbox', { name: /to confirm/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'Person' }));
+    await choosePerson(user, dialog, 'Maria Reyes');
+    const ask = await within(dialog).findByRole('checkbox', { name: 'Ask Maria Reyes to confirm' });
+    await waitFor(() => expect(ask).toBeChecked());
+    await user.click(ask);
+    await user.click(within(dialog).getByRole('button', { name: 'Check out' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bodies[0]!.acceptance_required).toBe(false);
+  });
+
+  it('asks each asset of a selection by its own category until the box is touched', async () => {
+    const [first, second] = (
+      await assetsApi.list({
+        state_type: ['deployable'],
+        assigned: false,
+        sort: ['asset_tag'],
+        limit: 100,
+      })
+    ).data.filter((a, i, all) => i === all.findIndex((b) => b.category_id === a.category_id));
+    await setting('categories', [second!.category_id]);
+    const bodies = checkoutBodies();
+    const { user } = await openDialog([first!, second!], 'checkout');
+    const dialog = await screen.findByRole('dialog', { name: 'Check out 2 assets' });
+    await choosePerson(user, dialog, 'Maria Reyes');
+    const ask = await within(dialog).findByRole('checkbox', { name: 'Ask Maria Reyes to confirm' });
+    await waitFor(() => expect(ask).toBeChecked());
+    await user.click(within(dialog).getByRole('button', { name: 'Check out' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bodies.map((b) => b.acceptance_required)).toEqual([false, true]);
   });
 });

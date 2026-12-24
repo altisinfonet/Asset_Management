@@ -294,6 +294,7 @@ const FILTER_KEYS = [
   'purchase_date_to',
   'updated_since',
   'sort',
+  'confirmation',
 ];
 const MAX_BATCH = 2000;
 

@@ -989,7 +989,7 @@ const personHandlers: HttpHandler[] = [
  * person and of an asset also carry the asset's tag and name, the custody results do not.
  */
 export function assignmentView(a: MockAssignment, withAsset: boolean) {
-  const { _v: _ignored, ...pub } = a;
+  const { _v: _ignored, receipt: _answer, ...pub } = a;
   const asset = a.asset_id ? registry().assets.find((x) => x.id === a.asset_id) : undefined;
   return {
     ...pub,
@@ -1544,6 +1544,7 @@ function summaryOf(
     checked_out_at: assignment.checked_out_at,
     expected_return: assignment.expected_return ?? null,
     loaner_pool_id: null,
+    acceptance_state: assignment.acceptance_state,
   };
 }
 
@@ -1577,6 +1578,9 @@ export function openAssignment(
   body: Body,
   actorId: string,
 ): MockAssignment {
+  // V1.1-6: only a person is asked; with an e-mail address the link goes out at once
+  const asked = body.acceptance_required === true && target.type === 'person';
+  const emailed = asked && !!data.people.find((p) => p.id === target.id)?.email;
   const assignment: MockAssignment = {
     id: newResourceId('assignment'),
     asset_id: asset.id,
@@ -1593,7 +1597,8 @@ export function openAssignment(
     checked_in_at: null,
     checked_in_by: null,
     checkin_location_id: null,
-    acceptance_state: body.acceptance_required === true ? 'pending' : 'not_required',
+    acceptance_state: asked ? 'pending' : 'not_required',
+    ...(emailed ? { acceptance_link_sent_at: nowIso() } : {}),
     note: text(body.note) ?? null,
     checkin_note: null,
     checkin_condition: null,
@@ -1865,6 +1870,7 @@ const custodyHandlers: HttpHandler[] = [
           'expected_return',
           'reason',
           'note',
+          'acceptance_required',
           'attachment_ids',
         ]),
         ...checkUuids(body, [...TARGET_KEYS, 'to_location_id'], ['to_location_id']),
@@ -2151,6 +2157,10 @@ const undoHandlers: HttpHandler[] = [
             },
             guard.user.id,
           );
+          // the same physical hand-over, so its answer comes back with it
+          reopened.acceptance_state = reopenFrom.acceptance_state;
+          reopened.receipt = reopenFrom.receipt;
+          live.current_assignment!.acceptance_state = reopenFrom.acceptance_state;
         } else {
           live.current_assignment = null;
         }

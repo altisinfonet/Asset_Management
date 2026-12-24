@@ -97,6 +97,17 @@ export const lifecycleMessages = {
       heading: 'Check-out defaults',
       description:
         'The return date a check-out starts with, and when borrowers of a loaner pool are reminded.',
+      receiver: {
+        label: 'Ask the receiver to confirm',
+        hint: 'When an asset is handed to a person, they can be asked to confirm that they got it.',
+        modes: {
+          off: 'Off',
+          categories: 'For these categories',
+          always: 'Always',
+        },
+        categories: 'Categories',
+        chooseOne: 'Choose at least one category.',
+      },
     },
     files: {
       heading: 'Files and photos',

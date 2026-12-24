@@ -1,9 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loanersApi } from '@/lib/loaners/api';
 import { assetsApi, peopleApi, statusApi } from '@/lib/registry/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
+import { server } from '@/mocks/server';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -367,5 +369,30 @@ describe('loaner desk', () => {
     await user.click(await screen.findByRole('button', { name: 'Lend next available device' }));
     const alert = await screen.findByRole('alert');
     await waitFor(() => expect(alert).toHaveTextContent('No device of this pool is free.'));
+  });
+
+  it("asks each borrower to confirm as the organisation's setting says, on both loan calls", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const spy = async ({ request }: { request: Request }) => {
+      bodies.push((await request.clone().json()) as Record<string, unknown>);
+      return undefined;
+    };
+    server.use(
+      http.post('*/v1/loaner-pools/:id/quick-checkout', spy),
+      http.post('*/v1/loaner-pools/:id/checkout', spy),
+    );
+    const staff = await pool('Staff');
+    const user = userEvent.setup();
+    renderApp(<DeskScreen />, { workflows: true });
+    await user.type(await screen.findByLabelText('Borrower'), 'Alice Owner{Enter}');
+    const next = await screen.findByRole('button', { name: 'Lend next available device' });
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
+    await screen.findByTestId('desk-picked');
+    const free = (await members(staff.id, true)).map(tagOf);
+    await user.type(screen.getByLabelText('Device'), `${free[0]}{Enter}`);
+    await user.click(await screen.findByRole('button', { name: 'Lend 1 device' }));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies.map((body) => body.acceptance_from_setting)).toEqual([true, true]);
   });
 });

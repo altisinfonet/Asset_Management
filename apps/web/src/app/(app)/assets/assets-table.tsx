@@ -610,6 +610,16 @@ export function AssetsTable() {
               ]}
             />
           </label>
+          <FilterSelect
+            label={t('assets.filters.confirmation')}
+            value={state.confirmation}
+            allLabel={t('common.any')}
+            options={[
+              { value: 'waiting', label: t('assets.filters.confirmationWaiting') },
+              { value: 'reported', label: t('assets.filters.confirmationReported') },
+            ]}
+            onChange={(v) => update({ confirmation: v as AssetViewState['confirmation'] })}
+          />
           <div className={FILTER_FIELD}>
             <label htmlFor="filter-person">{t('assets.filters.heldBy')}</label>
             <PersonPicker

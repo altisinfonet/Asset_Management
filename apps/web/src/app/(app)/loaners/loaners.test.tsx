@@ -222,6 +222,7 @@ describe('loaner pools', () => {
     expect((await custodySettingsApi.get()).value).toEqual({
       default_expected_return_days: 14,
       loan_reminder_days: 3,
+      receiver_confirmation: { mode: 'off', category_ids: [] },
     });
   });
 

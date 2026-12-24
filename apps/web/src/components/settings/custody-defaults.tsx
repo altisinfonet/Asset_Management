@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
+import { ReceiverConfirmation } from '@/components/settings/receiver-confirmation';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -13,13 +14,15 @@ import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
-import { custodySettingsApi } from '@/lib/loaners/api';
+import { custodySettingsApi, type CustodySettings } from '@/lib/loaners/api';
 import { useCustodySettings } from '@/lib/loaners/queries';
+import { useCategories } from '@/lib/registry/queries';
 
 /**
  * The organisation's custody settings (`GET/PUT /v1/settings/custody`): how many days from today the
  * return date of a regular check-out starts at (the API only offers it, it never applies it), and
- * how many days before the due date a borrower is reminded. Changing them needs `catalog:manage`.
+ * how many days before the due date a borrower is reminded, and whom to ask to confirm a
+ * hand-over (V1.1-6). One `PUT` sends them all. Changing them needs `catalog:manage`.
  */
 export function CustodyDefaults({
   heading,
@@ -39,6 +42,11 @@ export function CustodyDefaults({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState(false);
+  const categories = useCategories();
+  const [receiver, setReceiver] = useState<CustodySettings['receiver_confirmation']>({
+    mode: 'off',
+    category_ids: [],
+  });
 
   useEffect(() => {
     if (!loaded) return;
@@ -49,6 +57,7 @@ export function CustodyDefaults({
         : '',
       reminder: String(loaded.value.loan_reminder_days),
     });
+    setReceiver(loaded.value.receiver_confirmation);
   }, [loaded]);
 
   const whole = (text: string, min: number, max: number): number | null => {
@@ -65,13 +74,23 @@ export function CustodyDefaults({
       next.expected = t('loanerPools.defaults.errors.expectedDays');
     }
     if (reminder === null) next.reminder = t('loanerPools.defaults.errors.reminder');
+    // an archived category may still be saved: the API refuses it, and it is not on the screen
+    const live = categories.data?.filter((c) => !c.archived_at).map((c) => c.id);
+    const category_ids = receiver.category_ids.filter((id) => !live || live.includes(id));
+    if (receiver.mode === 'categories' && category_ids.length === 0) {
+      next.receiver = t('organisation.custody.receiver.chooseOne');
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     setSaving(true);
     setFormError(null);
     try {
       await custodySettingsApi.put(
-        { default_expected_return_days: expected, loan_reminder_days: reminder! },
+        {
+          default_expected_return_days: expected,
+          loan_reminder_days: reminder!,
+          receiver_confirmation: { mode: receiver.mode, category_ids },
+        },
         loaded?.etag,
       );
       await client.invalidateQueries({ queryKey: ['custody-settings'] });
@@ -83,6 +102,7 @@ export function CustodyDefaults({
         const key = {
           default_expected_return_days: 'expected',
           loan_reminder_days: 'reminder',
+          'receiver_confirmation/category_ids': 'receiver',
         }[fe.pointer.replace(/^\//, '')];
         if (key) byField[key] = fe.message;
       }
@@ -160,9 +180,22 @@ export function CustodyDefaults({
               )}
             </Field>
           </div>
+          <ReceiverConfirmation
+            value={receiver}
+            onChange={setReceiver}
+            categories={categories.data ?? []}
+            loading={categories.isPending}
+            readOnly={!canManage}
+            error={errors.receiver}
+          />
           {canManage ? (
             <div>
-              <Button type="submit" variant="primary" loading={saving}>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={saving}
+                disabled={categories.isPending}
+              >
                 {t('loanerPools.defaults.save')}
               </Button>
             </div>

@@ -34,6 +34,7 @@ import { departmentHandlers } from './dept-handlers';
 import { lifecycleHandlers } from './lifecycle-handlers';
 import { linkHandlers } from './link-handlers';
 import { m2Handlers } from './m2-handlers';
+import { receiptHandlers } from './receipt-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { accountDeletionHandlers } from './account-deletion-handlers';
@@ -384,6 +385,7 @@ export const handlers: HttpHandler[] = [
   // ---- not auth, but the dashboard and the API-status tile call them --------------------
   ...registryHandlers,
   ...m2Handlers,
+  ...receiptHandlers,
   ...departmentHandlers,
   ...linkHandlers,
   ...lifecycleHandlers,

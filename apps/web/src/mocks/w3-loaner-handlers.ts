@@ -1,4 +1,5 @@
 import { dayInZone } from '@assettracker/schemas';
+import { asksConfirmation } from '@/lib/custody/receipt';
 import { currentOrganisationTimeZone } from './onboarding-handlers';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, problemBody, requireSession } from './http';
@@ -31,7 +32,15 @@ import {
 import { mutateRegistry, registry } from './registry-state';
 import { scopedLocationErrors } from './scope';
 import { checkInt, checkText, checkUuids, isUuid, rejectUnknown } from './w2-common';
-import { mutateW3, newW3Id, w3, w3Id, type MockMember, type MockPool } from './w3-state';
+import {
+  mutateW3,
+  newW3Id,
+  w3,
+  w3Id,
+  type MockCustodySettings,
+  type MockMember,
+  type MockPool,
+} from './w3-state';
 
 /**
  * Mock handlers of the loaner endpoints of docs/engineering/openapi.yaml (tag Loaners, ED-20 / ED-21):
@@ -62,6 +71,7 @@ function lend(
   dueDate: string,
   actorId: string,
   note: string | null,
+  fromSetting = false,
 ) {
   const deployed = statusOfType('deployed');
   const target: Target = { type: 'person', id: person.id, name: person.display_name };
@@ -70,7 +80,12 @@ function lend(
     data,
     asset,
     target,
-    { expected_return: dueDate, ...(note ? { note } : {}) },
+    {
+      expected_return: dueDate,
+      ...(note ? { note } : {}),
+      // V1.1-6: the desk asks as the organisation's setting says
+      acceptance_required: fromSetting && asksConfirmation(w3().custodySettings, asset.category_id),
+    },
     actorId,
   );
   assignment.loaner_pool_id = pool.id;
@@ -825,6 +840,7 @@ function lendOne(
   due: string,
   note: string | null,
   actorId: string,
+  fromSetting = false,
 ): { status: number; data?: unknown; error?: unknown } {
   const refusal = refuseAssetAction('checkout', asset);
   if (refusal) {
@@ -838,7 +854,7 @@ function lendOne(
   if (limit) return { status: 409, error: limit };
   const result = mutateRegistry((reg) => {
     const live = reg.assets.find((a) => a.id === asset.id)!;
-    const assignment = lend(reg, live, person, pool, due, actorId, note);
+    const assignment = lend(reg, live, person, pool, due, actorId, note, fromSetting);
     return { live, assignment };
   });
   return {
@@ -859,7 +875,13 @@ const loanHandlers: HttpHandler[] = [
     return idempotent(request, guard.user.id, body, () => {
       if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
       const errors = [
-        ...rejectUnknown(body, ['person_id', 'asset_id', 'expected_return', 'note']),
+        ...rejectUnknown(body, [
+          'person_id',
+          'asset_id',
+          'expected_return',
+          'note',
+          'acceptance_from_setting',
+        ]),
         ...checkUuids(body, ['person_id', 'asset_id']),
         ...checkText(body, 'note', { max: 2000 }),
       ];
@@ -926,6 +948,7 @@ const loanHandlers: HttpHandler[] = [
         when.due,
         (body.note as string | undefined)?.trim() || null,
         guard.user.id,
+        body.acceptance_from_setting === true,
       );
       if (done.status !== 201)
         return HttpResponse.json(done.error as object, { status: done.status });
@@ -948,7 +971,14 @@ const loanHandlers: HttpHandler[] = [
     return idempotent(request, guard.user.id, body, () => {
       if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
       const errors = [
-        ...rejectUnknown(body, ['person_id', 'borrower', 'codes', 'expected_return', 'note']),
+        ...rejectUnknown(body, [
+          'person_id',
+          'borrower',
+          'codes',
+          'expected_return',
+          'note',
+          'acceptance_from_setting',
+        ]),
         ...checkUuids(body, ['person_id']),
         ...checkText(body, 'borrower', { min: 1, max: 254 }),
         ...checkText(body, 'note', { max: 2000 }),
@@ -1001,7 +1031,15 @@ const loanHandlers: HttpHandler[] = [
           const missing = notInPool(index);
           return { index, code, status: missing.status, error: missing.error };
         }
-        const done = lendOne(pool, who.person, resolved.asset, when.due, note, guard.user.id);
+        const done = lendOne(
+          pool,
+          who.person,
+          resolved.asset,
+          when.due,
+          note,
+          guard.user.id,
+          body.acceptance_from_setting === true,
+        );
         return { index, code, ...done };
       });
       const succeeded = results.filter((r) => r.status === 201).length;
@@ -1380,15 +1418,37 @@ const readHandlers: HttpHandler[] = [
     const body = await readBody(request);
     if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
     const errors = [
-      ...rejectUnknown(body, ['default_expected_return_days', 'loan_reminder_days']),
+      ...rejectUnknown(body, [
+        'default_expected_return_days',
+        'loan_reminder_days',
+        'receiver_confirmation',
+      ]),
       ...(body.default_expected_return_days === null
         ? []
         : checkInt(body, 'default_expected_return_days', { min: 1, max: 366 })),
       ...checkInt(body, 'loan_reminder_days', { min: 0, max: 30 }),
     ];
+    const receiver = body.receiver_confirmation as
+      MockCustodySettings['receiver_confirmation'] | undefined;
+    if (receiver) {
+      const live = new Set(
+        registry()
+          .categories.filter((c) => !c.archived_at)
+          .map((c) => c.id),
+      );
+      const ids = receiver.category_ids ?? [];
+      if ((receiver.mode === 'categories' && ids.length === 0) || ids.some((id) => !live.has(id))) {
+        errors.push({
+          pointer: '/receiver_confirmation/category_ids',
+          message: 'Choose live categories.',
+          code: 'invalid',
+        });
+      }
+    }
     if (errors.length > 0) return validation(errors);
     mutateW3((data) => {
       data.custodySettings = {
+        receiver_confirmation: receiver ?? current.receiver_confirmation,
         default_expected_return_days:
           (body.default_expected_return_days as number | null | undefined) ?? null,
         loan_reminder_days: (body.loan_reminder_days as number | undefined) ?? 2,

@@ -39,6 +39,7 @@ export interface MockMember {
 export interface MockCustodySettings {
   default_expected_return_days: number | null;
   loan_reminder_days: number;
+  receiver_confirmation: S['CustodySettings']['receiver_confirmation'];
   _v: number;
 }
 
@@ -157,7 +158,12 @@ function emptyState(): W3Data {
   return {
     pools: [],
     members: [],
-    custodySettings: { default_expected_return_days: null, loan_reminder_days: 2, _v: 1 },
+    custodySettings: {
+      default_expected_return_days: null,
+      loan_reminder_days: 2,
+      receiver_confirmation: { mode: 'off', category_ids: [] },
+      _v: 1,
+    },
     loansSeeded: false,
     importJobs: [],
     importRows: [],

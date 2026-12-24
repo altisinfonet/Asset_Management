@@ -23,6 +23,7 @@ async function fails(promise: Promise<unknown>): Promise<ApiError> {
 const code = (error: ApiError) => (error.body as { code?: string }).code;
 const pointers = (error: ApiError) =>
   ((error.body as { errors?: Array<{ pointer: string }> }).errors ?? []).map((e) => e.pointer);
+const off = { mode: 'off' as const, category_ids: [] };
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 async function pool(prefix: string): Promise<LoanerPool> {
@@ -223,7 +224,7 @@ describe('mock loans: single, quick, return', () => {
     expect(await lendFrom(bare.id)).toBe(inDays(7));
     const settings = await custodySettingsApi.get();
     await custodySettingsApi.put(
-      { default_expected_return_days: 10, loan_reminder_days: 2 },
+      { default_expected_return_days: 10, loan_reminder_days: 2, receiver_confirmation: off },
       settings.etag,
     );
     expect((await loanersApi.pool(bare.id)).value.effective_default_loan_days).toBe(10);
@@ -450,23 +451,38 @@ describe('mock loans: list, extend, overdue', () => {
 
   it('reads and replaces the custody settings with If-Match', async () => {
     const { value, etag } = await custodySettingsApi.get();
-    expect(value).toEqual({ default_expected_return_days: null, loan_reminder_days: 2 });
+    expect(value).toEqual({
+      default_expected_return_days: null,
+      loan_reminder_days: 2,
+      receiver_confirmation: off,
+    });
     const saved = await custodySettingsApi.put(
-      { default_expected_return_days: 14, loan_reminder_days: 3 },
+      { default_expected_return_days: 14, loan_reminder_days: 3, receiver_confirmation: off },
       etag,
     );
-    expect(saved.value).toEqual({ default_expected_return_days: 14, loan_reminder_days: 3 });
+    expect(saved.value).toEqual({
+      default_expected_return_days: 14,
+      loan_reminder_days: 3,
+      receiver_confirmation: off,
+    });
     expect(
       (
         await fails(
-          custodySettingsApi.put({ default_expected_return_days: 1, loan_reminder_days: 1 }, etag),
+          custodySettingsApi.put(
+            { default_expected_return_days: 1, loan_reminder_days: 1, receiver_confirmation: off },
+            etag,
+          ),
         )
       ).status,
     ).toBe(412);
     expect(
       pointers(
         await fails(
-          custodySettingsApi.put({ default_expected_return_days: 999, loan_reminder_days: 1 }),
+          custodySettingsApi.put({
+            default_expected_return_days: 999,
+            loan_reminder_days: 1,
+            receiver_confirmation: off,
+          }),
         ),
       ),
     ).toContain('/default_expected_return_days');

@@ -45,6 +45,12 @@ export default function AssetCardRoute() {
       canReadLicenses={can(permissions, 'license:read')}
       canManageLicenses={can(permissions, 'license:manage')}
       onOpenPerson={(id, name) => router.push({ pathname: '/person/[id]', params: { id, name } })}
+      {...(can(permissions, 'asset:checkout')
+        ? {
+            onConfirmHere: (assignment: string) =>
+              router.push({ pathname: '/hand-over/[assignment]', params: { assignment } }),
+          }
+        : {})}
       onViewQueue={() => router.push('/queue')}
       onAction={(kind, card) => {
         rememberCard(value, card);

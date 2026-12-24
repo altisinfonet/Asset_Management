@@ -68,6 +68,7 @@ describe("the queue's words for a scanned label (B.51)", () => {
       person_id: 'p1',
       codes: [LABEL],
       expected_return: '2026-12-10',
+      acceptance_from_setting: true,
     });
     const back = returnDraft({ code: LABEL, device, key: 'k2' });
     expect(back.summary).toBe('Return the device of the scanned label');

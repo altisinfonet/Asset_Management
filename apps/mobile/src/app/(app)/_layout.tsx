@@ -58,6 +58,7 @@ export default function SignedInLayout() {
       <Stack.Screen name="repair/[code]" options={{ presentation: 'modal' }} />
       <Stack.Screen name="create" options={{ presentation: 'modal' }} />
       <Stack.Screen name="loan-desk" />
+      <Stack.Screen name="hand-over/[assignment]" />
       <Stack.Screen name="person/[id]" />
       <Stack.Screen name="queue" />
       <Stack.Screen name="help" />

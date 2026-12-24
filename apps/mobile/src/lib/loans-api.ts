@@ -107,7 +107,13 @@ export function loanDraft(args: {
     assetTag: args.device.tag,
     labelCode: args.device.labelCode,
     summary: t('loans.summary.lend', { device: deviceObject(args.device), name: args.personName }),
-    body: { person_id: args.personId, codes: [args.code], expected_return: args.due },
+    body: {
+      person_id: args.personId,
+      codes: [args.code],
+      expected_return: args.due,
+      // ED-109: the server asks as the organisation's setting says for the device's category
+      acceptance_from_setting: true,
+    },
     key: args.key,
     ifMatch: null,
     photos: [],
@@ -130,7 +136,11 @@ export function nextDraft(args: {
     assetTag: args.poolName,
     labelCode: null,
     summary: t('loans.summary.lendNext', { pool: args.poolName, name: args.personName }),
-    body: { person_id: args.personId, expected_return: args.due },
+    body: {
+      person_id: args.personId,
+      expected_return: args.due,
+      acceptance_from_setting: true,
+    },
     key: args.key,
     ifMatch: null,
     photos: [],

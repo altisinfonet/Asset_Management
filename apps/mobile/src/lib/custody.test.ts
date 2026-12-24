@@ -1,6 +1,7 @@
 import { ApiError } from '@axemtra/api-client';
 import { NetworkError } from './auth-client';
 import {
+  asksConfirmation,
   checkinBody,
   checkoutBody,
   custodyActions,
@@ -52,43 +53,76 @@ describe('check-out', () => {
 
   it('needs a target; the date cannot be in the past or malformed', () => {
     expect(
-      validateCheckout({ target: null, expectedReturn: '', statusId: '', note: '' }, NOW),
+      validateCheckout(
+        { target: null, expectedReturn: '', statusId: '', askToConfirm: false, note: '' },
+        NOW,
+      ),
     ).toEqual({
       target: 'Choose who or where it goes.',
     });
     expect(
       validateCheckout(
-        { target: person, expectedReturn: '2026-11-30', statusId: '', note: '' },
+        {
+          target: person,
+          expectedReturn: '2026-11-30',
+          statusId: '',
+          askToConfirm: false,
+          note: '',
+        },
         NOW,
       ),
     ).toEqual({ expected_return: 'The date cannot be in the past.' });
     expect(
-      validateCheckout({ target: person, expectedReturn: '30.11.', statusId: '', note: '' }, NOW)
-        .expected_return,
+      validateCheckout(
+        { target: person, expectedReturn: '30.11.', statusId: '', askToConfirm: false, note: '' },
+        NOW,
+      ).expected_return,
     ).toMatch(/YYYY-MM-DD/);
     expect(
       validateCheckout(
-        { target: person, expectedReturn: '2026-12-01', statusId: '', note: '' },
+        {
+          target: person,
+          expectedReturn: '2026-12-01',
+          statusId: '',
+          askToConfirm: false,
+          note: '',
+        },
         NOW,
       ),
     ).toEqual({});
     expect(
       validateCheckout(
-        { target: person, expectedReturn: '', statusId: '', note: 'x'.repeat(2001) },
+        {
+          target: person,
+          expectedReturn: '',
+          statusId: '',
+          askToConfirm: false,
+          note: 'x'.repeat(2001),
+        },
         NOW,
       ).note,
     ).toMatch(/2000/);
   });
 
   it('builds exactly the members the web sends (one target, empty ones left out, note trimmed)', () => {
-    expect(checkoutBody({ target: person, expectedReturn: '', statusId: '', note: '  ' })).toEqual({
+    expect(
+      checkoutBody({
+        target: person,
+        expectedReturn: '',
+        statusId: '',
+        askToConfirm: false,
+        note: '  ',
+      }),
+    ).toEqual({
       person_id: 'p1',
+      acceptance_required: false,
     });
     expect(
       checkoutBody({
         target: { type: 'location', id: 'l1', label: 'Room 204' },
         expectedReturn: '2026-12-18',
         statusId: 's2',
+        askToConfirm: false,
         note: ' exam week ',
       }),
     ).toEqual({
@@ -102,6 +136,7 @@ describe('check-out', () => {
         target: { type: 'asset', id: 'a9', label: 'AT-9' },
         expectedReturn: '',
         statusId: '',
+        askToConfirm: false,
         note: '',
       }),
     ).toEqual({ target_asset_id: 'a9' });
@@ -138,12 +173,20 @@ describe('check-in', () => {
 describe('transfer', () => {
   const to = { type: 'person' as const, id: 'p2', label: 'Ben' };
   it('a new holder that differs from the current one', () => {
-    const form = { target: to, toLocationId: '', expectedReturn: '', reason: '', note: '' };
+    const form = {
+      target: to,
+      toLocationId: '',
+      expectedReturn: '',
+      reason: '',
+      askToConfirm: false,
+      note: '',
+    };
     expect(validateTransfer(form, 'p2', NOW).target).toMatch(/already there/);
     expect(validateTransfer(form, 'p1', NOW)).toEqual({});
     expect(validateTransfer({ ...form, reason: 'x'.repeat(501) }, null, NOW).reason).toMatch(/500/);
     expect(transferBody({ ...form, toLocationId: 'l3', reason: ' swap ' })).toEqual({
       person_id: 'p2',
+      acceptance_required: false,
       to_location_id: 'l3',
       reason: 'swap',
     });
@@ -236,5 +279,38 @@ describe('what is said', () => {
       'Too late to undo AT-1.',
     );
     expect(undoFailureText(new NetworkError(), 'AT-1')).toContain('Could not reach the server');
+  });
+});
+
+describe('asking the receiver to confirm (ED-109)', () => {
+  const base = { expectedReturn: '', statusId: '', note: '' };
+
+  it('a person is asked or not; a location never carries the field', () => {
+    const person = { type: 'person' as const, id: 'p1', label: 'Asha' };
+    const room = { type: 'location' as const, id: 'l1', label: 'Room 204' };
+    expect(checkoutBody({ ...base, target: person, askToConfirm: true })).toEqual({
+      person_id: 'p1',
+      acceptance_required: true,
+    });
+    expect(checkoutBody({ ...base, target: room, askToConfirm: true })).toEqual({
+      location_id: 'l1',
+    });
+    const transfer = { toLocationId: '', expectedReturn: '', reason: '', note: '' };
+    expect(transferBody({ ...transfer, target: person, askToConfirm: true })).toEqual({
+      person_id: 'p1',
+      acceptance_required: true,
+    });
+    expect(transferBody({ ...transfer, target: room, askToConfirm: true })).toEqual({
+      location_id: 'l1',
+    });
+  });
+
+  it('the setting of the organisation decides the tick box; unknown is no', () => {
+    expect(asksConfirmation(null, 'c1')).toBe(false);
+    expect(asksConfirmation({ mode: 'off', category_ids: ['c1'] }, 'c1')).toBe(false);
+    expect(asksConfirmation({ mode: 'always', category_ids: [] }, null)).toBe(true);
+    expect(asksConfirmation({ mode: 'categories', category_ids: ['c1'] }, 'c1')).toBe(true);
+    expect(asksConfirmation({ mode: 'categories', category_ids: ['c1'] }, 'c2')).toBe(false);
+    expect(asksConfirmation({ mode: 'categories', category_ids: ['c1'] }, null)).toBe(false);
   });
 });

@@ -282,6 +282,7 @@ describe('quick check-out (FLOW-04)', () => {
         person_id: 'p1',
         codes: [tag],
         expected_return: '2026-12-05',
+        acceptance_from_setting: true,
       })),
     );
     // one key per device, never shared
@@ -402,7 +403,11 @@ describe('quick check-out (FLOW-04)', () => {
       'AT-320 is the next available device: lent to Ana Silva, due 5 Dec 2026. Hand over AT-320.',
     );
     const [post] = f.calls.filter((c) => c.path === '/v1/loaner-pools/pool-1/checkout');
-    expect(post!.body).toEqual({ person_id: 'p1', expected_return: '2026-12-05' });
+    expect(post!.body).toEqual({
+      person_id: 'p1',
+      expected_return: '2026-12-05',
+      acceptance_from_setting: true,
+    });
   });
 
   it('the open loans: overdue badge, days late, Check in returns it', async () => {
@@ -477,6 +482,7 @@ describe('quick check-out (FLOW-04)', () => {
       person_id: 'p1',
       codes: [LABEL_315],
       expected_return: '2026-12-05',
+      acceptance_from_setting: true,
     });
 
     poolNow = { ...POOL, available_count: 8, checked_out_count: 8 };

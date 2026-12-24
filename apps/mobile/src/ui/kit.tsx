@@ -320,10 +320,19 @@ export function TextField({
 
 // -------------------------------------------------------------------------------------- Card
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+  testID?: string;
+}) {
   const t = useTheme();
   return (
     <View
+      testID={testID}
       style={[
         {
           backgroundColor: t.colors.surface,

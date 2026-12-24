@@ -132,7 +132,12 @@ describe('the queue with the new actions (same guarantees as custody, ED-47)', (
     expect(sent.length).toBeGreaterThanOrEqual(1);
     for (const c of sent) {
       expect(c.headers.get('idempotency-key')).toBe('loan-key-1');
-      expect(c.body).toEqual({ person_id: 'p1', codes: ['AT-1'], expected_return: '2026-12-05' });
+      expect(c.body).toEqual({
+        person_id: 'p1',
+        codes: ['AT-1'],
+        expected_return: '2026-12-05',
+        acceptance_from_setting: true,
+      });
     }
   });
 

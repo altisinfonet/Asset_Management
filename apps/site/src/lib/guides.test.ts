@@ -11,14 +11,16 @@ describe('help guides from docs/guides', () => {
 
   it('lists the public guides in order, without the Expo Go test guide', () => {
     const guides = listGuides();
-    // every numbered guide in docs/guides except the Expo Go test guide
+    // every numbered guide in docs/guides except the Expo Go test guide and the sales demo guide (our own team)
+    const internal = ['10-mobile-app-testing.md', '32-sales-demo-organisation.md'];
     const files = readdirSync(path.resolve(import.meta.dirname, '../../../../docs/guides')).filter(
-      (f) => /^\d{2}-.*\.md$/.test(f) && f !== '10-mobile-app-testing.md',
+      (f) => /^\d{2}-.*\.md$/.test(f) && !internal.includes(f),
     );
     expect(guides).toHaveLength(files.length);
     expect(files.length).toBeGreaterThanOrEqual(24);
     expect(guides[0]).toMatchObject({ slug: '01-import-your-spreadsheet', number: 1 });
     expect(guides.map((g) => g.slug)).not.toContain('10-mobile-app-testing');
+    expect(guides.map((g) => g.slug)).not.toContain('32-sales-demo-organisation');
     for (const guide of guides) {
       expect(guide.title).not.toMatch(/^\d/);
       expect(guide.description.length).toBeGreaterThan(20);

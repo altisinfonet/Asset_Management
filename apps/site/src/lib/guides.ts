@@ -18,9 +18,9 @@ const SOURCE_NAME = 'Axemtra';
 
 /**
  * Guides that are not for customers: 10 is the founder's Expo Go test guide (a development set-up), replaced by
- * the store apps at launch.
+ * the store apps at launch; 32 is the sales demo organisation, for our own team only.
  */
-const EXCLUDED = new Set(['10-mobile-app-testing']);
+const EXCLUDED = new Set(['10-mobile-app-testing', '32-sales-demo-organisation']);
 
 export interface GuideSummary {
   /** File name without `.md`, e.g. `03-print-and-apply-labels`; the page is /help/<slug>/. */

@@ -50,7 +50,10 @@ export const GUIDES: readonly GuideLink[] = [
 ];
 
 /** Guide files that are not for customers (not on the website, not in this list). */
-export const GUIDES_EXCLUDED: readonly string[] = ['10-mobile-app-testing'];
+export const GUIDES_EXCLUDED: readonly string[] = [
+  '10-mobile-app-testing',
+  '32-sales-demo-organisation',
+];
 
 /** The website's guide index: `${siteUrl}/help/`. */
 export function guidesIndexUrl(siteUrl: string): string {

@@ -38,7 +38,7 @@ describe('the guide list (Help in the web and phone apps)', () => {
     for (const guide of GUIDES) expect(guide.title, guide.slug).toBe(heading(guide.slug));
   });
 
-  it('the excluded guides exist (guide 10, the Expo Go test guide)', () => {
+  it('the excluded guides exist (guide 10, the Expo Go test guide; guide 32, the sales demo, for our own team)', () => {
     for (const slug of GUIDES_EXCLUDED) expect(guideFiles()).toContain(slug);
   });
 

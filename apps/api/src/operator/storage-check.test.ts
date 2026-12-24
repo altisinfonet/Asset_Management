@@ -149,8 +149,14 @@ describe('checkFiles', () => {
   it('reaches both ends of a folder whose names begin with the time', async () => {
     // version 7 ids: all close together, where a random UUID would nearly always point behind the last one
     const org = randomUUID();
+    // spread over the same span the check picks its moments from (2024 until now), so the far end is reached
+    // whatever today's date is (files bunched in a few months made this fail about once in fifty runs)
+    const from = Date.UTC(2024, 0, 1);
+    const step = (Date.now() - from) / 3000;
     const at = (i: number) => {
-      const ms = (Date.UTC(2026, 0, 1) + i * 3_600_000).toString(16).padStart(12, '0');
+      const ms = Math.floor(from + i * step)
+        .toString(16)
+        .padStart(12, '0');
       return `tenants/${org}/2026/${ms.slice(0, 8)}-${ms.slice(8)}-7${randomUUID().slice(15)}`;
     };
     const files = Array.from({ length: 3000 }, (_, i): [string, string] => [at(i), 'x']);

@@ -38,7 +38,9 @@ docker exec "$SCHED" node dist/cli/main.js demo:sales-tenant --email you@example
 - **The command** (when the console cannot): the same as above with `--reset`. It prints `sales-demo: reset` and the
   counts, and writes no operator audit row. Do not run it while the console shows **Resetting…**.
 
-A reset takes the same data every time (210 assets). What it keeps is in guide 32 and ED-110.
+A reset takes the same data every time (210 assets). What it keeps is in guide 32 and ED-110. It does not restore the
+Owner's own name, email, language, regional format or time zone: change those back by hand (Account > Preferences for the
+language, format and time zone).
 
 ## 3. A new password, or another address
 

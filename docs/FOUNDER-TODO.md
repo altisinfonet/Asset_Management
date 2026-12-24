@@ -141,11 +141,14 @@ The lawyer and the pictures take the longest.
   - Google **Data safety**;
   - the **age rating** questionnaires on both (expected 4+ and "Everyone");
   - at the first Apple upload, confirm the **encryption** answer ("no non-exempt encryption"; already set in the app).
-- [ ] **Reviewer notes** (M6-MOBL-01, built in 0.8.5): on the Cloud server run
-      `node dist/cli/main.js demo:review-tenant --sheet /tmp/app-review-sheet.pdf` (in the api container) once. It prints the reviewer's
+- [ ] **Reviewer notes** (M6-MOBL-01, built in 0.8.5): once, Coolify > our resource > Terminal > the **scheduler**
+      container (it alone has `RETENTION_DATABASE_URL`):
+      `node dist/cli/main.js demo:review-tenant --sheet /tmp/app-review-sheet.pdf`. It prints the reviewer's
       email and password **once**; paste them, with the notes in
       [store-readiness.md section 6](engineering/store-readiness.md#6-app-review-the-demo-organisation-and-the-reviewer-notes-m6-mobl-01-ed-95), into App Store
-      Connect (App Review Information) and Play Console (App access). Print the sheet if you want physical labels. To
+      Connect (App Review Information) and Play Console (App access). Print the sheet if you want physical labels (copy it out from
+      the server's terminal: `docker exec "$SCHED" cat /tmp/app-review-sheet.pdf > app-review-sheet.pdf`, with `SCHED` as in
+      the [sales demo runbook](engineering/runbooks/sales-demo.md)). To
       reset the data every night, set `APP_REVIEW_TENANT_SLUG=app-review` and `APP_REVIEW_NIGHTLY_RESET=true` on the
       scheduler. A new password: add `--new-password` (it signs the reviewer out everywhere).
 - [ ] **Phone notifications** (M6-MOBL-03, built in 0.8.5; free on Expo's plans). They cannot be tried in Expo Go on

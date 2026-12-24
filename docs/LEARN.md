@@ -935,8 +935,8 @@ everything back where the floor plan says.
 1. **A deterministic generator.** "Deterministic" means the same input gives the same output. We do not roll dice:
    asset number 17 is always the same laptop in the same room. So you know what you will find in front of a customer,
    and a test can count it.
-2. **Dates relative to the reset.** A fixed date such as "due 3 January" is stale a month later. The seed writes "due in
-   one day" and "five days overdue", counted from now.
+2. **Dates relative to the reset.** A fixed date such as "due 3 January" is stale a month later. The demo loans are due
+   "today", "two days ago" or "in five days", counted from the moment of the reset.
 3. **Keep list, not delete list.** To reset you can list what to delete, or what to keep and delete the rest. We list
    what to keep. When a new table is added next month, a delete list forgets it and old data survives; a keep list
    removes it without anybody remembering.

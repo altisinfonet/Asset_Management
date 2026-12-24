@@ -144,11 +144,19 @@ Review demo organisation**, and one login in it.
 
 ### 6.1 Creating it, the password, the sheet and the reset
 
-Run on the Cloud server (the api container, with the api's environment: `DATABASE_URL`, `IDENTITY_DATABASE_URL`,
-`RETENTION_DATABASE_URL`, `MASTER_KEY_FILE`, the storage settings):
+Run on the Cloud server: Coolify > our resource > Terminal > the **scheduler** container (it alone has
+`RETENTION_DATABASE_URL`, next to `DATABASE_URL`, `IDENTITY_DATABASE_URL`, the master key and the storage settings):
 
 ```sh
 node dist/cli/main.js demo:review-tenant --slug app-review --sheet /tmp/app-review-sheet.pdf
+```
+
+Or from the server's own terminal; the sheet is in the container's temporary folder, so copy it out with `cat`:
+
+```bash
+SCHED=$(docker ps --format '{{.Names}}' | grep scheduler)   # on a shared server: add our resource id to the pattern
+docker exec "$SCHED" node dist/cli/main.js demo:review-tenant --slug app-review --sheet /tmp/app-review-sheet.pdf
+docker exec "$SCHED" cat /tmp/app-review-sheet.pdf > app-review-sheet.pdf
 ```
 
 - **Creates** (or, when it exists, checks and completes) the organisation `app-review` ("Axemtra Demo", Pro,

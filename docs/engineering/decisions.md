@@ -6448,7 +6448,9 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
     language `en`, locale `en-US`, time zone `UTC`, country `US`, with that country's first day of the week and financial
     year; the default company (name, no code, not archived); the Owner active with one organisation-wide `tenant_admin`
     role. Status labels, categories and label templates are written again. Labels are deleted rather than kept because
-    the seed looks them up by name: one renamed or archived label would otherwise break every later reset.
+    the seed looks them up by name: one renamed or archived label would otherwise break every later reset. **Not
+    restored:** the Owner's own display name, email, language, regional format and time zone (the refill only sets the
+    Owner's status and archive date); they are changed back by hand.
   - **Data:** the same generator as the local demo (`seedTenantData`, no logins, no webhooks) plus an open stocktake:
     210 assets (200 and the 10 loaner-pool Chromebooks), dates relative to the reset.
   - **Atomicity.** The wipe (retention role) and the refill (runtime role) cannot share one transaction: each role is a

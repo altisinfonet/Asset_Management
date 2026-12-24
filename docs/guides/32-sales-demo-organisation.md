@@ -8,8 +8,8 @@ was with one button. Customers do not get logins to it.
 
 ## Before you start
 
-- You need to sign in to the [operator console](https://app.axemtra.com/operator) for the reset button.
-- The demo organisation is created once by your engineer, with a server command (the engineering runbooks have it).
+- You need to sign in to the operator console for the reset button.
+- The demo organisation is created once by your engineer, with a server command.
   Give them **an e-mail address you read**: it becomes the demo's sign-in, and the only address the demo sends mail to.
 - You get a password that is shown **once**. Sign in, then turn on two-step verification straight away under
   **Account** > **Security** ([how](07-people-and-logins.md#two-step-verification)).
@@ -19,10 +19,10 @@ at no cost.
 
 ## What the demo holds
 
-Sites, buildings and rooms; departments and people; 210 assets (200 of them, plus 10 loaner laptops) with their
-hand-overs and repairs; accessories and consumables with stock; a loaner pool with loans; software licences with seats;
-and an open stocktake. The dates are counted from the moment of the reset, so "due tomorrow" and "overdue" always look
-current. All the people and addresses are made up.
+Sites, buildings and rooms; departments and people; 200 assets plus 10 loaner laptops with their hand-overs and repairs;
+accessories and consumables with stock; a loaner pool with loans; software licences with seats; and an open stocktake.
+The dates are counted from the moment of the reset, so "due today" and "overdue" always look current. All the people and
+addresses are made up.
 
 Sign in to it as the Owner and show what you like. Changes stay until you reset. Nothing is reset automatically.
 
@@ -34,18 +34,25 @@ Sign in to it as the Owner and show what you like. Changes stay until you reset.
 4. The window shows **Resetting…**, then **Done: demo data reset** with the time and how many records were written.
    You may close the window while it runs; open it again to see how it ended.
 
-The window also shows how the **last reset** ended. Every reset is listed in the operator **Audit log**.
+The window also shows how the **last reset** started from the console ended. Every reset started from the console is
+listed in the operator **Audit log**; a reset your engineer runs with a server command is not, and the window does not
+show it.
 
 ### What a reset keeps
 
 - your Owner login: the password, two-step verification, where you are signed in, your Google or Microsoft link, your
   notification choices and phones;
 - the organisation itself and its plan;
-- support access that you granted.
+- support access that you granted;
+- your own profile: your name, your e-mail address, and your own language, date and number format and time zone.
+
+A reset does **not** put your own profile back. If you changed it during a demo (for example, you showed the app in
+Arabic under **Account** > **Preferences**), change it back by hand.
 
 ### What a reset removes or puts back
 
-- Everything you or a visitor added or changed is removed, and the demo data is written again.
+- Apart from what is listed above, what you or a visitor added or changed is removed, and the demo data is written
+  again.
 - Every other login, API key and invitation is deleted, and so are webhooks, Slack and Teams channels and custom roles.
 - The organisation's name, language, currency, country, time zone and other settings, its status labels, categories
   and label templates go back to the demo's defaults.

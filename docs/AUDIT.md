@@ -7562,7 +7562,9 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
     keep one reset at a time.
   - **Retention role only in the scheduler** (and the CLI run there); the api only queues ids.
   - **Audit:** a row for each request, refusals included, and one for the result with the counts, or the reason.
-  - **No address in logs:** a dropped mail logs its id and template only; a failed job logs the error class only.
+  - **Logs:** a dropped mail logs its id and template; a failed job logs the error class; each failed refill try logs the
+    slug, the try number and the database's error message, which is passed on as it is and could quote a made-up demo
+    value. The log lines we write put no password and no e-mail address into the text themselves.
   - **Mail** is confined to the Owner's address.
   - **The Owner's login** is no weaker than a normal one: two-step sign-in is available and kept across resets, a new
     password ends the sessions, and nobody else in the demo can change or delete that login.

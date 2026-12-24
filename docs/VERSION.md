@@ -114,6 +114,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   without pnpm and ended with exit code 127). The cause of the missed budget is read from the next nightly's notes.
 - A web test (`organisation-screen.test.tsx`) waits for the time zone's value instead of the field alone; it read an
   empty field on a busy CI machine.
+- **Two phone refreshes at the same moment** (`POST /v1/auth/mobile/token`, `refresh_token`) could both be refused:
+  the second, a replay, revoked the sign-in before the first had issued its new pair, so the first answered `401
+  device-signed-out` too (CI, Postgres 18, 2026-12-23). The spend of the old token, the session check and the new pair
+  are now one identity transaction: the second refresh waits for the first, which keeps its answer; the replay still
+  ends the sign-in (`refresh-token-reused`). `mobile-token.service.ts`; a repeated race test in `mobile-auth.e2e.test.ts`.
 
 ### Docs
 

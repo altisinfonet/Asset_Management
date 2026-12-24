@@ -22,6 +22,8 @@ or audit finding numbers (founder, 2026-12-24).
 
 422 operations (15 added: 9 for channels, 6 for the confirmation). Additive.
 
+**Builds:** container images are now published for releases, not for every change. No API change.
+
 **The receiver's confirmation**
 
 - **New operations:** `GET /v1/assignments/{id}/receipt` (`asset:read`); `POST .../receipt/confirm-here`,

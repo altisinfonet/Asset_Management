@@ -1,13 +1,12 @@
-# DAST, nightly and on demand (M6-SEC-03, AUDIT B.119): OWASP ZAP's baseline scan of the web app and its API scan of
-# docs/engineering/openapi.yaml against a production-like stack this job starts itself (scripts/ci/dast.sh: the
-# hardened api and web images, the demo seed, DEV credentials only). Never on pull requests, no secrets: nothing
-# leaves the runner but the reports (an artifact). A red run means ZAP found something that docker/zap/*.conf does not
-# explain: fix it with a test, or record why it is a false positive in that file (docs/engineering/ci.md).
+# DAST, on demand only: no schedule, to save Actions minutes (M6-SEC-03, AUDIT B.119). OWASP ZAP's baseline scan of the
+# web app and its API scan of docs/engineering/openapi.yaml against a production-like stack this job starts itself
+# (scripts/ci/dast.sh: the hardened api and web images, the demo seed, DEV credentials only). Never on pull requests,
+# no secrets: nothing leaves the runner but the reports (an artifact). A red run means ZAP found something that
+# docker/zap/*.conf does not explain: fix it with a test, or record why it is a false positive in that file
+# (docs/engineering/ci.md).
 name: DAST
 
 on:
-  schedule:
-    - cron: '15 2 * * *'
   workflow_dispatch:
     inputs:
       scans:

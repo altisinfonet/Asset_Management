@@ -1,5 +1,5 @@
-# Nightly performance budget job (M1-CI-05). Budgets: scripts/ci/perf-budgets.json (documented in
-# docs/engineering/ci.md). Not a required check on PRs; a red nightly run is a defect to triage next morning.
+# Performance budget job (M1-CI-05), on demand only (no schedule: Actions minutes). Budgets: scripts/ci/perf-budgets.json (documented in
+# docs/engineering/ci.md). Not a required check on PRs; a red run is a defect to triage.
 # The registry budgets (asset list, search, tag lookup on 2 x 50,000 assets) are ENFORCED: a registry endpoint
 # that cannot be measured fails the run. Set the repository variable PERF_REQUIRE_REGISTRY to 0 to skip them.
 # M5-QA-01 (AUDIT B.76): the seed adds the M5 data model (5,000 licences per tenant with seats, a year of audit log
@@ -8,8 +8,6 @@
 name: Performance
 
 on:
-  schedule:
-    - cron: '30 1 * * *'
   workflow_dispatch:
     inputs:
       duration:
@@ -133,7 +131,7 @@ jobs:
         if: always()
         run: node scripts/ci/perf-summary.mjs apps/api/test-results
 
-      # The trend is the series of these artifacts (one JSON per night, 90 days) plus the job summary table.
+      # The trend is the series of these artifacts (one JSON per run, 90 days) plus the job summary table.
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -579,8 +579,9 @@ Work **only inside the project "Axemtra"**. Never press, because each of these t
 
 ### Step 2: the images
 
-1. GitHub > the repository > **Actions** > the newest run of **CI** on `main`: it must be green, with the five
-   **Publish ...** jobs (api, web, site, docs, postgres).
+1. Images are built for a release tag (`v*`) or by hand (Actions > **CI** > **Run workflow** on `main`, both boxes
+   ticked), not on every push. That run must be green, with the five **Publish ...** jobs (api, web, site, docs,
+   postgres).
 2. Open that run's commit and copy its **full id** (40 letters and digits). This is the `IMAGE_TAG` below.
 3. GitHub > the organisation > **Packages**: `asset_management/api`, `web`, `site`, `docs`, `postgres`. Each one that says
    **Private** (new packages usually do): open it > Package settings > Change visibility > **Public**. The repository itself
@@ -660,7 +661,7 @@ Work **only inside the project "Axemtra"**. Never press, because each of these t
 
 ### Step 6: a new version, and back
 
-- **Update:** wait until CI on `main` is green, put the new commit id into `IMAGE_TAG` of the app, Save, **Deploy**. Testers see
+- **Update:** wait until the release's CI run (step 2) is green, put the new commit id into `IMAGE_TAG` of the app, Save, **Deploy**. Testers see
   "can't reach the server" for up to a minute. Never deploy an id whose Publish jobs are not green: older versions
   of Coolify stop the running app before they notice that an image is missing.
 - **Back:** the old id into `IMAGE_TAG`, Deploy. The database keeps its newer tables, which the older version can use.
@@ -676,7 +677,7 @@ The database resource runs its own image (PostgreSQL 18 with pgBackRest). A new 
 volume, the same PostgreSQL major version (18) and the same pgBackRest, so the data and every backup stay readable by the
 old and the new image alike. But **the database restarts**: for about a minute the app answers with errors.
 
-1. **When:** a quiet hour (tell the testers), and not within 15 minutes of a scheduled backup task. CI on `main` must be green
+1. **When:** a quiet hour (tell the testers), and not within 15 minutes of a scheduled backup task. The CI run of step 2 must be green
    for the new commit id, including **Publish postgres image** (it scans the image and stops at a fixable serious finding).
 2. **A backup first** (Terminal of the server, with our id as in step 4), and write down the current `DB_IMAGE_TAG` (the way
    back):

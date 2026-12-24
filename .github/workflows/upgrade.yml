@@ -1,13 +1,12 @@
-# Nightly upgrade test (M4-REL-03, ED-64): the previous release's api, worker and scheduler against the schema of
-# main, as during a rolling deploy (scripts/ci/upgrade-test.sh; docs/engineering/ci.md). Not a required check: it
-# builds two images (about 10 minutes), too slow for every PR. A red run is a defect to triage next morning: either a
-# migration broke the previous release (split it, developer guide "Writing migrations: expand and contract") or
-# the release being upgraded from carries a known contract (AUDIT B.61: 0.3.6 -> 0.4.0, migration 0240).
+# Upgrade test (M4-REL-03, ED-64), on demand only: no schedule, to save Actions minutes. The previous release's api,
+# worker and scheduler against the schema of main, as during a rolling deploy (scripts/ci/upgrade-test.sh;
+# docs/engineering/ci.md). Not a required check: it builds two images (about 10 minutes). Run it before a release with
+# migrations. A red run is a defect: either a migration broke the previous release (split it, developer guide "Writing
+# migrations: expand and contract") or the release being upgraded from carries a known contract (AUDIT B.61:
+# 0.3.6 -> 0.4.0, migration 0240).
 name: Upgrade
 
 on:
-  schedule:
-    - cron: '45 2 * * *'
   workflow_dispatch:
     inputs:
       from_ref:

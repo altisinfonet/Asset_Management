@@ -43259,7 +43259,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not the sales demo organisation, or a reset of it is already running. Codes: `conflict`. */
+            /** @description Not the sales demo organisation, a reset of it is already running, or an earlier one is still waiting to start. Codes: `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43280,6 +43280,25 @@ export interface operations {
             };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+            /** @description The reset could not be queued; nothing was changed. Try again. Codes: `unavailable`. */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unavailable",
+                     *       "title": "unavailable",
+                     *       "status": 503,
+                     *       "code": "unavailable",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     setOperatorOrganisationLegalHold: {

@@ -38,8 +38,8 @@ const SUPPORT_REQUEST: OperatorAuditAction = 'operator.support.request';
 export class OperatorAuditService {
   constructor(@Inject(OPERATOR_DB) private readonly db: OperatorDb) {}
 
-  /** Writes inside `trx` (an operator transaction) when given, otherwise in its own transaction. */
-  async record(entry: OperatorAuditEntry, trx?: Tx): Promise<void> {
+  /** Writes inside `trx` (an operator transaction) when given, otherwise in its own transaction. Answers its time. */
+  async record(entry: OperatorAuditEntry, trx?: Tx): Promise<Date> {
     const write = (t: Tx) =>
       t.operator_audit.create({
         data: {
@@ -54,10 +54,10 @@ export class OperatorAuditService {
           request_id: currentRequestId() ?? null,
           detail: (entry.detail ?? {}) as Prisma.InputJsonValue,
         },
-        select: { id: true },
+        select: { id: true, at: true },
       });
-    if (trx) await write(trx);
-    else await operatorTx(this.db, write);
+    const row = trx ? await write(trx) : await operatorTx(this.db, write);
+    return row.at;
   }
 
   /**

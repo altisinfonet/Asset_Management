@@ -225,11 +225,40 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(taken.status).toBe(409);
       expect(taken.body.detail).toBe(RUNNING);
       enqueue.mockRejectedValueOnce(new Error('queue down'));
-      expect((await op.post(url(salesId))).status).toBe(409);
+      const down = await op.post(url(salesId));
+      expect(down.status, down.raw).toBe(503);
+      expect(down.body).toMatchObject({
+        code: 'unavailable',
+        detail: 'The reset could not be queued. Try again in a moment.',
+      });
       enqueue.mockRestore();
       expect(await rows()).toBe(before);
       expect((await op.get(url(salesId))).body.state).toBe('succeeded');
     });
+
+    it('says a stale request still waits when its job was never taken', async () => {
+      expect((await op.post(url(salesId))).status).toBe(202);
+      const requestId = jobsFor(salesId).at(-1)!.payload.requestId;
+      // older than the stale window, and still newer than every finished request
+      await ownerSql(
+        `update identity.operator_audit set at = at - interval '2 hours'
+          where tenant_id = $1 and action like 'operator.organisation.demo_reset%'
+            and detail ->> 'request_id' is distinct from $2`,
+        [salesId, requestId],
+      );
+      await ownerSql(
+        `update identity.operator_audit set at = now() - interval '16 minutes'
+          where tenant_id = $1 and detail ->> 'request_id' = $2`,
+        [salesId, requestId],
+      );
+      const enqueue = vi.spyOn(testPorts.jobs, 'enqueue').mockResolvedValueOnce(null);
+      const res = await op.post(url(salesId));
+      enqueue.mockRestore();
+      expect(res.status, res.raw).toBe(409);
+      expect(res.body.detail).toBe('A reset is still waiting for the scheduler.');
+      expect((await op.get(url(salesId))).body.state).toBe('failed');
+      await runLastJob(salesId);
+    }, 180_000);
 
     it('records why a reset could not run on a scheduler without the retention connection', async () => {
       expect((await op.post(url(salesId))).status).toBe(202);

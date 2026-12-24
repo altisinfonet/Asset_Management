@@ -28049,7 +28049,7 @@ paths:
           x-problem-codes:
             - not-found
         "409":
-          description: "Not the sales demo organisation, or a reset of it is already running. Codes: `conflict`."
+          description: "Not the sales demo organisation, a reset of it is already running, or an earlier one is still waiting to start. Codes: `conflict`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -28069,6 +28069,23 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: "The reset could not be queued; nothing was changed. Try again. Codes: `unavailable`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unavailable
+                title: unavailable
+                status: 503
+                code: unavailable
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unavailable
       x-codeSamples:
         - lang: Shell
           label: curl

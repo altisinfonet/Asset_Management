@@ -23,6 +23,8 @@ export interface OperatorDemoResetDto {
 }
 
 const ALREADY_RUNNING = 'A reset of this organisation is already running.';
+const STILL_WAITING = 'A reset is still waiting for the scheduler.';
+const NOT_QUEUED = 'The reset could not be queued. Try again in a moment.';
 const DID_NOT_FINISH =
   'The reset did not finish (is the scheduler running?). Press Reset demo data again.';
 
@@ -104,17 +106,29 @@ export class OperatorDemoResetService {
       // one request of an organisation at a time, across every api process
       await trx.$executeRaw`
         select pg_advisory_xact_lock(hashtextextended(${`${SALES_DEMO_RESET_JOB}:${tenantId}`}, 0))`;
-      const refusal = await this.refusal(trx, tenantId);
+      const latest = await latestRequest(trx, tenantId);
+      const refusal = await this.refusal(trx, tenantId, latest);
       if (refusal) {
         await this.audit.record({ ...entry, outcome: 'failed' }, trx);
         return refusal;
       }
-      await this.audit.record(entry, trx);
-      // thrown inside the transaction: no request row without a queued job
-      await this.enqueue(tenantId, requestId, operator.operatorId);
-      return resetDto(await latestRequest(trx, tenantId));
+      const requestedAt = await this.audit.record(entry, trx);
+      const queued: OperatorDemoResetDto = {
+        state: 'running',
+        requested_at: requestedAt.toISOString(),
+        finished_at: null,
+        written: null,
+        reason: null,
+      };
+      // The last step before the commit, thrown inside the transaction: no request row without a queued job. The
+      // queue cannot join this transaction (the operator role has no pgboss grants, ED-58). Known limit: if the
+      // commit fails after this, the job still runs and only the audit trail has a gap.
+      await this.enqueue(tenantId, requestId, operator.operatorId, {
+        stale: latest !== null && latest.outcome === null && latest.stale,
+      });
+      return queued;
     }).catch(async (err: unknown) => {
-      if (err instanceof ApiProblem && err.code === 'conflict') {
+      if (err instanceof ApiProblem && (err.code === 'conflict' || err.code === 'unavailable')) {
         await this.audit
           .record({ ...entry, outcome: 'failed' })
           .catch((e: unknown) => this.logger.error(`operator audit write failed: ${String(e)}`));
@@ -143,18 +157,27 @@ export class OperatorDemoResetService {
   }
 
   /** Why this organisation cannot be reset now, or null. */
-  private async refusal(trx: Tx, tenantId: string): Promise<ApiProblem | null> {
+  private async refusal(
+    trx: Tx,
+    tenantId: string,
+    latest: LatestRequest | null,
+  ): Promise<ApiProblem | null> {
     const slug = await this.directorySlug(trx, tenantId);
     if (slug === null) return problem.notFound('Organisation not found.');
     if (demoKindOf(await tenantSettings(this.tenancy, tenantId)) !== 'sales_demo') {
       return problem.conflict(`${slug} is not the sales demo organisation: nothing was reset.`);
     }
-    const latest = await latestRequest(trx, tenantId);
     return resetDto(latest).state === 'running' ? problem.conflict(ALREADY_RUNNING) : null;
   }
 
-  private async enqueue(tenantId: string, requestId: string, operatorId: string): Promise<void> {
-    let id: string | null = null;
+  /** `stale`: the newest request never reported back, so a job still waiting is one the scheduler never took. */
+  private async enqueue(
+    tenantId: string,
+    requestId: string,
+    operatorId: string,
+    { stale }: { stale: boolean },
+  ): Promise<void> {
+    let id: string | null;
     try {
       id = await this.jobs.enqueue(
         SALES_DEMO_RESET_JOB,
@@ -165,8 +188,9 @@ export class OperatorDemoResetService {
       this.logger.error(
         `the sales demo reset could not be queued: ${err instanceof Error ? err.constructor.name : 'unknown'}`,
       );
+      throw new ApiProblem({ code: 'unavailable', detail: NOT_QUEUED });
     }
     // null: a job of this organisation is still waiting in the queue
-    if (!id) throw problem.conflict(ALREADY_RUNNING);
+    if (!id) throw problem.conflict(stale ? STILL_WAITING : ALREADY_RUNNING);
   }
 }

@@ -381,7 +381,7 @@ only grants a new role, an `integer` to `bigint` widening on a small table, a po
 The reason is printed in CI and read in review; give a real sentence.
 
 Run it yourself before pushing a migration: `node apps/api/scripts/migration-classifier.mjs` (`--verbose` prints
-every statement, `--all` the report on every migration since 0001). The nightly **Upgrade** workflow
+every statement, `--all` the report on every migration since 0001). The **Upgrade** workflow (run by hand)
 (`scripts/ci/upgrade-test.sh`, [ci.md](ci.md)) proves it end to end: the previous release's api, worker and scheduler
 against this checkout's schema, with a sign-in and a check-out. Run it locally with your own compose project and
 ports: `COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh`.

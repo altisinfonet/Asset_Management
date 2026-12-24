@@ -46,6 +46,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.13)
 
+- **Build pipeline:** quick checks on every push; the long test jobs and the images on release tags or by hand, or
+  locally with `scripts/ci/local-full.sh` ([ci.md](engineering/ci.md) section 10).
+
 ### Added
 
 - **Receiver's confirmation** (V1.1-6, founder 2026-12-23; design

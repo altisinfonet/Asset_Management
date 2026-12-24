@@ -7,13 +7,14 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 
 | File                              | Triggers                                              | Jobs                                                                                                   |
 | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`        | PR, push to `main`, weekly (Mon 04:17 UTC), manual    | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` and `publish-more` (main only), `ci-gate` |
+| `.github/workflows/ci.yml`        | PR, push to `main` (`check` only); tag `v*` and manual `full` (everything) | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` and `publish-more` (main only), `ci-gate` |
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
-| `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
-| `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
+| `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual; public repository only | CodeQL for `javascript-typescript` and `actions`                                                       |
+| `.github/workflows/perf.yml`      | manual | `perf` (performance budgets)                                                                           |
 | `.github/workflows/loadtest.yml`  | manual only (never on a PR)                           | `smoke` (the load test in small: 20 organisations, the request mix 1 minute, sign-ins; [loadtest/README.md](../../loadtest/README.md), M6-MON-04) |
-| `.github/workflows/upgrade.yml`   | nightly (02:45 UTC), manual (`from_ref`)              | `upgrade` (the previous release against the new schema; section 7)                                     |
-| `.github/workflows/dast.yml`      | nightly (02:15 UTC), manual (`scans`, `api_minutes`)  | `dast` (OWASP ZAP baseline and API scan of a local stack; section 9; never on pull requests)          |
+| `.github/workflows/ghcr-cleanup.yml` | manual only (dry run unless unticked)         | `cleanup` (deletes old image versions in GHCR; section 10) |
+| `.github/workflows/upgrade.yml`   | manual (`from_ref`)                                   | `upgrade` (the previous release against the new schema; section 7)                                     |
+| `.github/workflows/dast.yml`      | manual (`scans`, `api_minutes`)                       | `dast` (OWASP ZAP baseline and API scan of a local stack; section 9; never on pull requests)          |
 | `.github/actions/setup`           | composite action                                      | Node from `.nvmrc`, pnpm via corepack, cached pnpm store, `pnpm install --frozen-lockfile`            |
 | `.github/dependabot.yml`          | weekly                                                | grouped updates for npm (pnpm workspace), GitHub Actions, Dockerfiles and compose images                |
 
@@ -21,8 +22,8 @@ Since 0.8.9 (ED-102) the `api-e2e` job starts two MinIO servers, on 9000 and on 
 tests of the console's Storage settings switch from one to the other. Without the second one they are skipped,
 which `assert-no-skips.mjs` does not accept.
 
-Concurrency: a new push to a PR cancels the superseded run of that PR; pushes to `main` and scheduled
-runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Turborepo cache `.turbo`
+What runs when, and the Actions minutes: section 10. Concurrency: a new push to a PR cancels the superseded run of
+that PR; runs on `main`, on tags and started by hand are never cancelled. Caching: the pnpm store (key = lockfile hash), the Turborepo cache `.turbo`
 (key = commit, restore by prefix), the Docker layer cache (`type=gha`) and the Trivy database (daily key).
 
 ### What each job proves
@@ -36,14 +37,14 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `Compose smoke`                                        | `docker compose up` with the image, `/readyz` becomes ready (database reachable, every migration applied), `GET /v1/health` is ok, unauthenticated `/v1/auth/me` is 401, the seeded demo Viewer signs in and reads `/v1/assets` (one authenticated call), `/metrics` is not served publicly and ops port 9464 is not published, worker and scheduler become healthy, `down -v` |
 | `Web e2e (real stack)`                                 | The production static export against the compose stack of the same image (`/v1` proxied to the API): sign in with password and TOTP, category + custom field + model, asset with a generated tag, edit and a 412, list filter, bulk edit / archive / restore, palette search, tag numbering template, 409 with usage counts, the other tenant gets 404, invitation mail in Mailpit, sign out. Playwright project `real`, `apps/web/e2e-real/`; traces are uploaded on failure |
 | `Image scan (Trivy) and SBOM`                          | No fixable HIGH or CRITICAL vulnerability in the runtime image (Debian packages and Node packages) with no exceptions (the bundled npm is removed from the image); the CycloneDX SBOM is stored as an artifact (90 days) |
-| `Publish image to GHCR (main only)`                    | On merge to `main`, pushes `ghcr.io/<owner>/<repo>/api:<sha>` and `:main` after everything above passed, with `scripts/ci/push-image.sh` (below)                                       |
-| `Publish web / site / docs / postgres image to GHCR (main only)` | Job `publish-more` (released in 0.8.10, ED-104), after the same checks: builds each image with `deploy/coolify/build-images.sh` (the addresses of `deploy/coolify/.env.example` are built into web, site and docs), scans every one of them with the same Trivy gate as the api image (the database image too since AUDIT B.146), signs in and pushes `:<sha>` and `:main` with `scripts/ci/push-image.sh`. Permissions: `contents: read`, `packages: write`. Like `publish` not part of `CI gate` |
-| `CI gate`                                              | All of the above succeeded (one stable name for branch protection) and reports the total pipeline time (target: under 15 minutes; a warning above that)                                |
+| `Publish image to GHCR`                    | On a release tag or a manual full run, pushes `ghcr.io/<owner>/<repo>/api:<sha>` (plus the release tag name; `:main` on `main`) after everything above passed, with `scripts/ci/push-image.sh` (below)                                       |
+| `Publish web / site / docs / postgres image to GHCR` | Job `publish-more` (released in 0.8.10, ED-104), after the same checks: builds each image with `deploy/coolify/build-images.sh` (the addresses of `deploy/coolify/.env.example` are built into web, site and docs), scans every one of them with the same Trivy gate as the api image (the database image too since AUDIT B.146), signs in and pushes the same tags with `scripts/ci/push-image.sh`. Permissions: `contents: read`, `packages: write`. Like `publish` not part of `CI gate` |
+| `CI gate`                                              | All of the above succeeded (one stable name for branch protection) and reports the total pipeline time (full runs only)                                |
 | `Dependency audit`                                     | `pnpm audit --prod` is clean (no exceptions for what ships); `scripts/ci/audit.mjs` finds no unlisted high or critical advisory and no expired exception                                |
 | `Secret scan (gitleaks)`                               | No secret in the PR's commits (or the whole history on `main`) and none in the working tree                                                                                             |
 | `CodeQL (javascript-typescript)` / `CodeQL (actions)`  | CodeQL `security-extended` queries find nothing new on the code and on the workflow files                                                                                               |
-| `Previous release against the new schema` (nightly, not a PR check) | The newest release's api, worker and scheduler keep working after this commit's migrations: sign in, list assets, check out and in, kept running and restarted; then the new roles on the upgraded database (section 7) |
-| `Performance budgets` (nightly, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run, the stocktake (section 4) |
+| `Previous release against the new schema` (manual, not a PR check) | The newest release's api, worker and scheduler keep working after this commit's migrations: sign in, list assets, check out and in, kept running and restarted; then the new roles on the upgraded database (section 7) |
+| `Performance budgets` (manual, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run, the stocktake (section 4) |
 
 Reading a hosted failure without signing in: the API e2e steps add vitest's `github-actions` reporter, so every
 failed test is an annotation on the run (the public `check-runs/<id>/annotations` API shows it; step logs and
@@ -67,20 +68,11 @@ Branch protection is the founder's one-time action (backlog F-01). Settings, Bra
 require a pull request, require status checks to pass and the branch to be up to date, require
 review from Code Owners (after replacing `@OWNER` in `.github/CODEOWNERS`), no force pushes, no deletions.
 
-Add these as **required** status checks (names are the job names above):
-
-1. `CI gate`
-2. `Dependency audit`
-3. `Secret scan (gitleaks)`
-4. `CodeQL (javascript-typescript)` and `CodeQL (actions)` (leave out if code scanning is not available, see section 3)
-
-`CI gate` aggregates the matrix and the image jobs, so Postgres 16 and 18 and the smoke test are
-enforced through it. If you prefer to see each one in the required list, also add
-`Lint, typecheck, test, build`, `API e2e + tenant isolation (Postgres 16)`, `API e2e + tenant isolation (Postgres 18)`,
-`Compose smoke`, `Web e2e (real stack)` and `Image scan (Trivy) and SBOM`. `Web routing e2e (mock API, optional, 1/2)` and
-`2/2` are deliberately not required (two shards in parallel since 2026-12-08, the suite outgrew one 30-minute job):
-they check the screens on the mock; the real-stack suite is the gate. A check name only appears in the
-picker after it has run once, so open a first PR before configuring the rule.
+Add these as **required** status checks (names are the job names above): `Lint, typecheck, test, build`,
+`Dependency audit` and `Secret scan (gitleaks)`; while the repository is public also
+`CodeQL (javascript-typescript)` and `CodeQL (actions)`. Do not require `CI gate` or any long job: they do not run on
+pull requests (section 10). A private repository on the Free plan has no branch protection; the checks then only
+report.
 
 `Lint, typecheck, test, build` also runs `node deploy/coolify/small-server.mjs --check` (released in 0.8.10): the four
 `deploy/coolify/small-server*` files are made from the normal Coolify files and must be current. After an edit of
@@ -143,9 +135,9 @@ published against an unchanged lockfile fails it: fix it by upgrading or with a 
 patched version (each override says why and when to remove it), never with an exception for a production dependency
 (B.42: `cross-spawn` 7.1.2 for GHSA-ghv9-86vm-4v8m under Expo and React Native).
 
-CodeQL on a **private** repository needs GitHub Advanced Security. If it is not available, set the
-repository variable `CODEQL_DISABLED=true` (the job is skipped instead of failing) and drop the two
-CodeQL names from the required checks until it is.
+CodeQL on a **private** repository needs GitHub Advanced Security, which we do not have: the job is skipped there
+(`codeql.yml`), so SAST stops when the repository goes private. `CODEQL_DISABLED=true` (repository variable) skips it
+too.
 
 Pins: the workflow actions use major tags and Dependabot bumps them. Since 2026-11-30 (AUDIT B.40) every
 action runs on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache@v6`,
@@ -157,12 +149,12 @@ comment).
 Base image updates: the runtime stage of `apps/api/Dockerfile` runs `apt-get upgrade` on top of the pinned
 `node:24-slim` digest, because the official image is rebuilt only every few days to weeks and the gate fails on
 a fixable Debian finding in between (B.40: libpam, zlib and libzstd). The `image` job builds that stage with
-`no-cache-filters: runtime`, so the weekly run of an unchanged commit scans that day's security updates rather
-than a cached layer. Still bump the digest when a new `node:24-slim` appears.
+`no-cache-filters: runtime`, so a later run of an unchanged commit scans that day's security updates rather
+than a cached layer. No schedule scans an unchanged commit any more: run the workflow by hand for that. Still bump the digest when a new `node:24-slim` appears.
 
 ## 4. Performance budgets (M1-CI-05)
 
-`.github/workflows/perf.yml` runs nightly. It builds the image, brings the Compose stack up with
+`.github/workflows/perf.yml` is run by hand. It builds the image, brings the Compose stack up with
 `scripts/ci/compose-smoke.sh` (`KEEP_STACK=1`), seeds, runs `scripts/ci/perf-check.mjs` and uploads
 `perf-results.json` (90 days, one per night = the trend) plus a summary table. The script is
 dependency-free (Node 22+, global `fetch`): `PERF_CONNECTIONS` (default 10) concurrent connections for
@@ -217,7 +209,7 @@ handler as the worker runs it) and run in the ordinary API e2e job too, where si
 and a loaded machine can push a p95 to several times its budget while the same test passes alone. They
 therefore **record** their numbers (the table printed at the end of the run, `test-results/registry-perf.json`,
 `labels-perf.json`, `import-perf.json`, `stocktake-perf.json`) and assert only a generous sanity ceiling (10 times the budget) unless the
-environment variable `PERF` is set. The nightly `perf.yml` runs `pnpm --filter @assettracker/api test:e2e test/perf`
+environment variable `PERF` is set. The `perf.yml` workflow runs `pnpm --filter @assettracker/api test:e2e test/perf`
 (without the two import suites, four files at once) and then the two 100,000-row import suites one at a time
 (`E2E_MAX_WORKERS=1`, AUDIT B.92: their throughput gate assumes the machine to itself; next to each other and to the
 other files they measured the runner) against its stack with `PERF=1` (and `IMPORT_PERF_ROWS=100000`), which enforces the real budgets, then
@@ -298,7 +290,7 @@ before it fetches the release tags (`git fetch --depth=1 origin '+refs/tags/v*:r
 marker is checked against them. `--all` prints the report on every migration (0001-0260 were classified once, AUDIT
 B.61), `--verbose` every statement, `--json` the same as JSON. Unit tests: `apps/api/src/db/migration-classifier.test.ts`.
 
-**Upgrade test** (`scripts/ci/upgrade-test.sh`, nightly workflow `upgrade.yml`; not a required check, because it
+**Upgrade test** (`scripts/ci/upgrade-test.sh`, manual workflow `upgrade.yml`; not a required check, because it
 builds two images, about 10 minutes): builds the previous release (newest `v*` tag, or `FROM_REF`) from `git archive`,
 migrates and demo-seeds with it and runs the custody smoke (`scripts/ci/upgrade-smoke.mjs`: `/readyz`, `/v1/health`,
 sign in as the demo Asset Manager, list assets and people, check an asset out to a person and in again) as a
@@ -311,7 +303,7 @@ COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh    # ports.e
 ```
 
 A red run means a migration broke the previous release (split it), or the release being upgraded from has a known
-contract with this one (0.3.6 to 0.4.0: migration 0240, AUDIT B.61); the nightly run turns green once 0.4.0 is tagged.
+contract with this one (0.3.6 to 0.4.0: migration 0240, AUDIT B.61); the run turns green once 0.4.0 is tagged.
 
 ## 8. Contract, developer docs and UI-API parity (M5-API-03..05, ED-76)
 
@@ -390,7 +382,7 @@ an exemption). The suite takes about 10-25 s per mode and needs no extra service
 
 ## 9. DAST: OWASP ZAP (M6-SEC-03, ED-92)
 
-`scripts/ci/dast.sh` is the same script the `DAST` workflow runs (nightly at 02:15 UTC and on demand; not on pull
+`scripts/ci/dast.sh` is the same script the `DAST` workflow runs (on demand only; not on pull
 requests, because the API scan takes up to an hour). It needs Docker and Node only:
 
 1. builds the api image and the production web image (`apps/web/Dockerfile` target `runtime`) when missing,
@@ -416,3 +408,31 @@ COMPOSE_PROJECT=dast2 ENV_FILE=/path/to/ports.env DAST_API_MINUTES=20 scripts/ci
 
 `DAST_SCANS=baseline` or `api` runs one scan. Never point it at a real installation.
 
+## 10. Actions minutes: what runs when, and the long suites on your own machine
+
+The repository is meant to be private on the Free plan: about 2,000 Actions minutes a month, and 500 MB of storage
+shared by Actions artifacts and private packages (GitHub does not bill Container registry storage today).
+
+| When | What runs | Runner minutes (estimate) |
+| --- | --- | --- |
+| Pull request, push to `main` | `Lint, typecheck, test, build`, `Dependency audit`, `Secret scan` | about 13 (11 + 1 + 1) |
+| Daily | `security.yml` (audit and secret scan) | about 2 |
+| Tag `v*` | everything in `ci.yml`, then the images are pushed | about 150 |
+| "Run workflow" (`full`, `publish`) | the same; untick `publish` to only test | about 150 |
+| By hand only | `perf`, `dast`, `upgrade`, `loadtest`, `GHCR clean-up` | 15-90 each |
+
+**The long suites locally:** `scripts/ci/local-full.sh` (Git Bash with Docker Desktop) runs the commands of the long
+jobs, stops at the first failure and prints a PASS / FAIL summary; `--list` shows the stages, and stage names as
+arguments run only those (`image` before `compose-smoke`, `web-e2e-real` and `image-scan`). Its containers and compose
+projects are named `atfull-*`, on ports 47300-47399 (`LOCAL_FULL_PORT_BASE` moves
+them); it removes only those. It does not touch the development stack.
+Change a job in `ci.yml` and this script together.
+
+**Releasing and deploying:** push the release tag (`git tag v0.8.13 && git push origin v0.8.13`), wait for the green
+run, put the commit id (40 characters) into the server's `IMAGE_TAG`. Without a release: Actions > CI > Run workflow on
+`main`. A push to `main` no longer builds images.
+
+**Old images:** Actions > GHCR clean-up > Run workflow. It keeps the newest 3 versions of each image and lists the rest;
+untick `dry_run` to delete. First put the commit ids the server runs into the repository variable `GHCR_KEEP_TAGS`,
+above all `DB_IMAGE_TAG`, which stays old for many releases. The clean-up needs the repository to have the Admin role
+on each package (package settings, "Manage Actions access").

@@ -4573,7 +4573,9 @@
         "retention_partitions_dropped": "Eliminó particiones de auditoría antiguas",
         "retention_audit_purged": "Eliminó entradas de auditoría caducadas",
         "retention_records_purged": "Eliminó registros caducados (sesiones, eventos, notificaciones)",
-        "organisation_usage_viewed": "Consultó el uso de una organización"
+        "organisation_usage_viewed": "Consultó el uso de una organización",
+        "organisation_demo_reset_requested": "Solicitó restablecer los datos de demostración",
+        "organisation_demo_reset": "Restableció los datos de demostración"
       },
       "actionGroups": {
         "access": "Inicio de sesión",

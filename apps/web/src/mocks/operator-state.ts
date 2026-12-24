@@ -36,6 +36,8 @@ export interface MockOperatorOrganisation {
     completed_at: string | null;
     dismissed_at: string | null;
   };
+  /** ED-110: which demo organisation it is (absent: an ordinary one). */
+  demo?: components['schemas']['OperatorOrganisation']['demo'];
   /** M6-TOPS-02 (ED-94): the cancellation and the legal hold (absent: none). */
   cancellation?: components['schemas']['OperatorOrganisation']['cancellation'];
   legal_hold?: components['schemas']['OperatorOrganisation']['legal_hold'];

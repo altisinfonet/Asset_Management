@@ -4428,6 +4428,8 @@
         "organisation_api_limit_set": "API রেট লিমিট বদলেছেন",
         "signup_free_approved": "দ্বিতীয় একটি Free প্রতিষ্ঠান অনুমোদন করেছেন",
         "organisation_usage_viewed": "একটি প্রতিষ্ঠানের ব্যবহার দেখেছেন",
+        "organisation_demo_reset_requested": "ডেমো ডেটা রিসেট করার অনুরোধ করেছেন",
+        "organisation_demo_reset": "ডেমো ডেটা রিসেট করেছেন",
         "organisation_plan_set": "প্ল্যান বদলেছেন",
         "organisation_plan_checkout": "প্ল্যান কার্ডে পরিশোধ করা হয়েছে",
         "organisation_plan_payment": "প্ল্যানের পেমেন্ট বদলেছে",

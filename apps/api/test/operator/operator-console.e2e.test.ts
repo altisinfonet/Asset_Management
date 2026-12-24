@@ -611,6 +611,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             'status',
             // M6-TOPS-03 (ED-96): the usage summary (zeros until the summary job has counted it)
             'usage',
+            // ED-110: which demo organisation this is (null here)
+            'demo',
             'users',
           ].sort(),
         );
@@ -629,7 +631,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           `/v1/operator/organisations?q=${encodeURIComponent(t.slug)}`,
         );
         expect(again.body.data[0].active_assets).toBe(3);
-        // the stored overview holds counts, a name, the first owner and the activation timestamps (ED-60), the country (ED-86), nothing else
+        // the stored overview holds counts, a name, the first owner and the activation timestamps (ED-60), the country (ED-86) and which demo organisation it is (ED-110), nothing else
         const { rows } = await ownerSql(
           'select * from identity.tenant_overview where tenant_id = $1',
           [t.id],
@@ -639,6 +641,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             'active_assets',
             'country',
             'created_by',
+            'demo_kind',
             'first_asset_at',
             'first_label_printed_at',
             'guide_completed_at',

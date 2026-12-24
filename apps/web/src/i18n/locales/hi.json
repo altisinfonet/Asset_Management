@@ -4467,7 +4467,9 @@
         "retention_partitions_dropped": "पुराने ऑडिट पार्टीशन हटाए",
         "retention_audit_purged": "समाप्त ऑडिट प्रविष्टियाँ हटाईं",
         "retention_records_purged": "समाप्त रिकॉर्ड हटाए (सत्र, घटनाएँ, सूचनाएँ)",
-        "organisation_usage_viewed": "किसी संगठन का उपयोग देखा"
+        "organisation_usage_viewed": "किसी संगठन का उपयोग देखा",
+        "organisation_demo_reset_requested": "डेमो डेटा रीसेट करने का अनुरोध किया",
+        "organisation_demo_reset": "डेमो डेटा रीसेट किया"
       },
       "actionGroups": {
         "access": "साइन इन",

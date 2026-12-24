@@ -31,6 +31,7 @@ import { PeopleModule } from './people/index.js';
 import { PlatformModule } from './platform/index.js';
 import { PushModule } from './push/index.js';
 import { AppReviewModule } from './app-review/app-review.module.js';
+import { SalesDemoModule } from './sales-demo/sales-demo.module.js';
 import { ReportsModule } from './reports/index.js';
 import { FilesModule } from './files/index.js';
 import { RegistryModule } from './registry/index.js';
@@ -123,6 +124,8 @@ export class AppModule {
               SupportModule,
               // M6: the App Review demo organisation's nightly reset (ED-95)
               AppReviewModule,
+              // ED-110: the sales demo organisation's reset, asked for in the operator console
+              SalesDemoModule,
               // M6: the organisation lifecycle (cancel, notice, purge) and the storage clean-up (ED-94)
               OrganisationLifecycleModule,
               StorageCleanupModule,

@@ -75,6 +75,10 @@ export const OPERATOR_ACTIONS = [
   'operator.settings.storage_tested',
   'operator.settings.storage_switched_on',
   'operator.settings.storage_switched_off',
+  // ED-110: "Reset demo data" of the sales demo organisation: asked for (the console, refusals too), and its result
+  // (the scheduler)
+  'operator.organisation.demo_reset_requested',
+  'operator.organisation.demo_reset',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

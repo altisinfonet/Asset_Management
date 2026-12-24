@@ -437,7 +437,7 @@ toward the automatic pause.
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **422 operations on 314 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **424 operations on 315 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -955,6 +955,8 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | GET    | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
 | POST   | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
 | POST   | `/v1/operator/organisations/{id}/cancel`                      | operator session (ED-58) | -        | Cancel an organisation (purged after the window)   |
+| GET    | `/v1/operator/organisations/{id}/demo-reset`                  | operator session (ED-58) | -        | The newest demo data reset of an organisation      |
+| POST   | `/v1/operator/organisations/{id}/demo-reset`                  | operator session (ED-58) | -        | Reset the demo data of the sales demo organisation |
 | PUT    | `/v1/operator/organisations/{id}/legal-hold`                  | operator session (ED-58) | -        | Put an organisation on legal hold, or lift it      |
 | POST   | `/v1/operator/organisations/{id}/payments/{paymentId}/refund` | operator session (ED-58) | -        | Refund a payment (Refund... action)                |
 | GET    | `/v1/operator/organisations/{id}/plan`                        | operator session (ED-58) | -        | An organisation's plan settings                    |

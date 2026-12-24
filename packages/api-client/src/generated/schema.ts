@@ -4472,6 +4472,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organisations/{id}/demo-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest demo data reset of an organisation
+         * @description [ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.
+         */
+        get: operations["getOperatorDemoReset"];
+        put?: never;
+        /**
+         * Reset the demo data of the sales demo organisation
+         * @description [ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.
+         */
+        post: operations["requestOperatorDemoReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organisations/{id}/legal-hold": {
         parameters: {
             query?: never;
@@ -12628,6 +12652,11 @@ export interface components {
                 /** Format: date-time */
                 since: string;
             } | null;
+            /**
+             * @description [ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores' reviewers use; `null`: an ordinary organisation.
+             * @enum {string|null}
+             */
+            readonly demo: "sales_demo" | "app_review" | null;
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -12688,7 +12717,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off" | "operator.organisation.demo_reset_requested" | "operator.organisation.demo_reset";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -17138,6 +17167,43 @@ export interface components {
             answer: "confirmed" | "not_right";
             /** Format: date-time */
             answered_at: string;
+        };
+        /** @description How many records a reset wrote. */
+        OperatorDemoWritten: {
+            /** @description All of the below together. */
+            records: number;
+            /** @description Assets. */
+            assets: number;
+            /** @description People. */
+            people: number;
+            /** @description Locations. */
+            locations: number;
+            /** @description Hand-overs and loans. */
+            loans: number;
+            /** @description Software licences. */
+            licences: number;
+        };
+        /** @description The newest demo data reset of an organisation. */
+        OperatorDemoReset: {
+            /**
+             * @description `none`: no reset was ever asked for.
+             * @enum {string}
+             */
+            state: "none" | "running" | "succeeded" | "failed";
+            /**
+             * Format: date-time
+             * @description When the newest reset was asked for.
+             */
+            requested_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it ended; `null` while it runs, and when it never reported back.
+             */
+            finished_at: string | null;
+            /** @description `null` unless the reset succeeded. */
+            written: components["schemas"]["OperatorDemoWritten"] | null;
+            /** @description Why the reset failed, in a sentence; `null` otherwise. */
+            reason: string | null;
         };
     };
     responses: {
@@ -41472,7 +41538,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off" | "operator.organisation.demo_reset_requested" | "operator.organisation.demo_reset";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -41590,7 +41656,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated" | "operator.settings.storage_saved" | "operator.settings.storage_tested" | "operator.settings.storage_switched_on" | "operator.settings.storage_switched_off" | "operator.organisation.demo_reset_requested" | "operator.organisation.demo_reset";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -42570,7 +42636,8 @@ export interface operations {
                      *           "legal_hold": {
                      *             "reason": "Screen cracked.",
                      *             "since": "2026-12-08T09:30:00Z"
-                     *           }
+                     *           },
+                     *           "demo": "sales_demo"
                      *         }
                      *       ],
                      *       "page": {
@@ -42715,7 +42782,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -42893,7 +42961,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -43001,6 +43070,218 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getOperatorDemoReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest reset. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "none",
+                     *       "requested_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "written": {
+                     *         "records": 1,
+                     *         "assets": 1,
+                     *         "people": 1,
+                     *         "locations": 1,
+                     *         "loans": 1,
+                     *         "licences": 1
+                     *       },
+                     *       "reason": "Screen cracked."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorDemoReset"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    requestOperatorDemoReset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reset is queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "none",
+                     *       "requested_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "written": {
+                     *         "records": 1,
+                     *         "assets": 1,
+                     *         "people": 1,
+                     *         "locations": 1,
+                     *         "loans": 1,
+                     *         "licences": 1
+                     *       },
+                     *       "reason": "Screen cracked."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorDemoReset"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not the sales demo organisation, or a reset of it is already running. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     setOperatorOrganisationLegalHold: {
         parameters: {
             query?: never;
@@ -43090,7 +43371,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -43942,7 +44224,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -44405,7 +44688,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -44583,7 +44867,8 @@ export interface operations {
                      *       "legal_hold": {
                      *         "reason": "Screen cracked.",
                      *         "since": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "demo": "sales_demo"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];

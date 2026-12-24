@@ -290,6 +290,7 @@ function view(org: MockOperatorOrganisation) {
     // M6-TOPS-02 (ED-94)
     cancellation: org.cancellation ?? null,
     legal_hold: org.legal_hold ?? null,
+    demo: org.demo ?? null,
   };
 }
 

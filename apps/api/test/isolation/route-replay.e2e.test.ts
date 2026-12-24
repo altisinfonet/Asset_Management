@@ -1431,6 +1431,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     // M6-TOPS-03 (ED-96): one organisation's usage counts (test/operator/usage)
     'get /v1/operator/organisations/:id/usage':
       'operator console (ED-58, ED-96): no tenant credential is accepted, control-plane counts only (test/operator/usage)',
+    // ED-110: "Reset demo data" (test/sales-demo/demo-reset-operator): only the organisation marked as the sales demo
+    'post /v1/operator/organisations/:id/demo-reset':
+      'operator console (ED-58, ED-110): no tenant credential is accepted, refused for every organisation but the sales demo one (test/sales-demo/demo-reset-operator)',
+    'get /v1/operator/organisations/:id/demo-reset':
+      'operator console (ED-58, ED-110): no tenant credential is accepted, control-plane rows only (test/sales-demo/demo-reset-operator)',
     'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
     'post /v1/signup':
       'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

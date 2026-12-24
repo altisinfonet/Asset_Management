@@ -4891,7 +4891,9 @@
         "retention_partitions_dropped": "إسقاط أقسام التدقيق القديمة",
         "retention_audit_purged": "حذف إدخالات التدقيق المنتهية الصلاحية",
         "retention_records_purged": "حذف السجلات المنتهية الصلاحية (الجلسات والأحداث والإشعارات)",
-        "organisation_usage_viewed": "عرض استخدام مؤسسة"
+        "organisation_usage_viewed": "عرض استخدام مؤسسة",
+        "organisation_demo_reset_requested": "طلب إعادة ضبط البيانات التجريبية",
+        "organisation_demo_reset": "أعاد ضبط البيانات التجريبية"
       },
       "actionGroups": {
         "access": "تسجيل الدخول",

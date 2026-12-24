@@ -24,6 +24,9 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.signup.free_approved',
     // M6-TOPS-03 (ED-96): an operator opened an organisation's usage
     'operator.organisation.usage_viewed',
+    // ED-110: "Reset demo data" of the sales demo organisation
+    'operator.organisation.demo_reset_requested',
+    'operator.organisation.demo_reset',
   ],
   plans: [
     'operator.organisation.plan_set',

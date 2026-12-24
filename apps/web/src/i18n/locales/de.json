@@ -4467,7 +4467,9 @@
         "retention_partitions_dropped": "Alte Audit-Partitionen entfernt",
         "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht",
         "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)",
-        "organisation_usage_viewed": "Nutzung einer Organisation angesehen"
+        "organisation_usage_viewed": "Nutzung einer Organisation angesehen",
+        "organisation_demo_reset_requested": "Zurücksetzen der Demodaten angefordert",
+        "organisation_demo_reset": "Demodaten zurückgesetzt"
       },
       "actionGroups": {
         "access": "Anmeldung",

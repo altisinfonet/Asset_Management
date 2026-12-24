@@ -4573,7 +4573,9 @@
         "retention_partitions_dropped": "Anciennes partitions d'audit supprimées",
         "retention_audit_purged": "Entrées d'audit expirées supprimées",
         "retention_records_purged": "Enregistrements expirés supprimés (sessions, événements, notifications)",
-        "organisation_usage_viewed": "Utilisation d'une organisation consultée"
+        "organisation_usage_viewed": "Utilisation d'une organisation consultée",
+        "organisation_demo_reset_requested": "A demandé la réinitialisation des données de démonstration",
+        "organisation_demo_reset": "Données de démonstration réinitialisées"
       },
       "actionGroups": {
         "access": "Connexion",

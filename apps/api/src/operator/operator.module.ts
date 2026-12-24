@@ -8,6 +8,7 @@ import { TenancyService } from '../tenancy/index.js';
 import { OperatorAuditService } from './operator-audit.service.js';
 import { OperatorAuthService } from './operator-auth.service.js';
 import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
+import { OperatorDemoResetService } from './operator-demo-reset.service.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPaymentsController } from './operator-payments.controller.js';
 import { OperatorLanguagesController } from './operator-languages.controller.js';
@@ -73,6 +74,8 @@ import { PublicSettingsController } from './public-settings.controller.js';
     OperatorSupportRequestsService,
     // M6-TOPS-03 (ED-96): an organisation's Usage page
     OperatorUsageService,
+    // ED-110: "Reset demo data" of the sales demo organisation
+    OperatorDemoResetService,
     { provide: APP_GUARD, useClass: OperatorGuard },
   ],
 })

@@ -16,4 +16,12 @@ export {
   type SalesDemoDeps,
   type SalesResetResult,
 } from './reset.js';
+export {
+  DEMO_RESET_STALE_SECONDS,
+  recordDemoReset,
+  runSalesDemoReset,
+  SALES_DEMO_RESET_JOB,
+  type SalesDemoResetPayload,
+  type SalesDemoResetRun,
+} from './reset-job.js';
 export { DEFAULT_STATUS_LABELS } from './status-labels.js';

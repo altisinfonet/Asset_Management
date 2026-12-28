@@ -4496,7 +4496,8 @@
         "doneAt": "Finalizado: {time}",
         "records": "Registros escritos: {records}",
         "failed": "Error",
-        "lastResult": "Último restablecimiento"
+        "lastResult": "Último restablecimiento",
+        "statusUnreadable": "No se pudo leer el estado del restablecimiento. Cierre esta ventana y vuelva a comprobarlo más tarde."
       },
       "confirm": {
         "suspendTitle": "¿Suspender {name}?",

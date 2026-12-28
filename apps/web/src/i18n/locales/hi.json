@@ -4390,7 +4390,8 @@
         "doneAt": "पूरा हुआ: {time}",
         "records": "{records} रिकॉर्ड लिखे गए",
         "failed": "विफल",
-        "lastResult": "पिछला रीसेट"
+        "lastResult": "पिछला रीसेट",
+        "statusUnreadable": "रीसेट की स्थिति पढ़ी नहीं जा सकी। यह विंडो बंद करें और बाद में फिर से देखें।"
       },
       "confirm": {
         "suspendTitle": "{name} निलंबित करें?",

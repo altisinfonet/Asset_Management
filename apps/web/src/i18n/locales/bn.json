@@ -4390,7 +4390,8 @@
         "doneAt": "শেষ হয়েছে: {time}",
         "records": "{records}টি রেকর্ড লেখা হয়েছে",
         "failed": "ব্যর্থ",
-        "lastResult": "শেষ রিসেট"
+        "lastResult": "শেষ রিসেট",
+        "statusUnreadable": "রিসেটের অবস্থা পড়া যায়নি। এই উইন্ডোটি বন্ধ করুন এবং পরে আবার দেখুন।"
       },
       "confirm": {
         "suspendTitle": "{name} স্থগিত করবেন?",

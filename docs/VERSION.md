@@ -97,6 +97,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one
+  request, a reset already running (started in another tab) is followed to its end, the window stops asking and says
+  so when the status cannot be read, and **Close** gets the keyboard focus at the end.
 - **The Demo badge sits next to the name** (founder 2026-12-24): in the operator console's Organisations list the
   sales demo's **Demo** badge follows the organisation's name on the same line, no longer under the slug.
 - **The website lists what is built** (founder 2026-12-23): the features page has **Phone app** and **Notifications and alerts**

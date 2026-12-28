@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OperatorShell } from '@/components/operator/operator-shell';
@@ -6,6 +6,7 @@ import { setOperatorCsrfToken } from '@/lib/operator/api';
 import { OperatorSessionProvider } from '@/lib/operator/session';
 import { MOCK_OPERATOR } from '@/mocks/fixtures';
 import { mutateOperator, operatorState } from '@/mocks/operator-state';
+import { server } from '@/mocks/server';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp } from '@/test/render';
@@ -96,6 +97,36 @@ describe('OrganisationsScreen', () => {
     expect(await openActions(user, 'Axemtra Sales Demo')).toContain('Reset demo data');
     await user.click(screen.getByRole('menuitem', { name: 'Reset demo data' }));
     expect(await screen.findByRole('dialog', { name: 'Reset demo data' })).toBeVisible();
+  });
+
+  it('loads the list again when a demo data reset is done', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let lists = 0;
+    const count = ({ request }: { request: Request }) => {
+      if (new URL(request.url).pathname.endsWith('/v1/operator/organisations')) lists += 1;
+    };
+    server.events.on('request:start', count);
+    try {
+      seedOperatorSession();
+      renderConsole();
+      await screen.findByText('Initech Labs');
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await openActions(user, 'Axemtra Sales Demo');
+      await user.click(screen.getByRole('menuitem', { name: 'Reset demo data' }));
+      const button = await screen.findByRole('button', { name: 'Reset demo data' });
+      await waitFor(() => expect(button).toBeEnabled());
+      const before = lists;
+      await user.click(button);
+      await screen.findByText('Resetting…');
+      expect(lists).toBe(before);
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await screen.findByText('Done: demo data reset');
+      await waitFor(() => expect(lists).toBe(before + 1));
+    } finally {
+      server.events.removeListener('request:start', count);
+      vi.useRealTimers();
+    }
   });
 
   it('has one Actions menu per row: Plan, Audit log, Suspend or Reactivate, Resend only while invited', async () => {

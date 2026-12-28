@@ -95,6 +95,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **The Demo badge sits next to the name** (founder 2026-12-24): in the operator console's Organisations list the
+  sales demo's **Demo** badge follows the organisation's name on the same line, no longer under the slug.
 - **The website lists what is built** (founder 2026-12-23): the features page has **Phone app** and **Notifications and alerts**
   areas, and the pricing page lists Slack and Microsoft Teams alerts on Starter, Pro and Enterprise. Seven languages (machine drafts).
 - **The asset page reads calmer** (founder 2026-12-23; design

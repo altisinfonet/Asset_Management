@@ -24,6 +24,8 @@ or audit finding numbers (founder, 2026-12-24).
 
 **Builds:** container images are now published for releases, not for every change. No API change.
 
+**Contract:** `GET /v1/openapi.json` now lists the same operations as the API reference of this site.
+
 <!-- docs-site:hide:start -->
 
 **Operator console only: the sales demo organisation**

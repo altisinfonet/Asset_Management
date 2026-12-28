@@ -26,8 +26,11 @@ if (!fresh) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+// stale when the contract or the bundler (what it leaves out) is newer than the bundle
+const bundler = fileURLToPath(new URL('./bundle-openapi.mjs', import.meta.url));
 const bundleFresh =
   existsSync(OPENAPI_BUNDLE) &&
+  statSync(OPENAPI_BUNDLE).mtimeMs >= statSync(bundler).mtimeMs &&
   (!existsSync(OPENAPI_SOURCE) ||
     statSync(OPENAPI_BUNDLE).mtimeMs >= statSync(OPENAPI_SOURCE).mtimeMs);
 if (!bundleFresh) bundleOpenApi();

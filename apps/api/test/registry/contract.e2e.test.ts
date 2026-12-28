@@ -9,6 +9,7 @@ import {
   loadDocument,
   loadProblemCodes,
 } from '../support/contract.js';
+import { publicContract } from '../../scripts/bundle-openapi.mjs';
 import { contractViolations } from '../support/contract-observer.js';
 import { check } from '../support/schema-check.js';
 import {
@@ -481,14 +482,15 @@ describe.skipIf(!dbEnabled)('registry contract (live)', () => {
     expect(required.filter((id) => !walked.has(id))).toEqual([]);
   });
 
-  it('GET /v1/openapi.json serves the contract: public, cacheable, equal to docs/engineering/openapi.yaml', async () => {
+  it('GET /v1/openapi.json serves the contract without the operator console: public, cacheable', async () => {
     const anon = new Client(app);
     const res = await anon.get('/v1/openapi.json', { cookie: false });
     expect(res.status).toBe(200);
     expect(String(res.headers['content-type'])).toMatch(/^application\/json/);
-    expect(res.body).toEqual(JSON.parse(JSON.stringify(loadDocument())));
+    expect(res.body).toEqual(JSON.parse(JSON.stringify(publicContract(loadDocument()))));
     expect(res.body.openapi).toBe('3.1.0');
     expect(Object.keys(res.body.paths)).toContain('/v1/assets/{id}/clone');
+    expect(Object.keys(res.body.paths).filter((p) => p.startsWith('/v1/operator/'))).toEqual([]);
     const etag = String(res.headers.etag);
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
     const cached = await anon.get('/v1/openapi.json', {

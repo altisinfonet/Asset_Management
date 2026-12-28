@@ -1,7 +1,8 @@
 // Bundles docs/engineering/openapi.yaml (the contract, source of truth) into
 // apps/api/openapi.generated.json, which the API serves at GET /v1/openapi.json and ships in the
 // image (package.json "files"). The document is self-contained (no external $ref), so bundling is a
-// YAML -> JSON conversion plus a sanity check that every internal $ref resolves.
+// YAML -> JSON conversion without the operator console (publicContract) plus a sanity check that every
+// internal $ref resolves.
 //
 //   node scripts/bundle-openapi.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,11 +33,71 @@ function dangling(doc) {
   return [...missing];
 }
 
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+// components found by $ref; securitySchemes are named in `security`, never by $ref, so they always stay
+const PRUNED_KINDS = ['schemas', 'responses', 'parameters', 'headers', 'requestBodies', 'examples'];
+
+const isOperatorOperation = (path, op) =>
+  op['x-operator'] === true || path.startsWith('/v1/operator/');
+
+function refsIn(node, found) {
+  if (Array.isArray(node)) node.forEach((n) => refsIn(n, found));
+  else if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (k === '$ref' && typeof v === 'string' && v.startsWith('#/components/')) found.add(v);
+      else refsIn(v, found);
+    }
+  }
+  return found;
+}
+
+/**
+ * The contract the API serves at GET /v1/openapi.json: the whole contract without the operator console (the
+ * operations marked `x-operator: true` or under /v1/operator/), which is our own staff's tool and not part of the
+ * public API. Same rule as the docs site (apps/docs/scripts/lib/openapi-public.mjs); here also the tags and the
+ * components that only those operations used are left out.
+ */
+export function publicContract(source) {
+  const doc = structuredClone(source);
+  const usedTags = new Set();
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const method of METHODS) {
+      const op = item[method];
+      if (!op) continue;
+      if (isOperatorOperation(path, op)) delete item[method];
+      else for (const tag of op.tags ?? []) usedTags.add(tag);
+    }
+    if (!METHODS.some((m) => item[m])) delete doc.paths[path];
+  }
+  if (Array.isArray(doc.tags)) doc.tags = doc.tags.filter((t) => usedTags.has(t.name));
+
+  // keep a component only when something outside the components reaches it, directly or through another component
+  const { components = {}, ...rest } = doc;
+  const kept = refsIn(rest, new Set());
+  const queue = [...kept];
+  while (queue.length > 0) {
+    const [, , kind, name] = queue.pop().split('/');
+    for (const ref of refsIn(components[kind]?.[name], new Set())) {
+      if (kept.has(ref)) continue;
+      kept.add(ref);
+      queue.push(ref);
+    }
+  }
+  for (const kind of PRUNED_KINDS) {
+    if (!components[kind]) continue;
+    for (const name of Object.keys(components[kind])) {
+      if (!kept.has(`#/components/${kind}/${name}`)) delete components[kind][name];
+    }
+  }
+  return doc;
+}
+
 export function bundleOpenApi() {
-  const doc = yaml.load(readFileSync(OPENAPI_SOURCE, 'utf8'));
-  if (!doc || doc.openapi !== '3.1.0' || !doc.paths) {
+  const source = yaml.load(readFileSync(OPENAPI_SOURCE, 'utf8'));
+  if (!source || source.openapi !== '3.1.0' || !source.paths) {
     throw new Error(`${OPENAPI_SOURCE} is not an OpenAPI 3.1 document`);
   }
+  const doc = publicContract(source);
   const missing = dangling(doc);
   if (missing.length > 0) throw new Error(`unresolved $ref in the contract: ${missing.join(', ')}`);
   mkdirSync(dirname(OPENAPI_BUNDLE), { recursive: true });

@@ -42,7 +42,7 @@ tags (specified but not built yet) is a constant at the top of the script: edit 
 - Two orchestrator probes are served without the prefix and are not part of the contract: `GET /healthz` (liveness) and
   `GET /readyz` (readiness: database reachable and all migrations applied). `GET /v1/health` and `GET /v1/version`
   (build name, version, commit, role) need no credential. `GET /v1/openapi.json` serves the contract (cached for 5 minutes,
-  `ETag`).
+  `ETag`) without the operator console's operations, the same operations as the documentation site's API reference.
 - Versioning: the URL carries the major version. Within `/v1` changes are additive (new endpoints, new optional fields,
   new problem codes), so clients must ignore unknown fields and fall back to the HTTP status for unknown problem codes.
   The contract document itself is versioned in `info.version` (today `1.0.0-m2`: milestones M1 and M2).

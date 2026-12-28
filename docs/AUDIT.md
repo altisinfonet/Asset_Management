@@ -7590,6 +7590,22 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   test shows only at a full run; no SAST once private.
 - **Not tested:** nothing here has run on GitHub yet, including the clean-up against the real package API.
 
+### B.155 The API's own contract without the operator console - 2026-12-28 (unreleased, in 0.8.13)
+
+- **Why:** `GET /v1/openapi.json` (public, no sign-in) listed the 49 operator console operations and their schemas,
+  while the documentation site's copy already left them out (`apps/docs/scripts/lib/openapi-public.mjs`). Every one
+  of them needs an operator session, so nothing was reachable, but the list told outsiders what the console can do.
+- **Change:** `apps/api/scripts/bundle-openapi.mjs` (`publicContract`) drops operations marked `x-operator: true` or
+  under `/v1/operator/`, the paths and tags that leaves empty, and every component no remaining operation reaches
+  (490 schemas down to 421); `ensure-generated.mjs` rebuilds the bundle when the bundler changes. The source
+  `docs/engineering/openapi.yaml`, the generated client and the contract tests still use the whole contract.
+- **Tests:** `src/openapi/public-contract.test.ts` (a small contract, and the real one: no operator operation left,
+  every tenant operation kept, every `$ref` resolves); `contract.e2e.test.ts` compares the served document with
+  `publicContract` of the source and checks no `/v1/operator/` path is served.
+- **Given up:** the descriptions of the remaining operations and the contract's introduction still mention the
+  console in general words, as the documentation site does. The whole contract stays readable in the repository
+  while it is public.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

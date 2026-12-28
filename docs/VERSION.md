@@ -85,6 +85,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Security
 
+- `GET /v1/openapi.json` no longer lists the operator console's operations, as the documentation site already did
+  (AUDIT B.155).
 - The confirmation link is stored only as a hash, works once, opening it answers nothing, failed lookups are throttled and
   logged, and the token is kept out of API logs (AUDIT B.152).
 - A channel's link is stored encrypted, never returned and never written to a log, the audit log or a job; posts go

@@ -4496,7 +4496,8 @@
         "doneAt": "Terminé le : {time}",
         "records": "Enregistrements écrits : {records}",
         "failed": "Échec",
-        "lastResult": "Dernière réinitialisation"
+        "lastResult": "Dernière réinitialisation",
+        "statusUnreadable": "Impossible de lire l’état de la réinitialisation. Fermez cette fenêtre et vérifiez à nouveau plus tard."
       },
       "confirm": {
         "suspendTitle": "Suspendre {name} ?",

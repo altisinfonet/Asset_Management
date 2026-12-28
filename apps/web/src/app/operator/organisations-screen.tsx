@@ -667,6 +667,7 @@ export function OrganisationsScreen() {
           onOpenChange={(open) => {
             if (!open) setDemoResetOf(null);
           }}
+          onDone={() => setReload((n) => n + 1)}
         />
       ) : null}
 

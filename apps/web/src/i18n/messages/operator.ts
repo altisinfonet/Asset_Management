@@ -202,6 +202,8 @@ export const operatorMessages = {
         records: '{records} records written',
         failed: 'Failed',
         lastResult: 'Last reset',
+        statusUnreadable:
+          'The status of the reset could not be read. Close this window and check again later.',
       },
       confirm: {
         suspendTitle: 'Suspend {name}?',

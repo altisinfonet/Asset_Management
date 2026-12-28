@@ -4814,7 +4814,8 @@
         "doneAt": "انتهت: {time}",
         "records": "السجلات المكتوبة: {records}",
         "failed": "فشلت",
-        "lastResult": "آخر إعادة ضبط"
+        "lastResult": "آخر إعادة ضبط",
+        "statusUnreadable": "تعذّرت قراءة حالة إعادة الضبط. أغلق هذه النافذة وتحقّق مرة أخرى لاحقًا."
       },
       "confirm": {
         "suspendTitle": "تعليق {name}؟",

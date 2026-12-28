@@ -4390,7 +4390,8 @@
         "doneAt": "Abgeschlossen: {time}",
         "records": "Geschriebene Datensätze: {records}",
         "failed": "Fehlgeschlagen",
-        "lastResult": "Letztes Zurücksetzen"
+        "lastResult": "Letztes Zurücksetzen",
+        "statusUnreadable": "Der Status des Zurücksetzens konnte nicht gelesen werden. Schließen Sie dieses Fenster und sehen Sie später erneut nach."
       },
       "confirm": {
         "suspendTitle": "{name} sperren?",

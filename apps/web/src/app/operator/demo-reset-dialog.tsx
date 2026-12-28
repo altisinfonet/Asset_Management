@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,20 +23,24 @@ import {
 import { useOperatorSession } from '@/lib/operator/session';
 
 const POLL_MS = 2000;
+/** After this many failed status reads in a row the dialog stops asking. */
+const MAX_READ_FAILURES = 5;
 
 /**
  * ED-110: Reset demo data of the sales demo organisation. The API only queues the reset (the scheduler runs it), so
  * the dialog reads the newest reset when it opens and then every 2 seconds while one is running, also one started
- * somewhere else.
+ * somewhere else. `onDone` is called once when a reset the dialog followed has succeeded.
  */
 export function DemoResetDialog({
   organisation,
   open,
   onOpenChange,
+  onDone,
 }: {
   organisation: OperatorOrganisation;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDone?: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -45,6 +49,7 @@ export function DemoResetDialog({
           key={organisation.id}
           organisation={organisation}
           onClose={() => onOpenChange(false)}
+          onDone={onDone}
         />
       </DialogContent>
     </Dialog>
@@ -55,9 +60,11 @@ export function DemoResetDialog({
 function DemoReset({
   organisation,
   onClose,
+  onDone,
 }: {
   organisation: OperatorOrganisation;
   onClose: () => void;
+  onDone?: () => void;
 }) {
   const { t } = useI18n();
   const { ended } = useOperatorSession();
@@ -69,11 +76,29 @@ function DemoReset({
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<UiError | null>(null);
   const [polls, setPolls] = useState(0);
+  /** The status could not be read several times in a row: no more polling. */
+  const [unreadable, setUnreadable] = useState(false);
   const running = reset?.state === 'running';
+  const readFailures = useRef(0);
+  /** Set at once on the first press: `posting` is only seen after the next render. */
+  const inFlight = useRef(false);
+  /** A reset is being followed and `onDone` not yet called for it. */
+  const following = useRef(false);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   const show = useCallback((next: OperatorDemoReset) => {
     setReset(next);
-    if (next.state === 'running') setWatched(true);
+    if (next.state === 'running') {
+      following.current = true;
+      setWatched(true);
+    } else if (next.state === 'succeeded' && following.current) {
+      following.current = false;
+      onDoneRef.current?.();
+    }
   }, []);
   const fail = useCallback(
     (err: unknown) => {
@@ -100,17 +125,22 @@ function DemoReset({
 
   // One read at a time: the next one is planned when this one has answered (or failed).
   useEffect(() => {
-    if (!running) return;
+    if (!running || unreadable) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       operatorApi
         .demoResetStatus(id, controller.signal)
         .then((next) => {
+          readFailures.current = 0;
           setError(null);
           show(next);
         })
         .catch((err: unknown) => {
-          if (!controller.signal.aborted) fail(err);
+          if (controller.signal.aborted) return;
+          fail(err);
+          if (toOperatorError(err).status === 401) return;
+          readFailures.current += 1;
+          if (readFailures.current >= MAX_READ_FAILURES) setUnreadable(true);
         })
         .finally(() => {
           if (!controller.signal.aborted) setPolls((n) => n + 1);
@@ -120,22 +150,56 @@ function DemoReset({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [running, polls, id, show, fail]);
+  }, [running, unreadable, polls, id, show, fail]);
+
+  /**
+   * The POST answered 409. A reset that is running (started in another tab), or that has just ended, is followed as if
+   * this dialog had started it; any other refusal (a job still waiting for the scheduler) is shown.
+   */
+  const followRunning = async (refusal: unknown) => {
+    try {
+      const current = await operatorApi.demoResetStatus(id);
+      if (current.state === 'running' || current.state === 'succeeded') {
+        following.current = true;
+        setWatched(true);
+        show(current);
+      } else {
+        show(current);
+        fail(refusal);
+      }
+    } catch (err) {
+      fail(toOperatorError(err).status === 401 ? err : refusal);
+    }
+  };
 
   const confirm = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setPosting(true);
     setError(null);
     try {
       show(await operatorApi.requestDemoReset(id));
     } catch (err) {
-      fail(err);
+      if (toOperatorError(err).status === 409) await followRunning(err);
+      else fail(err);
     } finally {
+      inFlight.current = false;
       setPosting(false);
     }
   };
 
   const finished = reset?.state === 'succeeded' || reset?.state === 'failed';
   const done = watched && reset?.state === 'succeeded';
+  /** Nothing more happens here: Close is what is left to do, and gets the focus. */
+  const over = (watched && finished) || unreadable;
+  useEffect(() => {
+    if (over) closeButton.current?.focus();
+  }, [over]);
+  const errorText = error
+    ? unreadable
+      ? t('operator.organisations.demo.statusUnreadable')
+      : uiErrorText(t, error)
+    : null;
 
   return (
     <>
@@ -150,13 +214,15 @@ function DemoReset({
         </div>
       ) : null}
       <div role="status" className="flex flex-col gap-1">
-        {running ? <p>{t('operator.organisations.demo.running')}</p> : null}
+        {running && !unreadable ? <p>{t('operator.organisations.demo.running')}</p> : null}
         {watched && finished ? <Outcome reset={reset} /> : null}
       </div>
-      <FormError message={error ? uiErrorText(t, error) : null} requestId={error?.requestId} />
+      <FormError message={errorText} requestId={error?.requestId} />
       <DialogFooter>
-        <Button onClick={onClose}>{done ? t('common.close') : t('common.cancel')}</Button>
-        {done ? null : (
+        <Button ref={closeButton} onClick={onClose}>
+          {over ? t('common.close') : t('common.cancel')}
+        </Button>
+        {done || unreadable ? null : (
           <Button
             variant="danger"
             loading={posting}

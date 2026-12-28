@@ -68,6 +68,7 @@ partly empty** until a reset succeeds: **press Reset demo data again** (or `--re
 | `The reset failed: <error class>. ...` | the scheduler's log (`sales demo reset`) around that time |
 | `The reset did not finish (is the scheduler running?)...` (no result after 15 minutes) | is the scheduler up; [queue-backed-up.md](queue-backed-up.md) |
 | `A reset is still waiting for the scheduler.` | a job is queued and never taken: start or fix the scheduler, it then runs by itself |
+| `The status of the reset could not be read...` (5 status reads in a row failed; the console stops asking) | the api and its database; the reset itself may still be running in the scheduler |
 | `The reset could not be queued...` (`503`) | the api's connection to the job queue; [database-full-or-slow.md](database-full-or-slow.md) |
 | `The scheduler has no RETENTION_DATABASE_URL` (or `IDENTITY_DATABASE_URL`) | the scheduler's environment |
 | `... has no Owner login of its own ...` | the organisation's settings were edited by hand: escalate, do not edit further |

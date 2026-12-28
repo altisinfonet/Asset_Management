@@ -23,8 +23,10 @@ function organisation(): OperatorOrganisation {
   return found as unknown as OperatorOrganisation;
 }
 
-function dialog(language?: 'bn') {
-  const element = <DemoResetDialog organisation={organisation()} open onOpenChange={() => {}} />;
+function dialog(language?: 'bn', onDone?: () => void) {
+  const element = (
+    <DemoResetDialog organisation={organisation()} open onOpenChange={() => {}} onDone={onDone} />
+  );
   return renderApp(
     <OperatorSessionProvider>
       {language ? (
@@ -62,6 +64,13 @@ describe('DemoResetDialog (ED-110)', () => {
   });
 
   const confirmButton = () => screen.getByRole('button', { name: 'Reset demo data' });
+  /** The footer's Close, not the corner icon of the same name. */
+  const footerClose = () =>
+    screen.getAllByRole('button', { name: 'Close' }).find((b) => b.textContent === 'Close');
+  const startElsewhere = () =>
+    mutateOperator((state) => {
+      state.demoReset = { requested_at: new Date().toISOString(), finished_at: null, reads: 0 };
+    });
 
   it('confirms with the sentence, sends one request, and follows it to Done', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -155,5 +164,146 @@ describe('DemoResetDialog (ED-110)', () => {
     expect(last).toHaveTextContent('2026');
     expect(last).toHaveTextContent('1,240');
     expect(last.textContent).not.toMatch(/[০-৯]/);
+  });
+
+  it('calls onDone once when the reset has succeeded, and focuses Close', async () => {
+    const onDone = vi.fn();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    dialog(undefined, onDone);
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await user.click(confirmButton());
+    await screen.findByText('Resetting…');
+    expect(onDone).not.toHaveBeenCalled();
+    await tick();
+    await tick();
+    await screen.findByText('Done: demo data reset');
+    await waitFor(() => expect(footerClose()).toHaveFocus());
+    await tick();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onDone for a reset that had ended before the dialog opened', async () => {
+    mutateOperator((state) => {
+      state.demoReset = {
+        requested_at: '2026-12-23T10:00:00Z',
+        finished_at: '2026-12-23T10:01:00Z',
+        reads: 2,
+      };
+    });
+    const onDone = vi.fn();
+    dialog(undefined, onDone);
+    await screen.findByTestId('demo-last-reset');
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('sends one POST for two presses in the same tick', async () => {
+    dialog();
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    const button = confirmButton();
+    // one act: no render between the two clicks
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await screen.findByText('Resetting…');
+    expect(posts).toBe(1);
+  });
+
+  it('follows a reset that is already running when the POST answers 409', async () => {
+    const onDone = vi.fn();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    dialog(undefined, onDone);
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    startElsewhere();
+    await user.click(confirmButton());
+    const status = within(screen.getByRole('dialog')).getByRole('status');
+    await waitFor(() => expect(status).toHaveTextContent('Resetting…'));
+    expect(screen.queryByText('A reset of this organisation is already running.')).toBeNull();
+    await tick();
+    await waitFor(() => expect(status).toHaveTextContent('Done: demo data reset'));
+    expect(posts).toBe(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the message of a 409 for a job still waiting for the scheduler', async () => {
+    const detail = 'A reset is still waiting for the scheduler.';
+    server.use(
+      http.post(PATH, () =>
+        HttpResponse.json({ status: 409, code: 'conflict', detail }, { status: 409 }),
+      ),
+      http.get(PATH, () =>
+        HttpResponse.json({
+          state: 'failed',
+          requested_at: '2026-12-23T10:00:00Z',
+          finished_at: null,
+          written: null,
+          reason: 'The reset did not finish.',
+        }),
+      ),
+    );
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    dialog();
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await user.click(confirmButton());
+    expect(await screen.findByText(detail)).toBeVisible();
+    expect(confirmButton()).toBeEnabled();
+  });
+
+  it('focuses Close when the reset fails', async () => {
+    let reads = 0;
+    server.use(
+      http.get(PATH, () => {
+        reads += 1;
+        return HttpResponse.json({
+          state: reads === 1 ? 'running' : 'failed',
+          requested_at: new Date().toISOString(),
+          finished_at: null,
+          written: null,
+          reason: null,
+        });
+      }),
+    );
+    dialog();
+    await screen.findByText('Resetting…');
+    await tick();
+    await screen.findByText('Failed');
+    await waitFor(() => expect(footerClose()).toHaveFocus());
+  });
+
+  it('stops asking after five failed status reads in a row, and says so', async () => {
+    let reads = 0;
+    server.use(
+      http.get(PATH, () => {
+        reads += 1;
+        // the read on open, one failure, a success (the count starts again), then only failures
+        if (reads === 1 || reads === 3) {
+          return HttpResponse.json({
+            state: 'running',
+            requested_at: new Date().toISOString(),
+            finished_at: null,
+            written: null,
+            reason: null,
+          });
+        }
+        return HttpResponse.json({ status: 500, code: 'internal' }, { status: 500 });
+      }),
+    );
+    dialog();
+    await screen.findByText('Resetting…');
+    const message =
+      'The status of the reset could not be read. Close this window and check again later.';
+    for (let read = 2; read <= 7; read += 1) {
+      await tick();
+      await waitFor(() => expect(reads).toBe(read));
+      expect(screen.queryByText(message)).toBeNull();
+    }
+    await tick();
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByText('Resetting…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset demo data' })).toBeNull();
+    await waitFor(() => expect(footerClose()).toHaveFocus());
+    await tick();
+    await tick();
+    expect(reads).toBe(8);
   });
 });

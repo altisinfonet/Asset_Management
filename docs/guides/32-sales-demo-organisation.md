@@ -32,7 +32,9 @@ Sign in to it as the Owner and show what you like. Changes stay until you reset.
 2. Open the menu at the end of its row and choose **Reset demo data**.
 3. Read the question, then press **Reset demo data**.
 4. The window shows **Resetting…**, then **Done: demo data reset** with the time and how many records were written.
-   You may close the window while it runs; open it again to see how it ended.
+   You may close the window while it runs; open it again to see how it ended. If a reset is already running (for
+   example, you started it in another tab), pressing the button shows that one until it ends. When the reset is done,
+   the list of organisations shows the new numbers.
 
 The window also shows how the **last reset** started from the console ended. Every reset started from the console is
 listed in the operator **Audit log**; a reset your engineer runs with a server command is not, and the window does not
@@ -92,7 +94,7 @@ longer be used, and its data is deleted after the period you choose. **Undo canc
 | What you see | What to do |
 | --- | --- |
 | **Failed**, with a reason | Press **Reset demo data** again. A new reset starts from the beginning and repairs a half-done one. If it fails again, send the reason to your engineer. |
-| **A reset of this organisation is already running.** | Wait for it to finish. |
+| **The status of the reset could not be read.** | Close the window and open **Reset demo data** again after a minute. The reset may still be running. If it stays, tell your engineer. |
 | **A reset is still waiting for the scheduler.** | An earlier press has not started yet. Ask your engineer to check the server. |
 | **The reset could not be queued. Try again in a moment.** | Try again after a minute; if it stays, tell your engineer. |
 | A reset that does not finish | After a while it shows **Failed**. Press the button again, and tell your engineer if it repeats. |

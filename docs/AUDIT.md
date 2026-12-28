@@ -7606,6 +7606,23 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   console in general words, as the documentation site does. The whole contract stays readable in the repository
   while it is public.
 
+### B.156 Mailed-link secrets kept out of the request log - 2026-12-28 (unreleased, in 0.8.13)
+
+- **Why:** the pages opened from mailed links read their secret from the address (`?token=`). The web's
+  `strict-origin-when-cross-origin` sends the whole address as `Referer` on same-origin calls, and the API's request
+  log writes request headers, so the secret of an invitation, password reset, sign-up check or account-deletion link
+  could reach the logs (found during B.152, where `/confirm-receipt` was fixed alone).
+- **Change:** two layers. (1) `/invitation`, `/reset-password`, `/signup/verify`, `/account-deletion/confirm` and
+  `/account-deletion/cancel` declare `referrer: 'no-referrer'` like `/confirm-receipt`, so the browser sends no Referer
+  from them. (2) The API's request serializer (`apps/api/src/logging/logger.ts`, `maskReferer`) logs a Referer
+  without its query and fragment (`...?[REDACTED]`), for any page and any older client; the request itself is not
+  changed.
+- **Tests:** `apps/web/src/app/token-pages-referrer.test.ts` (all six pages); `logger.test.ts` (masking, the
+  serializer, the request object untouched); the mock build's HTML of the six pages carries
+  `<meta name="referrer" content="no-referrer">`; the web e2e specs opening these pages pass (186).
+- **Given up / not covered:** logs written before the deploy keep whatever they held; the web server's own access
+  log (Traefik, Coolify) sees the page address itself, as for any link.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

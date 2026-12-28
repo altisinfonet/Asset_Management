@@ -2,7 +2,13 @@ import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/env.js';
 import { runWithRequestContext } from '../context/request-context.js';
-import { REDACTED_LOG_FIELDS, createLogger, maskSecretPath, pinoHttpParams } from './logger.js';
+import {
+  REDACTED_LOG_FIELDS,
+  createLogger,
+  maskReferer,
+  maskSecretPath,
+  pinoHttpParams,
+} from './logger.js';
 
 function capture() {
   const lines: string[] = [];
@@ -113,6 +119,46 @@ describe('structured logging (M1-OPS-01)', () => {
     );
     expect(logged).not.toContain(secret);
     expect(logged).toContain('/v1/auth/invitations/[REDACTED]');
+  });
+
+  it('never logs the query or fragment of a Referer (a mailed link page holds its secret there)', () => {
+    const secret = 'Rf7-reset-secret_abcdefghijklmnop';
+    expect(maskReferer(`https://app.example.com/reset-password/?token=${secret}`)).toBe(
+      'https://app.example.com/reset-password/?[REDACTED]',
+    );
+    expect(maskReferer(`https://app.example.com/invitation/#token=${secret}`)).toBe(
+      'https://app.example.com/invitation/?[REDACTED]',
+    );
+    expect(maskReferer('https://app.example.com/assets/')).toBe('https://app.example.com/assets/');
+    const params = pinoHttpParams(
+      loadConfig({
+        DATABASE_URL: 'postgres://u:p@h:5432/d',
+        IDENTITY_DATABASE_URL: 'postgres://u:p@h:5432/d',
+      }),
+    );
+    const serialize = (params.pinoHttp as { serializers: { req: (r: unknown) => unknown } })
+      .serializers.req;
+    const request = {
+      method: 'GET',
+      url: '/v1/auth/me',
+      headers: {
+        referer: `https://app.example.com/reset-password/?token=${secret}`,
+        host: 'app.example.com',
+      },
+    };
+    const logged = JSON.stringify(serialize(request));
+    expect(logged).not.toContain(secret);
+    expect(logged).toContain('https://app.example.com/reset-password/?[REDACTED]');
+    expect(logged).toContain('app.example.com');
+    // the request itself is not changed (Fastify keeps using it)
+    expect(request.headers.referer).toContain(secret);
+    // a Referer with no query is logged as it is, and the same object comes back
+    const plain = {
+      method: 'GET',
+      url: '/v1/assets',
+      headers: { referer: 'https://app.example.com/assets/' },
+    };
+    expect(serialize(plain)).toBe(plain);
   });
 
   it("never logs the token of a receiver's confirmation link: not in the page's path, not in the answer's body (ED-109)", () => {

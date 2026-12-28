@@ -85,6 +85,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Security
 
+- The pages opened from mailed links (invitation, password reset, sign-up check, account deletion) no longer
+  send their address to the API, and the API's request log never keeps the query of a `Referer` (AUDIT B.156).
 - `GET /v1/openapi.json` no longer lists the operator console's operations, as the documentation site already did
   (AUDIT B.155).
 - The confirmation link is stored only as a hash, works once, opening it answers nothing, failed lookups are throttled and

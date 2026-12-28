@@ -93,15 +93,34 @@ export function createLogger(config: AppConfig, destination?: pino.DestinationSt
 
 export { maskSecretPath };
 
-/** pino-http request serializer: the standard one, with the secret path segments and route params masked. */
+/**
+ * A `Referer` without its query and fragment: the page that sent the request stays readable, a secret in its
+ * address (`?token=` of a mailed link, whatever a page puts there) never reaches a log line. The pages of mailed
+ * links send no Referer at all (`referrer: 'no-referrer'`); this covers any page and any older client.
+ */
+export function maskReferer(referer: string): string {
+  const cut = referer.search(/[?#]/);
+  return cut === -1 ? referer : `${referer.slice(0, cut)}?[REDACTED]`;
+}
+
+/**
+ * pino-http request serializer: the standard one, with the secret path segments and route params masked and the
+ * Referer's query and fragment left out.
+ */
 function serializeRequest(req: Record<string, unknown>): Record<string, unknown> {
+  let out = req;
+  const headers = req.headers as Record<string, unknown> | undefined;
+  if (headers && typeof headers.referer === 'string') {
+    const referer = maskReferer(headers.referer);
+    if (referer !== headers.referer) out = { ...out, headers: { ...headers, referer } };
+  }
   const url = typeof req.url === 'string' ? maskSecretPath(req.url) : req.url;
-  if (url === req.url) return req;
+  if (url === req.url) return out;
   const params =
     req.params && typeof req.params === 'object'
       ? { ...(req.params as Record<string, unknown>), token: '[REDACTED]' }
       : req.params;
-  return { ...req, url, params };
+  return { ...out, url, params };
 }
 
 /** nestjs-pino options: JSON logs, request id propagation, quiet health probes. */

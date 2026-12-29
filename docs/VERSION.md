@@ -119,7 +119,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   says. All seven languages.
 - **The website without "public launch" promises:** the pricing notes say prices may change, with a higher price
   for an existing subscription only after 30 days' notice (as the Terms say), instead of "provisional until the
-  public launch"; the phone app is "coming soon" to the App Store and Google Play. All seven languages.
+  public launch"; the phone app is "coming soon" to the App Store and Google Play. All seven languages. In the six
+  translations only the changed sentence is new; the other sentences of those notes keep their earlier wording.
+- **"Delete your account" is linked from the Privacy policy, no longer from the website footer** (founder
+  2026-12-29): the Privacy policy's "Your rights" links to the page, in all seven languages. The page itself, its
+  address and the link under the sign-in form are unchanged.
 - **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one
   request, a reset already running (started in another tab) is followed to its end, the window stops asking and says
   so when the status cannot be read, and **Close** gets the keyboard focus at the end.

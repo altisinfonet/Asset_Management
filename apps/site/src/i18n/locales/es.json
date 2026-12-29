@@ -106,7 +106,7 @@
       },
       "phone": {
         "q": "¿Hay una aplicación para el teléfono?",
-        "a": "Sí, para iPhone y Android: escanee una etiqueta para ver el equipo, préstelo o recíbalo, tome fotos, registre una reparación y haga un inventario. Llegará pronto a la App Store y a Google Play."
+        "a": "Sí, para iPhone y Android: escanee una etiqueta para ver el activo, registrar su salida o su entrada, tomar fotos, registrar una reparación y hacer un inventario. Llegará pronto a la App Store y a Google Play."
       },
       "import": {
         "q": "¿Puedo traer mi lista actual?",
@@ -169,7 +169,7 @@
       },
       "phone": {
         "title": "Aplicación para el teléfono",
-        "short": "Una app para iPhone y Android para el trabajo lejos del escritorio. Pronto en la App Store y en Google Play.",
+        "short": "Una aplicación para iPhone y Android para el trabajo lejos del escritorio. Pronto en la App Store y en Google Play.",
         "points": {
           "p1": "Escanee una etiqueta para ver el activo y después préstelo, recíbalo o transfiéralo, con una foto de su estado.",
           "p2": "Atienda el mostrador de préstamo: escanee la credencial de la persona y los equipos uno tras otro, o reciba muchos a la vez.",
@@ -280,8 +280,8 @@
     "title": "Planes sencillos según los activos en uso",
     "lead": "Empiece gratis y cambie de plan cuando tenga más equipos. Los precios se muestran en su moneda, antes de impuestos.",
     "plansHeading": "Planes",
-    "gstNote": "El GST (18 %) se añade al pagar. Los precios pueden cambiar; un precio más alto se aplica a una suscripción existente solo tras un aviso de 30 días. Los límites, el almacenamiento y las condiciones de Enterprise se acuerdan con usted.",
-    "taxNoteLocal": "Los precios no incluyen impuestos; un pago con una tarjeta emitida fuera de la India no lleva GST. Los precios pueden cambiar; un precio más alto se aplica a una suscripción existente solo tras un aviso de 30 días. Los límites, el almacenamiento y las condiciones de Enterprise se acuerdan con usted.",
+    "gstNote": "El GST (18 %) se añade al pagar. Los precios pueden cambiar; un precio más alto se aplica a una suscripción existente solo tras un aviso de 30 días. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
+    "taxNoteLocal": "Los precios son antes de impuestos; un pago con una tarjeta emitida fuera de la India no lleva GST. Los precios pueden cambiar; un precio más alto se aplica a una suscripción existente solo tras un aviso de 30 días. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
     "includedHeading": "En todos los planes",
     "points": {
       "active": {
@@ -565,7 +565,7 @@
         "heading": "Sus derechos",
         "items": {
           "i1": "Acceso: un resumen de los datos personales que tenemos sobre usted, de cómo los utilizamos y de con quién los hemos compartido.",
-          "i2": "Rectificación y supresión: corregir, completar, actualizar o suprimir sus datos. Puede eliminar su propia cuenta en cualquier momento (véase «Eliminar su cuenta»).",
+          "i2": "Rectificación y supresión: corregir, completar, actualizar o suprimir sus datos. Puede eliminar su propia cuenta en cualquier momento (véase {deleteLink}).",
           "i3": "Retirar el consentimiento cuando nos basamos en él.",
           "i4": "Designar a otra persona para que ejerza sus derechos si usted fallece o no puede actuar por sí mismo.",
           "i5": "Si se encuentra en el Espacio Económico Europeo, el Reino Unido o Suiza, además: oponerse al tratamiento o solicitar su limitación, la portabilidad de los datos y presentar una reclamación ante su autoridad local de protección de datos.",

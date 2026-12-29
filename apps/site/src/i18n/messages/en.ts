@@ -589,7 +589,7 @@ export const en = {
         heading: 'Your rights',
         items: {
           i1: 'Access: a summary of the personal data we hold about you, how we use it and who we have shared it with.',
-          i2: 'Correction and erasure: to correct, complete, update or erase your data. You can delete your own account at any time (see "Delete your account").',
+          i2: 'Correction and erasure: to correct, complete, update or erase your data. You can delete your own account at any time (see {deleteLink}).',
           i3: 'To withdraw consent where we rely on it.',
           i4: 'To nominate another person to exercise your rights if you die or cannot act yourself.',
           i5: 'If you are in the European Economic Area, the United Kingdom or Switzerland, also: to object to or restrict processing, to data portability, and to complain to your local data protection authority.',

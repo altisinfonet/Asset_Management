@@ -21,6 +21,7 @@ add an entry for every release a customer can see; the engineering history stays
   payment).
 - **Prices:** a higher price applies to an existing subscription only after 30 days' notice, so you can cancel
   first.
+- **Delete your account:** the Privacy policy now links to the page that explains how to delete your account.
 - **Security improvements.**
 <!-- docs-site:hide:start -->
 

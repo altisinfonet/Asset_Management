@@ -1,20 +1,35 @@
+import Link from 'next/link';
 import { getTranslator, type SiteLanguage } from '@/i18n';
 import { Container, PageHeader } from './ui';
 
 /**
  * A legal page (`privacy` or `terms` of the catalogue): a title, the date of the version, a contents list and numbered
  * sections, each with paragraphs and/or a list. The published texts of 2026-12-29 (F-11): the English text is binding,
- * so every other language shows `legal.bindingNote` under the date.
+ * so every other language shows `legal.bindingNote` under the date. A text may name `{deleteLink}`: the link to the
+ * public Delete your account page (the footer no longer lists it, 2026-12-29).
  */
 export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' | 'terms' }) {
-  const { t, keys, number } = getTranslator(lang);
+  const { t, rich, keys, number, path } = getTranslator(lang);
+  const nodes = {
+    deleteLink: (
+      <Link
+        href={path('/delete-account/')}
+        className="text-primary-text underline underline-offset-2"
+      >
+        {t('footer.deleteAccount')}
+      </Link>
+    ),
+  };
   const sections = keys(`${page}.sections`).map((id) => {
     const at = `${page}.sections.${id}`;
     return {
       id,
       heading: t(`${at}.heading`),
-      paragraphs: keys(`${at}.paragraphs`).map((k) => t(`${at}.paragraphs.${k}`)),
-      items: keys(`${at}.items`).map((k) => t(`${at}.items.${k}`)),
+      paragraphs: keys(`${at}.paragraphs`).map((k) => ({
+        k,
+        node: rich(`${at}.paragraphs.${k}`, nodes),
+      })),
+      items: keys(`${at}.items`).map((k) => ({ k, node: rich(`${at}.items.${k}`, nodes) })),
     };
   });
   return (
@@ -50,14 +65,14 @@ export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' 
                   {number(i + 1)}. {section.heading}
                 </h2>
                 {section.paragraphs.map((p) => (
-                  <p key={p} className="mt-3">
-                    {p}
+                  <p key={p.k} className="mt-3">
+                    {p.node}
                   </p>
                 ))}
                 {section.items.length ? (
                   <ul className="mt-3">
                     {section.items.map((item) => (
-                      <li key={item}>{item}</li>
+                      <li key={item.k}>{item.node}</li>
                     ))}
                   </ul>
                 ) : null}

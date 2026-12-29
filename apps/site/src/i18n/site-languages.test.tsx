@@ -156,6 +156,19 @@ describe('the website in every language (0.8.1)', () => {
       }
       expect(renderToStaticMarkup(<PrivacyView lang={lang} />)).toContain(siteConfig.companyCin);
     });
+
+    it('Delete your account: linked from the Privacy policy, not from the footer (2026-12-29)', () => {
+      const target = lang === 'en' ? '/delete-account' : `/${lang}/delete-account`;
+      const privacy = renderToStaticMarkup(<PrivacyView lang={lang} />);
+      expect(privacy).toContain(`href="${target}"`);
+      expect(privacy).toContain(escape(t('footer.deleteAccount')));
+      const shell = renderToStaticMarkup(
+        <SiteShell lang={lang}>
+          <p>page</p>
+        </SiteShell>,
+      );
+      expect(shell).not.toContain('delete-account');
+    });
   });
 
   it('Hindi pages are in Devanagari and keep the product name as it is', () => {

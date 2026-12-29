@@ -8,7 +8,7 @@ what is kept.
 - Written for **version 0.6.5** (unreleased; ED-80).
 - Your account belongs to one organisation. If you have accounts in several organisations with the same email, you
   can delete them all at once (see step 4 below).
-- The public page **`/delete-account`** (linked under the sign-in form) explains the same without signing in.
+- The public page **`/delete-account`** (linked under the sign-in form and from the Privacy policy) explains the same without signing in.
 
 ## What is deleted, what is kept
 

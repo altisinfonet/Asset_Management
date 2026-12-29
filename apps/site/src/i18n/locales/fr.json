@@ -366,7 +366,7 @@
     "metaDescription": "Comment {product} sépare et protège les données de chaque organisation : isolation des clients dans la base de données, secrets chiffrés, vérification en deux étapes, journal d’audit et export de vos données.",
     "eyebrow": "Sécurité et confidentialité",
     "title": "Votre liste d’appareils est entre de bonnes mains",
-    "lead": "Ce que {product} fait aujourd’hui pour séparer et protéger les données de chaque organisation, et ce qui est encore en préparation pour le lancement.",
+    "lead": "Ce que fait {product} pour garder les données de chaque organisation séparées et en sécurité.",
     "planned": "En préparation",
     "topics": {
       "isolation": {
@@ -428,8 +428,7 @@
         "title": "Hébergement et sauvegardes",
         "points": {
           "p1": "Le service cloud est hébergé dans le pays suivant : {region}.",
-          "p2": "La base de données est sauvegardée en continu, de manière chiffrée, dans un service de stockage distinct.",
-          "p3": "Un test d’intrusion indépendant est prévu avant le lancement public."
+          "p2": "La base de données est sauvegardée en continu, de manière chiffrée, dans un service de stockage distinct."
         }
       }
     },

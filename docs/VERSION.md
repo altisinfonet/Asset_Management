@@ -110,7 +110,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   account page's draft notice (website and web app) are removed. `LEGAL_TERMS_VERSION` defaults to `2026-12-29`.
 - **The Security page's "Hosting and backups" card** says what runs today: the service runs in India and the
   database is backed up continuously, encrypted, to a separate storage service; the "Being prepared" badge is gone
-  (the penetration test stays announced as planned); the session limits are said to be the web's (the phone app
+  and the page no longer speaks of a launch to come (the planned penetration test is no longer announced); the session limits are said to be the web's (the phone app
   stays signed in longer), and an organisation that leaves has its data deleted 30 days later, as the Privacy policy
   says. All seven languages.
 - **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one

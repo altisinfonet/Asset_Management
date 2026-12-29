@@ -365,7 +365,7 @@
     "metaDescription": "Wie {product} die Daten jeder Organisation getrennt und sicher hält: Mandantentrennung in der Datenbank, verschlüsselte Geheimnisse, Zwei-Faktor-Authentifizierung, ein Audit-Protokoll und der Export Ihrer Daten.",
     "eyebrow": "Sicherheit und Datenschutz",
     "title": "Ihre Geräteliste ist bei uns sicher",
-    "lead": "Was {product} heute tut, um die Daten jeder Organisation getrennt und sicher zu halten, und was für den Start noch vorbereitet wird.",
+    "lead": "Was {product} tut, um die Daten jeder Organisation getrennt und sicher zu halten.",
     "planned": "In Vorbereitung",
     "topics": {
       "isolation": {
@@ -427,8 +427,7 @@
         "title": "Hosting und Backups",
         "points": {
           "p1": "Der Cloud-Dienst läuft in {region}.",
-          "p2": "Die Datenbank wird fortlaufend und verschlüsselt in einem separaten Speicherdienst gesichert.",
-          "p3": "Ein unabhängiger Penetrationstest ist vor dem öffentlichen Start geplant."
+          "p2": "Die Datenbank wird fortlaufend und verschlüsselt in einem separaten Speicherdienst gesichert."
         }
       }
     },

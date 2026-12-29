@@ -366,7 +366,7 @@
     "metaDescription": "Cómo {product} mantiene separados y seguros los datos de cada organización: aislamiento entre clientes en la base de datos, secretos cifrados, verificación en dos pasos, un registro de auditoría y la exportación de sus datos.",
     "eyebrow": "Seguridad y privacidad",
     "title": "Su lista de equipos está segura con nosotros",
-    "lead": "Lo que {product} hace hoy para mantener separados y seguros los datos de cada organización, y lo que todavía se está preparando para el lanzamiento.",
+    "lead": "Lo que hace {product} para mantener los datos de cada organización separados y seguros.",
     "planned": "En preparación",
     "topics": {
       "isolation": {
@@ -428,8 +428,7 @@
         "title": "Alojamiento y copias de seguridad",
         "points": {
           "p1": "El servicio en la nube funciona en {region}.",
-          "p2": "La base de datos se copia de forma continua y cifrada en un servicio de almacenamiento independiente.",
-          "p3": "Está prevista una prueba de penetración independiente antes del lanzamiento público."
+          "p2": "La base de datos se copia de forma continua y cifrada en un servicio de almacenamiento independiente."
         }
       }
     },

@@ -383,7 +383,7 @@ export const en = {
       "How {product} keeps each organisation's data apart and safe: tenant isolation in the database, encrypted secrets, two-step verification, an audit log and your data export.",
     eyebrow: 'Security and privacy',
     title: 'Your devices list is safe with us',
-    lead: "What {product} does today to keep each organisation's data apart and safe, and what is still being prepared for the launch.",
+    lead: "What {product} does to keep each organisation's data apart and safe.",
     planned: 'Being prepared',
     topics: {
       isolation: {
@@ -446,7 +446,6 @@ export const en = {
         points: {
           p1: 'The cloud service runs in {region}.',
           p2: 'The database is backed up continuously, encrypted, to a separate storage service.',
-          p3: 'An independent penetration test is planned before the public launch.',
         },
       },
     },

@@ -108,6 +108,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   Brevo, the Grievance Officer (Neil Basu, Co-Founder) and the DB-IP attribution, and both show the CIN. English is
   binding: the six translations (drafts) carry a note saying so. The "DRAFT FOR THE LAWYER" banners and the delete
   account page's draft notice (website and web app) are removed. `LEGAL_TERMS_VERSION` defaults to `2026-12-29`.
+- **The Security page's "Hosting and backups" card** says what runs today: the service runs in India and the
+  database is backed up continuously, encrypted, to a separate storage service; the "Being prepared" badge is gone
+  (the penetration test stays announced as planned); the session limits are said to be the web's (the phone app
+  stays signed in longer), and an organisation that leaves has its data deleted 30 days later, as the Privacy policy
+  says. All seven languages.
 - **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one
   request, a reset already running (started in another tab) is followed to its end, the window stops asking and says
   so when the status cannot be read, and **Close** gets the keyboard focus at the end.

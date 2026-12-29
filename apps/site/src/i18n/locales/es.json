@@ -383,7 +383,7 @@
           "p1": "Las contraseñas se guardan con Argon2id; se rechazan las contraseñas filtradas conocidas y los patrones simples.",
           "p2": "Los intentos repetidos con una contraseña incorrecta se ralentizan y bloquean la cuenta durante un tiempo.",
           "p3": "Verificación en dos pasos con una aplicación de autenticación y códigos de recuperación de un solo uso; una organización puede exigirla a los administradores o a todos.",
-          "p4": "Las sesiones terminan tras 30 minutos de inactividad y como máximo tras 12 horas; puede cerrar sus otras sesiones en cualquier momento."
+          "p4": "En la web, las sesiones terminan tras 30 minutos sin uso y, como máximo, tras 12 horas; puede cerrar sus otras sesiones en cualquier momento."
         }
       },
       "encryption": {
@@ -421,14 +421,14 @@
           "p1": "Un Administrador puede descargar todos los datos de la organización en un único archivo zip en cualquier momento.",
           "p2": "Cada persona puede eliminar su propia cuenta; sus datos personales se borran después de 7 días, y los registros se conservan sin su nombre.",
           "p3": "Una solicitud sobre datos personales en virtud de la Ley DPDP de la India puede atenderse con la exportación y el borrado de una persona.",
-          "p4": "Una organización que se va puede pedir que se eliminen todos sus datos."
+          "p4": "Cuando una organización se va, todos sus datos se eliminan 30 días después; hasta entonces aún puede obtener una copia."
         }
       },
       "hosting": {
         "title": "Alojamiento y copias de seguridad",
         "points": {
-          "p1": "El servicio en la nube funcionará en {region}.",
-          "p2": "Se están preparando para el lanzamiento copias de seguridad continuas y cifradas de la base de datos, guardadas en un servicio de almacenamiento independiente y con una restauración probada, además de monitorización y alertas.",
+          "p1": "El servicio en la nube funciona en {region}.",
+          "p2": "La base de datos se copia de forma continua y cifrada en un servicio de almacenamiento independiente.",
           "p3": "Está prevista una prueba de penetración independiente antes del lanzamiento público."
         }
       }

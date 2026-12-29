@@ -13,8 +13,8 @@ export function securityMetadata(lang: SiteLanguage) {
   });
 }
 
-/** Topics not built yet: the page says so. */
-const PLANNED = new Set(['hosting']);
+/** Topics not built yet: the page says so (none since 2026-12-29: the service and its backups run). */
+const PLANNED = new Set<string>();
 
 export function SecurityView({ lang }: { lang: SiteLanguage }) {
   const { t, keys, rich, path } = getTranslator(lang);

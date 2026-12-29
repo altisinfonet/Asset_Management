@@ -382,7 +382,7 @@
           "p1": "Passwörter werden mit Argon2id gespeichert; bekannte kompromittierte Passwörter und einfache Muster werden abgelehnt.",
           "p2": "Wiederholte falsche Passwörter werden ausgebremst und sperren das Konto für eine Weile.",
           "p3": "Zwei-Faktor-Authentifizierung mit einer Authenticator-App und einmaligen Wiederherstellungscodes; eine Organisation kann sie für Administratoren oder für alle vorschreiben.",
-          "p4": "Sitzungen enden nach 30 Minuten Inaktivität und spätestens nach 12 Stunden; Sie können Ihre anderen Sitzungen jederzeit beenden."
+          "p4": "Im Web enden Sitzungen nach 30 Minuten ohne Nutzung und spätestens nach 12 Stunden; Sie können Ihre anderen Sitzungen jederzeit beenden."
         }
       },
       "encryption": {
@@ -420,14 +420,14 @@
           "p1": "Ein Administrator kann jederzeit alle Daten der Organisation als eine ZIP-Datei herunterladen.",
           "p2": "Jede Person kann ihr eigenes Konto löschen; ihre personenbezogenen Daten werden nach 7 Tagen gelöscht, und die Datensätze bleiben ohne ihren Namen erhalten.",
           "p3": "Eine Anfrage zu personenbezogenen Daten nach dem indischen DPDP Act lässt sich mit dem Export und der Löschung einer einzelnen Person beantworten.",
-          "p4": "Eine Organisation, die geht, kann alle ihre Daten löschen lassen."
+          "p4": "Wenn eine Organisation geht, werden alle ihre Daten 30 Tage später gelöscht; bis dahin kann sie noch eine Kopie erhalten."
         }
       },
       "hosting": {
         "title": "Hosting und Backups",
         "points": {
-          "p1": "Der Cloud-Dienst wird in {region} betrieben.",
-          "p2": "Fortlaufende verschlüsselte Datenbank-Backups in einem separaten Speicherdienst mit getesteter Wiederherstellung sowie Überwachung und Alarmierung werden für den Start eingerichtet.",
+          "p1": "Der Cloud-Dienst läuft in {region}.",
+          "p2": "Die Datenbank wird fortlaufend und verschlüsselt in einem separaten Speicherdienst gesichert.",
           "p3": "Ein unabhängiger Penetrationstest ist vor dem öffentlichen Start geplant."
         }
       }

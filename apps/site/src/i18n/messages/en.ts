@@ -400,7 +400,7 @@ export const en = {
           p1: 'Passwords are stored with Argon2id; known breached passwords and simple patterns are refused.',
           p2: 'Repeated wrong passwords are slowed down and lock the account for a while.',
           p3: 'Two-step verification with an authenticator app and one-time recovery codes; an organisation can require it for administrators or everyone.',
-          p4: 'Sessions end after 30 minutes without use and after 12 hours at most; you can end your other sessions at any time.',
+          p4: 'On the web, sessions end after 30 minutes without use and after 12 hours at most; you can end your other sessions at any time.',
         },
       },
       encryption: {
@@ -438,14 +438,14 @@ export const en = {
           p1: "An Administrator can download all of the organisation's data as one zip file at any time.",
           p2: 'Each person can delete their own account; their personal data is erased after 7 days, and the records stay without their name.',
           p3: 'A personal-data request under the India DPDP Act can be answered with the export and the erasure of one person.',
-          p4: 'An organisation that leaves can have all of its data deleted.',
+          p4: 'When an organisation leaves, all of its data is deleted 30 days later; until then it can still get a copy.',
         },
       },
       hosting: {
         title: 'Hosting and backups',
         points: {
-          p1: 'The cloud service will run in {region}.',
-          p2: 'Continuous encrypted database backups kept in a separate storage service, with a tested restore, plus monitoring and alerting, are being set up for the launch.',
+          p1: 'The cloud service runs in {region}.',
+          p2: 'The database is backed up continuously, encrypted, to a separate storage service.',
           p3: 'An independent penetration test is planned before the public launch.',
         },
       },

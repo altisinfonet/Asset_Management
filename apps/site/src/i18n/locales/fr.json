@@ -383,7 +383,7 @@
           "p1": "Les mots de passe sont stockés avec Argon2id ; les mots de passe connus pour avoir fuité et les motifs trop simples sont refusés.",
           "p2": "Les tentatives répétées avec un mauvais mot de passe sont ralenties et verrouillent le compte pendant un certain temps.",
           "p3": "Vérification en deux étapes avec une application d’authentification et des codes de récupération à usage unique ; une organisation peut l’exiger pour les administrateurs ou pour tout le monde.",
-          "p4": "Les sessions se terminent après 30 minutes d’inactivité et après 12 heures au maximum ; vous pouvez fermer vos autres sessions à tout moment."
+          "p4": "Sur le web, les sessions se terminent après 30 minutes sans utilisation et au plus tard après 12 heures ; vous pouvez fermer vos autres sessions à tout moment."
         }
       },
       "encryption": {
@@ -421,14 +421,14 @@
           "p1": "Un Administrateur peut télécharger toutes les données de l’organisation dans un seul fichier zip, à tout moment.",
           "p2": "Chaque personne peut supprimer son propre compte ; ses données personnelles sont effacées au bout de 7 jours, et les enregistrements restent sans son nom.",
           "p3": "Une demande relative aux données personnelles au titre de la loi indienne DPDP peut être traitée par l’export et l’effacement des données d’une personne.",
-          "p4": "Une organisation qui part peut faire supprimer toutes ses données."
+          "p4": "Lorsqu’une organisation part, toutes ses données sont supprimées 30 jours plus tard ; d’ici là, elle peut encore en obtenir une copie."
         }
       },
       "hosting": {
         "title": "Hébergement et sauvegardes",
         "points": {
-          "p1": "Le service cloud sera hébergé dans le pays suivant : {region}.",
-          "p2": "Des sauvegardes chiffrées et continues de la base de données, conservées dans un service de stockage distinct et avec une restauration testée, ainsi qu’une supervision et des alertes, sont en cours de mise en place pour le lancement.",
+          "p1": "Le service cloud est hébergé dans le pays suivant : {region}.",
+          "p2": "La base de données est sauvegardée en continu, de manière chiffrée, dans un service de stockage distinct.",
           "p3": "Un test d’intrusion indépendant est prévu avant le lancement public."
         }
       }

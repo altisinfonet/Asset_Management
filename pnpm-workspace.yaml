@@ -62,6 +62,12 @@ overrides:
   # loads css-select; the app imports the main entry, so this code never reaches the bundle. 4.x is an ES module, which
   # Node 22.12+ and 24 can require(). Remove once react-native-svg moves to css-select 7 (domutils ^4).
   'css-select@5>domutils': 4.1.2
+  # GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (high: forge.http's host name check ignores subjectAltName; a
+  # certificate can be changed without invalidating its signature), fixed in node-forge 1.5.0 (published 2026-12-27).
+  # Only Expo's developer tool (@expo/cli, @expo/code-signing-certificates) uses it, never the app, the web or the
+  # server. Founder exception to the two-week rule, 2026-12-29 (AUDIT B.157). Remove once @expo/cli asks for
+  # node-forge 1.5.0 or newer itself.
+  'node-forge@<1.5.0': 1.5.0
 
 minimumReleaseAgeExclude:
   - nestjs-pino@5.3.2

@@ -486,9 +486,10 @@ Corepack shim (`where pnpm` / `which -a pnpm`; uninstall the global one: `npm rm
 reports `Cannot find matching keyid`, update it: `npm i -g corepack@latest`. Inside a directory with a
 different `packageManager` Corepack will insist on that version, which is the intent.
 
-**pnpm 12 refuses to install a package.** Two pnpm 12 defaults apply here (`pnpm-workspace.yaml`):
-`minimumReleaseAge` rejects versions published in the last days (add a deliberately fresh pin to
-`minimumReleaseAgeExclude` with a reason), and lifecycle scripts only run for packages listed in
+**pnpm 12 refuses to install a package.** Two rules apply here (`pnpm-workspace.yaml`):
+`minimumReleaseAge: 20160` rejects versions published in the last 14 days (`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`;
+a deliberately fresh pin needs the founder's OK and an entry for exactly that version in `minimumReleaseAgeExclude`,
+with a reason and a removal date), and lifecycle scripts only run for packages listed in
 `allowBuilds`. `ERR_PNPM_OUTDATED_LOCKFILE` means `pnpm-lock.yaml` was not updated with the change:
 run `pnpm install` and commit it. Always pin exact versions (no `^`).
 

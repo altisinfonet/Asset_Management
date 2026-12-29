@@ -7635,10 +7635,25 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   as for PgBouncer in B.147. The production audit then reports no high finding (3 moderate remain, below its level).
 - **Found on the way:** the two-week rule is not enforced by pnpm: `minimumReleaseAge` is set nowhere (workspace,
   `.npmrc`, user config), although `.github/dependabot.yml` and comments say so; only `minimumReleaseAgeExclude` exists.
-  Listed under C.
+  Fixed in B.158.
 - **Given up / not covered:** a release two days old has had little time for the community to notice a hijacked
   version; the exposure is limited to machines that run the Expo CLI (developers, CI). Remove the override once
   `@expo/cli` asks for node-forge 1.5.0 or newer itself.
+
+### B.158 The two-week wait for new packages enforced by pnpm - 2026-12-29 (unreleased, in 0.8.13)
+
+- **Why:** B.157 found that `minimumReleaseAge` was not set: the two-week rule for new releases was followed by hand,
+  and pnpm 12 accepted node-forge 1.5.0 two days after its release.
+- **Change:** `minimumReleaseAge: 20160` (14 days) in `pnpm-workspace.yaml` (founder 2026-12-29). Every install,
+  including CI's `--frozen-lockfile`, now checks every lockfile entry; of 1,730 entries only node-forge 1.5.0 was
+  younger, and it is listed in `minimumReleaseAgeExclude` as exactly that version (founder exception of B.157, to be
+  removed on or after 2027-01-10). Dependabot's cooldown goes from 3 to 14 days in all four ecosystems, so its pull
+  requests propose only versions the install accepts.
+- **Tests:** `pnpm install --frozen-lockfile` with the rule passes; without the exception it fails with
+  `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on node-forge 1.5.0 only; `pnpm config get minimumReleaseAge` prints
+  20160.
+- **Given up / not covered:** a security fix younger than 14 days now needs a deliberate exception (founder's OK, one
+  exact version, a removal date); Dependabot security updates for such a fix will fail CI until then.
 
 ## C. Open items
 
@@ -7654,7 +7669,6 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
-| The two-week rule for new packages is not enforced by pnpm (B.157): `minimumReleaseAge` is not set, so an install or update can take a release published minutes ago; setting it (20160 minutes) needs a check that the current lockfile installs under it | A hijacked new release of a dependency would not be held back | Claude, with the founder's OK |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (the app joining the database's network, B.145; the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
 | Two Trivy exceptions for the database image (B.146: glibc CVE-2026-136270, shadow CVE-2026-150246) expire on 2027-01-05 | After that the database image's publish job fails until its Debian snapshot is moved | Claude: move `DEBIAN_SNAPSHOT` to 2026-12-30 or later, delete both entries, `local-test.sh` with `DB_IMAGE_FROM`; then the founder moves the server's `DB_IMAGE_TAG` |
 | The publish jobs' fix (B.146) is tested only locally; the cause of the web and site uploads of 2026-12-21 is not proven | A failed upload would block a deploy that needs that commit | Claude: read the next `main` run's five Publish jobs |

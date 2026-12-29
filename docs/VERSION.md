@@ -92,6 +92,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **node-forge 1.5.0** for Expo's developer tool (two high advisories; never in the app, the web or the server), a
   founder exception to the two-week rule (AUDIT B.157).
+- **New packages must be two weeks old, now checked by pnpm** on every install (`minimumReleaseAge`, 14 days;
+  Dependabot waits 14 days too; AUDIT B.158).
 - The pages opened from mailed links (invitation, password reset, sign-up check, account deletion) no longer
   send their address to the API, and the API's request log never keeps the query of a `Referer` (AUDIT B.156).
 - `GET /v1/openapi.json` no longer lists the operator console's operations, as the documentation site already did

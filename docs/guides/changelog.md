@@ -19,6 +19,9 @@ add an entry for every release a customer can see; the engineering history stays
 - **Our company registration number.** The website and our invoices show our company registration number (CIN).
 - **New Privacy policy and Terms of service**, including our refund policy (a full refund within 14 days of your first
   payment).
+- **Prices:** a higher price applies to an existing subscription only after 30 days' notice, so you can cancel
+  first.
+- **Security improvements.**
 <!-- docs-site:hide:start -->
 
 - **A demo organisation for showing Axemtra.** Our team can keep an organisation filled with made-up data and reset it

@@ -14887,7 +14887,7 @@
             "description": "[ED-101, 0.8.8] Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"support_email\": \"support@axemtra.com\",\n  \"signup\": \"on\",\n  \"company\": {\n    \"legal_name\": \"Example Software Private Limited\",\n    \"address\": \"12 Example Road, Mumbai 400001\",\n    \"gstin\": null,\n    \"state_code\": \"27\"\n  },\n  \"google\": null,\n  \"microsoft\": null,\n  \"code\": \"123456\"\n}",
+              "raw": "{\n  \"support_email\": \"support@axemtra.com\",\n  \"signup\": \"on\",\n  \"company\": {\n    \"legal_name\": \"Example Software Private Limited\",\n    \"address\": \"12 Example Road, Mumbai 400001\",\n    \"gstin\": null,\n    \"cin\": null,\n    \"state_code\": \"27\"\n  },\n  \"google\": null,\n  \"microsoft\": null,\n  \"code\": \"123456\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

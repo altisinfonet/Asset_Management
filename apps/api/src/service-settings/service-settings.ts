@@ -204,6 +204,7 @@ export class ServiceSettings implements OnModuleInit, OnModuleDestroy {
         legal_name: this.config.BILLING_SUPPLIER_LEGAL_NAME,
         address: this.config.BILLING_SUPPLIER_ADDRESS,
         gstin: this.config.BILLING_SUPPLIER_GSTIN ?? null,
+        cin: this.config.BILLING_SUPPLIER_CIN ?? null,
         state_code: this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
       }
     );

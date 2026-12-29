@@ -41,7 +41,8 @@
     "privacy": "গোপনীয়তা নীতি",
     "terms": "পরিষেবার শর্তাবলি",
     "deleteAccount": "আপনার অ্যাকাউন্ট মুছুন",
-    "copyright": "© {year} {company}। সর্বস্বত্ব সংরক্ষিত।"
+    "copyright": "© {year} {company}। সর্বস্বত্ব সংরক্ষিত।",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "পেজ পাওয়া যায়নি",

@@ -11,6 +11,7 @@
  *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.axemtra.com" (no trailing slash)
  *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
  *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
+ *   NEXT_PUBLIC_SITE_COMPANY_CIN     companyCin       its Corporate Identification Number (footer and contact page)
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
  *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.axemtra.com" (no trailing slash; default:
  *                                                     the app's URL, where the edge serves the API under /v1)
@@ -40,6 +41,11 @@ export interface SiteConfig {
   supportEmail: string;
   /** The legal entity that runs the service (footer copyright, privacy policy, terms). */
   companyName: string;
+  /**
+   * The company's Corporate Identification Number, which India's Companies Act (section 12) wants on its website
+   * (footer and contact page). Empty: no line.
+   */
+  companyCin: string;
   /** The registered postal address of the company (legal drafts, contact page). */
   contactAddress: string;
   /** Open Graph / social preview image, a path under public/. */
@@ -64,6 +70,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   apiUrl: '',
   supportEmail: 'support@axemtra.com',
   companyName: 'Altis Infonet Private Limited',
+  companyCin: 'U72300WB2013PTC194891',
   contactAddress:
     'GP Block, Sector V, SDF Building, Module 335, 2nd Floor, Salt Lake City, Kolkata 700091, West Bengal, India',
   ogImage: '/og.png',
@@ -78,6 +85,7 @@ export interface SiteEnv {
   NEXT_PUBLIC_SITE_APP_URL?: string | undefined;
   NEXT_PUBLIC_SITE_SUPPORT_EMAIL?: string | undefined;
   NEXT_PUBLIC_SITE_COMPANY_NAME?: string | undefined;
+  NEXT_PUBLIC_SITE_COMPANY_CIN?: string | undefined;
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS?: string | undefined;
   NEXT_PUBLIC_SITE_API_URL?: string | undefined;
   NEXT_PUBLIC_SITE_DOCS_URL?: string | undefined;
@@ -101,6 +109,7 @@ export function resolveSiteConfig(
     apiUrl: pick(env.NEXT_PUBLIC_SITE_API_URL, base.apiUrl || appUrl).replace(/\/+$/, ''),
     supportEmail: pick(env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL, base.supportEmail),
     companyName: pick(env.NEXT_PUBLIC_SITE_COMPANY_NAME, base.companyName),
+    companyCin: pick(env.NEXT_PUBLIC_SITE_COMPANY_CIN, base.companyCin),
     contactAddress: pick(env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS, base.contactAddress),
     docsUrl: pick(env.NEXT_PUBLIC_SITE_DOCS_URL, base.docsUrl).replace(/\/+$/, ''),
   };
@@ -113,6 +122,7 @@ export const siteConfig: SiteConfig = resolveSiteConfig({
   NEXT_PUBLIC_SITE_APP_URL: process.env.NEXT_PUBLIC_SITE_APP_URL,
   NEXT_PUBLIC_SITE_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL,
   NEXT_PUBLIC_SITE_COMPANY_NAME: process.env.NEXT_PUBLIC_SITE_COMPANY_NAME,
+  NEXT_PUBLIC_SITE_COMPANY_CIN: process.env.NEXT_PUBLIC_SITE_COMPANY_CIN,
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS: process.env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS,
   NEXT_PUBLIC_SITE_API_URL: process.env.NEXT_PUBLIC_SITE_API_URL,
   NEXT_PUBLIC_SITE_DOCS_URL: process.env.NEXT_PUBLIC_SITE_DOCS_URL,

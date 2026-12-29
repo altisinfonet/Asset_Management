@@ -92,7 +92,7 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
       Partly done (2026-12-23): the website footer and contact page now show **Altis Infonet Private Limited**,
       GP Block, Sector V, SDF Building, Module 335, 2nd Floor, Salt Lake City, Kolkata 700091 (the address the
-      founder chose, 2026-12-23). Still to do: send the CIN and GSTIN.
+      founder chose, 2026-12-23). CIN and GSTIN received 2026-12-29; the website footer and contact page show the CIN.
 - [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
 - [x] **Apple Developer Program**, organisation account (F-06): **exists** (founder 2026-12-16). Still to do: add me
       (or the Expo account) to App Store Connect with the App Manager role when the first iPhone build is made.
@@ -585,8 +585,10 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
 ### Payments of 0.7.0 (ED-85, plan decision 36)
 
 - [ ] **Company details for the GST invoices**: the legal name, the registered address, the **GSTIN** and the **state**
-      (it decides CGST + SGST or IGST). They go into `BILLING_SUPPLIER_LEGAL_NAME`, `BILLING_SUPPLIER_ADDRESS`,
-      `BILLING_SUPPLIER_GSTIN`, `BILLING_SUPPLIER_STATE_CODE` before live mode.
+      (it decides CGST + SGST or IGST). The details are known (2026-12-29). Still to do by you, before live mode: enter
+      them in the operator console, **Settings > General > Company details on invoices**: the legal name (Altis Infonet
+      Private Limited), the registered address, GSTIN `19AALCA7351C1ZO`, state West Bengal (19) and CIN
+      `U72300WB2013PTC194891`. (The server variables `BILLING_SUPPLIER_*` do the same.)
 - [ ] **Ask your accountant**: the SAC (we use **998314**) and 18 % GST; whether to file a **Letter of Undertaking**
       for customers abroad (exports without IGST); whether the PDF needs a digital signature; the invoice number
       prefix (`AT/2627/00001`).

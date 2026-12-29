@@ -25,6 +25,8 @@ export interface CompanyDetails {
   legal_name: string;
   address: string;
   gstin: string | null;
+  /** Our company's CIN; absent in settings saved before it was asked for. */
+  cin?: string | null;
   state_code: string | null;
 }
 

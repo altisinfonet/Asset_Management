@@ -212,9 +212,11 @@ describe('Operator console: Settings (ED-101)', () => {
       await user.click(await screen.findByLabelText('Set the company details here'));
       await user.clear(screen.getByLabelText('Legal name'));
       await user.type(screen.getByLabelText(/^GSTIN/), '27ABC');
+      await user.type(screen.getByLabelText(/^CIN/), 'U123');
       await user.click(screen.getByRole('button', { name: 'Save settings' }));
       expect(await screen.findByText('Fill in this field.')).toBeVisible();
       expect(screen.getByText(/^Not a valid GSTIN/)).toBeVisible();
+      expect(screen.getByText(/^Not a valid CIN/)).toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });

@@ -20,6 +20,7 @@ describe('site settings', () => {
     expect(config).toEqual({ ...DEFAULT_SITE_CONFIG, apiUrl: 'http://localhost:3001' });
     expect(config.domain).toBe('axemtra.com');
     expect(config.supportEmail).toBe('support@axemtra.com');
+    expect(config.companyCin).toBe('U72300WB2013PTC194891');
     expect(config.appUrl).toBe('http://localhost:3001');
     expect(resolveSiteConfig({ NEXT_PUBLIC_SITE_APP_URL: 'https://app.axemtra.com/' }).apiUrl).toBe(
       'https://app.axemtra.com',
@@ -33,6 +34,7 @@ describe('site settings', () => {
       NEXT_PUBLIC_SITE_APP_URL: 'https://app.acme-assets.example/',
       NEXT_PUBLIC_SITE_SUPPORT_EMAIL: 'help@acme-assets.example',
       NEXT_PUBLIC_SITE_COMPANY_NAME: 'Acme Assets Private Limited',
+      NEXT_PUBLIC_SITE_COMPANY_CIN: 'L00000WB2000PLC000000',
       NEXT_PUBLIC_SITE_CONTACT_ADDRESS: 'Kolkata',
       NEXT_PUBLIC_SITE_API_URL: 'https://api.acme-assets.example/',
     });
@@ -43,8 +45,27 @@ describe('site settings', () => {
       appUrl: 'https://app.acme-assets.example',
       supportEmail: 'help@acme-assets.example',
       companyName: 'Acme Assets Private Limited',
+      companyCin: 'L00000WB2000PLC000000',
       contactAddress: 'Kolkata',
     });
+  });
+
+  it('the footer and the contact page show the company CIN; an empty one shows no line', async () => {
+    const { siteConfig } = await import('@site/config');
+    const { SiteFooter } = await import('@/components/site-footer');
+    const { ContactView } = await import('@/views/contact');
+    const render = () => [
+      renderToStaticMarkup(SiteFooter({ lang: 'en' })),
+      renderToStaticMarkup(ContactView({ lang: 'en' })),
+    ];
+    for (const html of render()) expect(html).toContain(`CIN ${DEFAULT_SITE_CONFIG.companyCin}`);
+    const cin = siteConfig.companyCin;
+    siteConfig.companyCin = '';
+    try {
+      for (const html of render()) expect(html).not.toContain('company-cin');
+    } finally {
+      siteConfig.companyCin = cin;
+    }
   });
 
   it('ignores an empty override', () => {

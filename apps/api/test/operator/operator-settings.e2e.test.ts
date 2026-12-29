@@ -321,6 +321,7 @@ describe.skipIf(!dbEnabled)('the Settings of the operator console', () => {
         legal_name: 'Console Company Ltd',
         address: '2 Console Road\nPune',
         gstin: null,
+        cin: 'U72300WB2013PTC194891',
         state_code: '27',
       };
       const res = await page.change('PUT', 'general', {

@@ -29,6 +29,7 @@ const HI: InvoiceCatalogue = {
   gstin: 'GSTIN: {gstin}',
   'gstin.unset': 'सेट नहीं',
   'gstin.unregistered': 'अपंजीकृत',
+  cin: 'CIN: {cin}',
   state: 'राज्य: {name} ({code})',
   country: 'देश: {country}',
   'number.invoice': 'बीजक संख्या: {number}',
@@ -185,6 +186,17 @@ describe('invoice PDF fonts (0.8.1)', () => {
     expect(text).toContain('TAX INVOICE');
     expect(text).toContain('Total');
     expect(text).not.toContain('?');
+  });
+
+  it('prints our CIN after the GSTIN, and no line on a document without one', async () => {
+    const supplier = { ...invoice().supplier, cin: 'U72300WB2013PTC194891' };
+    const english = { language: 'en', locale: 'en-IN' } as const;
+    const text = await pageText(await renderInvoicePdf(invoice({ supplier }), english));
+    expect(text).toMatch(/GSTIN: 19ABCDE1234F1Z5\s+CIN: U72300WB2013PTC194891/);
+    for (const cin of [undefined, null]) {
+      const without = invoice({ supplier: { ...invoice().supplier, cin } });
+      expect(await pageText(await renderInvoicePdf(without, english))).not.toContain('CIN:');
+    }
   });
 
   it('a credit note in German keeps its umlauts (no ? for non-ASCII)', async () => {

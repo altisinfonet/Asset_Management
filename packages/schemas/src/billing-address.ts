@@ -63,6 +63,12 @@ export const GST_STATE_CODES = Object.keys(GST_STATES);
 /** A GSTIN's shape: state code, PAN (5 letters, 4 digits, 1 letter), entity number, Z, check character. */
 export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
+/**
+ * A CIN's shape (India's Corporate Identification Number, on the company's bills): listed or unlisted, industry code,
+ * state, year of incorporation, company type, registration number.
+ */
+export const CIN_PATTERN = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/;
+
 const GSTIN_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** Whether a GSTIN is well formed and its check character (the last one, mod-36 Luhn) is right. */

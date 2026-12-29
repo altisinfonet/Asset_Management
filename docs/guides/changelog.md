@@ -16,6 +16,7 @@ add an entry for every release a customer can see; the engineering history stays
 
 ## Unreleased, in 0.8.13
 
+- **Our company registration number.** The website and our invoices show our company registration number (CIN).
 <!-- docs-site:hide:start -->
 
 - **A demo organisation for showing Axemtra.** Our team can keep an organisation filled with made-up data and reset it

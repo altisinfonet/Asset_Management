@@ -451,7 +451,7 @@ export class OperatorSettingsService extends SettingsTab {
     return {
       support_email: s.support_email ?? null,
       signup: s.signup ?? ('server' as const),
-      company: s.company ?? null,
+      company: s.company ? { ...s.company, cin: s.company.cin ?? null } : null,
       google: s.google
         ? { client_id: s.google.client_id, client_secret: secretDto(row.secret_hints, 'google') }
         : null,
@@ -470,6 +470,7 @@ export class OperatorSettingsService extends SettingsTab {
           legal_name: c.BILLING_SUPPLIER_LEGAL_NAME,
           address: c.BILLING_SUPPLIER_ADDRESS,
           gstin: c.BILLING_SUPPLIER_GSTIN ?? null,
+          cin: c.BILLING_SUPPLIER_CIN ?? null,
           state_code: c.BILLING_SUPPLIER_STATE_CODE ?? null,
         },
         google: Boolean(
@@ -556,6 +557,7 @@ const flatGeneral = (s: GeneralSettings): Record<string, string | null> => ({
   'company.legal_name': s.company?.legal_name ?? null,
   'company.address': s.company?.address ?? null,
   'company.gstin': s.company?.gstin ?? null,
+  'company.cin': s.company?.cin ?? null,
   'company.state_code': s.company?.state_code ?? null,
   'google.client_id': s.google?.client_id ?? null,
   'microsoft.client_id': s.microsoft?.client_id ?? null,

@@ -7644,7 +7644,8 @@ S_.Me.required.push('mfa_policy');
   const GSTIN = nstr({ pattern: '^[0-9]{2}[A-Z0-9]{13}$', examples: ['27ABCDE1234F1Z0'], description: 'Checked (its check character, and its state); `null`: not registered.' });
   const LEGAL = str({ minLength: 1, maxLength: 200, examples: ['Example Software Private Limited'] });
   const ADDRESS = str({ minLength: 1, maxLength: 400, examples: ['12 Example Road, Mumbai 400001'] });
-  S_.OperatorCompany = obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, state_code: str(STATE) }, ['legal_name', 'address', 'gstin', 'state_code'], { additionalProperties: false, description: 'Our company as printed on the invoices issued from now on; an issued document never changes, and a credit note keeps the company of its invoice.' });
+  const CIN = nstr({ pattern: '^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$', examples: ['U12345WB2020PTC123456'], description: 'The Corporate Identification Number, printed on the invoices; `null`: none, no line.' });
+  S_.OperatorCompany = obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, cin: CIN, state_code: str(STATE) }, ['legal_name', 'address', 'gstin', 'state_code'], { additionalProperties: false, description: 'Our company as printed on the invoices issued from now on; an issued document never changes, and a credit note keeps the company of its invoice.' });
   const CLIENT_ID = str({ minLength: 8, maxLength: 300, examples: ['example-client-id.apps.example.com'] });
   const CLIENT_SECRET = str({ minLength: 8, maxLength: 500, writeOnly: true, description: 'Left out: the stored one is kept. Needed when the client ID is new or changes.' });
   const TENANT = str({ examples: ['common'], description: '`common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory.' });
@@ -7657,7 +7658,7 @@ S_.Me.required.push('mfa_policy');
     microsoft: { oneOf: [obj({ client_id: CLIENT_ID, client_secret: SECRET('the client secret'), tenant: TENANT }, ['client_id', 'client_secret', 'tenant']), { type: 'null' }], description: '"Sign in with Microsoft"; `null`: as the server is set.' },
     server: obj({
       support_email: str(SUPPORT), signup: bool(),
-      company: obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, state_code: nstr(STATE) }, ['legal_name', 'address', 'gstin', 'state_code']),
+      company: obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, cin: CIN, state_code: nstr(STATE) }, ['legal_name', 'address', 'gstin', 'cin', 'state_code']),
       google: bool({ description: 'The server has its own Google keys.' }), microsoft: bool({ description: 'The server has its own Microsoft keys.' }),
     }, ['support_email', 'signup', 'company', 'google', 'microsoft'], { description: 'What applies where nothing is set above.' }),
     redirect_uris: obj({
@@ -7681,8 +7682,8 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/operator/settings/general', 'put', {
     tag: 'Operator', id: 'updateOperatorGeneralSettings', summary: 'Change the general settings', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
     description: `[ED-101, 0.8.8] Replaces the whole tab; \`null\` (\`server\` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards.${EVERY} Audited (\`operator.settings.general_updated\`, the names of the changed fields).`,
-    body: jsonBody(S('OperatorGeneralSettingsUpdate'), true, { support_email: 'support@axemtra.com', signup: 'on', company: { legal_name: 'Example Software Private Limited', address: '12 Example Road, Mumbai 400001', gstin: null, state_code: '27' }, google: null, microsoft: null, code: '123456' }),
-    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code.' }, 429: OP_429 },
+    body: jsonBody(S('OperatorGeneralSettingsUpdate'), true, { support_email: 'support@axemtra.com', signup: 'on', company: { legal_name: 'Example Software Private Limited', address: '12 Example Road, Mumbai 400001', gstin: null, cin: null, state_code: '27' }, google: null, microsoft: null, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field (the shape of the CIN included), a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code.' }, 429: OP_429 },
     success: generalOk,
   });
 

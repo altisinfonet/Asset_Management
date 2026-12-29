@@ -142,6 +142,7 @@ const VIEWS = {
         legal_name: 'Example Software Private Limited',
         address: '1 Example Road, Kolkata',
         gstin: null,
+        cin: null,
         state_code: '19',
       },
       google: false,

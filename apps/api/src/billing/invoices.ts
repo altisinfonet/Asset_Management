@@ -37,6 +37,8 @@ export interface SupplierDetails {
   legal_name: string;
   address: string;
   gstin: string | null;
+  /** Our CIN; absent or null on a document issued without one: no line. */
+  cin?: string | null;
   state_code: string | null;
 }
 
@@ -488,6 +490,7 @@ export async function renderInvoicePdf(
   doc.fontSize(9);
   write(printable(inv.supplier.address));
   write(t('gstin', { gstin: inv.supplier.gstin ?? t('gstin.unset') }));
+  if (inv.supplier.cin) write(t('cin', { cin: inv.supplier.cin }));
   if (inv.supplier.state_code) {
     write(
       t('state', {

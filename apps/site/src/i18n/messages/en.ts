@@ -55,6 +55,7 @@ export const en = {
     terms: 'Terms of service',
     deleteAccount: 'Delete your account',
     copyright: '© {year} {company}. All rights reserved.',
+    cin: 'CIN {cin}',
   },
   notFound: {
     title: 'Page not found',

@@ -41,7 +41,8 @@
     "privacy": "Datenschutzerklärung",
     "terms": "Nutzungsbedingungen",
     "deleteAccount": "Konto löschen",
-    "copyright": "© {year} {company}. Alle Rechte vorbehalten."
+    "copyright": "© {year} {company}. Alle Rechte vorbehalten.",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "Seite nicht gefunden",

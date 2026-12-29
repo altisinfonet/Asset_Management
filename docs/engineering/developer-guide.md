@@ -144,7 +144,7 @@ applies while the console has no value. **Never read these from the config in ne
 | `SMTP_URL`, `MAIL_FROM` | Email | the `MAIL_TRANSPORT` port (it picks the account and the sender for each mail) | the mail job, the billing and support mails, the internal `/status`, `plans:contract-check` |
 | `SUPPORT_EMAIL` | General | `supportEmail` | sign-in and organisation mails, Contact support, `GET /v1/public/settings` (web and phone) |
 | `SIGNUP_ENABLED` | General | `signupEnabled` | sign-up, Create an organisation, Sign in with Google / Microsoft |
-| `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` | General | `company` (all or none) | invoices, the billing engine's tax |
+| `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_CIN`, `_STATE_CODE` | General | `company` (all or none) | invoices, the billing engine's tax |
 | `GOOGLE_OIDC_CLIENT_ID`, `_SECRET`; `MICROSOFT_OIDC_CLIENT_ID`, `_SECRET`, `_TENANT` | General | `oidc(provider)` | Sign in with Google / Microsoft |
 | `S3_*` (released in 0.8.9; ED-102) | Storage | the `STORAGE_ADAPTER` port, which follows the console by itself. **Never build an adapter of your own**: `storage/boundaries.test.ts` fails. Outside Nest: `createServiceStorage` | every upload, download, export, thumbnail, scan, purge and erasure; the CLI's file commands |
 

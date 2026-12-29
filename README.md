@@ -126,10 +126,10 @@ pnpm --filter @assettracker/site serve        # serves apps/site/out on http://l
 ```
 
 **Settings:** the product name, domain, app URL (Start free / Sign in go to `${appUrl}/signup` and `/login`; locally
-`http://localhost:3001`), support email, company name and address, social image, tagline and hosting region are in
+`http://localhost:3001`), support email, company name, CIN and address, social image, tagline and hosting region are in
 **`apps/site/site.config.ts`**, the only place that spells them (a unit test checks this). Each can be overridden at
 build time with `NEXT_PUBLIC_SITE_PRODUCT_NAME`, `NEXT_PUBLIC_SITE_DOMAIN`, `NEXT_PUBLIC_SITE_APP_URL`,
-`NEXT_PUBLIC_SITE_SUPPORT_EMAIL`, `NEXT_PUBLIC_SITE_COMPANY_NAME`, `NEXT_PUBLIC_SITE_CONTACT_ADDRESS` and
+`NEXT_PUBLIC_SITE_SUPPORT_EMAIL`, `NEXT_PUBLIC_SITE_COMPANY_NAME`, `NEXT_PUBLIC_SITE_COMPANY_CIN`, `NEXT_PUBLIC_SITE_CONTACT_ADDRESS` and
 `NEXT_PUBLIC_SITE_API_URL` (where the visitor's browser reaches the API; default the app URL); set
 `SITE_EXPORT_DIR=out-<name>` to write such a build beside `out/`. Plan limits come from
 `apps/api/src/control-plane/plans.ts` (a test compares them). Prices (0.8.1) are the app's: the browser reads the

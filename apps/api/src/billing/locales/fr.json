@@ -7,6 +7,7 @@
   "gstin": "GSTIN : {gstin}",
   "gstin.unset": "non renseigné",
   "gstin.unregistered": "Non enregistré",
+  "cin": "CIN: {cin}",
   "state": "État : {name} ({code})",
   "country": "Pays : {country}",
   "number.invoice": "Numéro de facture : {number}",

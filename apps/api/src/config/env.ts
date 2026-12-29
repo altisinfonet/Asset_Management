@@ -1,4 +1,5 @@
 import {
+  CIN_PATTERN,
   GST_RATE_BP,
   INR_AUTO_DEBIT_LIMIT_MINOR,
   SUPPORT_EMAIL,
@@ -539,8 +540,9 @@ const envSchema = z
       .regex(/^\d{1,3}(,\d{1,3})*$/)
       .default('48,72'),
     /**
-     * Our GST tax invoices (ED-85): the supplier's legal name, address, GSTIN and GST state code (two digits: the place
-     * of supply decides CGST + SGST or IGST). Placeholders until the founder gives them (FOUNDER-TODO).
+     * Our GST tax invoices (ED-85): the supplier's legal name, address, GSTIN, CIN (Companies Act s.12: on our bills;
+     * no line while unset) and GST state code (two digits: the place of supply decides CGST + SGST or IGST).
+     * Placeholders until the founder enters them (FOUNDER-TODO).
      */
     BILLING_SUPPLIER_LEGAL_NAME: z
       .string()
@@ -555,6 +557,12 @@ const envSchema = z
     BILLING_SUPPLIER_GSTIN: z
       .string()
       .regex(/^[0-9]{2}[A-Z0-9]{13}$/, 'must be a 15-character GSTIN')
+      .optional(),
+    BILLING_SUPPLIER_CIN: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(CIN_PATTERN, 'must be a 21-character CIN')
       .optional(),
     BILLING_SUPPLIER_STATE_CODE: z
       .string()

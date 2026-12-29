@@ -16483,6 +16483,11 @@ export interface components {
              */
             gstin: string | null;
             /**
+             * @description The Corporate Identification Number, printed on the invoices; `null`: none, no line.
+             * @example U12345WB2020PTC123456
+             */
+            cin?: string | null;
+            /**
              * @description The GST state code: decides between CGST and SGST, or IGST.
              * @example 27
              */
@@ -16553,6 +16558,11 @@ export interface components {
                      * @example 27ABCDE1234F1Z0
                      */
                     gstin: string | null;
+                    /**
+                     * @description The Corporate Identification Number, printed on the invoices; `null`: none, no line.
+                     * @example U12345WB2020PTC123456
+                     */
+                    cin: string | null;
                     /**
                      * @description The GST state code: decides between CGST and SGST, or IGST.
                      * @example 27
@@ -48035,6 +48045,7 @@ export interface operations {
                      *         "legal_name": "Example Software Private Limited",
                      *         "address": "12 Example Road, Mumbai 400001",
                      *         "gstin": "27ABCDE1234F1Z0",
+                     *         "cin": "U12345WB2020PTC123456",
                      *         "state_code": "27"
                      *       },
                      *       "google": {
@@ -48059,6 +48070,7 @@ export interface operations {
                      *           "legal_name": "Example Software Private Limited",
                      *           "address": "12 Example Road, Mumbai 400001",
                      *           "gstin": "27ABCDE1234F1Z0",
+                     *           "cin": "U12345WB2020PTC123456",
                      *           "state_code": "27"
                      *         },
                      *         "google": true,
@@ -48142,6 +48154,7 @@ export interface operations {
                  *         "legal_name": "Example Software Private Limited",
                  *         "address": "12 Example Road, Mumbai 400001",
                  *         "gstin": null,
+                 *         "cin": null,
                  *         "state_code": "27"
                  *       },
                  *       "google": null,
@@ -48172,6 +48185,7 @@ export interface operations {
                      *         "legal_name": "Example Software Private Limited",
                      *         "address": "12 Example Road, Mumbai 400001",
                      *         "gstin": "27ABCDE1234F1Z0",
+                     *         "cin": "U12345WB2020PTC123456",
                      *         "state_code": "27"
                      *       },
                      *       "google": {
@@ -48196,6 +48210,7 @@ export interface operations {
                      *           "legal_name": "Example Software Private Limited",
                      *           "address": "12 Example Road, Mumbai 400001",
                      *           "gstin": "27ABCDE1234F1Z0",
+                     *           "cin": "U12345WB2020PTC123456",
                      *           "state_code": "27"
                      *         },
                      *         "google": true,
@@ -48273,7 +48288,7 @@ export interface operations {
                 };
             };
             412: components["responses"]["PreconditionFailed"];
-            /** @description A malformed field, a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            /** @description A malformed field (the shape of the CIN included), a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

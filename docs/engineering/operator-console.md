@@ -532,7 +532,7 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
 | --- | --- | --- |
 | Support address | The address in the web app, the phone app and e-mails, and where Contact support messages go | `SUPPORT_EMAIL` |
 | Public sign-up | On, Off or As set on the server. The page says what switching on does before you save | `SIGNUP_ENABLED` |
-| Company details on invoices | Legal name, address, GSTIN and state, as a whole; the GSTIN's check character and state are checked | `BILLING_SUPPLIER_*` |
+| Company details on invoices | Legal name, address, GSTIN, CIN and state, as a whole; the GSTIN's check character and state and the CIN's shape are checked | `BILLING_SUPPLIER_*` |
 | Google, Microsoft | Client id, client secret (and Microsoft's tenant); the page shows the redirect address to register. The button appears once both are set, on the website and (from 0.8.11, ED-105) in the phone app, with the same registration | `GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*` |
 
 The client secret is asked again when the client id changes. The website and the documentation keep the support address

@@ -14,7 +14,7 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## Unreleased, in 0.8.13
+## 0.8.13 (29 December 2026)
 
 - **Our company registration number.** The website and our invoices show our company registration number (CIN).
 - **New Privacy policy and Terms of service**, including our refund policy (a full refund within 14 days of your first

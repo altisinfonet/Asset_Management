@@ -6377,7 +6377,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Not in this change:** everyday activity in channels, replies or buttons in the chat, a Slack Directory app.
 - **Consequences.** A pasted link needs no review by Slack or Microsoft. Whoever holds the link can post to the channel;
   that is the apps' design, and why we treat it as a secret. The six non-English message texts are machine drafts.
-- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.
+- **Milestone.** v1.1 (M7); released in 0.8.13.
 
 ## ED-109. The receiver's confirmation: a one-time link or the staff member's screen, stored on the hand-over
 
@@ -6423,7 +6423,7 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** A link dies as soon as its hand-over is answered on screen or a newer one is sent: the old mail then
   says "not valid", not "already answered". The daily retention job deletes
   rows 30 days after they expired (storing a later link does the same).
-- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.
+- **Milestone.** v1.1 (M7); released in 0.8.13.
 
 ## ED-110. The sales demo organisation: a marked organisation, reset from the operator console by the scheduler
 
@@ -6485,4 +6485,4 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** A reset takes seconds and can be repeated at will. Between a failed refill and the next press the
   demo is empty. Accepted: another Administrator added during a demo can sign the Owner out, and the Owner's person
   record is not guarded (a reset restores it). Channels and webhooks added during a demo are real until the next reset.
-- **Milestone.** v1.1 (M7); unreleased, in 0.8.13.
+- **Milestone.** v1.1 (M7); released in 0.8.13.

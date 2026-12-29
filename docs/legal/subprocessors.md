@@ -63,7 +63,7 @@ provider's own terms, and the provider tells us who they are.
 - **Webhooks**: the organisation's Administrators choose the URLs and events; we send the event data there.
 - **API keys**: the organisation's own systems read and write its data.
 - **Snipe-IT importer**: a one-off connection to the organisation's own Snipe-IT server.
-- **Slack and Microsoft Teams alerts** (ED-108; unreleased, in 0.8.13): see below.
+- **Slack and Microsoft Teams alerts** (ED-108; released in 0.8.13): see below.
 
 **Slack and Microsoft are not our subprocessors for these alerts.** They are the customer's own services. An
 Administrator of the organisation pastes the link of their own channel and chooses the alerts; Slack (Slack

@@ -18,7 +18,7 @@ or audit finding numbers (founder, 2026-12-24).
 
 <!-- docs-site:hide:end -->
 
-## Unreleased (in 0.8.13) - Slack and Microsoft Teams channels, the receiver's confirmation
+## 0.8.13 - 2026-12-29 - Slack and Microsoft Teams channels, the receiver's confirmation
 
 424 operations (17 added: 9 for channels, 6 for the confirmation, 2 for the operator console). Additive.
 

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.12** (Bengali as the seventh language, with Latin digits; a security fix in the phone app's drawing library (domutils); the translation check needs no build; the backup runbook for a new database). Tag `v0.8.12`; see the entry below for the commit.
+**Current version: 0.8.13** (the final Privacy policy and Terms of service; the company CIN on the website and invoices; Slack and Microsoft Teams alerts; the receiver's confirmation; the sales demo organisation with a reset button; the two-week rule for new packages). Tag `v0.8.13`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.13)
+## 0.8.13 - 2026-12-29 - Final Privacy policy and Terms, the company CIN, Slack and Teams alerts, the receiver's confirmation, the sales demo
 
 - **Build pipeline:** quick checks on every push; the long test jobs and the images on release tags or by hand, or
   locally with `scripts/ci/local-full.sh` ([ci.md](engineering/ci.md) section 10).

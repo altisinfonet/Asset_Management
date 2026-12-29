@@ -1129,7 +1129,7 @@ directory sync)
 - **Why:** K-12 buyers expect Google Admin sync [D1, val market Q6].
 - **Plans:** counted as a device-management connector (as V1.1-1).
 
-**V1.1-3. Slack and Microsoft Teams notifications** — v1 Should moved here [D22]; v2 Must · 🟢 unreleased, in 0.8.13
+**V1.1-3. Slack and Microsoft Teams notifications** — v1 Should moved here [D22]; v2 Must · 🟢 released in 0.8.13
 
 - **What:** alerts (low stock, overdue loans, expiring licences) posted to a Slack or Teams channel, alongside email
   and the bell.
@@ -1137,7 +1137,7 @@ directory sync)
 - **Why:** a differentiator (Snipe-IT has it) [matrix 9.7].
 - **How it would be built:** a new delivery channel on the v1 notification engine (outbox, rules, digests) [plan 6.9].
 - **Plans:** paid plans only; Free stays email [plan 8.2].
-- **Built 2026-12-23, unreleased (in 0.8.13; ED-108,** [guide 30](guides/30-slack-and-teams-alerts.md)**):** team
+- **Built 2026-12-23, released (in 0.8.13; ED-108,** [guide 30](guides/30-slack-and-teams-alerts.md)**):** team
   alerts only; overdue loans, blocked files and paused webhooks at once, the rest in one morning summary; the link is
   Slack's incoming webhook or a Teams Workflows webhook.
 
@@ -1155,12 +1155,12 @@ directory sync)
 - **What:** design your own label layout (size, fields, logo) instead of the six fixed sheets.
 - **Why:** label design is a differentiator [matrix 4.4]; it was second in the cut order [plan 5.1].
 
-**V1.1-6. End-user acceptance** — v1 Should, parked here [backlog 11]; v2 Must with e-signature · 🟢 unreleased, in 0.8.13
+**V1.1-6. End-user acceptance** — v1 Should, parked here [backlog 11]; v2 Must with e-signature · 🟢 released in 0.8.13
 
 - **What:** the person receiving an asset confirms they got it (a click in an email or on the phone).
 - **Why:** a differentiator (SIT, ME) [matrix 2.5]; viral inside the organisation through employee acknowledgements
   [plan 10 item 2]. The `acceptance_state` field is already on the hand-over record in the data model [plan 7.3].
-- **Built 2026-12-24, unreleased (in 0.8.13; ED-109,** [guide 31](guides/31-receivers-confirmation.md)**):** an e-mailed
+- **Built 2026-12-24, released (in 0.8.13; ED-109,** [guide 31](guides/31-receivers-confirmation.md)**):** an e-mailed
   one-time link without a login, or on the staff member's screen (web and phone); Off, chosen categories or Always;
   "This isn't right" alerts people; no signature; every plan.
 
@@ -1892,7 +1892,7 @@ Not in v1, v2 or v3 (Won't in every column of plan 5.2, or "Out" in the module m
 
 Every feature → its version. For v1, the status today and the area code from section 2.6.
 
-- **Acceptance by the receiver** — v1 Should, parked in v1.1 (V1.1-6, built, unreleased in 0.8.13); v2 Must with
+- **Acceptance by the receiver** — v1 Should, parked in v1.1 (V1.1-6, built, released in 0.8.13); v2 Must with
   e-signature (V2-H1) · 🟢 without e-signature
 - **Accessories** — v1 (G1) · ✅ 0.2.2
 - **Accounting (ERP) connectors** — v2 Could (export, V2-E11); v3 Should (V3-F5)

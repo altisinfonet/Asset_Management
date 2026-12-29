@@ -1464,7 +1464,7 @@ Every feature name, where it lives, and its state. "Story" is the backlog ID; v1
 - **Sign-in (email, password, two-step)** — M1, ✅ 0.1.0; on the phone M3, ✅ 0.3.1
 - **Sign-in on its own database account** — M4, 🟢 0.4.0 (`M4-DB-01`)
 - **Signature capture** — v2 Must, ⏳
-- **Slack and Teams** — v1.1, 🟢 built, unreleased (in 0.8.13)
+- **Slack and Teams** — v1.1, 🟢 built, released (in 0.8.13)
 - **SOC 2** — Type I at M6 (`M6-SEC-04`), 👤 F-20; Type II v2
 - **SSO** — see Google / Microsoft sign-in, SAML
 - **Status page** — M4 or M6, ⏳ (`M6-MON-02`)

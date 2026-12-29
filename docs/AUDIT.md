@@ -7464,7 +7464,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   `-u-nu-latn`: the output is converted again and a unit test pins it, a device check is the founder's); a Bengali
   invoice PDF opened in a printer or an accounting program; Paddle's real checkout (English).
 
-### B.150 The nightly Performance check tells why it failed - 2026-12-23 (unreleased, in 0.8.13)
+### B.150 The nightly Performance check tells why it failed - 2026-12-23 (released in 0.8.13)
 
 - **Found:** `perf.yml` (nightly, 01:30 UTC) failed on 2026-12-04/05/06, 12-08 to 12-13 and every night since 12-15;
   it passed on 12-07 and 12-14. Step **Measure budgets** (`scripts/ci/perf-check.mjs`) ended with exit code 1 on
@@ -7481,7 +7481,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Open:** the missed budget itself, read from the first nightly after the push; then a fix or a budget change with
   its reason.
 
-### B.151 Slack and Microsoft Teams alerts - 2026-12-23 (unreleased, in 0.8.13)
+### B.151 Slack and Microsoft Teams alerts - 2026-12-23 (released in 0.8.13)
 
 - **Built:** V1.1-3 (ED-108): three tables (migrations 1060, 1061), nine API operations, the Channels section of
   Settings > Notification rules, the plan feature `chat_alerts`.
@@ -7514,7 +7514,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   The 20-channel limit is count-then-insert, so two simultaneous creates could reach 21. **Send a test** has only the
   general API rate limit.
 
-### B.152 The receiver's confirmation of a hand-over - 2026-12-24 (unreleased, in 0.8.13)
+### B.152 The receiver's confirmation of a hand-over - 2026-12-24 (released in 0.8.13)
 
 - **Built:** V1.1-6 (ED-109): migration 1080 (columns on `app.assignment`, `identity.receipt_token`), six API
   operations, the setting, the web page `/confirm-receipt`, the hand-over screen on web and phone, the asset list filter,
@@ -7550,7 +7550,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   API, sees the page address with the token, as for other mailed links. Other mailed-link pages (invitation, password
   reset) still send their address as Referer: older, not part of this change.
 
-### B.153 The sales demo organisation and its reset - 2026-12-24 (unreleased, in 0.8.13)
+### B.153 The sales demo organisation and its reset - 2026-12-24 (released in 0.8.13)
 
 - **Built:** ED-110: the shared demo wipe, `demo:sales-tenant`, migration 1100 (`tenant_overview.demo_kind`, mail status
   `dropped`), the job `sales_demo.reset`, two operator operations, the Demo badge and dialog, safety inside the demo.
@@ -7579,7 +7579,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   console's lock. Another Administrator in the demo can sign the Owner out. Refill warnings carry the database error
   message. Slack, Teams and webhook links added during a demo are real.
 
-### B.154 GitHub Actions inside a private repository's Free plan - 2026-12-24 (unreleased, in 0.8.13)
+### B.154 GitHub Actions inside a private repository's Free plan - 2026-12-24 (released in 0.8.13)
 
 - **Why:** the repository is to become private on the Free plan (about 2,000 minutes a month, 500 MB storage).
 - **Change:** pull requests and pushes to `main` run `check`, the dependency audit and the secret scan; the long jobs
@@ -7590,7 +7590,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   test shows only at a full run; no SAST once private.
 - **Not tested:** nothing here has run on GitHub yet, including the clean-up against the real package API.
 
-### B.155 The API's own contract without the operator console - 2026-12-28 (unreleased, in 0.8.13)
+### B.155 The API's own contract without the operator console - 2026-12-28 (released in 0.8.13)
 
 - **Why:** `GET /v1/openapi.json` (public, no sign-in) listed the 49 operator console operations and their schemas,
   while the documentation site's copy already left them out (`apps/docs/scripts/lib/openapi-public.mjs`). Every one
@@ -7606,7 +7606,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   console in general words, as the documentation site does. The whole contract stays readable in the repository
   while it is public.
 
-### B.156 Mailed-link secrets kept out of the request log - 2026-12-28 (unreleased, in 0.8.13)
+### B.156 Mailed-link secrets kept out of the request log - 2026-12-28 (released in 0.8.13)
 
 - **Why:** the pages opened from mailed links read their secret from the address (`?token=`). The web's
   `strict-origin-when-cross-origin` sends the whole address as `Referer` on same-origin calls, and the API's request
@@ -7623,7 +7623,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Given up / not covered:** logs written before the deploy keep whatever they held; the web server's own access
   log (Traefik, Coolify) sees the page address itself, as for any link.
 
-### B.157 node-forge 1.5.0 for Expo's developer tool, a founder exception to the two-week rule - 2026-12-29 (unreleased, in 0.8.13)
+### B.157 node-forge 1.5.0 for Expo's developer tool, a founder exception to the two-week rule - 2026-12-29 (released in 0.8.13)
 
 - **Why:** the daily Security workflow's production audit (`pnpm audit --prod --audit-level high`, no exceptions)
   failed on two high advisories published 2026-12-27 against node-forge 1.4.4: GHSA-9qhm-wq3j-j774 (forge.http's host
@@ -7640,7 +7640,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   version; the exposure is limited to machines that run the Expo CLI (developers, CI). Remove the override once
   `@expo/cli` asks for node-forge 1.5.0 or newer itself.
 
-### B.158 The two-week wait for new packages enforced by pnpm - 2026-12-29 (unreleased, in 0.8.13)
+### B.158 The two-week wait for new packages enforced by pnpm - 2026-12-29 (released in 0.8.13)
 
 - **Why:** B.157 found that `minimumReleaseAge` was not set: the two-week rule for new releases was followed by hand,
   and pnpm 12 accepted node-forge 1.5.0 two days after its release.

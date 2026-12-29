@@ -86,7 +86,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Purpose | The organisation's record of who had what, when and where |
 | Retention | Kept while the organisation keeps the asset. `asset_history` monthly partitions are dropped after **84 months** (`ASSET_HISTORY_RETENTION_MONTHS`, service-wide). After erasure of a person these rows stay but point at "Erased person"; **free-text notes are not scrubbed** |
 
-**Receiver's confirmation of a hand-over (ED-109; unreleased, in 0.8.13).** Off unless an organisation asks.
+**Receiver's confirmation of a hand-over (ED-109; released in 0.8.13).** Off unless an organisation asks.
 
 | Item | Detail |
 | ---- | ------ |
@@ -160,7 +160,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 - **Snipe-IT importer**: a one-off connection to the organisation's own Snipe-IT; its token is stored encrypted and
   the staging rows are cleared (import rows after **30 days**, `IMPORT_ROW_RETENTION_DAYS`).
 
-### J2. Slack and Microsoft Teams channels (ED-108; unreleased, in 0.8.13)
+### J2. Slack and Microsoft Teams channels (ED-108; released in 0.8.13)
 
 | Item | Detail |
 | ---- | ------ |

@@ -106,7 +106,7 @@
       },
       "phone": {
         "q": "Existe-t-il une application mobile ?",
-        "a": "Oui, pour iPhone et Android : scannez une étiquette pour voir l’équipement, l’attribuer ou enregistrer son retour, prendre des photos, enregistrer une réparation et faire un inventaire. Elle est actuellement en test et arrivera sur l’App Store et Google Play au lancement public."
+        "a": "Oui, pour iPhone et Android : scannez une étiquette pour voir l’appareil, prêtez-le ou récupérez-le, prenez des photos, enregistrez une réparation et faites un inventaire. Elle arrive bientôt sur l’App Store et Google Play."
       },
       "import": {
         "q": "Puis-je reprendre ma liste existante ?",
@@ -169,7 +169,7 @@
       },
       "phone": {
         "title": "Application mobile",
-        "short": "Une application pour iPhone et Android pour le travail loin du bureau. Elle arrivera sur l’App Store et Google Play au lancement public.",
+        "short": "Une app pour iPhone et Android pour le travail loin du bureau. Bientôt sur l’App Store et Google Play.",
         "points": {
           "p1": "Scannez une étiquette pour voir l’équipement, puis attribuez-le, reprenez-le ou transférez-le, avec une photo de son état.",
           "p2": "Tenez le guichet de prêt : scannez le badge de l’emprunteur puis les appareils à la suite, ou enregistrez plusieurs retours d’un coup.",
@@ -280,8 +280,8 @@
     "title": "Des formules simples selon les équipements actifs",
     "lead": "Commencez gratuitement et passez à la formule supérieure quand vous avez plus d’appareils. Les prix sont affichés dans votre devise, hors taxes.",
     "plansHeading": "Formules",
-    "gstNote": "La GST (18 %) est ajoutée au moment du paiement. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
-    "taxNoteLocal": "Les prix sont hors taxes ; un paiement avec une carte émise hors d'Inde est sans GST. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
+    "gstNote": "La GST (18 %) est ajoutée au paiement. Les prix peuvent changer ; un prix plus élevé ne s’applique à un abonnement existant qu’après un préavis de 30 jours. Les limites, le stockage et les conditions d’Enterprise sont convenus avec vous.",
+    "taxNoteLocal": "Les prix sont hors taxes ; un paiement avec une carte émise hors de l’Inde n’inclut pas de GST. Les prix peuvent changer ; un prix plus élevé ne s’applique à un abonnement existant qu’après un préavis de 30 jours. Les limites, le stockage et les conditions d’Enterprise sont convenus avec vous.",
     "includedHeading": "Dans toutes les formules",
     "points": {
       "active": {

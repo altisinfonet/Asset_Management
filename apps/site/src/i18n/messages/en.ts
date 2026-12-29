@@ -121,7 +121,7 @@ export const en = {
       },
       phone: {
         q: 'Is there a phone app?',
-        a: 'Yes, for iPhone and Android: scan a label to see the asset, check it out or in, take photos, log a repair and run a stocktake. It is being tested now and comes to the App Store and Google Play with the public launch.',
+        a: 'Yes, for iPhone and Android: scan a label to see the asset, check it out or in, take photos, log a repair and run a stocktake. It is coming soon to the App Store and Google Play.',
       },
       import: {
         q: 'Can I bring my existing list?',
@@ -188,7 +188,7 @@ export const en = {
       phone: {
         title: 'Phone app',
         short:
-          'An app for iPhone and Android for the work away from the desk. It comes to the App Store and Google Play with the public launch.',
+          'An app for iPhone and Android for the work away from the desk. Coming soon to the App Store and Google Play.',
         points: {
           p1: 'Scan a label to see the asset, then check it out, check it in or transfer it, with a photo of its condition.',
           p2: 'Run the loaner desk: scan the borrower’s badge and the devices one after another, or check many in at once.',
@@ -303,9 +303,9 @@ export const en = {
     lead: 'Start free and move up when you have more devices. Prices are shown in your currency, before tax.',
     plansHeading: 'Plans',
     gstNote:
-      'GST (18 %) is added at checkout. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
+      "GST (18 %) is added at checkout. Prices may change; a higher price applies to an existing subscription only after 30 days' notice. Enterprise limits, storage and terms are agreed with you.",
     taxNoteLocal:
-      'Prices are before tax; a payment with a card issued outside India has no GST. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
+      "Prices are before tax; a payment with a card issued outside India has no GST. Prices may change; a higher price applies to an existing subscription only after 30 days' notice. Enterprise limits, storage and terms are agreed with you.",
     includedHeading: 'On every plan',
     points: {
       active: {

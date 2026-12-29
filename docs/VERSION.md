@@ -113,6 +113,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   and the page no longer speaks of a launch to come (the planned penetration test is no longer announced); the session limits are said to be the web's (the phone app
   stays signed in longer), and an organisation that leaves has its data deleted 30 days later, as the Privacy policy
   says. All seven languages.
+- **The website without "public launch" promises:** the pricing notes say prices may change, with a higher price
+  for an existing subscription only after 30 days' notice (as the Terms say), instead of "provisional until the
+  public launch"; the phone app is "coming soon" to the App Store and Google Play. All seven languages.
 - **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one
   request, a reset already running (started in another tab) is followed to its end, the window stops asking and says
   so when the status cannot be read, and **Close** gets the keyboard focus at the end.

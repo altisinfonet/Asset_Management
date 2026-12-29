@@ -106,7 +106,7 @@
       },
       "phone": {
         "q": "Gibt es eine Smartphone-App?",
-        "a": "Ja, für iPhone und Android: Scannen Sie ein Etikett, um das Asset zu sehen, es auszugeben oder zurückzunehmen, Fotos aufzunehmen, eine Reparatur zu erfassen und eine Inventur durchzuführen. Sie wird gerade getestet und erscheint mit dem öffentlichen Start im App Store und bei Google Play."
+        "a": "Ja, für iPhone und Android: ein Etikett scannen, um das Gerät zu sehen, es aus- oder zurückgeben, Fotos aufnehmen, eine Reparatur erfassen und eine Inventur durchführen. Sie kommt bald in den App Store und zu Google Play."
       },
       "import": {
         "q": "Kann ich meine bestehende Liste übernehmen?",
@@ -169,7 +169,7 @@
       },
       "phone": {
         "title": "Smartphone-App",
-        "short": "Eine App für iPhone und Android für die Arbeit abseits des Schreibtischs. Sie erscheint zum öffentlichen Start im App Store und bei Google Play.",
+        "short": "Eine App für iPhone und Android für die Arbeit abseits des Schreibtischs. Bald im App Store und bei Google Play.",
         "points": {
           "p1": "Scannen Sie ein Etikett, um das Asset zu sehen, und geben Sie es dann aus, nehmen Sie es zurück oder übertragen Sie es, mit einem Foto seines Zustands.",
           "p2": "Führen Sie die Ausleihe: Scannen Sie den Ausweis der ausleihenden Person und die Geräte nacheinander oder nehmen Sie viele auf einmal zurück.",
@@ -280,8 +280,8 @@
     "title": "Einfache Tarife nach aktiven Assets",
     "lead": "Starten Sie kostenlos und wechseln Sie nach oben, wenn Sie mehr Geräte haben. Die Preise werden in Ihrer Währung ohne Steuern angezeigt.",
     "plansHeading": "Tarife",
-    "gstNote": "Die GST (18 %) wird beim Bezahlen hinzugerechnet. Die Preise sind bis zum öffentlichen Start vorläufig. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
-    "taxNoteLocal": "Die Preise verstehen sich ohne Steuern; eine Zahlung mit einer außerhalb Indiens ausgestellten Karte ist ohne GST. Die Preise sind bis zum öffentlichen Start vorläufig. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
+    "gstNote": "Die GST (18 %) wird an der Kasse hinzugefügt. Preise können sich ändern; ein höherer Preis gilt für ein bestehendes Abonnement erst nach 30 Tagen Vorankündigung. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
+    "taxNoteLocal": "Preise verstehen sich vor Steuern; eine Zahlung mit einer außerhalb Indiens ausgegebenen Karte enthält keine GST. Preise können sich ändern; ein höherer Preis gilt für ein bestehendes Abonnement erst nach 30 Tagen Vorankündigung. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
     "includedHeading": "In jedem Tarif",
     "points": {
       "active": {

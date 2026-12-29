@@ -471,207 +471,248 @@
     "guidesText": "Une aide pas à pas pour l’import, les étiquettes, les journées de prêt, les inventaires et plus encore."
   },
   "legal": {
-    "draftMarker": "PROJET POUR L’AVOCAT.",
-    "draftBanner": "Ceci est un projet de structure et de rédaction en langage clair, préparé pour être relu par un avocat. Il ne constitue pas un conseil juridique et n’est pas encore en vigueur ; le texte entre [crochets] reste à compléter.",
-    "lastUpdated": "Dernière mise à jour : {date}",
-    "datePlaceholder": "[Date]",
-    "contents": "Sommaire"
+    "lastUpdated": "Dernière mise à jour : {date}",
+    "updatedDate": "29 décembre 2026",
+    "contents": "Sommaire",
+    "bindingNote": "Cette traduction vous est fournie pour votre commodité. En cas de divergence avec le texte anglais, le texte anglais prévaut."
   },
   "privacy": {
-    "metaTitle": "Politique de confidentialité (projet)",
-    "metaDescription": "Comment {company} traite les données personnelles dans {product}. Projet soumis à relecture juridique.",
+    "metaTitle": "Politique de confidentialité",
+    "metaDescription": "Comment {company} collecte, utilise, partage et protège les données personnelles dans {product}.",
     "title": "Politique de confidentialité",
-    "lead": "Comment {company} traite les données personnelles dans {product}.",
+    "lead": "Comment {company} collecte, utilise, partage et protège les données personnelles dans {product}.",
     "sections": {
       "who": {
         "heading": "Qui nous sommes",
         "paragraphs": {
-          "p1": "{product} est un service exploité par {company}, {address} (« nous »). Cette politique explique quelles données personnelles nous traitons lorsque vous visitez ce site web, vous inscrivez, utilisez {product} sur le web ou sur téléphone, ou nous contactez.",
-          "p2": "Pour les enregistrements qu’une organisation conserve dans {product} (ses personnes, ses appareils et leur historique), l’organisation est le fiduciaire des données (Data Fiduciary) et nous traitons ces données pour son compte et selon ses instructions, en tant que son sous-traitant des données (Data Processor). Pour nos propres comptes, notre facturation et notre site web, nous sommes le fiduciaire des données. [Avocat : confirmer les rôles et la rédaction de l’accord de traitement des données.]"
+          "p1": "{product} est un service de {company} (CIN {cin}), {address} (« {product} », « nous »). Cette politique explique quelles données personnelles nous traitons lorsque vous visitez nos sites web, vous inscrivez, utilisez {product} sur le web, dans l’application mobile ou par l’API, ou nous contactez, et quels sont vos droits.",
+          "p2": "Pour nos propres comptes, l’inscription, la facturation, nos sites web, l’assistance et la sécurité du service, nous décidons pourquoi et comment les données personnelles sont utilisées : nous sommes le Data Fiduciary (fiduciaire des données) au sens du Digital Personal Data Protection Act, 2023 (DPDP Act) indien, et le responsable du traitement au sens du RGPD (GDPR) et du UK GDPR.",
+          "p3": "Pour les enregistrements qu’une organisation tient dans {product} (ses personnes, comme les salariés ou les élèves, les appareils qu’elles détiennent, les photos, l’historique et le journal d’audit), c’est l’organisation qui décide pourquoi et comment ces données sont utilisées. L’organisation est le Data Fiduciary (responsable du traitement) et nous ne traitons les données que pour son compte et sur ses instructions documentées, en tant que son Data Processor (sous-traitant). Si votre organisation vous enregistre, veuillez adresser d’abord à votre organisation vos questions et demandes concernant ces enregistrements ; nous l’aidons à y répondre."
         }
       },
       "data": {
-        "heading": "Quelles données personnelles nous traitons",
+        "heading": "Les données personnelles que nous traitons",
         "items": {
-          "i1": "Données de compte : nom, adresse e-mail, mot de passe (stocké uniquement sous forme d’empreinte à sens unique), paramètres de vérification en deux étapes, les organisations dont vous faites partie et votre rôle.",
-          "i2": "Enregistrements conservés par votre organisation : les personnes qui détiennent des appareils (nom, e-mail, numéro d’employé ou d’élève, service, fonction, téléphone, notes), ainsi que qui a eu quel appareil, quand et où.",
-          "i3": "Photos et fichiers envoyés par votre organisation (photos prises lors de l’attribution ou du retour, pièces jointes). L’application mobile retire les données de localisation des photos avant l’envoi.",
-          "i4": "Données d’utilisation et de sécurité : heures de connexion, adresses IP, type d’appareil et de navigateur, journal d’audit des modifications et rapports d’erreurs.",
-          "i5": "Données de facturation : le contact de facturation, les factures et l’état des paiements. Les données de carte et UPI sont traitées par notre prestataire de paiement [Razorpay] et ne sont jamais stockées par nous.",
-          "i6": "Échanges avec l’assistance et les accès d’assistance que vous accordez.",
-          "i7": "Ce site web ne dépose aucun cookie publicitaire ni de mesure d’audience. [À mettre à jour si une mesure d’audience est ajoutée.]"
+          "i1": "Données de compte : nom, adresse e-mail, mot de passe (conservé uniquement sous forme d’empreinte Argon2id irréversible, jamais lisible par nous), paramètres de langue et régionaux, paramètres de la vérification en deux étapes, les organisations dont vous êtes membre et votre rôle. Si vous choisissez « Se connecter avec Google » ou « Se connecter avec Microsoft », l’identifiant de compte, le nom et l’adresse e-mail que ce fournisseur nous communique.",
+          "i2": "Enregistrements tenus par votre organisation : les personnes qui détiennent des appareils (par exemple nom, e-mail, numéro de salarié ou d’élève, service, fonction, numéro de téléphone et notes), quel appareil elles avaient, quand et où, les prêts, les réparations et les inventaires.",
+          "i3": "Les photos et fichiers que votre organisation téléverse, comme les photos prises lors de la remise ou du retour et les pièces jointes. L’application mobile supprime les données de localisation des photos avant leur téléversement.",
+          "i4": "Données d’utilisation et de sécurité : heures de connexion, adresses IP et le pays qui en est déduit, type d’appareil et de navigateur, le journal d’audit des modifications, ainsi que les journaux techniques et rapports d’erreur.",
+          "i5": "Données de facturation : le contact et l’adresse de facturation, les identifiants fiscaux comme un GSTIN, les factures, le statut du paiement, ainsi que le réseau de la carte, ses quatre derniers chiffres et le pays d’émission que notre prestataire de paiement communique. Les données complètes de carte, bancaires et UPI sont saisies directement auprès du prestataire de paiement et ne sont jamais conservées par nous.",
+          "i6": "Données d’assistance : vos messages via « Contacter l’assistance » et nos réponses, ainsi que l’accès d’assistance qu’un Administrateur accorde.",
+          "i7": "Cookies : nos sites web publics ne déposent aucun cookie et n’utilisent aucun traceur publicitaire ou de mesure d’audience. L’application {product} ne dépose que les cookies nécessaires pour que vous restiez connecté en toute sécurité et enregistre vos préférences d’affichage dans votre navigateur. Les scripts propres aux prestataires de paiement ne se chargent que sur la page de paiement."
         }
       },
       "why": {
-        "heading": "Pourquoi nous les utilisons",
+        "heading": "Pourquoi nous les utilisons, et sur quelle base",
         "items": {
-          "i1": "Pour fournir {product} : la connexion, les enregistrements, les étiquettes, les notifications et les e-mails que vous demandez.",
-          "i2": "Pour assurer la sécurité du service : détecter les abus, ralentir les tentatives répétées avec un mauvais mot de passe, enquêter sur les incidents.",
-          "i3": "Pour facturer les formules payantes et respecter les obligations fiscales et comptables.",
-          "i4": "Pour répondre aux demandes d’assistance, uniquement avec l’accès que vous accordez.",
-          "i5": "Pour vous informer des évolutions du service et des présentes conditions. [E-mails marketing uniquement avec consentement : à confirmer par l’avocat.]",
-          "i6": "[Avocat : l’avis de consentement et les usages légitimes au titre de la section 7 de la loi DPDP pour chaque finalité.]"
+          "i1": "Pour fournir {product} comme vous et votre organisation le demandez : la connexion, les enregistrements, les étiquettes, les notifications et les e-mails. Base : votre consentement donné lors de l’inscription ou de l’acceptation d’une invitation (DPDP Act), et l’exécution de notre contrat (RGPD).",
+          "i2": "Pour assurer la sécurité du service et de vos données : détecter les abus, bloquer les mots de passe erronés répétés, analyser les fichiers téléversés à la recherche de logiciels malveillants et enquêter sur les incidents. Base : les usages légitimes autorisés par la loi (legitimate uses) et notre intérêt légitime à un service sûr.",
+          "i3": "Pour facturer les formules payantes et respecter nos obligations fiscales, comptables et autres obligations légales. Base : l’obligation légale et l’exécution de notre contrat.",
+          "i4": "Pour répondre aux demandes d’assistance, en utilisant uniquement l’accès qu’un Administrateur accorde. Base : votre demande et notre contrat.",
+          "i5": "Pour informer les Administrateurs des changements importants du service, de leur formule, de ces politiques ou de nos conditions. Nous n’envoyons pas d’e-mails de prospection sans votre accord préalable, et vous pouvez vous désinscrire à tout moment.",
+          "i6": "Nous ne vendons pas de données personnelles, ne les utilisons pas à des fins publicitaires et ne prenons pas de décisions concernant des personnes sur le seul fondement d’un traitement automatisé.",
+          "i7": "Lorsque nous nous fondons sur votre consentement, vous pouvez le retirer à tout moment en écrivant à {email} ou en supprimant votre compte. Le retrait n’affecte pas le traitement effectué auparavant, et certaines fonctionnalités ne peuvent pas fonctionner sans les données dont elles ont besoin."
         }
       },
       "children": {
         "heading": "Données des enfants",
         "paragraphs": {
-          "p1": "Les écoles peuvent enregistrer des élèves en tant que personnes qui empruntent des appareils. L’école est le fiduciaire des données pour ces données et est responsable de tout consentement vérifiable d’un parent ou tuteur exigé par la loi DPDP. {product} ne s’adresse pas aux enfants, et les enfants ne se connectent pas. [Avocat : confirmer les obligations relatives aux données des enfants et toute exemption applicable aux établissements d’enseignement.]"
+          "p1": "{product} est un outil destiné aux organisations et à leur personnel. Les comptes de connexion sont destinés aux adultes, et nous ne créons pas sciemment de comptes pour des enfants (moins de 18 ans en Inde).",
+          "p2": "Les établissements scolaires peuvent enregistrer des élèves comme personnes qui empruntent des appareils. L’établissement est le Data Fiduciary de ces données et il est responsable de tout consentement vérifiable d’un parent ou d’un tuteur que la loi exige. Nous ne traitons les données des élèves que pour fournir le service à l’établissement : nous ne suivons ni ne surveillons jamais le comportement des enfants, ne les profilons pas et ne leur montrons aucune publicité."
         }
       },
       "sharing": {
         "heading": "Avec qui nous les partageons",
         "paragraphs": {
-          "p1": "Nous ne vendons pas de données personnelles. Nous faisons appel aux prestataires suivants (sous-traitants ultérieurs), chacun tenu par contrat de protéger les données :"
+          "p1": "Nous ne partageons des données personnelles qu’avec les prestataires dont nous avons besoin pour faire fonctionner {product} (sous-traitants ultérieurs), chacun étant tenu par un contrat écrit de les protéger et de ne les utiliser que pour nous :"
         },
         "items": {
-          "i1": "[Hébergeur cloud et région]",
-          "i2": "[Prestataire d’envoi d’e-mails]",
-          "i3": "[Razorpay] : paiements",
-          "i4": "[Prestataire de suivi des erreurs et de supervision]",
-          "i5": "Les autorités, lorsque la loi l’exige."
+          "i1": "Hébergement cloud : nos serveurs et la base de données, en {region}.",
+          "i2": "Cloudflare : le stockage des fichiers et des sauvegardes (Cloudflare R2), nos noms de domaine et le réseau placé devant nos sites web.",
+          "i3": "Brevo (France) : l’envoi des e-mails du service.",
+          "i4": "Prestataires de paiement, pour les formules payantes uniquement : Razorpay, Cashfree ou PayU en Inde ; hors d’Inde, Paddle, qui vous vend la formule en tant que notre revendeur et Merchant of Record (vendeur officiel), ou Stripe. Ils reçoivent ce dont ils ont besoin pour encaisser le paiement.",
+          "i5": "Seulement si vous les choisissez : Google ou Microsoft pour « Se connecter avec Google » ou « Se connecter avec Microsoft » ; Expo, Apple et Google pour délivrer les notifications push à l’application mobile ; et les services que votre organisation connecte elle-même, comme ses webhooks ou ses canaux Slack ou Microsoft Teams.",
+          "i6": "Les autorités, juridictions ou régulateurs lorsque la loi l’exige, et les conseils professionnels tenus à la confidentialité.",
+          "i7": "Un acquéreur ou successeur si {company} ou {product} est vendu ou fait l’objet d’une fusion, dans le cadre de cette politique, après vous en avoir informé.",
+          "i8": "Nous informons les Administrateurs avant d’ajouter un nouveau sous-traitant ultérieur. Écrivez à {email} pour obtenir la liste à jour."
         }
       },
       "where": {
-        "heading": "Où les données sont stockées",
+        "heading": "Où les données sont stockées et transférées",
         "paragraphs": {
-          "p1": "Le service est hébergé dans le pays suivant : {region}. [Avocat : tout transfert hors de l’Inde et les pays de destination possibles.]"
+          "p1": "Nos serveurs et la base de données se trouvent en {region}. Les fichiers, les photos et les sauvegardes chiffrées sont stockés chez Cloudflare R2, et certains de nos prestataires (comme notre prestataire d’e-mails et les prestataires de paiement hors d’Inde) traitent des données dans d’autres pays, notamment dans l’Union européenne et aux États-Unis.",
+          "p2": "Nous ne transférons des données personnelles hors d’Inde que dans la mesure permise par le DPDP Act, et jamais vers un pays que le gouvernement indien a soumis à restriction. Pour les personnes situées dans l’Espace économique européen, au Royaume-Uni ou en Suisse, nous utilisons les clauses contractuelles types de la Commission européenne ou leur équivalent britannique lorsque la loi les exige."
         }
       },
       "retention": {
         "heading": "Combien de temps nous les conservons",
         "items": {
-          "i1": "Les enregistrements sont conservés tant que votre organisation utilise le service ; l’organisation peut les supprimer ou les exporter à tout moment.",
-          "i2": "Le journal d’audit est conservé pendant la durée choisie par votre organisation, dans la limite de sa formule (de 1 à 36 mois).",
-          "i3": "Lorsque vous supprimez votre compte, il est désactivé immédiatement et vos données personnelles sont effacées au bout de 7 jours ; les enregistrements de l’organisation restent avec « Personne effacée » à la place de votre nom.",
-          "i4": "Lorsqu’une organisation part, toutes ses données sont supprimées [sous N jours]. Les sauvegardes sont écrasées selon leur calendrier habituel [N jours].",
-          "i5": "Les données de facturation sont conservées aussi longtemps que l’exige la législation fiscale [N ans]."
+          "i1": "Les enregistrements d’une organisation sont conservés tant que l’organisation utilise {product}. Ses Administrateurs peuvent les corriger, les supprimer ou les exporter à tout moment.",
+          "i2": "Le journal d’audit est conservé pendant la durée que l’organisation choisit, dans la limite permise par sa formule (1 à 36 mois).",
+          "i3": "Lorsque vous supprimez votre compte, il est désactivé immédiatement et vos données personnelles sont effacées 7 jours plus tard. Les enregistrements de l’organisation sont conservés et affichent « Personne effacée » à la place de votre nom.",
+          "i4": "Lorsqu’une organisation est résiliée, ses données sont conservées pendant 30 jours (afin qu’elle puisse encore en obtenir une copie), puis supprimées, sauf si la loi nous impose de les conserver plus longtemps. Les fichiers d’export de données sont supprimés après 7 jours. Les sauvegardes chiffrées sont écrasées dans un délai de 35 jours.",
+          "i5": "Les factures et les documents de facturation sont conservés pendant 8 ans, comme l’exigent le droit fiscal et le droit des sociétés indiens.",
+          "i6": "Les journaux techniques et de sécurité ne sont conservés que le temps nécessaire à la protection du service et selon ce que la loi exige, puis supprimés."
         }
       },
       "security": {
         "heading": "Comment nous les protégeons",
         "paragraphs": {
-          "p1": "Les données de chaque organisation sont séparées dans la base de données elle-même, les secrets sont chiffrés, les mots de passe sont hachés avec Argon2id, la vérification en deux étapes est disponible pour tous, et notre équipe d’assistance ne voit les données d’une organisation qu’avec le consentement limité dans le temps d’un Administrateur. Consultez la page Sécurité pour plus de détails. En cas de violation de données personnelles, nous informons les organisations concernées et le Data Protection Board of India (Conseil indien de protection des données) comme l’exige la loi."
+          "p1": "Les données de chaque organisation sont séparées dans la base de données elle-même, les connexions sont chiffrées, les secrets sont chiffrés au repos, les mots de passe sont hachés avec Argon2id, les fichiers téléversés sont analysés à la recherche de logiciels malveillants, et la vérification en deux étapes est disponible pour tous. Notre équipe d’assistance ne peut voir les données d’une organisation que pendant qu’un Administrateur a accordé un accès d’assistance limité dans le temps, et chacun de ces accès est enregistré. Consultez notre page Sécurité pour plus de détails.",
+          "p2": "Si une violation de données personnelles vous concerne, nous en informerons sans retard injustifié les organisations et les personnes concernées, ainsi que le Data Protection Board of India et les autres autorités, comme la loi l’exige."
         }
       },
       "rights": {
         "heading": "Vos droits",
         "items": {
-          "i1": "Accès : demander quelles données personnelles nous détenons sur vous et comment elles sont utilisées.",
-          "i2": "Rectification et effacement : corriger, compléter, mettre à jour ou effacer vos données. Vous pouvez supprimer votre propre compte à tout moment (voir « Supprimer votre compte »).",
-          "i3": "Retirer votre consentement lorsque le traitement repose sur le consentement.",
-          "i4": "Traitement des réclamations : porter réclamation auprès de notre responsable des réclamations (Grievance Officer), puis auprès du Data Protection Board of India.",
-          "i5": "Désigner une personne pour exercer vos droits en cas de décès ou d’incapacité.",
-          "i6": "Si votre organisation conserve votre fiche (par exemple en tant qu’élève ou employé), adressez-vous d’abord à l’organisation ; nous l’aidons à répondre. Sinon, écrivez à {email}."
+          "i1": "Accès : un résumé des données personnelles que nous détenons à votre sujet, de la manière dont nous les utilisons et des destinataires avec qui nous les avons partagées.",
+          "i2": "Rectification et effacement : corriger, compléter, mettre à jour ou effacer vos données. Vous pouvez supprimer votre propre compte à tout moment (voir « Supprimer votre compte »).",
+          "i3": "Retirer votre consentement lorsque nous nous fondons sur celui-ci.",
+          "i4": "Désigner une autre personne pour exercer vos droits en cas de décès ou d’incapacité à agir vous-même.",
+          "i5": "Si vous vous trouvez dans l’Espace économique européen, au Royaume-Uni ou en Suisse, également : vous opposer au traitement ou en demander la limitation, la portabilité des données, et introduire une réclamation auprès de votre autorité locale de protection des données.",
+          "i6": "Pour exercer vos droits, écrivez à {email} depuis l’adresse e-mail de votre compte. Nous pouvons vous demander de confirmer votre identité, et nous répondons dans un délai de 30 jours. Si votre organisation tient votre enregistrement, veuillez d’abord vous adresser à votre organisation."
         }
       },
       "grievance": {
-        "heading": "Responsable des réclamations",
+        "heading": "Responsable des réclamations (Grievance Officer)",
         "paragraphs": {
-          "p1": "[Nom], responsable des réclamations, {company}, {address}. E-mail : {email}. Nous répondons sous [N jours]."
+          "p1": "Neil Basu, cofondateur et responsable des réclamations (Grievance Officer), {company}, {address}. E-mail : {email} (objet « Grievance »).",
+          "p2": "Nous accusons réception de chaque réclamation et la traitons aussi rapidement que possible, et en tout état de cause dans le délai prévu par la loi (90 jours au plus). Si notre réponse ne vous satisfait pas, vous pouvez saisir le Data Protection Board of India ou, dans l’Espace économique européen ou au Royaume-Uni, votre autorité de protection des données."
         }
       },
       "changes": {
         "heading": "Modifications de cette politique",
         "paragraphs": {
-          "p1": "Nous annoncerons toute modification importante par e-mail aux Administrateurs et dans l’application [N jours] avant son entrée en vigueur."
+          "p1": "Nous informerons les Administrateurs par e-mail et afficherons un avis dans l’application au moins 30 jours avant qu’une modification substantielle prenne effet. La date en haut de la page indique la dernière version.",
+          "p2": "La détermination du pays à partir des adresses IP utilise IP Geolocation by DB-IP (https://db-ip.com)."
         }
       }
     }
   },
   "terms": {
-    "metaTitle": "Conditions d’utilisation (projet)",
-    "metaDescription": "Les conditions d’utilisation de {product}. Projet soumis à relecture juridique.",
+    "metaTitle": "Conditions d’utilisation",
+    "metaDescription": "Les conditions d’utilisation de {product}, y compris les formules, le paiement et les remboursements.",
     "title": "Conditions d’utilisation",
-    "lead": "Les conditions d’utilisation de {product}.",
+    "lead": "Les conditions d’utilisation de {product}, y compris les formules, le paiement et les remboursements.",
     "sections": {
       "agreement": {
         "heading": "Le contrat",
         "paragraphs": {
-          "p1": "Les présentes conditions constituent un contrat entre {company} et l’organisation qui s’inscrit à {product} sur {siteUrl} (« vous »). La personne qui procède à l’inscription confirme qu’elle est habilitée à les accepter au nom de l’organisation."
+          "p1": "Ces conditions constituent un contrat entre {company} (CIN {cin}), {address} (« nous »), et l’organisation qui s’inscrit à {product} sur {siteUrl} ou accepte ces conditions dans l’application (« vous »). La personne qui les accepte confirme qu’elle est habilitée à le faire pour l’organisation.",
+          "p2": "Notre Politique de confidentialité et, pour les données que votre organisation tient dans {product}, nos conditions de traitement des données font partie de ce contrat. {product} est un service destiné aux organisations et à leur personnel, et non à un usage personnel ou domestique."
         }
       },
       "accounts": {
         "heading": "Comptes",
         "items": {
-          "i1": "Chaque utilisateur dispose de son propre compte ; conservez en lieu sûr les mots de passe et les codes de récupération.",
-          "i2": "Les Administrateurs décident qui a accès et avec quel rôle, et sont responsables des personnes qu’ils invitent.",
-          "i3": "Une seule organisation Free par personne ; davantage d’organisations avec une formule payante."
+          "i1": "Chaque utilisateur dispose de sa propre connexion. Conservez en lieu sûr les mots de passe et les codes de récupération et prévenez-nous immédiatement à {email} si vous pensez qu’un compte a été utilisé de manière abusive.",
+          "i2": "Les Administrateurs décident qui a accès et avec quel rôle, et sont responsables des personnes qu’ils invitent et de ce qui est fait avec les comptes de leur organisation.",
+          "i3": "Une seule organisation Free par personne ; davantage d’organisations nécessitent une formule payante."
         }
       },
       "plans": {
         "heading": "Formules, prix et paiement",
         "items": {
-          "i1": "Les formules sont limitées par le nombre d’équipements actifs ; les équipements retirés du service, cédés et archivés ne comptent pas. Les utilisateurs sont illimités.",
-          "i2": "Les formules payantes sont facturées mensuellement ou annuellement à l’avance, en roupies indiennes, GST en sus, par l’intermédiaire de notre prestataire de paiement, et se renouvellent automatiquement jusqu’à leur résiliation.",
-          "i3": "Lorsqu’une organisation dépasse la limite de sa formule, elle peut toujours tout consulter, modifier et exporter, mais ne peut plus rien ajouter tant qu’elle n’est pas passée à une formule supérieure ou n’a pas retiré du service des équipements.",
-          "i4": "[Remboursements, résiliation et fin d’une période payée : à décider par l’avocat et le fondateur.]",
-          "i5": "Les formules Enterprise font l’objet d’un accord écrit ; cet accord prévaut sur les présentes conditions en cas de divergence.",
-          "i6": "[Changements de prix : préavis de N jours ; un abonnement conserve son prix jusqu’à son renouvellement.]"
+          "i1": "Les formules sont limitées par le nombre d’équipements actifs, de licences logicielles, l’espace de stockage et les requêtes API, comme indiqué sur notre page de tarifs. Les équipements retirés, cédés et archivés ne sont pas comptés. Le nombre d’utilisateurs est illimité.",
+          "i2": "Les formules payantes sont payées mensuellement ou annuellement d’avance, dans la devise affichée lors du paiement, et se renouvellent automatiquement jusqu’à leur résiliation.",
+          "i3": "En Inde, nous vous vendons directement, en roupies indiennes plus la GST, via Razorpay, Cashfree ou PayU. Les renouvellements suivent les règles de la Reserve Bank of India : votre banque ou votre prestataire vous prévient avant chaque prélèvement, et les renouvellements supérieurs à ₹15,000 nécessitent votre approbation à chaque fois.",
+          "i4": "Hors d’Inde, notre revendeur Paddle.com est le Merchant of Record (vendeur officiel) pour la plupart des commandes : vous achetez la formule auprès de Paddle, qui ajoute et acquitte les taxes locales et émet la facture, et les conditions d’achat de Paddle s’appliquent également à l’achat. Certaines commandes peuvent être prises directement par nous via Stripe.",
+          "i5": "Changements de prix : un prix plus bas s’applique à partir de votre prochain renouvellement. Un prix plus élevé ne s’applique à un abonnement existant que pour les renouvellements qui commencent au moins 30 jours après que nous vous en avons informé par e-mail, afin que vous puissiez résilier avant.",
+          "i6": "Si un paiement échoue, il est retenté et votre formule continue de fonctionner pendant 7 jours. Ensuite, les limites de la formule Free s’appliquent jusqu’à ce que vous payiez. Nous ne supprimons jamais de données pour défaut de paiement.",
+          "i7": "Au-delà d’une limite, vous pouvez toujours tout consulter, modifier, restituer, retirer et exporter, mais vous ne pouvez plus rien ajouter tant que vous n’avez pas changé de formule ou retiré des équipements. Les formules payantes par carte peuvent dépasser leur limite d’équipements de 20 % au plus pendant 30 jours, avec un avertissement.",
+          "i8": "Changement de formule : la nouvelle formule est payée et commence immédiatement ; les jours non utilisés de l’ancienne formule ne sont ni remboursés ni crédités, sauf qu’un abonnement via Paddle est ajusté au prorata.",
+          "i9": "Les formules Enterprise sont convenues par écrit ; cet accord prévaut sur ces conditions en cas de divergence."
+        }
+      },
+      "refunds": {
+        "heading": "Résiliation et remboursements",
+        "items": {
+          "i1": "Un Administrateur peut résilier une formule payante à tout moment dans Paramètres > Formule et facturation. La résiliation arrête le prochain renouvellement ; la formule continue de fonctionner jusqu’à la fin de la période déjà payée, puis les limites de la formule Free s’appliquent. Vos données sont conservées.",
+          "i2": "Remboursement sous 14 jours de votre premier paiement : si vous n’êtes pas satisfait, un Administrateur peut demander le remboursement intégral du premier paiement d’un nouvel abonnement payant dans les 14 jours suivant ce paiement, en écrivant à {email} depuis l’adresse de son compte.",
+          "i3": "Les paiements de renouvellement et les changements de formule ne sont pas remboursés, sauf lorsqu’un remboursement est prévu ci-dessous ou exigé par la loi.",
+          "i4": "Nous remboursons intégralement, sans qu’il soit nécessaire de le demander : le même paiement effectué deux fois ; un paiement pour une session de paiement déjà expirée ; une inscription payante dont l’organisation n’a pas été créée dans les 7 jours ; un renouvellement prélevé alors que vous aviez résilié avant le prélèvement ; et un paiement que nous ne pouvons pas accepter pour votre pays (nous vous demandons alors de payer dans la bonne devise).",
+          "i5": "Les remboursements sont effectués sur le moyen de paiement d’origine ; le délai pour qu’ils vous parviennent dépend de votre banque ou de votre prestataire (généralement 5 à 10 jours ouvrés). Un remboursement ne modifie pas à lui seul votre formule. Pour les commandes passées via Paddle, c’est Paddle qui traite le remboursement.",
+          "i6": "Rien dans ces conditions ne limite un droit à remboursement que vous confère la loi de votre pays."
         }
       },
       "use": {
         "heading": "Utilisation acceptable",
         "items": {
-          "i1": "N’enfreignez pas la loi ni les droits d’autrui, et n’envoyez pas de logiciels malveillants.",
-          "i2": "N’essayez pas d’accéder aux données d’une autre organisation, de tester notre sécurité sans autorisation écrite ni de surcharger le service ; l’API a des limites de débit selon la formule.",
-          "i3": "Ne revendez pas le service sans accord avec nous."
+          "i1": "N’utilisez pas {product} pour enfreindre la loi, porter atteinte aux droits d’autrui, ou stocker ou envoyer des logiciels malveillants ou des contenus illicites.",
+          "i2": "N’essayez pas d’accéder aux données d’une autre organisation, de tester notre sécurité sans notre autorisation écrite, de contourner les limites de formule ou de débit, ni de surcharger le service.",
+          "i3": "Ne copiez pas, ne revendez pas et ne fournissez pas {product} à des tiers sans accord écrit avec nous, et ne procédez pas à de l’ingénierie inverse, sauf dans la mesure où la loi le permet.",
+          "i4": "Signalez les problèmes de sécurité à {email}. Nous n’engageons pas d’action contre les personnes qui signalent de bonne foi et suivent notre page Sécurité."
         }
       },
       "data": {
         "heading": "Vos données",
         "items": {
-          "i1": "Vous êtes propriétaire des données que vous saisissez. Nous ne les utilisons que pour fournir le service, comme l’indique la Politique de confidentialité.",
-          "i2": "Vous pouvez exporter toutes vos données à tout moment, y compris après la fin d’une formule payante [pendant N jours].",
-          "i3": "Il vous appartient de disposer du droit d’enregistrer les personnes de votre organisation, y compris de tout consentement requis pour les élèves.",
-          "i4": "[Accord de traitement des données : référence et modalités de signature.]"
+          "i1": "Les données que vous saisissez dans {product} vous appartiennent. Vous nous autorisez à les héberger, copier, traiter et afficher uniquement pour vous fournir, sécuriser et assister le service, comme le décrit notre Politique de confidentialité.",
+          "i2": "Un Administrateur peut exporter toutes les données de votre organisation à tout moment, quelle que soit la formule, y compris après la fin d’une formule payante.",
+          "i3": "Vous êtes responsable des données que vous saisissez et du fait d’avoir le droit d’enregistrer les personnes de votre organisation, y compris de toute information à leur fournir et de tout consentement des parents ou tuteurs que la loi exige pour les élèves.",
+          "i4": "Pour les données personnelles que votre organisation tient dans {product}, nous agissons en tant que votre Data Processor (sous-traitant) et suivons vos instructions ; nos conditions de traitement des données, y compris les clauses contractuelles types lorsque cela est nécessaire, sont disponibles à {email}.",
+          "i5": "Nous ne supprimons pas vos fichiers parce que vous dépassez votre limite de stockage. Si nous introduisons un jour une telle règle, nous modifierons d’abord ces conditions avec un préavis."
         }
       },
       "service": {
         "heading": "Le service",
         "items": {
-          "i1": "Nous nous efforçons de maintenir le service disponible et sécurisé et annonçons à l’avance les maintenances planifiées. [Niveau de service, le cas échéant : à décider par l’avocat et le fondateur.]",
-          "i2": "Nous pouvons améliorer et modifier les fonctionnalités ; nous ne supprimerons pas une fonctionnalité essentielle d’une formule payante pendant sa période payée sans préavis.",
-          "i3": "Notre équipe d’assistance n’accède à votre organisation qu’avec le consentement d’un Administrateur, tel qu’accordé dans l’application."
+          "i1": "Nous nous efforçons de maintenir {product} disponible, sécurisé et sauvegardé, et nous annonçons à l’avance les opérations de maintenance prévues. Sauf disposition contraire d’un accord Enterprise, nous ne garantissons pas un taux de disponibilité précis.",
+          "i2": "Nous améliorons {product} et pouvons modifier des fonctionnalités. Nous ne supprimerons pas une fonctionnalité essentielle d’une formule payante pendant une période que vous avez payée, et nous donnons un préavis d’au moins 6 mois avant une modification de l’API qui rompt une utilisation existante.",
+          "i3": "Notre équipe d’assistance n’accède à votre organisation que pendant qu’un Administrateur a accordé un accès d’assistance dans l’application, pour la durée et avec les droits que l’Administrateur a choisis."
         }
       },
       "ending": {
-        "heading": "Suspension et résiliation",
+        "heading": "Suspension et fin",
         "items": {
-          "i1": "Vous pouvez arrêter à tout moment ; un Administrateur peut d’abord exporter les données.",
-          "i2": "Nous pouvons suspendre une organisation en cas de factures impayées [après N jours] ou de manquement grave aux présentes conditions, avec un préavis lorsque c’est possible.",
-          "i3": "Après la fin d’une organisation, ses données sont supprimées [après N jours]."
+          "i1": "Vous pouvez cesser d’utiliser {product} à tout moment. Pour fermer complètement votre organisation, un Administrateur peut exporter les données et nous en faire la demande à {email}.",
+          "i2": "Nous pouvons suspendre une organisation, après préavis lorsque cela est possible, si elle enfreint gravement ou de manière répétée ces conditions, si elle met en danger la sécurité du service ou d’autres clients, si une facture Enterprise reste impayée après mise en demeure, ou si la loi l’exige. La suspension ne supprime rien et nous la levons une fois la cause résolue.",
+          "i3": "Lorsqu’une organisation est résiliée, nous en informons ses Administrateurs par e-mail, conservons ses données pendant 30 jours afin qu’ils puissent en obtenir une copie, puis les supprimons, à l’exception des factures et des documents que la loi nous impose de conserver.",
+          "i4": "Les sections relatives aux sommes dues, à vos données, à la propriété intellectuelle, à la responsabilité et au droit applicable restent en vigueur après la fin de ce contrat."
         }
       },
       "ip": {
         "heading": "Propriété intellectuelle",
         "paragraphs": {
-          "p1": "{company} est propriétaire de {product}, de son logiciel et de sa marque. Vous obtenez le droit de l’utiliser conformément aux présentes conditions pendant la durée de votre formule."
+          "p1": "{company} est propriétaire de {product}, de son logiciel, de sa documentation et de sa marque. Tant que votre organisation utilise {product} conformément à ces conditions, vous et vos utilisateurs pouvez l’utiliser pour les besoins internes de votre organisation. Si vous nous envoyez des idées ou des commentaires, nous pouvons les utiliser sans aucune obligation envers vous."
         }
       },
       "liability": {
         "heading": "Garanties et responsabilité",
-        "paragraphs": {
-          "p1": "[Exclusion de garanties, plafond de responsabilité (par exemple les sommes payées au cours des 12 derniers mois), exclusions, indemnisation : à rédiger par l’avocat.]"
+        "items": {
+          "i1": "Nous fournissons {product} avec une compétence et un soin raisonnables. En dehors de cela et de ce que la loi ne nous permet pas d’exclure, {product} est fourni « en l’état », sans autre garantie, expresse ou implicite, telle que l’adéquation à un usage particulier.",
+          "i2": "Aucune des parties n’est responsable des pertes indirectes ou consécutives, telles que la perte de bénéfices, de chiffre d’affaires, de clientèle ou d’économies escomptées.",
+          "i3": "Notre responsabilité totale au titre de ce contrat sur toute période de 12 mois est limitée aux sommes que vous nous avez versées pour {product} au cours des 12 mois précédant l’événement qui l’a causée, ou à ₹5,000 (ou la même valeur dans votre devise) si ce montant est plus élevé.",
+          "i4": "Ces limites ne s’appliquent pas à la responsabilité que la loi ne permet pas de limiter, comme en cas de fraude.",
+          "i5": "Vous nous indemniserez des réclamations de tiers causées par les données ou contenus que vous saisissez dans {product} ou par votre utilisation de celui-ci en violation de ces conditions ou de la loi."
         }
       },
       "law": {
-        "heading": "Droit applicable",
+        "heading": "Droit applicable et litiges",
         "paragraphs": {
-          "p1": "Les présentes conditions sont régies par le droit indien ; les tribunaux de [ville] sont compétents."
+          "p1": "Ces conditions sont régies par le droit indien. Avant toute action en justice, nous nous efforçons tous deux de bonne foi de régler un litige par écrit pendant 30 jours. Les tribunaux de Kolkata, au Bengale-Occidental, ont compétence exclusive, chaque partie pouvant toutefois demander des mesures urgentes à toute juridiction."
+        }
+      },
+      "general": {
+        "heading": "Dispositions générales",
+        "items": {
+          "i1": "Aucune des parties n’est responsable des retards ou manquements causés par des événements échappant à son contrôle raisonnable, tels que des catastrophes naturelles, des pannes de réseau à grande échelle ou des actes des pouvoirs publics.",
+          "i2": "Vous ne pouvez pas céder ce contrat sans notre accord ; nous pouvons le céder à un successeur de notre activité en vous en informant.",
+          "i3": "Si une partie de ces conditions est jugée invalide, le reste demeure en vigueur. Le fait de ne pas exercer immédiatement un droit ne vaut pas renonciation à celui-ci.",
+          "i4": "Ces conditions, avec les documents qu’elles mentionnent, constituent l’intégralité du contrat relatif à {product}. Les traductions sont fournies pour commodité ; en cas de divergence, le texte anglais prévaut."
         }
       },
       "changes": {
         "heading": "Modifications et contact",
         "paragraphs": {
-          "p1": "Nous informerons les Administrateurs de toute modification importante [N jours] avant son entrée en vigueur. Questions : {email}."
+          "p1": "Nous informerons les Administrateurs par e-mail au moins 30 jours avant qu’une modification substantielle de ces conditions prenne effet ; si vous n’êtes pas d’accord, vous pouvez résilier avant cette date. L’utilisation de {product} après l’entrée en vigueur de la modification vaut acceptation de celle-ci.",
+          "p2": "Questions sur ces conditions : {email}, ou {company}, {address}."
         }
       }
     }
   },
   "deleteAccount": {
     "title": "Supprimer votre compte {product}",
-    "draft": "Projet : ce texte est en cours de relecture et peut changer.",
     "intro": "Votre compte {product} appartient à une organisation (par exemple votre école ou votre entreprise). Vous pouvez le supprimer vous-même à tout moment. Cette page explique comment faire, ce qui est supprimé, ce qui est conservé et combien de temps cela prend.",
     "howHeading": "Comment supprimer votre compte",
     "howApp": "Dans l’application mobile : ouvrez Moi, puis Supprimer mon compte. Confirmez avec votre mot de passe.",

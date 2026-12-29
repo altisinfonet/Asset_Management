@@ -78,7 +78,7 @@ const envSchema = z
     LEGAL_TERMS_VERSION: z
       .string()
       .regex(/^[A-Za-z0-9._-]{1,40}$/)
-      .default('2026-12-17'),
+      .default('2026-12-29'),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     /**

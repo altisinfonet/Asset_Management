@@ -1,10 +1,10 @@
 import { getTranslator, type SiteLanguage } from '@/i18n';
-import { Container, DraftBanner, PageHeader } from './ui';
+import { Container, PageHeader } from './ui';
 
 /**
- * A legal draft (`privacy` or `terms` of the catalogue): the DRAFT FOR THE LAWYER banner, a title, a contents list and
- * numbered sections, each with paragraphs and/or a list. Text in [square brackets] is a placeholder the founder or
- * the lawyer fills in. DRAFT FOR THE LAWYER (F-11, F-31): the lawyer writes the final text; the translations follow.
+ * A legal page (`privacy` or `terms` of the catalogue): a title, the date of the version, a contents list and numbered
+ * sections, each with paragraphs and/or a list. The published texts of 2026-12-29 (F-11): the English text is binding,
+ * so every other language shows `legal.bindingNote` under the date.
  */
 export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' | 'terms' }) {
   const { t, keys, number } = getTranslator(lang);
@@ -19,11 +19,15 @@ export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' 
   });
   return (
     <>
-      <DraftBanner marker={t('legal.draftMarker')}>{t('legal.draftBanner')}</DraftBanner>
       <PageHeader title={t(`${page}.title`)} lead={t(`${page}.lead`)}>
-        <p className="mt-4 text-sm text-muted">
-          {t('legal.lastUpdated', { date: t('legal.datePlaceholder') })}
+        <p className="mt-4 text-sm text-muted" data-testid="legal-updated">
+          {t('legal.lastUpdated', { date: t('legal.updatedDate') })}
         </p>
+        {lang === 'en' ? null : (
+          <p className="mt-2 max-w-2xl text-sm text-muted" data-testid="legal-binding-note">
+            {t('legal.bindingNote')}
+          </p>
+        )}
       </PageHeader>
       <Container className="py-12 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[16rem_1fr]">

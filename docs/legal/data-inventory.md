@@ -23,8 +23,8 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
   and us (protecting the service). The lawyer decides how to describe that.
 - **Where stored** uses the planned production set-up (plan decision 35, amended 2026-12-10): one server in India
   run with Coolify, PostgreSQL **on that server**, files and photos in **Cloudflare R2**, database backups in
-  another folder of the same R2 bucket. None of this is live yet; the server provider and the email provider are not chosen
-  ([subprocessors.md](subprocessors.md)).
+  another folder of the same R2 bucket. The email provider is Brevo (EU, France; chosen and in use since 2026-12-29); the server
+  provider is still to choose ([subprocessors.md](subprocessors.md)).
 - Table and column names are given so an engineer can verify; the lawyer can skip them.
 
 ## 2. Summary table
@@ -36,7 +36,7 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 | C | Custody, history, stocktakes, repairs, loans, licence seats | Same as A | Processor | Database (India) | Backups |
 | D | Photos and files | Anyone shown in a photo; uploaders | Processor | Cloudflare R2 | **Yes**: R2 cannot be pinned to India |
 | E | Audit log | Users who make changes; people changed | Processor | Database (India) | Backups |
-| F | Notifications, emails and phone notifications | Users | Processor | Database; email provider; Expo push service (ids and generic text only) | Depends on email provider; phone notifications: **yes** (Expo, US; Apple, Google) |
+| F | Notifications, emails and phone notifications | Users | Processor | Database; email provider (Brevo); Expo push service (ids and generic text only) | Emails: **yes** (Brevo, EU, France); phone notifications: **yes** (Expo, US; Apple, Google) |
 | G | Contact support messages | Users who write to us | Controller (support) and processor (stored in the organisation) | Database; support mailbox | Depends on mailbox provider |
 | H | Support access sessions | Our support staff; the granting Administrator | Both | Database (India) | Backups |
 | I | Data exports and list exports | Everything the export contains | Processor | Cloudflare R2 | **Yes** |

@@ -40,16 +40,16 @@ Questions on roles are in section 7.
 
 | Document | Notes and inputs |
 | -------- | ---------------- |
-| **Privacy policy** (public page; also linked from the phone app) | Must cover DPDP Act 2023 and Rules, GDPR and UK GDPR. Facts: [data-inventory.md](data-inventory.md). Current draft on the website (`/privacy`, "DRAFT FOR THE LAWYER") is DPDP-only and has the discrepancies in section 6 |
-| **Terms of Service** (organisation customers) | Current draft at `/terms`. Product rules that must be stated: section 4. Paddle requires public terms, privacy policy and a **refund policy** before it approves the account |
+| **Privacy policy** (public page; also linked from the phone app) | Must cover DPDP Act 2023 and Rules, GDPR and UK GDPR. Facts: [data-inventory.md](data-inventory.md). **Published 2026-12-29** at `/privacy` as the final text (no draft banner; written by the engineering side from the DPDP Act and Rules, the GDPR and the product facts; it resolves the discrepancies of section 6; English binding; Grievance Officer: Neil Basu, Co-Founder). Please review |
+| **Terms of Service** (organisation customers) | **Published 2026-12-29** at `/terms` as the final text, with the product rules of section 4 and the **refund policy** Paddle requires (decided: a full refund within **14 days of the first payment** of a new subscription, plus the automatic refunds of 4.3; renewals and plan changes otherwise not refunded). Acceptance recorded as `LEGAL_TERMS_VERSION` 2026-12-29. Please review |
 | **Data processing agreement** (organisations as controllers) | GDPR Art. 28 content; for EU customers the Standard Contractual Clauses (we are in India; Module 2 controller-to-processor, and Module 3 for our subprocessors), for UK customers the IDTA or the UK Addendum to the SCCs; DPDP processor terms. Subprocessors: [subprocessors.md](subprocessors.md). Security measures (annex): [security-page-draft.md](security-page-draft.md). Breach help: [incident-response.md](incident-response.md) |
 | **Subprocessor list** (public page) | [subprocessors.md](subprocessors.md); several providers are not chosen yet |
-| **Account deletion page** (required by Apple and Google for the app) | Draft at `/delete-account` (website and web app); facts in [data-inventory.md](data-inventory.md) section 4.2 |
+| **Account deletion page** (required by Apple and Google for the app) | **Published 2026-12-29** at `/delete-account` (website and web app, draft notice removed); facts in [data-inventory.md](data-inventory.md) section 4.2 |
 | **Cookie notice** | Probably minimal: the website and docs set **no cookies**; the web app sets only sign-in cookies and stores preferences in the browser; payment providers' scripts load only at checkout ([data-inventory.md](data-inventory.md) section 5). Is a notice or consent needed (ePrivacy / UK PECR for EU/UK users)? |
 | **Security / vulnerability disclosure policy** (F-11) | A short page; draft wording in [security-page-draft.md](security-page-draft.md) |
 | **Design-partner agreement** (F-11) | For the beta organisations |
 | **App store privacy answers** | Our draft answers: [store-readiness.md section 3](../engineering/store-readiness.md); please confirm |
-| **Attribution** | The IP-to-country data (DB-IP Lite, CC BY 4.0) requires "IP Geolocation by DB-IP" with a link to https://db-ip.com on a legal page |
+| **Attribution** | The IP-to-country data (DB-IP Lite, CC BY 4.0) requires "IP Geolocation by DB-IP" with a link to https://db-ip.com on a legal page. **Done** (2026-12-29): the last section of the Privacy policy |
 
 ## 4. Product rules the Terms must state (as built, with the source)
 
@@ -111,8 +111,9 @@ Questions on roles are in section 7.
   refused for the customer's location (4.2). Plus the GST part for a foreign card paying in INR.
 - **Other refunds** are at our discretion: an operator can refund all or part of a payment (with a GST credit note in
   India, an adjustment approved by Paddle outside India). **A refund does not change the plan.**
-- **Missing for the Terms and Paddle**: a written refund policy (for example a refund window, or none). Founder and
-  lawyer to decide.
+- **Refund policy** (decided 2026-12-29, in the published Terms): a full refund of the first payment of a new paid
+  subscription when an Administrator asks within 14 days of it; the automatic refunds above; renewals and plan
+  changes otherwise not refunded, except where the law requires.
 
 ### 4.4 Data, export, deletion, suspension
 

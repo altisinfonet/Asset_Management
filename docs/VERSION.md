@@ -102,6 +102,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **The Privacy policy and the Terms of service are published as final texts** (F-11, 2026-12-29): written from
+  India's DPDP Act 2023 and Rules 2025, the GDPR and the product facts; the Terms add the refund policy (a full refund
+  within 14 days of the first payment of a new subscription, plus the automatic refunds), the Privacy policy names
+  Brevo, the Grievance Officer (Neil Basu, Co-Founder) and the DB-IP attribution, and both show the CIN. English is
+  binding: the six translations (drafts) carry a note saying so. The "DRAFT FOR THE LAWYER" banners and the delete
+  account page's draft notice (website and web app) are removed. `LEGAL_TERMS_VERSION` defaults to `2026-12-29`.
 - **A better Reset demo data window:** the Organisations list reloads when a reset is done, a double press sends one
   request, a reset already running (started in another tab) is followed to its end, the window stops asking and says
   so when the status cannot be read, and **Close** gets the keyboard focus at the end.

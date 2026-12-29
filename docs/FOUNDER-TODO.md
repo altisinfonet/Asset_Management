@@ -109,6 +109,10 @@ The lawyer and the pictures take the longest.
 
 - [ ] **Privacy policy** (F-11, with India's data-protection law, F-31): written with the lawyer, published on a public
       web page on your domain (not a PDF, no sign-in). **Send me the link.**
+      **Published 2026-12-29** at `/privacy/` (with the Terms at `/terms/`): the final texts, written by the
+      engineering side from Indian law (DPDP Act 2023 and the DPDP Rules 2025), the GDPR and the facts of the product;
+      English binding, the 6 translations for convenience. Still recommended: a lawyer's review before the paid launch.
+      Grievance Officer: **done**, Neil Basu, Co-Founder (founder 2026-12-29), named in the policy.
 - [ ] **Support**: a `support@` mailbox and a public help page (F-27). **Send me the link.**
 - [ ] **The support mailbox and a help desk** (ED-83, Help and support, unreleased 0.6.7): the app shows and mails
       `support@axemtra.com` (the domain is decided); create that mailbox. If you want another address, tell me (I
@@ -119,7 +123,7 @@ The lawyer and the pictures take the longest.
 - [ ] **Account deletion**: agree with the lawyer how a person asks for their account to be deleted, and publish that on
       a page. Apple and Google may require it; it is not confirmed for accounts an organisation creates. My suggestion:
       a "Delete my account" row on Me that opens the page ("ask your administrator, or write to support").
-      **Send me the link.**
+      **Send me the link.** The page `/delete-account/` is published without its draft notice since 2026-12-29.
 - [ ] **App pictures** (F-15). **Send me the files**:
   - app icon, 1024 x 1024 PNG, no transparency;
   - Android icon in two layers (foreground and background);
@@ -190,6 +194,12 @@ The lawyer and the pictures take the longest.
       website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
       `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
       the support process (all drafts for the lawyer).
+      **2026-12-29:** the Terms of Service (with the refund policy: a full refund within 14 days of the first payment
+      of a new subscription; renewals and plan changes not refunded unless the law or the Terms say so) and the Privacy
+      policy are **published as final texts** (see "Privacy policy" in section 3; `LEGAL_TERMS_VERSION` 2026-12-29).
+      Still to write: the **data processing agreement** document (DPA, with the SCCs; the Terms name "data processing
+      terms" available by email), the design-partner agreement and the security disclosure policy. A lawyer's review
+      of the published texts before the paid launch is still recommended.
       **0.8.5 (AUDIT B.121, ED-93):** the product gaps F-1 to F-3 and F-6 to F-9 are fixed with retention periods that
       are only PROPOSALS (sessions 90 days after they end, security log 12 months, operator audit 24, notifications 12,
       support messages 24, sign-ups 30 days, request logs 30 days). Ask the lawyer to confirm them (brief section 7
@@ -204,7 +214,8 @@ The lawyer and the pictures take the longest.
       things: whether a cancelled customer gets the data export from support (`tenant:export`, my choice) or by
       signing in read-only, and whether pictures may be removed by the clean-up (they are today). The clean-up is
       built but **off** (`STORAGE_CLEANUP_ENABLED=false`): switch it on only after the Terms of Service state the
-      rule (F-11). The runbook is [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md).
+      rule (F-11). The Terms published on 2026-12-29 do **not** state it (they say files are not deleted for being over
+      the storage limit, and that such a rule would first come as a change of the Terms with notice): keep it off. The runbook is [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md).
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept. The facts are in
       [docs/legal/data-inventory.md](legal/data-inventory.md) and
@@ -653,12 +664,11 @@ Coolify" below): no redeploy, stored encrypted, and the page shows the redirect 
   - [ ] **The company name and registered address** for the footer, the contact page and the legal pages
         (`companyName`, `contactAddress`).
   - [ ] **The logo** (F-15): the site uses a simple placeholder mark and a placeholder social preview image (`og.png`).
-  - [ ] **The lawyer finalises the Privacy policy and the Terms of service** (F-11, F-31): the site has both as
-        "DRAFT FOR THE LAWYER" pages with the structure and the facts of what the product does; every [bracket] is a
-        question for you or the lawyer (refunds, retention periods, grievance officer, sub-processors, governing court).
-        Where those drafts no longer match the product (17 points, for example the payment providers, R2 outside
-        India, the purge and refund rules) is in [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) section 6; the
-        drafts were left unchanged for the lawyer.
+  - [x] **The Privacy policy and the Terms of service** (F-11, F-31): **published 2026-12-29** as final texts (the
+        "DRAFT FOR THE LAWYER" banners are gone), written by the engineering side from Indian law (DPDP Act 2023 and
+        Rules 2025), the GDPR and the product facts; refunds: 14 days on the first payment; English binding. Left:
+        a lawyer's review before the paid launch (recommended) and the DPA document. The Grievance Officer is named
+        (Neil Basu, Co-Founder; founder 2026-12-29).
   - [ ] Check the wording of the home, features, pricing and security pages (a "yes" or your changes is enough).
 - [ ] **Documentation site (built 2026-12-16, `apps/docs`, ADR 0013; look at it with `pnpm --filter
       @assettracker/docs build` then `pnpm --filter @assettracker/docs serve`, http://localhost:3006)**. To publish it:

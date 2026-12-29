@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { appLinks, siteConfig } from '@site/config';
-import { Container, DraftBanner, PageHeader } from '@/components/ui';
+import { Container, PageHeader } from '@/components/ui';
 import { GRACE_DAYS } from '@/content/delete-account';
 import { getTranslator, type SiteLanguage } from '@/i18n';
 import { pageMetadata } from '@/lib/seo';
@@ -28,7 +28,8 @@ function Section({ id, heading, children }: { id: string; heading: string; child
 
 /**
  * The public "Delete your account" page: the web link for the App Store and Google Play listings (the web app keeps
- * its own /delete-account). English texts: src/content/delete-account.ts, a copy of the app's; DRAFT FOR THE LAWYER.
+ * its own /delete-account). English texts: src/content/delete-account.ts, a copy of the app's;
+ * published texts (2026-12-29, F-11), the English text binding.
  */
 export function DeleteAccountView({ lang }: { lang: SiteLanguage }) {
   const { t: translate, rich } = getTranslator(lang);
@@ -44,7 +45,6 @@ export function DeleteAccountView({ lang }: { lang: SiteLanguage }) {
   const withEmail = (key: string) => rich(`deleteAccount.${key}`, { email }, { days: GRACE_DAYS });
   return (
     <>
-      <DraftBanner marker={translate('legal.draftMarker')}>{t('draft')}</DraftBanner>
       <PageHeader title={t('title')} lead={t('intro')} />
       <Container className="py-10 sm:py-14">
         <div className="max-w-[72ch] text-md">

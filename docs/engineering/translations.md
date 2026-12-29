@@ -129,7 +129,8 @@ English at `/`, the others under their code (`/hi/pricing/`). Its catalogue foll
 keys, `{placeholder}`, `_one` / `_other`); a list (the points of a feature, the sections of a legal draft) is an
 object whose keys keep their order (`p1`, `p2`, ... or `i1`, `i2`, ...), because a catalogue holds only texts. Texts
 may use `{product}` (the product name, never translated nor written out), `{email}`, `{company}`, `{address}`,
-`{region}` (the hosting country, named by the browser's `Intl` in each language) and `{siteUrl}`. `{contactLink}` and
+`{region}` (the hosting country, named by the browser's `Intl` in each language), `{cin}` (the company's CIN) and
+`{siteUrl}`. `{contactLink}` and
 `{appHelpLink}` are replaced by a link whose words are another key: put them where the sentence needs them.
 
 - **Check:** `node scripts/ci/i18n-check.mjs --set site` (also `pnpm --filter @assettracker/site lint`).
@@ -148,8 +149,9 @@ its entry is `bn-IN-u-nu-latn`, which a test pins to `intlLocale('bn-IN')`). The
   `pricing.gstNote` / `pricing.taxNoteLocal` and `prices.noteGst` / `prices.noteLocal` (GST for INR, the local tax for
   any other currency), `prices.currency` (the switcher's label) and `prices.notAvailable`. Never write an amount or a
   currency into a text. The build-time rupee prices (`PRICES_INR`) are only the fallback.
-- **Legal drafts** (privacy, terms, delete account) are translated with their "draft for the lawyer" banner; the
-  lawyer's final English text will be translated again.
+- **Legal pages** (privacy, terms, delete account; published 2026-12-29): the English text is binding; the
+  translations (drafts like the rest of the site) show `legal.bindingNote` under the date. A change of the English
+  text is translated again in the same commit.
 
 ## Fonts in the PDFs
 

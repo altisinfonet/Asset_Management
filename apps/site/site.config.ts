@@ -10,8 +10,8 @@
  *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "axemtra.com" (no scheme)
  *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.axemtra.com" (no trailing slash)
  *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
- *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
- *   NEXT_PUBLIC_SITE_COMPANY_CIN     companyCin       its Corporate Identification Number (footer and contact page)
+ *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal pages
+ *   NEXT_PUBLIC_SITE_COMPANY_CIN     companyCin       its Corporate Identification Number (footer, contact page, legal pages)
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
  *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.axemtra.com" (no trailing slash; default:
  *                                                     the app's URL, where the edge serves the API under /v1)
@@ -37,7 +37,7 @@ export interface SiteConfig {
    * edge sends must allow this origin in `connect-src`.
    */
   apiUrl: string;
-  /** The support mailbox (contact page, legal drafts, delete-account page). */
+  /** The support mailbox (contact page, legal pages, delete-account page). */
   supportEmail: string;
   /** The legal entity that runs the service (footer copyright, privacy policy, terms). */
   companyName: string;
@@ -46,7 +46,7 @@ export interface SiteConfig {
    * (footer and contact page). Empty: no line.
    */
   companyCin: string;
-  /** The registered postal address of the company (legal drafts, contact page). */
+  /** The registered postal address of the company (legal pages, contact page). */
   contactAddress: string;
   /** Open Graph / social preview image, a path under public/. */
   ogImage: string;

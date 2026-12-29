@@ -79,6 +79,7 @@ function siteValues(lang: SiteLanguage): Values {
     product: siteConfig.productName,
     email: siteConfig.supportEmail,
     company: siteConfig.companyName,
+    cin: siteConfig.companyCin,
     address: siteConfig.contactAddress,
     region,
     siteUrl,

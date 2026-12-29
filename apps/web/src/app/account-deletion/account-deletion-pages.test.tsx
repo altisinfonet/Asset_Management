@@ -17,7 +17,7 @@ const at = (url: string) => window.history.pushState({}, '', url);
 describe('the public pages of account deletion (M6-MOBL-02, ED-80)', () => {
   beforeEach(() => resetRouter());
 
-  it('/delete-account explains how, what is deleted and kept, and the timing; marked as a draft', async () => {
+  it('/delete-account explains how, what is deleted and kept, and the timing; no draft notice', async () => {
     const { container } = renderApp(<DeleteAccountInfoScreen />);
     expect(
       screen.getByRole('heading', { level: 1, name: 'Delete your Axemtra account' }),
@@ -31,7 +31,7 @@ describe('the public pages of account deletion (M6-MOBL-02, ED-80)', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeVisible();
     }
     expect(screen.getByText(/open Me, then Delete my account/)).toBeVisible();
-    expect(screen.getByText(/Draft: this text is being reviewed/)).toBeVisible();
+    expect(screen.queryByText(/Draft: this text is being reviewed/)).toBeNull();
     expect(screen.getAllByRole('link', { name: /support@/ })[0]).toHaveAttribute(
       'href',
       expect.stringMatching(/^mailto:/),

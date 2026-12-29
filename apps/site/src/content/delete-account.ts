@@ -1,14 +1,14 @@
 /**
  * The public "Delete your account" page (the web link the app stores ask for, M6-MOBL-02, ED-80). A copy of the web
  * app's `deleteAccountInfo` texts (apps/web/src/i18n/messages/account-deletion.ts), with `{product}` where they name
- * the product, `{email}` for the support mailbox and `{days}` for the grace period. DRAFT FOR THE LAWYER (F-11, F-31).
+ * the product, `{email}` for the support mailbox and `{days}` for the grace period. Published texts (2026-12-29,
+ * F-11); the English text is binding.
  * `delete-account.test.ts` fails when the web app's texts change and this copy does not.
  */
 export const GRACE_DAYS = 7;
 
 export const deleteAccountText = {
   title: 'Delete your {product} account',
-  draft: 'Draft: this text is being reviewed and may change.',
   intro:
     'Your {product} account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
   howHeading: 'How to delete your account',

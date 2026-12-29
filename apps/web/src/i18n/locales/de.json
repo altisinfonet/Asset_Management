@@ -7494,7 +7494,6 @@
   },
   "deleteAccountInfo": {
     "title": "Ihr Axemtra-Konto löschen",
-    "draft": "Entwurf: Dieser Text wird geprüft und kann sich ändern.",
     "intro": "Ihr Axemtra-Konto gehört zu einer Organisation (zum Beispiel Ihrer Schule oder Ihrem Unternehmen). Sie können es jederzeit selbst löschen. Diese Seite erklärt, wie das geht, was gelöscht wird, was erhalten bleibt und wie lange es dauert.",
     "howHeading": "So löschen Sie Ihr Konto",
     "howApp": "In der mobilen App: Öffnen Sie „Ich“ und dann „Mein Konto löschen“. Bestätigen Sie mit Ihrem Passwort.",

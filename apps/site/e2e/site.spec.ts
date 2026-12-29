@@ -169,13 +169,18 @@ test('help: the index lists the guides, a guide shows its screenshots and links 
   await expect(body.locator('a[href$=".md"]')).toHaveCount(0);
 });
 
-test('legal pages carry the DRAFT FOR THE LAWYER banner', async ({ page }) => {
+test('legal pages are published: no draft banner, the date, no binding note in English', async ({
+  page,
+}) => {
   for (const path of ['/privacy/', '/terms/', '/delete-account/']) {
     await page.goto(path);
-    await expect(page.getByTestId('draft-banner')).toBeVisible();
+    await expect(page.getByTestId('draft-banner')).toHaveCount(0);
   }
-  await page.goto('/privacy/');
-  await expect(page.getByTestId('draft-banner')).toContainText('DRAFT FOR THE LAWYER');
+  for (const path of ['/privacy/', '/terms/']) {
+    await page.goto(path);
+    await expect(page.getByTestId('legal-updated')).toContainText('29 December 2026');
+    await expect(page.getByTestId('legal-binding-note')).toHaveCount(0);
+  }
 });
 
 test('an unknown address is a 404 page with a way home, no axe violations', async ({ page }) => {
@@ -211,7 +216,7 @@ const catalogue = (lang: string) =>
   ) as {
     home: { title: string };
     pricing: { title: string };
-    legal: { draftMarker: string };
+    legal: { bindingNote: string };
   };
 
 test.describe('the site in other languages', () => {
@@ -238,7 +243,7 @@ test.describe('the site in other languages', () => {
         expect(await violations(page)).toEqual([]);
       }
       await page.goto(`/${lang}/privacy/`);
-      await expect(page.getByTestId('draft-banner')).toContainText(texts.legal.draftMarker);
+      await expect(page.getByTestId('legal-binding-note')).toHaveText(texts.legal.bindingNote);
     });
   }
 

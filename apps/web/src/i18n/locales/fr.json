@@ -7659,7 +7659,6 @@
   },
   "deleteAccountInfo": {
     "title": "Supprimer votre compte Axemtra",
-    "draft": "Brouillon : ce texte est en cours de relecture et peut changer.",
     "intro": "Votre compte Axemtra appartient à une organisation (par exemple votre école ou votre entreprise). Vous pouvez le supprimer vous-même à tout moment. Cette page explique comment, ce qui est supprimé, ce qui est conservé et combien de temps cela prend.",
     "howHeading": "Comment supprimer votre compte",
     "howApp": "Dans l'application mobile : ouvrez Moi, puis Supprimer mon compte. Confirmez avec votre mot de passe.",

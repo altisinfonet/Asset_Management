@@ -2,9 +2,10 @@
  * English messages of "Delete my account" (M6-MOBL-02, ED-80): Account > Delete account, the page after it, the
  * mailed confirm and cancel links, an Administrator's Delete account in Users, and the public page `/delete-account`.
  *
- * DRAFT FOR THE LAWYER: the texts of `deleteAccountInfo` (the public page, Google Play's web link) and the
- * "deleted / kept / when" lists are plain and factual drafts; the founder's lawyer finalises them (F-11, F-31). Keep
- * them in line with what the product does (ED-80, ED-62) when either changes.
+ * The texts of `deleteAccountInfo` (the public page, Google Play's web link) and the "deleted / kept / when" lists
+ * are published with the Privacy policy (2026-12-29, F-11; the English text is binding). Keep them in line with what
+ * the product does (ED-80, ED-62) and with the website's copy (apps/site/src/content/delete-account.ts) when either
+ * changes.
  */
 export const accountDeletionMessages = {
   accountDeletion: {
@@ -129,7 +130,6 @@ export const accountDeletionMessages = {
   },
   deleteAccountInfo: {
     title: 'Delete your Axemtra account',
-    draft: 'Draft: this text is being reviewed and may change.',
     intro:
       'Your Axemtra account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
     howHeading: 'How to delete your account',

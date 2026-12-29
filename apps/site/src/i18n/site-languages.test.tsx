@@ -139,12 +139,22 @@ describe('the website in every language (0.8.1)', () => {
       expect(html).toContain(escape(t('footer.privacy')));
     });
 
-    it('the legal drafts keep their draft marker', () => {
+    it('the legal pages are published: no draft banner; the date; the binding note only outside English', () => {
       for (const View of [PrivacyView, TermsView, DeleteAccountView]) {
         const html = renderToStaticMarkup(<View lang={lang} />);
-        expect(html).toContain('data-testid="draft-banner"');
-        expect(html).toContain(escape(t('legal.draftMarker')));
+        expect(html).not.toContain('data-testid="draft-banner"');
+        expect(html).not.toContain('DRAFT FOR THE LAWYER');
       }
+      for (const View of [PrivacyView, TermsView]) {
+        const html = renderToStaticMarkup(<View lang={lang} />);
+        expect(html).toContain('data-testid="legal-updated"');
+        expect(html).toContain(escape(t('legal.lastUpdated', { date: t('legal.updatedDate') })));
+        expect(html.includes('data-testid="legal-binding-note"')).toBe(lang !== 'en');
+        if (lang !== 'en') expect(html).toContain(escape(t('legal.bindingNote')));
+        // every placeholder is filled, the CIN included
+        expect(html).not.toMatch(/\{[a-zA-Z]+\}/);
+      }
+      expect(renderToStaticMarkup(<PrivacyView lang={lang} />)).toContain(siteConfig.companyCin);
     });
   });
 

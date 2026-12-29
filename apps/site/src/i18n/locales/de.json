@@ -470,207 +470,248 @@
     "guidesText": "Schritt-für-Schritt-Hilfe zu Import, Etiketten, Leihtagen, Inventuren und mehr."
   },
   "legal": {
-    "draftMarker": "ENTWURF FÜR DIE ANWALTLICHE PRÜFUNG.",
-    "draftBanner": "Dies ist ein Entwurf zu Aufbau und Inhalt in einfacher Sprache, vorbereitet zur Prüfung durch einen Anwalt. Er ist keine Rechtsberatung und noch nicht in Kraft; Text in [eckigen Klammern] muss noch ergänzt werden.",
     "lastUpdated": "Zuletzt aktualisiert: {date}",
-    "datePlaceholder": "[Datum]",
-    "contents": "Inhalt"
+    "updatedDate": "29. Dezember 2026",
+    "contents": "Inhalt",
+    "bindingNote": "Diese Übersetzung dient nur Ihrer Information. Weicht sie vom englischen Text ab, gilt der englische Text."
   },
   "privacy": {
-    "metaTitle": "Datenschutzerklärung (Entwurf)",
-    "metaDescription": "Wie {company} personenbezogene Daten in {product} verarbeitet. Entwurf zur rechtlichen Prüfung.",
+    "metaTitle": "Datenschutzerklärung",
+    "metaDescription": "Wie {company} personenbezogene Daten in {product} erhebt, verwendet, weitergibt und schützt.",
     "title": "Datenschutzerklärung",
-    "lead": "Wie {company} personenbezogene Daten in {product} verarbeitet.",
+    "lead": "Wie {company} personenbezogene Daten in {product} erhebt, verwendet, weitergibt und schützt.",
     "sections": {
       "who": {
         "heading": "Wer wir sind",
         "paragraphs": {
-          "p1": "{product} ist ein Dienst von {company}, {address} („wir“, „uns“). Diese Erklärung beschreibt, welche personenbezogenen Daten wir verarbeiten, wenn Sie diese Website besuchen, sich registrieren, {product} im Web oder auf dem Smartphone nutzen oder uns kontaktieren.",
-          "p2": "Für die Datensätze, die eine Organisation in {product} führt (ihre Personen, Geräte und deren Verlauf), ist die Organisation der Datentreuhänder (Data Fiduciary), und wir verarbeiten diese Daten in ihrem Auftrag und nach ihren Weisungen als ihr Auftragsverarbeiter (Data Processor). Für unsere eigenen Konten, die Abrechnung und die Website sind wir der Datentreuhänder. [Anwalt: Rollen und Wortlaut der Vereinbarung zur Auftragsverarbeitung bestätigen.]"
+          "p1": "{product} ist ein Dienst der {company} (CIN {cin}), {address} („{product}“, „wir“, „uns“). Diese Erklärung beschreibt, welche personenbezogenen Daten wir verarbeiten, wenn Sie unsere Websites besuchen, sich registrieren, {product} im Web, in der Smartphone-App oder über die API nutzen oder uns kontaktieren, und welche Rechte Sie haben.",
+          "p2": "Für unsere eigenen Konten, die Registrierung, die Abrechnung, unsere Websites, den Support und die Sicherheit des Dienstes entscheiden wir, wozu und wie personenbezogene Daten verwendet werden: Wir sind Data Fiduciary (Datentreuhänder) nach dem indischen Digital Personal Data Protection Act, 2023 (DPDP Act) und Verantwortlicher nach der DSGVO (GDPR) und der UK GDPR.",
+          "p3": "Für die Datensätze, die eine Organisation in {product} führt (ihre Personen, etwa Beschäftigte oder Schüler und Studierende, die Geräte, die sie haben, Fotos, den Verlauf und das Audit-Protokoll), entscheidet die Organisation, wozu und wie diese Daten verwendet werden. Die Organisation ist Data Fiduciary (Verantwortlicher), und wir verarbeiten die Daten nur in ihrem Auftrag und nach ihren dokumentierten Weisungen als ihr Data Processor (Auftragsverarbeiter). Wenn Ihre Organisation Daten über Sie erfasst, richten Sie Fragen und Anträge zu diesen Datensätzen bitte zuerst an Ihre Organisation; wir helfen ihr bei der Antwort."
         }
       },
       "data": {
         "heading": "Welche personenbezogenen Daten wir verarbeiten",
         "items": {
-          "i1": "Kontodaten: Name, E-Mail-Adresse, Passwort (nur als Einweg-Hash gespeichert), Einstellungen der Zwei-Faktor-Authentifizierung, die Organisationen, denen Sie angehören, und Ihre Rolle.",
-          "i2": "Datensätze Ihrer Organisation: Personen, die Geräte haben (Name, E-Mail, Personal- oder Schülernummer, Abteilung, Funktion, Telefon, Notizen), und wer welches Gerät wann und wo hatte.",
-          "i3": "Fotos und Dateien, die Ihre Organisation hochlädt (Fotos bei Ausgabe oder Rücknahme, Anhänge). Die Smartphone-App entfernt Standortdaten aus Fotos vor dem Hochladen.",
-          "i4": "Nutzungs- und Sicherheitsdaten: Anmeldezeiten, IP-Adressen, Geräte- und Browsertyp, das Audit-Protokoll der Änderungen und Fehlerberichte.",
-          "i5": "Abrechnungsdaten: der Rechnungskontakt, Rechnungen und der Zahlungsstatus. Karten- und UPI-Daten werden von unserem Zahlungsanbieter [Razorpay] verarbeitet und nie von uns gespeichert.",
-          "i6": "Support-Gespräche und der von Ihnen gewährte Support-Zugriff.",
-          "i7": "Diese Website setzt keine Werbe- oder Analyse-Cookies. [Aktualisieren, falls Analysewerkzeuge hinzukommen.]"
+          "i1": "Kontodaten: Name, E-Mail-Adresse, Passwort (nur als nicht umkehrbarer Argon2id-Hash gespeichert, für uns nie lesbar), Sprach- und Regionaleinstellungen, Einstellungen der Zwei-Schritt-Verifizierung, die Organisationen, denen Sie angehören, und Ihre Rolle. Wenn Sie „Mit Google anmelden“ oder „Mit Microsoft anmelden“ wählen, die Kontokennung, den Namen und die E-Mail-Adresse, die uns dieser Anbieter mitteilt.",
+          "i2": "Datensätze, die Ihre Organisation führt: die Personen, die Geräte haben (zum Beispiel Name, E-Mail, Personal- oder Matrikelnummer, Abteilung, Stellenbezeichnung, Telefonnummer und Notizen), welches Gerät sie wann und wo hatten, Ausleihen, Reparaturen und Inventuren.",
+          "i3": "Fotos und Dateien, die Ihre Organisation hochlädt, etwa bei der Ausgabe oder Rückgabe aufgenommene Fotos und Anhänge. Die Smartphone-App entfernt Standortdaten aus Fotos, bevor sie hochgeladen werden.",
+          "i4": "Nutzungs- und Sicherheitsdaten: Anmeldezeiten, IP-Adressen und das daraus abgeleitete Land, Geräte- und Browsertyp, das Audit-Protokoll der Änderungen sowie technische Protokolle und Fehlerberichte.",
+          "i5": "Abrechnungsdaten: der Rechnungskontakt und die Rechnungsadresse, Steuerkennungen wie eine GSTIN, Rechnungen, der Zahlungsstatus sowie Kartennetzwerk, die letzten vier Ziffern und das Ausgabeland, die unser Zahlungsanbieter meldet. Vollständige Karten-, Bank- und UPI-Daten werden direkt beim Zahlungsanbieter eingegeben und nie von uns gespeichert.",
+          "i6": "Supportdaten: Ihre Nachrichten über „Support kontaktieren“ und unsere Antworten sowie der Supportzugriff, den ein Administrator gewährt.",
+          "i7": "Cookies: Unsere öffentlichen Websites setzen keine Cookies und verwenden keine Werbe- oder Analyse-Tracker. Die {product}-App setzt nur die Cookies, die nötig sind, damit Sie sicher angemeldet bleiben, und speichert Ihre Anzeigeeinstellungen in Ihrem Browser. Die eigenen Skripte der Zahlungsanbieter werden nur auf der Bezahlseite geladen."
         }
       },
       "why": {
-        "heading": "Wozu wir sie verwenden",
+        "heading": "Wozu wir sie verwenden und auf welcher Grundlage",
         "items": {
-          "i1": "Um {product} bereitzustellen: Anmeldung, die Datensätze, Etiketten, Benachrichtigungen und E-Mails, die Sie anfordern.",
-          "i2": "Um den Dienst sicher zu halten: Missbrauch erkennen, wiederholte falsche Passwörter ausbremsen, Vorfälle untersuchen.",
-          "i3": "Um kostenpflichtige Tarife abzurechnen und steuer- und buchhaltungsrechtliche Pflichten zu erfüllen.",
-          "i4": "Um Support-Anfragen zu beantworten, nur mit dem von Ihnen gewährten Zugriff.",
-          "i5": "Um Sie über Änderungen am Dienst und an diesen Bedingungen zu informieren. [Marketing-E-Mails nur mit Einwilligung: vom Anwalt zu bestätigen.]",
-          "i6": "[Anwalt: der Einwilligungshinweis und die berechtigten Verwendungen nach Abschnitt 7 des DPDP Act für jeden Zweck.]"
+          "i1": "Um {product} so bereitzustellen, wie Sie und Ihre Organisation es wünschen: Anmeldung, die Datensätze, Etiketten, Benachrichtigungen und E-Mails. Grundlage: Ihre Einwilligung bei der Registrierung oder der Annahme einer Einladung (DPDP Act) und die Erfüllung unseres Vertrags (DSGVO).",
+          "i2": "Um den Dienst und Ihre Daten zu schützen: Missbrauch erkennen, wiederholte falsche Passwörter sperren, Uploads auf Schadsoftware prüfen und Vorfälle untersuchen. Grundlage: gesetzlich zulässige berechtigte Verwendungen (legitimate uses) und unser berechtigtes Interesse an einem sicheren Dienst.",
+          "i3": "Um kostenpflichtige Tarife abzurechnen und unsere steuerlichen, buchhalterischen und sonstigen gesetzlichen Pflichten zu erfüllen. Grundlage: rechtliche Verpflichtung und die Erfüllung unseres Vertrags.",
+          "i4": "Um Supportanfragen zu beantworten, nur mit dem Zugriff, den ein Administrator gewährt. Grundlage: Ihre Anfrage und unser Vertrag.",
+          "i5": "Um Administratoren über wichtige Änderungen am Dienst, an ihrem Tarif, an diesen Richtlinien oder an unseren Bedingungen zu informieren. Wir senden keine Werbe-E-Mails, es sei denn, Sie haben eingewilligt, und Sie können sich jederzeit abmelden.",
+          "i6": "Wir verkaufen keine personenbezogenen Daten, verwenden sie nicht für Werbung und treffen keine Entscheidungen über Personen, die ausschließlich auf automatisierter Verarbeitung beruhen.",
+          "i7": "Soweit wir uns auf Ihre Einwilligung stützen, können Sie sie jederzeit widerrufen, indem Sie an {email} schreiben oder Ihr Konto löschen. Der Widerruf berührt die vorher erfolgte Verarbeitung nicht, und manche Funktionen können ohne die benötigten Daten nicht arbeiten."
         }
       },
       "children": {
         "heading": "Daten von Kindern",
         "paragraphs": {
-          "p1": "Schulen können Schülerinnen und Schüler als Personen erfassen, die Geräte ausleihen. Die Schule ist für diese Daten der Datentreuhänder und für jede nachprüfbare Einwilligung eines Elternteils oder Erziehungsberechtigten verantwortlich, die der DPDP Act verlangt. {product} richtet sich nicht an Kinder, und Kinder melden sich nicht an. [Anwalt: Pflichten für Daten von Kindern und mögliche Ausnahmen für Bildungseinrichtungen bestätigen.]"
+          "p1": "{product} ist ein Werkzeug für Organisationen und ihre Mitarbeitenden. Anmeldekonten sind für Erwachsene gedacht, und wir legen nicht wissentlich Konten für Kinder an (in Indien unter 18 Jahren).",
+          "p2": "Schulen können Schülerinnen und Schüler als Personen erfassen, die Geräte ausleihen. Die Schule ist Data Fiduciary für diese Daten und für jede überprüfbare Einwilligung eines Elternteils oder Vormunds verantwortlich, die das Gesetz verlangt. Wir verarbeiten Daten von Schülern nur, um der Schule den Dienst bereitzustellen: Wir verfolgen oder überwachen nie das Verhalten von Kindern, erstellen keine Profile von ihnen und zeigen ihnen keine Werbung."
         }
       },
       "sharing": {
         "heading": "An wen wir sie weitergeben",
         "paragraphs": {
-          "p1": "Wir verkaufen keine personenbezogenen Daten. Wir setzen folgende Dienstleister (Unterauftragsverarbeiter) ein, die jeweils vertraglich zum Schutz der Daten verpflichtet sind:"
+          "p1": "Wir geben personenbezogene Daten nur an die Dienstleister weiter, die wir für den Betrieb von {product} benötigen (Unterauftragsverarbeiter), die jeweils durch einen schriftlichen Vertrag verpflichtet sind, sie zu schützen und nur für uns zu verwenden:"
         },
         "items": {
-          "i1": "[Cloud-Hosting-Anbieter und Region]",
-          "i2": "[Anbieter für den E-Mail-Versand]",
-          "i3": "[Razorpay]: Zahlungen",
-          "i4": "[Anbieter für Fehlerverfolgung und Überwachung]",
-          "i5": "Behörden, wenn das Gesetz es verlangt."
+          "i1": "Cloud-Hosting: unsere Server und die Datenbank, in {region}.",
+          "i2": "Cloudflare: Speicherung von Dateien und Backups (Cloudflare R2), unsere Domainnamen und das Netzwerk vor unseren Websites.",
+          "i3": "Brevo (Frankreich): Versand der E-Mails des Dienstes.",
+          "i4": "Zahlungsanbieter, nur für kostenpflichtige Tarife: Razorpay, Cashfree oder PayU in Indien; außerhalb Indiens Paddle, das Ihnen den Tarif als unser Wiederverkäufer und Merchant of Record (Händler im eigenen Namen) verkauft, oder Stripe. Sie erhalten, was sie für die Zahlung benötigen.",
+          "i5": "Nur wenn Sie sie wählen: Google oder Microsoft für „Mit Google anmelden“ oder „Mit Microsoft anmelden“; Expo, Apple und Google, um Push-Benachrichtigungen an die Smartphone-App zuzustellen; und die Dienste, die Ihre Organisation selbst anbindet, etwa ihre Webhooks, Slack- oder Microsoft-Teams-Kanäle.",
+          "i6": "Behörden, Gerichte oder Aufsichtsstellen, wenn das Gesetz es verlangt, sowie zur Verschwiegenheit verpflichtete professionelle Berater.",
+          "i7": "Ein Käufer oder Rechtsnachfolger, wenn {company} oder {product} verkauft oder verschmolzen wird, nach dieser Erklärung und nach vorheriger Mitteilung an Sie.",
+          "i8": "Wir informieren Administratoren, bevor wir einen neuen Unterauftragsverarbeiter hinzufügen. Die aktuelle Liste erhalten Sie unter {email}."
         }
       },
       "where": {
-        "heading": "Wo die Daten gespeichert werden",
+        "heading": "Wo die Daten gespeichert und wohin sie übermittelt werden",
         "paragraphs": {
-          "p1": "Der Dienst wird in {region} gehostet. [Anwalt: etwaige Übermittlungen außerhalb Indiens und die Länder, in die sie gehen können.]"
+          "p1": "Unsere Server und die Datenbank befinden sich in {region}. Dateien, Fotos und verschlüsselte Backups werden bei Cloudflare R2 gespeichert, und einige unserer Anbieter (etwa unser E-Mail-Anbieter und Zahlungsanbieter außerhalb Indiens) verarbeiten Daten in anderen Ländern, darunter die Europäische Union und die Vereinigten Staaten.",
+          "p2": "Wir übermitteln personenbezogene Daten nur so aus Indien heraus, wie es der DPDP Act erlaubt, und nie in ein Land, das die Regierung Indiens beschränkt hat. Für Personen im Europäischen Wirtschaftsraum, im Vereinigten Königreich oder in der Schweiz verwenden wir die Standardvertragsklauseln der Europäischen Kommission oder das britische Gegenstück, wo das Gesetz sie verlangt."
         }
       },
       "retention": {
         "heading": "Wie lange wir sie aufbewahren",
         "items": {
-          "i1": "Die Datensätze bleiben erhalten, solange Ihre Organisation den Dienst nutzt; die Organisation kann sie jederzeit löschen oder exportieren.",
-          "i2": "Das Audit-Protokoll wird für den von Ihrer Organisation gewählten Zeitraum aufbewahrt, bis zur Grenze ihres Tarifs (1 bis 36 Monate).",
-          "i3": "Wenn Sie Ihr Konto löschen, wird es sofort deaktiviert und Ihre personenbezogenen Daten werden nach 7 Tagen gelöscht; die Datensätze der Organisation bleiben mit „Gelöschte Person“ statt Ihres Namens erhalten.",
-          "i4": "Wenn eine Organisation geht, werden alle ihre Daten gelöscht [innerhalb von N Tagen]. Backups werden nach ihrem regulären Zeitplan überschrieben [N Tage].",
-          "i5": "Abrechnungsunterlagen werden so lange aufbewahrt, wie das Steuerrecht es verlangt [N Jahre]."
+          "i1": "Die Datensätze einer Organisation bleiben erhalten, solange die Organisation {product} nutzt. Ihre Administratoren können sie jederzeit berichtigen, löschen oder exportieren.",
+          "i2": "Das Audit-Protokoll wird für den Zeitraum aufbewahrt, den die Organisation wählt, bis zu der Dauer, die ihr Tarif erlaubt (1 bis 36 Monate).",
+          "i3": "Wenn Sie Ihr Konto löschen, wird es sofort abgeschaltet, und Ihre personenbezogenen Daten werden 7 Tage später gelöscht. Die Datensätze der Organisation bleiben erhalten und zeigen „Gelöschte Person“ statt Ihres Namens.",
+          "i4": "Wird eine Organisation gekündigt, werden ihre Daten 30 Tage lang aufbewahrt (damit sie noch eine Kopie erhalten kann) und dann gelöscht, sofern das Gesetz keine längere Aufbewahrung verlangt. Datenexportdateien werden nach 7 Tagen gelöscht. Verschlüsselte Backups werden innerhalb von 35 Tagen überschrieben.",
+          "i5": "Rechnungen und Abrechnungsunterlagen werden 8 Jahre lang aufbewahrt, wie es das indische Steuer- und Gesellschaftsrecht verlangt.",
+          "i6": "Technische und Sicherheitsprotokolle werden nur so lange aufbewahrt, wie es zum Schutz des Dienstes nötig ist und das Gesetz verlangt, und dann gelöscht."
         }
       },
       "security": {
         "heading": "Wie wir sie schützen",
         "paragraphs": {
-          "p1": "Die Daten jeder Organisation werden in der Datenbank selbst getrennt, Geheimnisse werden verschlüsselt, Passwörter werden mit Argon2id gehasht, die Zwei-Faktor-Authentifizierung steht allen zur Verfügung, und unser Support-Team sieht die Daten einer Organisation nur mit der zeitlich begrenzten Zustimmung eines Administrators. Einzelheiten finden Sie auf der Seite „Sicherheit“. Kommt es zu einer Verletzung des Schutzes personenbezogener Daten, informieren wir die betroffenen Organisationen und die indische Datenschutzbehörde (Data Protection Board of India), wie es das Gesetz verlangt."
+          "p1": "Die Daten jeder Organisation sind in der Datenbank selbst getrennt, Verbindungen sind verschlüsselt, Geheimnisse werden verschlüsselt gespeichert, Passwörter werden mit Argon2id gehasht, Uploads werden auf Schadsoftware geprüft, und die Zwei-Schritt-Verifizierung steht allen zur Verfügung. Unser Supportteam kann die Daten einer Organisation nur sehen, solange ein Administrator einen zeitlich begrenzten Supportzugriff gewährt hat, und jeder solche Zugriff wird protokolliert. Einzelheiten finden Sie auf unserer Seite „Sicherheit“.",
+          "p2": "Wenn eine Verletzung des Schutzes personenbezogener Daten Sie betrifft, informieren wir die betroffenen Organisationen und Personen unverzüglich sowie das Data Protection Board of India und andere Behörden, wie es das Gesetz verlangt."
         }
       },
       "rights": {
         "heading": "Ihre Rechte",
         "items": {
-          "i1": "Auskunft: Fragen Sie, welche personenbezogenen Daten wir über Sie speichern und wie sie verwendet werden.",
-          "i2": "Berichtigung und Löschung: Berichtigen, vervollständigen, aktualisieren oder löschen Sie Ihre Daten. Sie können Ihr eigenes Konto jederzeit löschen (siehe „Konto löschen“).",
-          "i3": "Widerruf der Einwilligung, wo die Verarbeitung auf einer Einwilligung beruht.",
-          "i4": "Beschwerde: Wenden Sie sich an unseren Beschwerdebeauftragten (Grievance Officer) und anschließend an die indische Datenschutzbehörde.",
-          "i5": "Benennung einer Person, die Ihre Rechte im Todesfall oder bei Geschäftsunfähigkeit ausübt.",
-          "i6": "Wenn Ihre Organisation Ihren Datensatz führt (zum Beispiel als Schüler oder Mitarbeiter), wenden Sie sich zuerst an die Organisation; wir helfen ihr bei der Antwort. Andernfalls schreiben Sie an {email}."
+          "i1": "Auskunft: eine Zusammenfassung der personenbezogenen Daten, die wir über Sie gespeichert haben, wie wir sie verwenden und an wen wir sie weitergegeben haben.",
+          "i2": "Berichtigung und Löschung: Ihre Daten zu berichtigen, zu vervollständigen, zu aktualisieren oder zu löschen. Sie können Ihr eigenes Konto jederzeit löschen (siehe „Ihr Konto löschen“).",
+          "i3": "Eine Einwilligung zu widerrufen, soweit wir uns auf sie stützen.",
+          "i4": "Eine andere Person zu benennen, die Ihre Rechte ausübt, wenn Sie sterben oder selbst nicht handeln können.",
+          "i5": "Wenn Sie sich im Europäischen Wirtschaftsraum, im Vereinigten Königreich oder in der Schweiz befinden, außerdem: der Verarbeitung zu widersprechen oder sie einschränken zu lassen, die Datenübertragbarkeit und die Beschwerde bei Ihrer örtlichen Datenschutzbehörde.",
+          "i6": "Um Ihre Rechte auszuüben, schreiben Sie von der E-Mail-Adresse Ihres Kontos an {email}. Wir können Sie bitten, Ihre Identität zu bestätigen, und antworten innerhalb von 30 Tagen. Wenn Ihre Organisation Ihren Datensatz führt, wenden Sie sich bitte zuerst an Ihre Organisation."
         }
       },
       "grievance": {
-        "heading": "Beschwerdebeauftragter",
+        "heading": "Beschwerdebeauftragter (Grievance Officer)",
         "paragraphs": {
-          "p1": "[Name], Beschwerdebeauftragter, {company}, {address}. E-Mail: {email}. Wir antworten innerhalb von [N Tagen]."
+          "p1": "Neil Basu, Mitgründer und Beschwerdebeauftragter (Grievance Officer), {company}, {address}. E-Mail: {email} (Betreff „Grievance“).",
+          "p2": "Wir bestätigen jede Beschwerde und erledigen sie so schnell wie möglich, in jedem Fall innerhalb der gesetzlich zulässigen Frist (höchstens 90 Tage). Wenn Sie mit unserer Antwort nicht zufrieden sind, können Sie sich beim Data Protection Board of India beschweren oder, im Europäischen Wirtschaftsraum oder im Vereinigten Königreich, bei Ihrer Datenschutzbehörde."
         }
       },
       "changes": {
         "heading": "Änderungen dieser Erklärung",
         "paragraphs": {
-          "p1": "Wesentliche Änderungen kündigen wir [N Tage] vor ihrem Inkrafttreten per E-Mail an die Administratoren und in der App an."
+          "p1": "Wir benachrichtigen Administratoren per E-Mail und zeigen in der App einen Hinweis an, mindestens 30 Tage bevor eine wesentliche Änderung wirksam wird. Das Datum oben zeigt die neueste Fassung.",
+          "p2": "Für die Länderbestimmung von IP-Adressen verwenden wir IP Geolocation by DB-IP (https://db-ip.com)."
         }
       }
     }
   },
   "terms": {
-    "metaTitle": "Nutzungsbedingungen (Entwurf)",
-    "metaDescription": "Die Bedingungen für die Nutzung von {product}. Entwurf zur rechtlichen Prüfung.",
+    "metaTitle": "Nutzungsbedingungen",
+    "metaDescription": "Die Bedingungen für die Nutzung von {product}, einschließlich Tarifen, Zahlung und Erstattungen.",
     "title": "Nutzungsbedingungen",
-    "lead": "Die Bedingungen für die Nutzung von {product}.",
+    "lead": "Die Bedingungen für die Nutzung von {product}, einschließlich Tarifen, Zahlung und Erstattungen.",
     "sections": {
       "agreement": {
-        "heading": "Die Vereinbarung",
+        "heading": "Der Vertrag",
         "paragraphs": {
-          "p1": "Diese Bedingungen sind eine Vereinbarung zwischen {company} und der Organisation, die sich unter {siteUrl} für {product} registriert („Sie“). Die Person, die die Registrierung vornimmt, bestätigt, dass sie die Bedingungen für die Organisation annehmen darf."
+          "p1": "Diese Bedingungen sind ein Vertrag zwischen der {company} (CIN {cin}), {address} („wir“, „uns“), und der Organisation, die sich unter {siteUrl} für {product} registriert oder diese Bedingungen in der App annimmt („Sie“). Die Person, die sie annimmt, bestätigt, dass sie dazu für die Organisation befugt ist.",
+          "p2": "Unsere Datenschutzerklärung und, für die Daten, die Ihre Organisation in {product} führt, unsere Bedingungen zur Auftragsverarbeitung sind Teil dieses Vertrags. {product} ist ein Dienst für Organisationen und ihre Mitarbeitenden, nicht für den persönlichen oder häuslichen Gebrauch."
         }
       },
       "accounts": {
         "heading": "Konten",
         "items": {
-          "i1": "Jeder Benutzer hat eine eigene Anmeldung; bewahren Sie Passwörter und Wiederherstellungscodes sicher auf.",
-          "i2": "Administratoren entscheiden, wer mit welcher Rolle Zugriff hat, und sind für die Personen verantwortlich, die sie einladen.",
-          "i3": "Eine Free-Organisation pro Person; weitere Organisationen mit einem kostenpflichtigen Tarif."
+          "i1": "Jeder Benutzer hat eine eigene Anmeldung. Bewahren Sie Passwörter und Wiederherstellungscodes sicher auf und teilen Sie uns unter {email} sofort mit, wenn Sie glauben, dass ein Konto missbraucht wurde.",
+          "i2": "Administratoren entscheiden, wer mit welcher Rolle Zugriff hat, und sind für die Personen verantwortlich, die sie einladen, sowie für das, was mit den Konten ihrer Organisation geschieht.",
+          "i3": "Eine Free-Organisation pro Person; weitere Organisationen benötigen einen kostenpflichtigen Tarif."
         }
       },
       "plans": {
         "heading": "Tarife, Preise und Zahlung",
         "items": {
-          "i1": "Tarife sind durch die Zahl aktiver Assets begrenzt; ausgemusterte, entsorgte und archivierte Assets zählen nicht. Die Zahl der Benutzer ist unbegrenzt.",
-          "i2": "Kostenpflichtige Tarife werden monatlich oder jährlich im Voraus in indischen Rupien zuzüglich GST über unseren Zahlungsanbieter abgerechnet und verlängern sich automatisch bis zur Kündigung.",
-          "i3": "Überschreitet eine Organisation das Limit ihres Tarifs, kann sie weiterhin alles sehen, ändern und exportieren, aber nichts mehr hinzufügen, bis sie in einen höheren Tarif wechselt oder Assets ausmustert.",
-          "i4": "[Erstattungen, Kündigung und Ende eines bezahlten Zeitraums: von Anwalt und Gründer zu entscheiden.]",
-          "i5": "Enterprise-Tarife werden schriftlich vereinbart; diese Vereinbarung hat bei Abweichungen Vorrang vor diesen Bedingungen.",
-          "i6": "[Preisänderungen: N Tage Vorankündigung; ein Abonnement behält seinen Preis bis zur Verlängerung.]"
+          "i1": "Tarife sind nach aktiven Assets, Softwarelizenzen, Speicherplatz und API-Anfragen begrenzt, wie auf unserer Preisseite angegeben. Ausgemusterte, entsorgte und archivierte Assets zählen nicht. Die Zahl der Benutzer ist unbegrenzt.",
+          "i2": "Kostenpflichtige Tarife werden monatlich oder jährlich im Voraus in der beim Bezahlen angezeigten Währung bezahlt und verlängern sich automatisch bis zur Kündigung.",
+          "i3": "In Indien verkaufen wir direkt an Sie, in indischen Rupien zuzüglich GST, über Razorpay, Cashfree oder PayU. Verlängerungen folgen den Regeln der Reserve Bank of India: Ihre Bank oder Ihr Anbieter benachrichtigt Sie vor jeder Abbuchung, und Verlängerungen über ₹15,000 müssen Sie jedes Mal freigeben.",
+          "i4": "Außerhalb Indiens ist unser Wiederverkäufer Paddle.com bei den meisten Bestellungen der Merchant of Record (Händler im eigenen Namen): Sie kaufen den Tarif von Paddle, das die örtlichen Steuern berechnet und abführt und die Rechnung ausstellt, und für den Kauf gelten auch die Käuferbedingungen von Paddle. Manche Bestellungen können wir direkt über Stripe annehmen.",
+          "i5": "Preisänderungen: Ein niedrigerer Preis gilt ab Ihrer nächsten Verlängerung. Ein höherer Preis gilt für ein bestehendes Abonnement nur für Verlängerungen, die mindestens 30 Tage nach unserer E-Mail darüber beginnen, sodass Sie vorher kündigen können.",
+          "i6": "Schlägt eine Zahlung fehl, wird sie erneut versucht, und Ihr Tarif funktioniert 7 Tage lang weiter. Danach gelten die Grenzen des Free-Tarifs, bis Sie bezahlen. Wir löschen nie Daten wegen Nichtzahlung.",
+          "i7": "Über einer Grenze können Sie weiterhin alles ansehen, ändern, zurückgeben, ausmustern und exportieren, aber nichts hinzufügen, bis Sie upgraden oder Assets ausmustern. Kostenpflichtige Kartentarife dürfen ihre Asset-Grenze 30 Tage lang mit einer Warnung um bis zu 20 % überschreiten.",
+          "i8": "Tarifwechsel: Der neue Tarif wird bezahlt und beginnt sofort; nicht genutzte Tage des alten Tarifs werden weder erstattet noch gutgeschrieben, außer dass ein Abonnement über Paddle anteilig angepasst wird.",
+          "i9": "Enterprise-Tarife werden schriftlich vereinbart; diese Vereinbarung geht diesen Bedingungen vor, soweit sie voneinander abweichen."
+        }
+      },
+      "refunds": {
+        "heading": "Kündigung und Erstattungen",
+        "items": {
+          "i1": "Ein Administrator kann einen kostenpflichtigen Tarif jederzeit unter Einstellungen > Tarif und Abrechnung kündigen. Die Kündigung beendet die nächste Verlängerung; der Tarif funktioniert bis zum Ende des bereits bezahlten Zeitraums, danach gelten die Grenzen des Free-Tarifs. Ihre Daten bleiben erhalten.",
+          "i2": "14-Tage-Erstattung Ihrer ersten Zahlung: Wenn Sie nicht zufrieden sind, kann ein Administrator innerhalb von 14 Tagen nach der ersten Zahlung eines neuen kostenpflichtigen Abonnements die volle Erstattung dieser Zahlung verlangen, indem er von der Adresse seines Kontos an {email} schreibt.",
+          "i3": "Verlängerungszahlungen und Tarifwechsel werden nicht erstattet, außer wenn eine Erstattung unten aufgeführt oder gesetzlich vorgeschrieben ist.",
+          "i4": "Wir erstatten in voller Höhe, ohne dass Sie darum bitten müssen: dieselbe Zahlung, die zweimal geleistet wurde; eine Zahlung für einen bereits abgelaufenen Bezahlvorgang; eine bezahlte Registrierung, deren Organisation nicht innerhalb von 7 Tagen angelegt wurde; eine Verlängerung, die abgebucht wurde, obwohl Sie vor der Abbuchung gekündigt hatten; und eine Zahlung, die wir für Ihren Standort nicht annehmen können (wir bitten Sie dann, in der richtigen Währung zu bezahlen).",
+          "i5": "Erstattungen gehen an das ursprüngliche Zahlungsmittel zurück; wie lange sie bis zu Ihnen brauchen, hängt von Ihrer Bank oder Ihrem Anbieter ab (in der Regel 5 bis 10 Werktage). Eine Erstattung ändert Ihren Tarif nicht von selbst. Bei Bestellungen über Paddle bearbeitet Paddle die Erstattung.",
+          "i6": "Nichts in diesen Bedingungen schränkt ein Recht auf Erstattung ein, das Ihnen das Recht Ihres Landes gibt."
         }
       },
       "use": {
         "heading": "Zulässige Nutzung",
         "items": {
-          "i1": "Verstoßen Sie nicht gegen Gesetze, verletzen Sie keine Rechte anderer und laden Sie keine Schadsoftware hoch.",
-          "i2": "Versuchen Sie nicht, auf die Daten einer anderen Organisation zuzugreifen, unsere Sicherheit ohne schriftliche Erlaubnis zu testen oder den Dienst zu überlasten; die API hat Ratenbegrenzungen je Tarif.",
-          "i3": "Verkaufen Sie den Dienst nicht ohne eine Vereinbarung mit uns weiter."
+          "i1": "Nutzen Sie {product} nicht, um gegen Gesetze zu verstoßen, die Rechte anderer zu verletzen oder Schadsoftware oder rechtswidrige Inhalte zu speichern oder zu versenden.",
+          "i2": "Versuchen Sie nicht, auf die Daten einer anderen Organisation zuzugreifen, unsere Sicherheit ohne unsere schriftliche Erlaubnis zu testen, Tarif- oder Anfragegrenzen zu umgehen oder den Dienst zu überlasten.",
+          "i3": "Kopieren, verkaufen oder überlassen Sie {product} nicht an andere ohne eine schriftliche Vereinbarung mit uns, und nehmen Sie kein Reverse Engineering vor, außer soweit das Gesetz es erlaubt.",
+          "i4": "Melden Sie Sicherheitsprobleme an {email}. Wir gehen nicht gegen Personen vor, die in gutem Glauben melden und unsere Seite „Sicherheit“ befolgen."
         }
       },
       "data": {
         "heading": "Ihre Daten",
         "items": {
-          "i1": "Die Daten, die Sie eingeben, gehören Ihnen. Wir verwenden sie nur zur Bereitstellung des Dienstes, wie in der Datenschutzerklärung beschrieben.",
-          "i2": "Sie können alle Ihre Daten jederzeit exportieren, auch nach dem Ende eines kostenpflichtigen Tarifs [für N Tage].",
-          "i3": "Sie sind dafür verantwortlich, dass Sie die Personen in Ihrer Organisation erfassen dürfen, einschließlich etwaiger Einwilligungen für Schülerinnen und Schüler.",
-          "i4": "[Vereinbarung zur Auftragsverarbeitung: Verweis und wie sie unterzeichnet wird.]"
+          "i1": "Die Daten, die Sie in {product} eingeben, gehören Ihnen. Sie erlauben uns, sie nur zu hosten, zu kopieren, zu verarbeiten und anzuzeigen, um den Dienst für Sie bereitzustellen, abzusichern und zu unterstützen, wie es unsere Datenschutzerklärung beschreibt.",
+          "i2": "Ein Administrator kann alle Daten Ihrer Organisation jederzeit exportieren, in jedem Tarif, auch nach dem Ende eines kostenpflichtigen Tarifs.",
+          "i3": "Sie sind verantwortlich für die Daten, die Sie eingeben, und dafür, dass Sie die Personen in Ihrer Organisation erfassen dürfen, einschließlich jeder Information an sie und jeder Einwilligung von Eltern oder Vormündern, die das Gesetz für Schüler verlangt.",
+          "i4": "Für die personenbezogenen Daten, die Ihre Organisation in {product} führt, handeln wir als Ihr Data Processor (Auftragsverarbeiter) und befolgen Ihre Weisungen; unsere Bedingungen zur Auftragsverarbeitung, einschließlich der Standardvertragsklauseln, wo erforderlich, erhalten Sie unter {email}.",
+          "i5": "Wir löschen Ihre Dateien nicht, weil Sie Ihre Speichergrenze überschreiten. Sollten wir jemals eine solche Regel einführen, ändern wir zuerst diese Bedingungen mit Vorankündigung."
         }
       },
       "service": {
         "heading": "Der Dienst",
         "items": {
-          "i1": "Wir arbeiten daran, den Dienst verfügbar und sicher zu halten, und kündigen geplante Wartungsarbeiten im Voraus an. [Service-Level, falls vorhanden: von Anwalt und Gründer zu entscheiden.]",
-          "i2": "Wir können Funktionen verbessern und ändern; eine Kernfunktion eines kostenpflichtigen Tarifs entfernen wir während des bezahlten Zeitraums nicht ohne Ankündigung.",
-          "i3": "Unser Support-Team greift auf Ihre Organisation nur mit der Zustimmung eines Administrators zu, so wie sie in der App erteilt wurde."
+          "i1": "Wir arbeiten daran, dass {product} verfügbar, sicher und gesichert ist, und kündigen geplante Wartungen im Voraus an. Sofern eine Enterprise-Vereinbarung nichts anderes vorsieht, sagen wir keine bestimmte Verfügbarkeit zu.",
+          "i2": "Wir verbessern {product} und können Funktionen ändern. Wir entfernen keine Kernfunktion eines kostenpflichtigen Tarifs während eines von Ihnen bezahlten Zeitraums, und wir kündigen eine API-Änderung, die eine bestehende Nutzung bricht, mindestens 6 Monate vorher an.",
+          "i3": "Unser Supportteam greift auf Ihre Organisation nur zu, solange ein Administrator in der App Supportzugriff gewährt hat, für die Zeit und mit den Rechten, die der Administrator gewählt hat."
         }
       },
       "ending": {
         "heading": "Sperrung und Beendigung",
         "items": {
-          "i1": "Sie können jederzeit aufhören; ein Administrator kann die Daten vorher exportieren.",
-          "i2": "Wir können eine Organisation wegen unbezahlter Rechnungen [nach N Tagen] oder wegen eines schweren Verstoßes gegen diese Bedingungen sperren, nach Möglichkeit mit Vorankündigung.",
-          "i3": "Nach dem Ende einer Organisation werden ihre Daten gelöscht [nach N Tagen]."
+          "i1": "Sie können die Nutzung von {product} jederzeit beenden. Um Ihre Organisation vollständig zu schließen, kann ein Administrator die Daten exportieren und uns unter {email} darum bitten.",
+          "i2": "Wir können eine Organisation, wenn möglich nach Vorankündigung, sperren, wenn sie schwerwiegend oder wiederholt gegen diese Bedingungen verstößt, wenn sie die Sicherheit des Dienstes oder anderer Kunden gefährdet, wenn eine Enterprise-Rechnung nach Mahnung unbezahlt bleibt oder wenn das Gesetz es verlangt. Eine Sperrung löscht nichts, und wir heben sie auf, sobald der Grund behoben ist.",
+          "i3": "Wird eine Organisation gekündigt, benachrichtigen wir ihre Administratoren per E-Mail, bewahren ihre Daten 30 Tage lang auf, damit sie eine Kopie erhalten können, und löschen sie dann, mit Ausnahme der Rechnungen und der Unterlagen, die wir gesetzlich aufbewahren müssen.",
+          "i4": "Die Abschnitte über geschuldete Entgelte, Ihre Daten, geistiges Eigentum, Haftung und anwendbares Recht gelten nach dem Ende dieses Vertrags weiter."
         }
       },
       "ip": {
         "heading": "Geistiges Eigentum",
         "paragraphs": {
-          "p1": "{company} ist Eigentümer von {product}, seiner Software und seiner Marke. Sie erhalten das Recht, es gemäß diesen Bedingungen zu nutzen, solange Ihr Tarif läuft."
+          "p1": "{company} ist Inhaberin von {product}, seiner Software, Dokumentation und Marke. Solange Ihre Organisation {product} nach diesen Bedingungen nutzt, dürfen Sie und Ihre Benutzer es für die internen Zwecke Ihrer Organisation verwenden. Wenn Sie uns Ideen oder Feedback senden, dürfen wir diese ohne jede Verpflichtung Ihnen gegenüber verwenden."
         }
       },
       "liability": {
         "heading": "Gewährleistung und Haftung",
-        "paragraphs": {
-          "p1": "[Gewährleistungsausschluss, Haftungsobergrenze (zum Beispiel die in den letzten 12 Monaten gezahlten Gebühren), Ausschlüsse, Freistellung: vom Anwalt zu formulieren.]"
+        "items": {
+          "i1": "Wir erbringen {product} mit angemessener Sachkunde und Sorgfalt. Abgesehen davon und von dem, was wir nach dem Gesetz nicht ausschließen dürfen, wird {product} „wie besehen“ bereitgestellt, ohne weitere ausdrückliche oder stillschweigende Gewährleistungen, etwa der Eignung für einen bestimmten Zweck.",
+          "i2": "Keine Partei haftet für indirekte Schäden oder Folgeschäden, etwa entgangenen Gewinn, Umsatz, Firmenwert oder erwartete Einsparungen.",
+          "i3": "Unsere Gesamthaftung aus diesem Vertrag in einem Zeitraum von 12 Monaten ist auf die Entgelte begrenzt, die Sie uns in den 12 Monaten vor dem schadensbegründenden Ereignis für {product} gezahlt haben, oder auf ₹5,000 (oder den gleichen Wert in Ihrer Währung), wenn dieser Betrag höher ist.",
+          "i4": "Diese Begrenzungen gelten nicht für eine Haftung, die nach dem Gesetz nicht begrenzt werden darf, etwa bei Betrug.",
+          "i5": "Sie stellen uns von Ansprüchen Dritter frei, die durch die Daten oder Inhalte entstehen, die Sie in {product} eingeben, oder durch Ihre Nutzung unter Verstoß gegen diese Bedingungen oder das Gesetz."
         }
       },
       "law": {
-        "heading": "Anwendbares Recht",
+        "heading": "Anwendbares Recht und Streitigkeiten",
         "paragraphs": {
-          "p1": "Diese Bedingungen unterliegen dem Recht Indiens; zuständig sind die Gerichte in [Stadt]."
+          "p1": "Diese Bedingungen unterliegen dem Recht Indiens. Bevor wir vor Gericht gehen, versuchen wir beide 30 Tage lang in gutem Glauben, eine Streitigkeit schriftlich beizulegen. Die Gerichte von Kolkata, Westbengalen, sind ausschließlich zuständig, wobei jede Partei bei jedem Gericht um Eilrechtsschutz ersuchen kann."
+        }
+      },
+      "general": {
+        "heading": "Allgemeines",
+        "items": {
+          "i1": "Keine Partei ist für Verzögerungen oder Ausfälle verantwortlich, die durch Ereignisse außerhalb ihrer zumutbaren Kontrolle verursacht werden, etwa Naturkatastrophen, großflächige Netzausfälle oder hoheitliche Maßnahmen.",
+          "i2": "Sie dürfen diesen Vertrag nicht ohne unsere Zustimmung übertragen; wir dürfen ihn mit Mitteilung an Sie auf einen Nachfolger unseres Geschäfts übertragen.",
+          "i3": "Ist ein Teil dieser Bedingungen unwirksam, bleibt der Rest in Kraft. Wird ein Recht nicht sofort durchgesetzt, liegt darin kein Verzicht.",
+          "i4": "Diese Bedingungen bilden mit den darin genannten Dokumenten den gesamten Vertrag über {product}. Übersetzungen dienen nur der Information; bei Abweichungen gilt der englische Text."
         }
       },
       "changes": {
         "heading": "Änderungen und Kontakt",
         "paragraphs": {
-          "p1": "Über wesentliche Änderungen informieren wir die Administratoren [N Tage] vor ihrem Inkrafttreten. Fragen: {email}."
+          "p1": "Wir benachrichtigen Administratoren per E-Mail mindestens 30 Tage bevor eine wesentliche Änderung dieser Bedingungen wirksam wird; wenn Sie nicht einverstanden sind, können Sie vorher kündigen. Wenn Sie {product} nach Wirksamwerden der Änderung weiter nutzen, nehmen Sie sie an.",
+          "p2": "Fragen zu diesen Bedingungen: {email} oder {company}, {address}."
         }
       }
     }
   },
   "deleteAccount": {
     "title": "Ihr {product}-Konto löschen",
-    "draft": "Entwurf: Dieser Text wird geprüft und kann sich ändern.",
     "intro": "Ihr {product}-Konto gehört zu einer Organisation (zum Beispiel Ihrer Schule oder Ihrem Unternehmen). Sie können es jederzeit selbst löschen. Diese Seite erklärt, wie das geht, was gelöscht wird, was erhalten bleibt und wie lange es dauert.",
     "howHeading": "So löschen Sie Ihr Konto",
     "howApp": "In der mobilen App: Öffnen Sie „Ich“ und dann „Mein Konto löschen“. Bestätigen Sie mit Ihrem Passwort.",

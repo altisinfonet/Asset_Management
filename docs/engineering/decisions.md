@@ -5393,7 +5393,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     export, an organisation being purged). Erasure now also clears `tenant_plan.signup_email`,
     `tenant_overview.owner_email` and the sign-ups and organisation-less security events of the address.
   - **Terms acceptance**: `accept_terms: true` is required by `POST /v1/signup` (422 otherwise); the time and
-    `LEGAL_TERMS_VERSION` (a date, default `2026-12-17`) are stored on the sign-up and copied to the login.
+    `LEGAL_TERMS_VERSION` (a date, default `2026-12-17`; `2026-12-29` since the published texts of that day) are stored on the sign-up and copied to the login.
 - **Founder decisions** (recommendations taken; change any of them):
   1. The periods above (proposals). Recommendation: keep until the lawyer answers (lawyer brief section 7 question 6).
   2. No forced re-acceptance of the Terms for existing accounts and invited people. Recommendation: ask the lawyer

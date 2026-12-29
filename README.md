@@ -115,7 +115,7 @@ production build.
 ### Public website (apps/site)
 
 The marketing website (M6-GTM-01): home, features, pricing, security and privacy, help (the user guides of
-`docs/guides`, rendered at build time), contact, the privacy policy and terms drafts for the lawyer, and the public
+`docs/guides`, rendered at build time), contact, the privacy policy and terms of service (with the refund policy), and the public
 "Delete your account" page. A Next.js static export with the app's design tokens; no API, no database, no Docker.
 
 ```bash

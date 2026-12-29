@@ -13,8 +13,8 @@ const GRACE_DAYS = 7;
 /**
  * The public page "Delete your Axemtra account" (M6-MOBL-02, ED-80): how (in the app, on the web, by email),
  * what is deleted, what is kept, how long it takes. No sign-in, and it reads in full without the API: Google Play needs a web link that works
- * without the app. DRAFT FOR THE LAWYER: the texts (`deleteAccountInfo` in i18n/messages/account-deletion.ts) are
- * plain, factual drafts the founder's lawyer finalises (F-11, F-31); the page says so.
+ * without the app. The texts (`deleteAccountInfo` in i18n/messages/account-deletion.ts) are published with the
+ * Privacy policy (2026-12-29, F-11).
  */
 export function DeleteAccountInfoScreen() {
   const t = useT();
@@ -44,9 +44,6 @@ export function DeleteAccountInfoScreen() {
         description={t('deleteAccountInfo.intro')}
         wide
       >
-        <p className="rounded-md bg-sunken px-3 py-2 text-sm text-muted">
-          {t('deleteAccountInfo.draft')}
-        </p>
         {section(
           'delete-how',
           t('deleteAccountInfo.howHeading'),

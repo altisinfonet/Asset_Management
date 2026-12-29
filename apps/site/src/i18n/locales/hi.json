@@ -41,7 +41,8 @@
     "privacy": "प्राइवेसी पॉलिसी",
     "terms": "सेवा की शर्तें",
     "deleteAccount": "अपना अकाउंट डिलीट करें",
-    "copyright": "© {year} {company}। सर्वाधिकार सुरक्षित।"
+    "copyright": "© {year} {company}। सर्वाधिकार सुरक्षित।",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "पेज नहीं मिला",

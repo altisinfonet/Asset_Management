@@ -103,6 +103,7 @@ describe('nothing is set', () => {
       legal_name: 'Server Ltd',
       address: '1 Server Street',
       gstin: null,
+      cin: null,
       state_code: null,
     });
     expect(settings.oidc('google')).toBe('server');
@@ -127,6 +128,7 @@ describe('values of the console', () => {
       legal_name: 'Console Ltd',
       address: '2 Console Road',
       gstin: null,
+      cin: 'U72300WB2013PTC194891',
       state_code: '27',
     };
     const { settings } = await start([row('general', { signup: 'off', company })]);

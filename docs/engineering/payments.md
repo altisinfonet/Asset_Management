@@ -265,8 +265,8 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
   transaction and stays locked until it commits, so the series has **no gap and no duplicate** under concurrency (a
   rolled-back payment gives its number back). Format `AT/2627/00001`, credit notes `CN/2627/00001` (16 characters at
   most; prefixes `BILLING_INVOICE_PREFIX`, `BILLING_CREDIT_NOTE_PREFIX`).
-- **Supplier**: `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` (placeholders until set:
-  FOUNDER-TODO). **Customer**: the billing details (Settings > Plan and billing > Billing details: legal name, address,
+- **Supplier**: `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_CIN`, `_STATE_CODE` (placeholders until set:
+  FOUNDER-TODO; the CIN prints no line while unset). **Customer**: the billing details (Settings > Plan and billing > Billing details: legal name, address,
   GST state, optional GSTIN checked with its check character and state, invoice email, mobile number), else the name and
   email of the checkout. Both are copied onto the invoice as issued. Since 0.8.0 (ED-86) the billing details work for a
   payer in any country (`region`, `tax_id_type`, `tax_id`; the address in the country's shape); the invoice reads only

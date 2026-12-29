@@ -25,6 +25,7 @@ export const en: InvoiceCatalogue = {
   gstin: 'GSTIN: {gstin}',
   'gstin.unset': 'not set',
   'gstin.unregistered': 'Unregistered',
+  cin: 'CIN: {cin}',
   state: 'State: {name} ({code})',
   country: 'Country: {country}',
   'number.invoice': 'Invoice number: {number}',

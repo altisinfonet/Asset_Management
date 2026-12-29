@@ -51,6 +51,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
+- **The company's CIN** (India's Companies Act, section 12). The website shows it in the footer and on the contact page
+  (`companyCin` in `apps/site/site.config.ts`, build variable `NEXT_PUBLIC_SITE_COMPANY_CIN`, Compose `COMPANY_CIN`;
+  empty keeps the default). GST invoices and credit notes issued from now on print it after the GSTIN once it is set:
+  the operator console's **Settings > General > Company details on invoices** (new **CIN** field, optional) or
+  `BILLING_SUPPLIER_CIN`. Documents already issued are unchanged; no migration.
 - **Sales demo organisation with a reset button** (founder 2026-12-24; design
   [2026-12-24-sales-demo-organisation-design.md](superpowers/specs/2026-12-24-sales-demo-organisation-design.md);
   ED-110, AUDIT B.153; migration 1100; [guide 32](guides/32-sales-demo-organisation.md), runbook

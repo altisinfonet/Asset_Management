@@ -41,7 +41,8 @@
     "privacy": "سياسة الخصوصية",
     "terms": "شروط الخدمة",
     "deleteAccount": "حذف حسابك",
-    "copyright": "© {year} {company}. جميع الحقوق محفوظة."
+    "copyright": "© {year} {company}. جميع الحقوق محفوظة.",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",

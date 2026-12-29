@@ -17,7 +17,7 @@ export function contactMetadata(lang: SiteLanguage) {
 
 export function ContactView({ lang }: { lang: SiteLanguage }) {
   const { t } = getTranslator(lang);
-  const { supportEmail, companyName, contactAddress } = siteConfig;
+  const { supportEmail, companyName, companyCin, contactAddress } = siteConfig;
   return (
     <>
       <PageHeader
@@ -82,6 +82,12 @@ export function ContactView({ lang }: { lang: SiteLanguage }) {
           {companyName}
           <br />
           {contactAddress}
+          {companyCin ? (
+            <>
+              <br />
+              <span data-testid="company-cin">{t('footer.cin', { cin: companyCin })}</span>
+            </>
+          ) : null}
         </address>
       </Container>
     </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { GST_STATES, gstinValid } from '@assettracker/schemas';
+import { CIN_PATTERN, GST_STATES, gstinValid } from '@assettracker/schemas';
 import { Check, Copy } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Banner } from '@/components/ui/banner';
@@ -47,6 +47,7 @@ interface Form {
   legal_name: string;
   address: string;
   gstin: string;
+  cin: string;
   state_code: string;
   google_id: string;
   google_secret: string;
@@ -64,6 +65,7 @@ function formOf(s: GeneralSettings): Form {
     legal_name: company.legal_name,
     address: company.address,
     gstin: company.gstin ?? '',
+    cin: company.cin ?? '',
     state_code: company.state_code ?? '',
     google_id: s.google?.client_id ?? '',
     google_secret: '',
@@ -125,6 +127,7 @@ function GeneralForm({
     const support = form.support_email.trim();
     if (support && !EMAIL.test(support)) found.support_email = t('operatorSettings.emailInvalid');
     const gstin = form.gstin.trim().toUpperCase();
+    const cin = form.cin.trim().toUpperCase();
     if (form.ownCompany) {
       if (!form.legal_name.trim()) found['company.legal_name'] = required;
       if (!form.address.trim()) found['company.address'] = required;
@@ -133,6 +136,8 @@ function GeneralForm({
         found['company.gstin'] = t('operatorSettings.general.gstinInvalid');
       else if (gstin && form.state_code && gstin.slice(0, 2) !== form.state_code)
         found['company.gstin'] = t('operatorSettings.general.gstinState');
+      if (cin && !CIN_PATTERN.test(cin))
+        found['company.cin'] = t('operatorSettings.general.cinInvalid');
     }
     const keys = (p: Provider) => {
       const client_id = form[`${p}_id`].trim();
@@ -160,6 +165,7 @@ function GeneralForm({
             legal_name: form.legal_name.trim(),
             address: form.address.trim(),
             gstin: gstin || null,
+            cin: cin || null,
             state_code: form.state_code,
           }
         : null,
@@ -296,6 +302,15 @@ function GeneralForm({
               <Field label={t('operatorSettings.general.gstin')} error={errors['company.gstin']}>
                 {(control) => (
                   <Input {...text('gstin')} maxLength={15} className="font-tag" {...control} />
+                )}
+              </Field>
+              <Field
+                label={t('operatorSettings.general.cin')}
+                hint={t('operatorSettings.general.cinHint')}
+                error={errors['company.cin']}
+              >
+                {(control) => (
+                  <Input {...text('cin')} maxLength={21} className="font-tag" {...control} />
                 )}
               </Field>
             </div>

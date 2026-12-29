@@ -63,6 +63,22 @@ describe('the Settings bodies (ED-101)', () => {
     }
   });
 
+  it('takes a CIN in capitals, refuses another shape, and none is null', () => {
+    const parse = (cin?: string | null) =>
+      generalSettingsSchema.safeParse({
+        support_email: null,
+        signup: 'server',
+        company: { ...company, ...(cin === undefined ? {} : { cin }) },
+        google: null,
+        microsoft: null,
+        code: '123456',
+      });
+    expect(parse(' u72300wb2013ptc194891 ').data?.company?.cin).toBe('U72300WB2013PTC194891');
+    expect(parse().data?.company?.cin).toBeNull();
+    expect(parse(null).success).toBe(true);
+    expect(parse('U72300WB2013').success).toBe(false);
+  });
+
   it('checks the GSTIN and its state', () => {
     const ok = (c: object) => generalSettingsSchema.safeParse({ ...general, company: c }).success;
     expect(ok(company)).toBe(true);

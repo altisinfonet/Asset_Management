@@ -41,7 +41,8 @@
     "privacy": "Política de privacidad",
     "terms": "Condiciones del servicio",
     "deleteAccount": "Eliminar su cuenta",
-    "copyright": "© {year} {company}. Todos los derechos reservados."
+    "copyright": "© {year} {company}. Todos los derechos reservados.",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "Página no encontrada",

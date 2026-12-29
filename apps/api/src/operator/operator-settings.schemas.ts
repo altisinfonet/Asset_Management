@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { CIN_PATTERN } from '@assettracker/schemas';
 import { GST_STATE_CODES, gstinValid } from '../billing/index.js';
 import {
   IMAGE_KINDS,
@@ -78,6 +79,13 @@ export const generalSettingsSchema = z
           .toUpperCase()
           .refine(gstinValid, 'Not a valid GSTIN (15 characters with the right check character).')
           .nullable(),
+        cin: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(CIN_PATTERN, 'Not a valid CIN (21 characters, for example U12345WB2020PTC123456).')
+          .nullable()
+          .default(null),
         state_code: z
           .string()
           .refine((v) => GST_STATE_CODES.includes(v), 'Not a GST state code (two digits).'),

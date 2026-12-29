@@ -26,6 +26,7 @@ describe('brand facts come only from site.config.ts', () => {
     ['domain', DEFAULT_SITE_CONFIG.domain],
     ['support email', DEFAULT_SITE_CONFIG.supportEmail],
     ['company name', DEFAULT_SITE_CONFIG.companyName],
+    ['company CIN', DEFAULT_SITE_CONFIG.companyCin],
     ['app URL', DEFAULT_SITE_CONFIG.appUrl],
   ])('no page or component spells the %s', (_label, value) => {
     expect(files.length).toBeGreaterThan(10);

@@ -7,6 +7,7 @@
   "gstin": "GSTIN: {gstin}",
   "gstin.unset": "सेट नहीं है",
   "gstin.unregistered": "अपंजीकृत",
+  "cin": "CIN: {cin}",
   "state": "राज्य: {name} ({code})",
   "country": "देश: {country}",
   "number.invoice": "इनवॉइस नंबर: {number}",

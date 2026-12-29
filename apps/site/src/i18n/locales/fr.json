@@ -41,7 +41,8 @@
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d’utilisation",
     "deleteAccount": "Supprimer votre compte",
-    "copyright": "© {year} {company}. Tous droits réservés."
+    "copyright": "© {year} {company}. Tous droits réservés.",
+    "cin": "CIN {cin}"
   },
   "notFound": {
     "title": "Page introuvable",

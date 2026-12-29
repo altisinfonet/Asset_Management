@@ -81,9 +81,14 @@ export function SiteFooter({ lang }: { lang: SiteLanguage }) {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="text-sm text-muted" data-testid="copyright">
-            {t('footer.copyright', { year, company: siteConfig.companyName })}
-          </p>
+          <div className="text-sm text-muted">
+            <p data-testid="copyright">
+              {t('footer.copyright', { year, company: siteConfig.companyName })}
+            </p>
+            {siteConfig.companyCin ? (
+              <p data-testid="company-cin">{t('footer.cin', { cin: siteConfig.companyCin })}</p>
+            ) : null}
+          </div>
           <LanguageLinks lang={lang} label={t('language.label')} />
         </div>
       </div>

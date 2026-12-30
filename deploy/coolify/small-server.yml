@@ -383,8 +383,8 @@ services:
       - traefik.http.routers.at-app.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.at-app.service=at-app
       - traefik.http.services.at-app.loadbalancer.server.port=8080
-      # plain HTTP on any of our three addresses goes to HTTPS
-      - traefik.http.routers.at-http.rule=Host(`${APP_DOMAIN}`) || Host(`${SITE_DOMAIN}`) || Host(`${DOCS_DOMAIN}`)
+      # plain HTTP on any of our addresses (and www. of the website) goes to HTTPS
+      - traefik.http.routers.at-http.rule=Host(`${APP_DOMAIN}`) || Host(`${SITE_DOMAIN}`) || Host(`${DOCS_DOMAIN}`) || Host(`www.${SITE_DOMAIN}`)
       - traefik.http.routers.at-http.entrypoints=http
       - traefik.http.routers.at-http.middlewares=at-to-https
       - traefik.http.routers.at-http.service=at-app
@@ -414,6 +414,17 @@ services:
       - traefik.http.routers.at-site.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.at-site.service=at-site
       - traefik.http.services.at-site.loadbalancer.server.port=8080
+      # www. of the website: its own certificate, then a permanent redirect to the address without www (deep audit
+      # 2026-12-30: www answered 503 with the proxy's default certificate). Needs a DNS record for www.
+      - traefik.http.routers.at-www.rule=Host(`www.${SITE_DOMAIN}`)
+      - traefik.http.routers.at-www.entrypoints=https
+      - traefik.http.routers.at-www.tls=true
+      - traefik.http.routers.at-www.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      - traefik.http.routers.at-www.middlewares=at-www-to-apex
+      - traefik.http.routers.at-www.service=at-site
+      - traefik.http.middlewares.at-www-to-apex.redirectregex.regex=^https?://www\.(.+)$$
+      - traefik.http.middlewares.at-www-to-apex.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.at-www-to-apex.redirectregex.permanent=true
 
   docs:
     <<: *locked-down

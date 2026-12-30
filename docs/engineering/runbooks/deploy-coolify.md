@@ -294,7 +294,8 @@ At Cloudflare (or the registrar), A records to the server's public IP, **DNS onl
 Grey cloud because Let's Encrypt's check and the real visitor addresses (per-address limits, audit rows) both need
 the proxy to see the visitor directly. Turning Cloudflare's proxy on later is possible: then Traefik must trust
 Cloudflare's addresses and `TRUST_PROXY` becomes 2 (tell me first). Also add the mail provider's SPF, DKIM and DMARC
-records, and a `www` redirect to the domain if you want one (a Cloudflare redirect rule).
+records. Add an `A` record for `www` too (grey cloud, the same server address): the compose file gets `www.<domain>`
+its own certificate and sends it on to `https://<domain>` with a permanent redirect (since 0.8.14).
 
 ## 8. Create the application in Coolify
 

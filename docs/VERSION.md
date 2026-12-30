@@ -80,6 +80,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **Invoice e-mails** (AUDIT B.159): an invoice or credit note whose e-mail failed is sent again by the hourly job
   (for 7 days); before, only one whose PDF had failed was.
 
+- **www. of the website** (deep audit 2026-12-30): `www.<domain>` gets its own certificate and a permanent redirect
+  to `https://<domain>` (Traefik labels `at-www` in the Coolify compose files); before, it answered `503` with the
+  proxy's default certificate. Needs a DNS record for `www` ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)
+  section 7).
+
 ### Security
 
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning

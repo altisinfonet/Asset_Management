@@ -41,7 +41,7 @@ import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { IpCountryService } from './ip-country.js';
 import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
-import { PriceList, pricesOf } from './prices.js';
+import { PRICE_NOTICE_DAYS, PriceList, pricesOf } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';
 
@@ -2559,7 +2559,12 @@ export class BillingEngine {
     const payScope = opts.only
       ? Prisma.sql` and subscription_id = any(${opts.only}::uuid[])`
       : Prisma.empty;
-    // 0. AUDIT B.159: a renewal whose claim was lost (the process stopped inside it) is due again
+    // 0. AUDIT B.159 (H3): the notices of price increases written and mailed before any renewal is priced
+    await this.syncPriceNotices(now, opts).catch((err) => {
+      this.logger.error(`price increase notices failed: ${String(err)}`);
+      return null;
+    });
+    // AUDIT B.159 (H2): a renewal whose claim was lost (the process stopped inside it) is due again
     await this.rearmRenewals(now, now, scope).catch((err) => {
       this.logger.error(`re-arming lost renewals failed: ${String(err)}`);
       return 0;
@@ -3511,10 +3516,9 @@ export class BillingEngine {
   // ------------------------------------------------------------------------------- price changes
 
   /**
-   * The 30-day notice of a price increase (ED-88, plan decision 37), mailed to the payer of every subscription that
-   * renews in this plan, period and currency (live and not cancelled at its period end): the price they pay now, the
-   * new one and the first renewal date it applies to. Called by the console after the change committed; a failed
-   * delivery is logged (the mailer) and counted, nothing else depends on it. Answers how many were mailed.
+   * The 30-day notice of a price increase (ED-88, plan decision 37), called by the console after the change committed:
+   * the notices of that plan, period and currency are written and mailed now (`syncPriceNotices`). Answers how many
+   * live subscriptions have a notice of the change and how many were mailed by this call.
    */
   async noticePriceIncrease(change: {
     plan: CardPlanKey;
@@ -3524,37 +3528,128 @@ export class BillingEngine {
     to: number;
     existingFrom: Date;
   }): Promise<{ subscriptions: number; mailed: number }> {
-    const subs = await this.identity.tx(
-      (itx) =>
-        itx.$queryRaw<SubscriptionRow[]>`
-          select ${SUB_COLUMNS} from identity.plan_subscription
-           where plan_key = ${change.plan} and billing_interval = ${change.interval} and currency = ${change.currency}
-             and status in ('active','pending_approval','past_due','grace') and cancel_at_period_end = false
-           order by created_at limit 10000`,
+    return this.syncPriceNotices(new Date(), {
+      price: { plan: change.plan, interval: change.interval, currency: change.currency },
+    });
+  }
+
+  /**
+   * AUDIT B.159 (H3): the notices of price increases, per subscription (`identity.price_notice`, migration 1121). The
+   * Terms promise a higher price reaches an existing subscription only for renewals starting 30 days or more after we
+   * e-mailed the customer; before, the notices were mailed once after the change (nothing recorded, nothing retried, at
+   * most 10,000) and the higher price applied 30 days after the change regardless. Now:
+   *  1. every live subscription (not cancelled at its period end) bought before an increase under way gets ONE notice
+   *     row of it (idempotent);
+   *  2. the unsent notices of the increase in force (not superseded by a newer change, still an increase) are mailed,
+   *     page by page with no cap; each is marked tried first (`last_attempt_at`; tried again after an hour), and once
+   *     mailed gets `sent_at` and `effective_from` = 30 days after the mail (never before the change's own
+   *     `existing_from`), the day the mail names;
+   *  3. a renewal pays at most the old price while its notice is unsent or younger (`PriceList.renewalPrice`).
+   * Run by the hourly renewals job and by the console's price change (`price` limits it to that list entry; `only` to
+   * these subscriptions, the tests). Answers the live subscriptions with a notice of the increases looked at and how
+   * many were mailed now.
+   */
+  async syncPriceNotices(
+    now: Date = new Date(),
+    opts: {
+      only?: string[];
+      price?: { plan: CardPlanKey; interval: BillingInterval; currency: string };
+    } = {},
+  ): Promise<{ subscriptions: number; mailed: number }> {
+    const scope = opts.only ? Prisma.sql` and s.id = any(${opts.only}::uuid[])` : Prisma.empty;
+    const which = opts.price
+      ? Prisma.sql` and p.plan_key = ${opts.price.plan} and p.billing_interval = ${opts.price.interval}
+                    and p.currency = ${opts.price.currency}`
+      : Prisma.empty;
+    const live = Prisma.sql`s.status in ('active','pending_approval','past_due','grace') and s.cancel_at_period_end = false`;
+    // 1. the missing notices
+    await this.identity.tx(
+      (itx) => itx.$executeRaw`
+        insert into identity.price_notice
+          (subscription_id, change_at, tenant_id, plan_key, billing_interval, currency, from_amount, to_amount,
+           existing_from)
+        select s.id, p.notice_at, s.tenant_id, p.plan_key, p.billing_interval, p.currency, p.previous_amount, p.amount,
+               p.existing_from
+          from identity.plan_price p
+          join identity.plan_subscription s
+            on s.plan_key = p.plan_key and s.billing_interval = p.billing_interval and s.currency = p.currency
+         where p.previous_amount is not null and p.notice_at is not null and p.existing_from is not null
+           and p.amount > p.previous_amount and s.created_at < p.notice_at and ${live} ${which} ${scope}
+        on conflict (subscription_id, change_at) do nothing`,
     );
+    // the notices of the increases in force: still an increase, not superseded by a newer change
+    const inForce = Prisma.sql`
+      from identity.price_notice n
+      join identity.plan_price p
+        on p.plan_key = n.plan_key and p.billing_interval = n.billing_interval and p.currency = n.currency
+      join identity.plan_subscription s on s.id = n.subscription_id
+     where p.notice_at = n.change_at and p.amount > n.from_amount and ${live} ${which} ${scope}`;
+    // 2. the unsent ones, page by page (each marked tried first, so a page never comes back in this run)
+    const retryBefore = new Date(now.getTime() - 3_600_000);
+    const noticeMs = PRICE_NOTICE_DAYS * DAY_MS;
     let mailed = 0;
-    const plan = PLANS[change.plan].name;
-    const period = change.interval === 'monthly' ? 'monthly' : 'yearly';
-    for (const sub of subs) {
-      // ED-87: in the organisation's language, the amounts and the day in its regional format
-      const sent = await this.mailPayer(sub, (t, f) => ({
-        title: t('billing.price-increase.title', { plan, day: f.day(change.existingFrom) }),
-        body: t(
-          period === 'monthly'
-            ? 'billing.price-increase.body.monthly'
-            : 'billing.price-increase.body.yearly',
-          {
-            plan,
-            from: f.money(change.from, change.currency),
-            to: f.money(change.to, change.currency),
-            day: f.day(change.existingFrom),
-          },
-        ),
-        ctaLabel: t('billing.cta.plan'),
-      }));
-      if (sent) mailed++;
+    for (;;) {
+      const page = await this.identity.tx(
+        (itx) => itx.$queryRaw<
+          Array<{
+            subscription_id: string;
+            change_at: Date;
+            from_amount: bigint;
+            to_amount: bigint;
+            existing_from: Date;
+          }>
+        >`
+          update identity.price_notice t
+             set last_attempt_at = ${now}, attempts = t.attempts + 1
+           where (t.subscription_id, t.change_at) in (
+                   select n.subscription_id, n.change_at ${inForce}
+                      and n.sent_at is null and (n.last_attempt_at is null or n.last_attempt_at < ${retryBefore})
+                    order by n.created_at limit 200 for update of n skip locked)
+          returning t.subscription_id::text as subscription_id, t.change_at, t.from_amount, t.to_amount,
+                    t.existing_from`,
+      );
+      if (page.length === 0) break;
+      const subs = await this.identity.tx(
+        (itx) => itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where id = any(${page.map((r) => r.subscription_id)}::uuid[])`,
+      );
+      for (const nt of page) {
+        const sub = subs.find((x) => x.id === nt.subscription_id);
+        if (!sub) continue;
+        // the day the new price applies from: 30 days after this mail, never before the change's own day
+        const effective = new Date(Math.max(nt.existing_from.getTime(), now.getTime() + noticeMs));
+        const plan = PLANS[sub.plan_key].name;
+        // ED-87: in the organisation's language, the amounts and the day in its regional format
+        const sent = await this.mailPayer(sub, (t, f) => ({
+          title: t('billing.price-increase.title', { plan, day: f.day(effective) }),
+          body: t(
+            sub.billing_interval === 'monthly'
+              ? 'billing.price-increase.body.monthly'
+              : 'billing.price-increase.body.yearly',
+            {
+              plan,
+              from: f.money(Number(nt.from_amount), sub.currency),
+              to: f.money(Number(nt.to_amount), sub.currency),
+              day: f.day(effective),
+            },
+          ),
+          ctaLabel: t('billing.cta.plan'),
+        })).catch(() => false);
+        if (!sent) continue;
+        mailed++;
+        await this.identity.tx(
+          (itx) => itx.$executeRaw`
+            update identity.price_notice set sent_at = ${now}, effective_from = ${effective}
+             where subscription_id = ${nt.subscription_id}::uuid and change_at = ${nt.change_at}
+               and sent_at is null`,
+        );
+      }
     }
-    return { subscriptions: subs.length, mailed };
+    const counted = await this.identity.tx(
+      (itx) => itx.$queryRaw<Array<{ n: number }>>`select count(*)::int as n ${inForce}`,
+    );
+    return { subscriptions: counted[0]?.n ?? 0, mailed };
   }
 }
 

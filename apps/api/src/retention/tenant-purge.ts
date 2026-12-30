@@ -40,6 +40,8 @@ export const IDENTITY_TENANT_TABLES = [
   'billing_refund',
   'billing_payment',
   'payment_mandate',
+  // AUDIT B.159 (1121): the notices of price increases point at the subscriptions
+  'price_notice',
   'plan_subscription',
   'payment_event',
   'billing_profile',

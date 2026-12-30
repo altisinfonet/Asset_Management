@@ -61,6 +61,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   recorded in the same transaction as the payment (migration 1120, refund status `owed`) and sent after the commit, or
   by the hourly renewals job when the process stopped in between. An unfinished sign-up whose sweep stopped half way is
   finished by the next run, and its refund is a refund row like any other (a provider's "refund failed" finds it).
+- **Price increase notices** (AUDIT B.159): each subscription's notice of a price increase is recorded (migration
+  1121); a notice that failed to send is sent again by the hourly job, every subscription is told (no limit), and the
+  higher price applies only to renewals starting 30 days or more after that subscription's own notice was mailed.
 
 ### Security
 

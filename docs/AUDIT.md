@@ -7692,6 +7692,16 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   claim's transaction owes the refund (key `auto-unfinished-<payment>`), `finish()` sends it and records the outcome
   from the refund row, and rows claimed over an hour ago without `refund_status` are finished by the next run (one
   claimed before this change gets its refund owed then).
+- **H3, price increase notices:** the notices were mailed once, after the change, to at most 10,000 subscriptions;
+  a mail that failed was never sent again and nothing recorded who was told, yet the higher price applied to every
+  subscription 30 days after the change. Now each subscription bought before an increase gets a notice row
+  (`identity.price_notice`, migration 1121: sent or not, tries, and `effective_from` = 30 days after its own mail,
+  never before the list's date); `BillingEngine.syncPriceNotices` writes the missing rows and mails the unsent ones
+  page by page without a cap, from the console's price change and from every hourly renewals run (a failed one again
+  after an hour). A renewal (`PriceList.renewalPrice`, `noticedRenewalAmount`) pays at most the old price while the
+  subscription's notice is unsent, not yet written, or younger than 30 days at the period start. An unsent notice of an
+  increase superseded by a newer one is replaced by the newer one's. Roles: `app_identity` SELECT, INSERT, UPDATE;
+  `app_retention` SELECT, DELETE (the organisation's purge).
 - **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): H2, a renewal that threw is charged an hour
   later; a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. H1, Cancel
   organisation cancels the subscription at the period end and nothing is charged, Undo cancel keeps it cancelled; a
@@ -7699,7 +7709,9 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   is live, the job without `endBilling` fails for it, with it the mandate is cancelled at the provider and the
   organisation purged. H4, a renewal debited after Cancel whose refund was cut off right after the commit is refunded
   by the renewals job once, with its credit note and one audit entry. M1, an unfinished sign-up claimed by a sweep that
-  stopped is refunded by the next run through `billing_refund`. All failed before the change. The existing billing
+  stopped is refunded by the next run through `billing_refund`. H3 (`prices.e2e.test.ts`, `prices.test.ts`): a notice
+  whose mail failed keeps the old price past the list's date, is sent by the job's next try, and the new price applies
+  from 30 days after that mail; the unit cases of `noticedRenewalAmount`. All failed before the change. The existing billing
   suites (location refusals, the GST of an export, expired checkouts, debits after Cancel, unfinished sign-ups) pass
   unchanged.
 

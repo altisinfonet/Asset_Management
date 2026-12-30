@@ -180,6 +180,12 @@ price at once. Measured against what existing subscriptions pay today:
   in that plan, period and currency (not cancelled at the period end) are mailed the notice once the change committed
   (`BillingEngine.noticePriceIncrease`, answered as `notices`). A subscription bought after the notice (`notice_at`)
   pays the new price. A second increase during a notice starts a new 30 days; bringing the price back down ends it.
+  Since 0.8.14 (AUDIT B.159) each subscription's notice is a row of `identity.price_notice` (migration 1121):
+  `BillingEngine.syncPriceNotices` writes the missing rows and mails the unsent ones page by page, from the price change
+  and from every hourly renewals run (a failed mail again after an hour). The mail sets `effective_from`, 30 days after
+  it (never before `existing_from`), the day it names; `PriceList.renewalPrice` (`noticedRenewalAmount`) charges at
+  most the old price while the subscription's notice is missing, unsent, or `effective_from` is after the period
+  start. A subscription without a payer e-mail is never told, so it keeps the old price.
 - a price **removed** from the list: its subscriptions renew at the price they were bought at.
 
 **The mandate's maximum.** A card e-mandate or UPI AutoPay is set up for at most the first payment's amount

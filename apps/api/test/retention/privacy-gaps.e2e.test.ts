@@ -99,8 +99,10 @@ describe.skipIf(!dbEnabled || !env.retentionUrl || !env.adminUrl)(
               [uuidv7(), at, subject],
             );
           }
-          // our operator audit: an old sign-in goes; the purge, the erasure and the billing records stay
+          // our operator audit: an old sign-in goes; the purge, the erasure and the billing records stay (the billing
+          // records 5 years old: past this period, within their own 8 financial years, AUDIT B.163)
           const auditIds: Record<string, string> = {};
+          const fiveYears = new Date(Date.now() - 5 * 365 * 86_400_000).toISOString();
           for (const action of [
             'operator.login',
             'operator.organisation.purged',
@@ -111,7 +113,12 @@ describe.skipIf(!dbEnabled || !env.retentionUrl || !env.adminUrl)(
             await ownerSql(
               `insert into identity.operator_audit (id, at, action, outcome, subject, detail)
              values ($1, $2, $3, 'succeeded', $4, '{}'::jsonb)`,
-              [auditIds[action], old, action, `e2e-${tag}`],
+              [
+                auditIds[action],
+                action.startsWith('operator.billing.') ? fiveYears : old,
+                action,
+                `e2e-${tag}`,
+              ],
             );
           }
           // notifications: an old one with its delivery, and a new one

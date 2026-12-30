@@ -27,6 +27,22 @@ waits for the next day), then deletes everything of the organisation (`purgeTena
 its sign-ins, its directory row) and records `operator.organisation.purged` (subject `scheduler`) and a tombstone in
 `identity.tenant_tombstone` (no name, no slug, no personal data; SHA-256 of the slug and the name, dates, counts).
 
+**The payment records stay for 8 years** (founder 2026-12-30, ED-112, AUDIT B.163). The purge keeps the organisation's
+invoices and credit notes, and its subscriptions, payments, refunds and webhook event ids **without the payer's
+personal data** (name, email, mobile number and the creator's address cleared; the operator's refund note cleared;
+amounts, tax, dates, status and the provider's ids stay). The billing details, saved payment methods and price notices
+are deleted. A kept subscription is never charged again: it is ended, has no mandate and no next charge, and an
+unfinished checkout is abandoned; a payment the provider reports after the purge (a debit already under way) is
+refunded in full by the renewals job, never activated. The operator detail `kept` of `operator.organisation.purged`
+gives the numbers kept. The daily retention job (partition job, or `cli retention:run`) deletes them, with the
+invoice PDFs, 8 whole financial years after the year of each payment's last record. To look them up after the purge:
+
+```bash
+psql_ -c "select s.reference, s.status, p.kind, p.status, p.amount_total, p.currency, p.paid_at, p.provider_payment_id
+            from identity.plan_subscription s join identity.billing_payment p on p.subscription_id = s.id
+           where s.tenant_id = '<tenant id from the tombstone or the purge audit row>' order by p.created_at"
+```
+
 ## 2. Undo cancel
 
 Actions > **Undo cancel...** until the deletion has started. The organisation goes back to what it was before the

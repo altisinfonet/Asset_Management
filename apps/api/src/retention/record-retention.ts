@@ -25,9 +25,9 @@ export interface RecordRetention {
 }
 
 /**
- * Operator audit rows the retention never deletes: our proof that an organisation was purged or a person erased (ids
- * and counts only), and the billing records (the evidence of a refused or refunded payment, kept with the invoices for
- * the statutory period the lawyer has still to set, lawyer brief section 7 question 6).
+ * Operator audit rows this retention never deletes: our proof that an organisation was purged or a person erased (ids
+ * and counts only), and the billing records (the evidence of a refused or refunded payment, kept with the invoices:
+ * the billing retention deletes them after 8 financial years, AUDIT B.163, ED-112).
  */
 export const KEPT_OPERATOR_AUDIT_ACTIONS = [
   'operator.organisation.purged',
@@ -92,8 +92,9 @@ export function recordCutoffs(now: Date, r: RecordRetention): Record<string, Dat
  *  - The receiver's confirmation links (`identity.receipt_token`, ED-109): those expired more than
  *    `RECEIPT_TOKEN_KEEP_DAYS` days ago.
  *
- * Invoices and credit notes are never touched (the role has no grant on them). There is no legal hold in the product
- * yet; when one exists, it must be excluded here.
+ * Invoices, credit notes and the payment records are not touched here: they have their own period, 8 financial years
+ * (`purgeExpiredBillingRecords`, AUDIT B.163, ED-112). There is no legal hold of single records in the product yet;
+ * when one exists, it must be excluded here.
  */
 export async function purgeExpiredRecords(
   client: Queryable,

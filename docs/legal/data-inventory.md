@@ -190,9 +190,9 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Saved payment method (`payment_mandate`) | The provider's customer and token ids, the method (card, UPI, e-mandate), a label such as "Visa ending 1234" (**card network and last 4 digits**) or "UPI AutoPay", whether the card was issued outside India. **No full card number, expiry or CVV** ever reaches us: the provider's checkout collects them |
 | Payments (`billing_payment`) | Amounts, currency, provider ids, status, refunds. **Location evidence** (0.8.3, ED-88 amendment): the billing country, the **country** of the client IP address (looked up offline in DB-IP's file; the IP address itself is not stored with the payment), the card's issuing country as the provider reports it, the decision (India / abroad), whether the evidence disagreed. For Paddle payments: Paddle's invoice number, total with tax and the country Paddle collected. For Stripe payments (0.8.7): Stripe's ids (session, invoice, subscription), the total Stripe charged, the country of the billing address Stripe Checkout collected, and on our invoice the tax Stripe Tax added (its amount and label) |
 | Invoices (`billing_invoice`) | Our GST tax invoices and credit notes with a copy of the customer details and the location evidence |
-| Webhook records | Event ids and outcome only, **no payload stored** |
+| Webhook records (`payment_event`) | Event ids and outcome only, **no payload stored**; kept 8 years like the payments (they stop a replayed event from being processed twice) |
 | Sent to providers | India (Razorpay, Cashfree, PayU): payer name, email, mobile number, amount, our references. Paddle (outside India): email (pre-filled), amount, our references; Paddle's own checkout collects name, country, postcode and card data directly. Stripe (outside India, 0.8.7): email (pre-filled), amount, currency, our references; Stripe Checkout collects the billing address and card data directly |
-| Retention | **Invoices and credit notes are never deleted by the product** (kept for the statutory period: the period is a question for the lawyer). Payments, subscriptions, mandates, billing details and refunds are deleted with the organisation purge; the evidence of a **refused** payment also stays in the operator audit. No other expiry |
+| Retention | **8 years** (founder decision 2026-12-30, ED-112, AUDIT B.163; the Privacy policy's "8 years, as Indian tax and company law requires"): invoices, credit notes, payments, refunds, the subscriptions they belong to, the webhook event ids and the billing records of the operator audit are kept until **8 whole financial years (April to March) after the year of the payment's last record** (its last refund, credit note or invoice), so always at least 8 years, at most 9, then deleted together, with the invoice PDFs, by the daily retention job (`purgeExpiredBillingRecords`). That meets GST (accounts and invoices 72 months from the due date of the year's annual return, Section 36 CGST Act, Rule 56) and the Companies Act (books of account for the 8 financial years before the current one, Section 128(5)). **At the organisation purge** the billing details (`billing_profile`), the saved payment methods (`payment_mandate`) and the price notices are deleted; the subscriptions, payments, refunds and event ids **stay, without the payer's personal data**: the payer's name, email and mobile number on the subscription are cleared, the creator's address in `created_by` is replaced by `administrator` / `in_app`, the operator's refund note is cleared; what stays is the plan, price, currency, period and status, the amounts with the tax split, the dates, the provider and its payment, order and refund ids, the location evidence (countries only), the refund reason and the links to the invoices and credit notes. The invoices and credit notes keep their own copy of the customer details as issued (legal name, address, GSTIN or tax id, invoice email), which the law requires. A live organisation's subscriptions stay while it exists; their payments and invoices follow the same 8 years |
 | Who can see | The organisation's Administrators (Plan and billing, invoices); our operators (operator console: Payments, refunds, location mismatches) |
 
 ### M. Security logs and request logs
@@ -212,8 +212,9 @@ Operator accounts (`identity.operator_account`: email, name, password hash, TOTP
 operator sessions (IP, user agent; 15 minutes idle, 4 hours at most) and the operator audit (`identity.operator_audit`:
 every action with IP and user agent). Since 0.8.5 operator sessions are deleted 90 days after they ended and the
 operator audit after **24 months** (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`), except its records of organisation
-purges and person erasures (ids and counts: our proof the deletion happened) and of billing (the evidence of refused
-and refunded payments, kept like the invoices), which survive an organisation purge and have no expiry.
+purges and person erasures (ids and counts: our proof the deletion happened), which survive an organisation purge and
+have no expiry, and of billing (the evidence of refused and refunded payments, kept like the invoices: deleted after 8
+financial years with them, ED-112).
 Since 0.8.8 (ED-101) the console's Settings (`identity.service_setting`, `identity.service_image`) keep the
 operator's email on the last change of each tab and on each uploaded image, and the service's own values: the mail
 account (its user name is often an email address; the password encrypted), the support address, our company details and
@@ -266,7 +267,8 @@ organisation's records.
 | Ended sign-ups | secrets 1 day after expiry; row 30 days after ending (proposal, `RETENTION_SIGNUP_DAYS`) | daily retention job (0.8.5) |
 | Ended sessions (browser, phone, operator) | 90 days after they ended (proposal, `RETENTION_SESSION_DAYS`) | daily retention job (0.8.5) |
 | Security log (`security_event`) | 12 months (proposal, `RETENTION_SECURITY_EVENT_MONTHS`) | daily retention job (0.8.5) |
-| Operator audit | 24 months (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`); purge, erasure and billing records kept | daily retention job (0.8.5) |
+| Operator audit | 24 months (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`); purge and erasure records kept; billing records 8 financial years | daily retention job (0.8.5) |
+| Billing records: payments, refunds, invoices and credit notes (with their PDFs), their subscriptions, webhook event ids | 8 whole financial years after the year of the payment's last record (ED-112; section L) | daily retention job (0.8.14) |
 | Notifications | 12 months (proposal, `RETENTION_NOTIFICATION_MONTHS`) | daily retention job (0.8.5) |
 | Contact support messages | 24 months after the last change (proposal, `RETENTION_SUPPORT_REQUEST_MONTHS`) | daily retention job (0.8.5) |
 | Server request logs | 30 days (proposal) | log rotation of the Cloud set-up (not in the application) |
@@ -279,7 +281,8 @@ organisation's records.
 The daily retention job (the scheduler's partition job and `cli retention:run`, as the retention database role)
 deletes in batches of `RETENTION_BATCH_SIZE` (5000) rows, each batch in its own transaction with a row in the operator
 audit (`operator.retention.records_purged`: the table, the number, the cutoff; no names). A second run the same day
-deletes nothing. Legal holds: the product has none; invoices and credit notes are never deleted.
+deletes nothing. Legal holds: the product has none for single records (an organisation's legal hold stops its purge,
+section 4.3); the billing records are deleted only after their 8 financial years (section L).
 
 ### 4.2 Erasure of one person (`person:erase`, an Administrator's Erase, or 7 days after "Delete my account")
 
@@ -301,7 +304,8 @@ Runs as the separate retention database role, in one transaction, recorded in th
   message texts become "[Message erased]".
 - **Kept:** custody, history, stocktakes, repairs, stock movements, the audit log (with its old before/after values,
   IP addresses and user agents), free-text notes on other records, custody photos, the support mailbox copy, the
-  billing records (invoices, the payer of a subscription, the invoice address; statutory, a question for the lawyer).
+  billing records (invoices, the payer of a subscription, the invoice address; kept 8 financial years, section L; the
+  payer's name, email and mobile number on a subscription are cleared when the organisation is purged).
 - **Refused:** the organisation's only active Administrator; while a full data export is running; an organisation
   being purged.
 - **Who can start it:** the person (own account, via Delete my account), an Administrator (Delete account of a user
@@ -324,8 +328,10 @@ Runs as the separate retention database role, in one transaction, recorded in th
 - Manual, by our operator, from the command line (`tenant:purge`); only for an organisation **already suspended** in
   the operator console and not on legal hold; asks to repeat the slug.
 - Deletes the organisation's stored files first, then in one transaction every row of every organisation table and its
-  sign-in, overview, plan, sign-up, funnel, billing (payments, mandates, subscriptions, details, refunds), deletion,
-  support and directory rows. Kept: **invoices and credit notes** (statutory), the **operator audit** rows (the
+  sign-in, overview, plan, sign-up, funnel, billing details, saved payment methods, price notices, deletion, support
+  and directory rows. Kept: **invoices and credit notes**, and since 0.8.14 (ED-112) the **subscriptions, payments,
+  refunds and webhook event ids without the payer's personal data** (section L), for 8 financial years, then deleted
+  by the daily retention job; the **operator audit** rows (the
   cancellation with its reason, the last notice, the purge with counts) and a **tombstone**
   (`identity.tenant_tombstone`: the organisation id, SHA-256 hashes of its slug and name, plan, dates, counts; no
   name, no person, no email), kept indefinitely (**to confirm with the lawyer**).

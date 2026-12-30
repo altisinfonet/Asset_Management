@@ -40,8 +40,16 @@ export {
   erasedEmail,
   type ErasePersonResult,
 } from './person-erasure.js';
+// AUDIT B.163 (ED-112): the billing records (payments, refunds, invoices, credit notes) after 8 financial years
+export {
+  BILLING_RETENTION_YEARS,
+  billingRetentionCutoff,
+  purgeExpiredBillingRecords,
+  type BillingPurge,
+} from './billing-retention.js';
 export {
   IDENTITY_TENANT_TABLES,
+  KEPT_BILLING_TABLES,
   purgeTenant,
   tenantObjectKeys,
   tombstoneHash,

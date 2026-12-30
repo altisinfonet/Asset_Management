@@ -43,6 +43,7 @@ import { IpCountryService } from './ip-country.js';
 import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
 import { PRICE_NOTICE_DAYS, PriceList, pricesOf } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
+import { DEBIT_AFTER_CANCEL } from './payment-notes.js';
 import { RefundService } from './refunds.js';
 
 /** Who a checkout belongs to: an organisation (the plan page), a sign-up, or a signed-in person's new organisation. */
@@ -208,8 +209,6 @@ const KEEP_ORDER =
     'order_id', provider_order_id, 'at', now())) end`);
 /** The failure reason of a renewal debit stopped at the provider because the customer cancelled (AUDIT B.102). */
 const STOPPED_BY_CANCEL = 'Stopped: the subscription was cancelled before the debit.';
-/** The mark of a renewal debit that could no longer be stopped when the customer cancelled: refunded when it comes. */
-const DEBIT_AFTER_CANCEL = 'Cancelled during the debit: refunded when it is debited.';
 /** The failure reason of a first checkout that expired unpaid (AUDIT B.102). */
 const CHECKOUT_EXPIRED = 'checkout expired';
 /** 0.8.3: the failure reason (and refund reason) of a payment refused for the customer's location. */

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DEBIT_AFTER_CANCEL } from '../billing/payment-notes.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { StorageAdapter } from '../ports/index.js';
 import { Prisma, type TenancyService, type Tx } from '../tenancy/index.js';
@@ -34,16 +35,12 @@ export const IDENTITY_TENANT_TABLES = [
   // M6-BILL-01 (ED-79): its Razorpay subscriptions and the webhook events of them (before the directory row)
   'billing_subscription',
   'billing_event',
-  // M6-BILL-01 (ED-85): the payments engine's rows (payments and mandates point at the subscriptions; the billing
-  // details at the directory row). Invoices and credit notes stay (statutory retention; their own copy of the details).
-  // The operator's refunds (0795) point at the payments: first
-  'billing_refund',
-  'billing_payment',
+  // M6-BILL-01 (ED-85): the payments engine's rows. AUDIT B.163 (ED-112): the payments, refunds, the subscriptions
+  // they point at and the webhook event ids are KEPT with the invoices and credit notes (8 years, see
+  // KEPT_BILLING_TABLES); the saved payment methods (they could be charged), the price notices and the billing
+  // details (they point at the directory row; the invoices carry their own copy) go
   'payment_mandate',
-  // AUDIT B.159 (1121): the notices of price increases point at the subscriptions
   'price_notice',
-  'plan_subscription',
-  'payment_event',
   'billing_profile',
   // M6-MOBL-02 (ED-80): its account deletions (they point at the directory row and the organisation's logins)
   'account_deletion',
@@ -62,6 +59,69 @@ export const IDENTITY_TENANT_TABLES = [
   'tenant_directory',
 ] as const;
 
+/**
+ * AUDIT B.163 (ED-112, founder 2026-12-30: "keep payment records for 8 years"): the billing rows the purge keeps,
+ * without the payer's personal data, until the retention deletes them with the invoices
+ * (`purgeExpiredBillingRecords`, 8 financial years). `billing_invoice` is not listed: the purge never touched it.
+ */
+export const KEPT_BILLING_TABLES = [
+  'plan_subscription',
+  'billing_payment',
+  'billing_refund',
+  'payment_event',
+] as const;
+
+/**
+ * Makes the organisation's kept billing rows inert and impersonal (AUDIT B.163, ED-112), in the purge's transaction:
+ *  - subscriptions: the payer's name, e-mail and phone cleared, the creator's address dropped from `created_by` (the
+ *    Administrator's address becomes `administrator`, `in_app:<address>` becomes `in_app`, `signup` stays), the
+ *    operator's free-text refund note cleared; never charged again
+ *    (`next_charge_at` cleared, cancelled at the period end, no mandate: the mandates are deleted with the purge); an
+ *    unfinished checkout (`incomplete`) is abandoned, so a payment reported later is refunded, never activated;
+ *  - payments not settled yet: a checkout or an approval still open is cancelled; a renewal debit already under way
+ *    gets the engine's "refunded when it is debited" mark (the same as a customer's Cancel during the debit).
+ * Amounts, tax, currency, dates, status, the provider and its ids, the location evidence (countries only) and the
+ * links to the invoices and credit notes stay as they are. Returns the numbers kept.
+ */
+async function keepBillingRecords(trx: Tx, tenantId: string): Promise<Record<string, number>> {
+  await trx.$executeRaw`
+    update identity.billing_payment
+       set status = case when status in ('created', 'requires_approval') then 'cancelled' else status end,
+           failure_reason = case when status = 'pending' and kind = 'renewal' then ${DEBIT_AFTER_CANCEL}
+                                 else failure_reason end,
+           updated_at = now()
+     where subscription_id in (select id from identity.plan_subscription where tenant_id = ${tenantId}::uuid)
+       and status in ('created', 'pending', 'requires_approval')`;
+  const subscriptions = await trx.$queryRaw<Array<{ n: number }>>`
+    with cleared as (
+      update identity.plan_subscription
+         set customer_name = null, customer_email = null, customer_phone = null,
+             created_by = case when created_by = 'signup' then created_by
+                               when starts_with(created_by, 'in_app:') then 'in_app'
+                               else 'administrator' end,
+             refund_note = null, mandate_id = null, next_charge_at = null, cancel_at_period_end = true,
+             status = case when status = 'incomplete' then 'abandoned' else status end,
+             abandoned_at = case when status = 'incomplete' then coalesce(abandoned_at, now()) else abandoned_at end,
+             ended_at = coalesce(ended_at, now()),
+             updated_at = now()
+       where tenant_id = ${tenantId}::uuid
+      returning 1)
+    select count(*)::int as n from cleared`;
+  const counts = await trx.$queryRaw<Array<{ payments: number; refunds: number }>>`
+    select (select count(*)::int from identity.billing_payment
+             where subscription_id in (select id from identity.plan_subscription where tenant_id = ${tenantId}::uuid))
+             as payments,
+           (select count(*)::int from identity.billing_refund r
+             where r.payment_id in (select p.id from identity.billing_payment p
+                                     join identity.plan_subscription s on s.id = p.subscription_id
+                                    where s.tenant_id = ${tenantId}::uuid)) as refunds`;
+  return {
+    'identity.plan_subscription': Number(subscriptions[0]?.n ?? 0),
+    'identity.billing_payment': Number(counts[0]?.payments ?? 0),
+    'identity.billing_refund': Number(counts[0]?.refunds ?? 0),
+  };
+}
+
 export interface PurgeTenantResult {
   tenantId: string;
   slug: string;
@@ -69,6 +129,8 @@ export interface PurgeTenantResult {
   rows: Record<string, number>;
   /** Stored files removed through the storage port (originals, thumbnails, exports, label sheets). */
   objects: number;
+  /** AUDIT B.163 (ED-112): the billing rows kept for 8 years without personal data (tables with none left out). */
+  kept: Record<string, number>;
 }
 
 /** SHA-256 (hex) of a lower-cased, trimmed text: the tombstone's slug and name (ED-94: no clear text kept). */
@@ -119,7 +181,10 @@ export async function tenantObjectKeys(trx: Tx): Promise<string[]> {
  *     statement, so neither the order of the tables nor a cycle between them matters), then the control-plane
  *     operator audit row `operator.organisation.purged` with the counts, committed together, and (M6-TOPS-02, ED-94)
  *     the organisation's tombstone (`identity.tenant_tombstone`: its id, hashes of its slug and name, plan, dates and
- *     counts; no personal data).
+ *     counts; no personal data). Before that statement, in the same transaction (AUDIT B.163, ED-112), the payment
+ *     records are kept: the subscriptions, payments, refunds and webhook event ids stay, inert and without the payer's
+ *     personal data ({@link keepBillingRecords}), with the invoices and credit notes the purge never touched; the
+ *     retention deletes them all together after 8 financial years (`purgeExpiredBillingRecords`).
  * Refused while an operator's legal hold is on (`identity.tenant_lifecycle.legal_hold`, ED-94), and (AUDIT B.159, ED-111)
  * while a card subscription of it is live or a Merchant of Record's mandate is not cancelled (the scheduler's purge ends
  * them at the provider first: `LifecycleJobDeps.endBilling`).
@@ -199,6 +264,8 @@ export async function purgeTenant(
       const [life] = await trx.$queryRaw<
         Array<{ cancelled_at: Date | null; purge_after: Date | null }>
       >`select cancelled_at, purge_after from identity.tenant_lifecycle where tenant_id = ${tenantId}::uuid`;
+      // AUDIT B.163 (ED-112): the payment records stay, inert and without the payer's personal data
+      const keptRows = await keepBillingRecords(trx, tenantId);
       const tables = await tenantTables(trx);
       const parts: Prisma.Sql[] = [];
       const labels: string[] = [];
@@ -232,6 +299,7 @@ export async function purgeTenant(
         Prisma.sql`with ${ctes} select ${counts}`,
       );
       const deleted: Record<string, number> = {};
+      const kept = Object.fromEntries(Object.entries(keptRows).filter(([, n]) => n > 0));
       labels.forEach((label, i) => {
         const n = Number(result?.[`c${i}`] ?? 0);
         if (n > 0) deleted[label] = n;
@@ -240,7 +308,7 @@ export async function purgeTenant(
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
         values (${uuidv7()}::uuid, 'operator.organisation.purged', 'succeeded', ${input.actor.operatorId ?? null}::uuid,
                 ${input.actor.subject.slice(0, 320)}, ${tenantId}::uuid,
-                ${JSON.stringify({ slug: input.slug, rows: deleted, objects: keys.length })}::jsonb)`;
+                ${JSON.stringify({ slug: input.slug, rows: deleted, objects: keys.length, kept })}::jsonb)`;
       const total = Object.values(deleted).reduce((a, b) => a + b, 0);
       await trx.$executeRaw`
         insert into identity.tenant_tombstone
@@ -251,9 +319,9 @@ export async function purgeTenant(
                 ${life?.purge_after ?? null}, now(), ${input.actor.subject === 'scheduler' ? 'scheduler' : 'cli'},
                 ${total}, ${keys.length})
         on conflict (tenant_id) do nothing`;
-      return deleted;
+      return { deleted, kept };
     },
     { maxWaitMs: 30_000, timeoutMs: 15 * 60_000 },
   );
-  return { tenantId, slug: input.slug, rows, objects: keys.length };
+  return { tenantId, slug: input.slug, rows: rows.deleted, objects: keys.length, kept: rows.kept };
 }

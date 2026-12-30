@@ -79,6 +79,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   higher price applies only to renewals starting 30 days or more after that subscription's own notice was mailed.
 - **Invoice e-mails** (AUDIT B.159): an invoice or credit note whose e-mail failed is sent again by the hourly job
   (for 7 days); before, only one whose PDF had failed was.
+- **Payment records kept 8 years** (AUDIT B.163, ED-112, founder 2026-12-30): when a cancelled organisation is
+  deleted, its subscriptions, payments, refunds and webhook event ids are now kept with the invoices and credit notes,
+  without the payer's name, e-mail and phone (migration 1140); they can never be charged again, and a debit reported
+  after the deletion is refunded. The daily retention job deletes payments, refunds, invoices and credit notes (with
+  their PDFs) together 8 whole financial years after the year of the payment's last record, as the Privacy policy
+  says; before, invoices were never deleted and the payment rows went with the organisation.
 
 ### Security
 

@@ -68,7 +68,7 @@
     "@nestjs/testing": "12.6.3",
     "@swc/core": "1.16.30",
     "@types/js-yaml": "4.0.9",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.5",
     "@types/nodemailer": "8.0.2",
     "@types/pdfkit": "0.17.7",
     "@types/pg": "8.23.1",

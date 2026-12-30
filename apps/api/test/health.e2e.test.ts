@@ -32,11 +32,29 @@ async function start(url: string): Promise<NestFastifyApplication> {
 
 describe.skipIf(!databaseUrl)('GET /v1/health (real database)', () => {
   let app: NestFastifyApplication;
+  // AUDIT B.165: an option Fastify 6 removes (FSTDEP022, `maxParamLength` outside `routerOptions`)
+  const deprecations: string[] = [];
+  const collect = (warning: Error & { code?: string }) => {
+    if (warning.code?.startsWith('FSTDEP')) deprecations.push(warning.code);
+  };
   beforeAll(async () => {
+    process.on('warning', collect);
     app = await start(databaseUrl!);
   });
   afterAll(async () => {
+    process.off('warning', collect);
     await app.close();
+  });
+
+  it('starts without a Fastify deprecation warning', async () => {
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(deprecations).toEqual([]);
+  });
+
+  it('keeps long path parameters (signed file links)', async () => {
+    const res = await app.inject({ method: 'GET', url: `/v1/files/${'a'.repeat(500)}` });
+    // reaches the route, which refuses the token; a parameter too long for the router is "not found"
+    expect(res.statusCode).not.toBe(404);
   });
 
   it('reports ok with the database check passing', async () => {
@@ -51,7 +69,7 @@ describe.skipIf(!databaseUrl)('GET /v1/health (real database)', () => {
     const res = await app.inject({ method: 'GET', url: '/v1/version' });
     expect(res.statusCode).toBe(200);
     expect(versionResponseSchema.parse(res.json())).toMatchObject({
-      name: '@assettracker/api',
+      name: 'axemtra-api',
       commit: 'e2e',
       role: 'api',
     });

@@ -59,7 +59,7 @@ describe('HealthController', () => {
   it('reports name, version and commit', () => {
     const controller = new HealthController(dbWith({}), noIdentity, config);
     expect(controller.version()).toMatchObject({
-      name: '@assettracker/api',
+      name: 'axemtra-api',
       commit: 'abc1234',
       role: 'api',
     });

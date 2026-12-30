@@ -175,11 +175,8 @@ settings:
 overrides:
   '@prisma/config>effect': 3.22.4
   cross-spawn@>=7.0.0 <7.1.0: 7.1.2
-  redoc>openapi-sampler: 1.7.11
   pg-boss>cron-parser: 5.10.7
-  pg-boss>rrule-temporal: 2.3.1
   msw>@mswjs/interceptors: 0.45.15
-  yargs@18>yargs-parser: 22.0.0
   simple-plist>plist: 5.1.2
   mysql2@<3.25.0: 3.25.0
   minimatch@>=9.0.0 <11.0.10: 11.0.11

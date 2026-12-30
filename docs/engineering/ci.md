@@ -7,7 +7,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 
 | File                              | Triggers                                              | Jobs                                                                                                   |
 | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`        | PR, push to `main` (`check` only); tag `v*` and manual `full` (everything) | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` and `publish-more` (main only), `ci-gate` |
+| `.github/workflows/ci.yml`        | PR (`check`, `site-e2e`); push to `main` (all but publishing while the repository is public, ED-113); tag `v*` and manual `full` (everything) | `check`, `web-e2e` (mock API, optional), `site-e2e`, `docs-e2e` (optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` and `publish-more` (main only), `ci-gate` |
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual; public repository only | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | manual | `perf` (performance budgets)                                                                           |
@@ -69,7 +69,7 @@ require a pull request, require status checks to pass and the branch to be up to
 review from Code Owners (after replacing `@OWNER` in `.github/CODEOWNERS`), no force pushes, no deletions.
 
 Add these as **required** status checks (names are the job names above): `Lint, typecheck, test, build`,
-`Dependency audit` and `Secret scan (gitleaks)`; while the repository is public also
+`Website e2e (apps/site)`, `Dependency audit` and `Secret scan (gitleaks)`; while the repository is public also
 `CodeQL (javascript-typescript)` and `CodeQL (actions)`. Do not require `CI gate` or any long job: they do not run on
 pull requests (section 10). A private repository on the Free plan has no branch protection; the checks then only
 report.
@@ -415,7 +415,9 @@ shared by Actions artifacts and private packages (GitHub does not bill Container
 
 | When | What runs | Runner minutes (estimate) |
 | --- | --- | --- |
-| Pull request, push to `main` | `Lint, typecheck, test, build`, `Dependency audit`, `Secret scan` | about 13 (11 + 1 + 1) |
+| Pull request | `Lint, typecheck, test, build`, `Website e2e (apps/site)`, `Dependency audit`, `Secret scan` | about 17 (11 + 4 + 1 + 1) |
+| Push to `main`, repository public | everything in `ci.yml` except publishing, plus audit and secret scan (ED-113) | free |
+| Push to `main`, repository private | as a pull request | about 17 |
 | Daily | `security.yml` (audit and secret scan) | about 2 |
 | Tag `v*` | everything in `ci.yml`, then the images are pushed | about 150 |
 | "Run workflow" (`full`, `publish`) | the same; untick `publish` to only test | about 150 |
@@ -430,7 +432,7 @@ Change a job in `ci.yml` and this script together.
 
 **Releasing and deploying:** push the release tag (`git tag v0.8.13 && git push origin v0.8.13`), wait for the green
 run, put the commit id (40 characters) into the server's `IMAGE_TAG`. Without a release: Actions > CI > Run workflow on
-`main`. A push to `main` no longer builds images.
+`main`. A push to `main` runs the long jobs (public repository) but never publishes images.
 
 **Old images:** Actions > GHCR clean-up > Run workflow. It keeps the newest 3 versions of each image and lists the rest;
 untick `dry_run` to delete. First put the commit ids the server runs into the repository variable `GHCR_KEEP_TAGS`,

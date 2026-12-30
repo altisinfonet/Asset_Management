@@ -6579,3 +6579,16 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   of the credit note, written by an operator or the system; operators should not put a person's name in it. A debit
   reported after the purge is refunded and its invoice issued from the cleared subscription (no customer address).
 - **Milestone.** M6 (billing); in 0.8.14.
+
+## ED-113. The long CI suites run on a push to `main` while the repository is public
+
+- **Context** (deep audit 2026-12-30; AUDIT B.165). Since 2026-12-24 (B.154) a pull request and a push to `main` ran
+  only the quick checks, to fit the minutes of a private repository on the Free plan; isolation, real-stack browser,
+  phone, image and scan jobs ran only on a tag or by hand. The repository is in fact public, where minutes are free, so
+  a fault could sit on `main` until the release tag.
+- **Decision:** a push to `main` runs the long jobs when `github.event.repository.private` is false. If the repository
+  is made private, they fall back to tags and manual runs by themselves. Pull requests run the quick checks and the
+  website's browser tests (a few minutes). Publishing stays with tags and "Run workflow".
+- **Not chosen:** the long suites on every pull request (about 40 minutes of waiting per push); on `main` whatever the
+  visibility (would use up a private repository's monthly minutes in about ten pushes).
+

@@ -7352,7 +7352,10 @@ export interface components {
             uptimeSeconds: number;
         };
         VersionResponse: {
-            /** @description Package name of the API build. */
+            /**
+             * @description Name of the service.
+             * @example axemtra-api
+             */
             name: string;
             /** @description Semantic version of the build. */
             version: string;
@@ -60690,7 +60693,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "name": "Example",
+                     *       "name": "axemtra-api",
                      *       "version": "0.5.5",
                      *       "commit": "3f2c1ab",
                      *       "role": "api"

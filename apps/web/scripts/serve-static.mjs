@@ -38,6 +38,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compress } from '../../../scripts/lib/compress.mjs';
 import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
 import { noindexHeaders } from '../../../scripts/lib/noindex.mjs';
 import {
@@ -204,16 +205,19 @@ export function createStaticServer({
             html,
             WEB_META_DIRECTIVES,
           );
+      const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+      const sent = await compress(req.headers['accept-encoding'], type, body);
       res.writeHead(status, {
         ...EDGE_SECURITY_HEADERS,
         'content-security-policy': csp,
         ...(https ? { 'strict-transport-security': EDGE_HSTS } : {}),
-        'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+        'content-type': type,
+        ...sent.headers,
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       });
-      res.end(req.method === 'HEAD' ? undefined : body);
+      res.end(req.method === 'HEAD' ? undefined : sent.body);
     } catch (err) {
       // the cause stays in the server's log, never in the answer (AUDIT B.119)
       console.error(err);

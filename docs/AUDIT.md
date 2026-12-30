@@ -7848,3 +7848,25 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | `assertAnotherAdmin` is a plain count without a row lock (known, not fixed; predates 0.2.7)              | Two concurrent removals of two different admins could leave a tenant with no admin | `apps/api/src/auth/users.service.ts`; found by the 0.2.7 verification (B.30) |
 | `flows.e2e.test.ts` "commits in batches" can miss its `import.completed` notification when the compose `worker`'s outbox relay (it relays every active tenant, the test tenants too) claims the event first (known, not fixed) | A run with the compose stack up can fail that one test; a rerun passes | Found by the 0.2.10 verification (B.34); fix: hand the event to the subscriptions in-process, as the loaner mail tests do (B.20) |
 | Two e2e flakes (known, not fixed): TOTP time-step test (`auth-security.e2e.test.ts:630`), scan wait in `custody-files.spec.ts:177` (5 s) | A step boundary or a slow scan can fail a run; a rerun passes | Found by the 0.2.7 verification (B.30) |
+
+### B.165 CI coverage, page compression and leftovers - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit (2026-12-30) found that the long suites ran only on tags and by hand and the website's browser
+  tests were optional (M1); no text response of the three front ends was compressed (the app's sign-in page about
+  1.4 MB); four pnpm pins were no longer needed; `maxParamLength` set outside `routerOptions` warns FSTDEP022 and stops
+  working in Fastify 6; `/v1/version` still answered `@assettracker/api`.
+- **Change:** `site-e2e` runs on every pull request and push without `continue-on-error`, and `ci-gate`, `publish` and
+  `publish-more` need it. The long jobs also run on a push to `main` while the repository is public (ED-113);
+  publishing is unchanged. New `scripts/lib/compress.mjs` (node:zlib): the static servers of web, site and docs answer
+  text of 1 KB or more as Brotli or gzip with `Vary: Accept-Encoding`, each distinct body compressed once (cache of at
+  most 32 MB); the three Dockerfiles copy it. Removed the overrides `redoc>openapi-sampler`, `pg-boss>rrule-temporal`,
+  `yargs@18>yargs-parser` and the age exception `nestjs-pino@5.3.2` (resolved versions unchanged). `maxParamLength`
+  moved to `routerOptions`. `/v1/version` answers `name: "axemtra-api"` (the workspace package keeps its name).
+- **Why not a Traefik middleware:** Coolify names the routers itself, so a compose label is fragile there, and it cannot
+  be tested here; the servers are the one place all three sites share.
+- **Tests:** `serve-static-compress.test.ts` in each of the three apps (five cases, all failing before);
+  `health.e2e.test.ts` (no FSTDEP warning, a long path parameter still reaches its route, the new name);
+  `health.controller.test.ts`.
+- **Given up / open:** API responses are not compressed (`@fastify/compress` is not installed; no dependency added).
+  `web-e2e` (mock API) and `docs-e2e` stay optional. Branch protection on `main` is still the founder's action.
+

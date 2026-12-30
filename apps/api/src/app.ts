@@ -167,7 +167,7 @@ export async function createApiApp(
     AppModule.register(config, extraImports, moduleOptions),
     new FastifyAdapter({
       // Local-storage file links carry a signed token in the path (up to ~500 characters).
-      maxParamLength: 1024,
+      routerOptions: { maxParamLength: 1024 },
       trustProxy: toFastifyTrustProxy(config.TRUST_PROXY),
       // Request id: reuse a safe incoming X-Request-Id (ALB/CloudFront trace id, client UUID),
       // otherwise mint a UUID. Fastify's own header handling is off: it would echo any string.

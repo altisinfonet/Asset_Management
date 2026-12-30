@@ -7,7 +7,41 @@ type Doc = {
   paths: Record<string, Record<string, { 'x-operator'?: boolean; tags?: string[] }>>;
   tags?: { name: string }[];
   components: Record<string, Record<string, unknown>>;
+  security?: Record<string, string[]>[];
 };
+
+/**
+ * What must never be in public material: decision, audit and requirement ids, notes about who decided, the operator
+ * console, server setting names, internal cookie names and tools. Field and value names of the API (`operator_name`,
+ * `$AT_API_KEY` of the curl samples) are not words of the text and pass.
+ */
+const INTERNAL = [
+  /\bED-\d+/,
+  /\b[BM]\.\d+\b/,
+  /\bM\d[- ](?:[A-Z]|wave)/,
+  /\bAT-\d{3}\b(?!-)/,
+  /\bF-\d+\b/,
+  /founder|lawyer brief|plan decision|bug report|code review/i,
+  /\boperator(?:s|['’]s)?\b|\/v1\/operator|x-operator/i,
+  /\b(?!AT_)[A-Z][A-Z0-9]*_(?:[A-Z0-9]+_)*(?:ENABLED|MINUTES?|SECONDS|HOURS|DAYS|MONTHS|VERSION|URL|SECRET|ALLOWLIST|EMAIL|COUNTRY|PERCENT|CONCURRENT|SECURE|BASE)\b/,
+  /at_operator|at_support|at_oidc|at_device/,
+  /\bCI\b|PgBouncer|row-level security|pg-boss|Prisma|@assettracker|docs\/(?:developers|engineering)\//,
+  /unreleased|development and tests|\bAUDIT\b/,
+];
+
+function internalMaterial(node: unknown, at = ''): string[] {
+  if (typeof node === 'string') {
+    return INTERNAL.flatMap((pattern) => {
+      const hit = pattern.exec(node);
+      return hit ? [`${at}: ...${node.slice(Math.max(0, hit.index - 40), hit.index + 60)}...`] : [];
+    });
+  }
+  if (!node || typeof node !== 'object') return [];
+  return Object.entries(node).flatMap(([key, value]) => [
+    ...internalMaterial(key, `${at}/${key} (name)`),
+    ...internalMaterial(value, `${at}/${key}`),
+  ]);
+}
 
 const ref = (kind: string, name: string) => ({ $ref: `#/components/${kind}/${name}` });
 
@@ -41,8 +75,13 @@ function fixture(): Doc {
         },
       },
       requestBodies: { OnlyOperator: {} },
-      securitySchemes: { operatorSession: { type: 'apiKey' } },
+      securitySchemes: {
+        sessionCookie: { type: 'apiKey' },
+        operatorSession: { type: 'apiKey' },
+        supportSession: { type: 'apiKey' },
+      },
     },
+    security: [{ sessionCookie: [] }, { supportSession: [] }],
   };
 }
 
@@ -57,8 +96,9 @@ describe('publicContract (GET /v1/openapi.json)', () => {
     expect(Object.keys(doc.components.schemas!).sort()).toEqual(['Asset', 'Model']);
     expect(Object.keys(doc.components.responses!)).toEqual(['AssetList']);
     expect(doc.components.requestBodies).toEqual({});
-    // named in `security`, never by $ref: kept
-    expect(Object.keys(doc.components.securitySchemes!)).toEqual(['operatorSession']);
+    // named in `security`, never by $ref: kept, except the sessions of our own staff
+    expect(Object.keys(doc.components.securitySchemes!)).toEqual(['sessionCookie']);
+    expect(doc.security).toEqual([{ sessionCookie: [] }]);
     // the source is not changed
     expect(Object.keys(source.paths)).toHaveLength(2);
   });
@@ -82,5 +122,10 @@ describe('publicContract (GET /v1/openapi.json)', () => {
     for (const [, kind, name] of text.matchAll(/"#\/components\/(\w+)\/([^"]+)"/g)) {
       expect(doc.components[kind!]?.[name!], `${kind}/${name}`).toBeDefined();
     }
+  });
+
+  it('the real contract: no internal ids, notes, names or server settings in what is published', () => {
+    const doc = publicContract(yaml.load(readFileSync(OPENAPI_SOURCE, 'utf8')) as Doc);
+    expect(internalMaterial(doc)).toEqual([]);
   });
 });

@@ -46,7 +46,6 @@ const doc = {
       '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
       '- The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.',
       '- **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.',
-      '- **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and it cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.',
       '- **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.',
       '',
       '## Account security',
@@ -71,7 +70,7 @@ const doc = {
       'Errors are RFC 9457 `application/problem+json` with a stable machine `code`, the `request_id` (also in the `X-Request-Id` header) and, for validation failures, an `errors[]` array of JSON-pointer + message. The catalogue of codes is the `x-problem-codes` extension at the root of this document (code, HTTP status, meaning) and the `ProblemCode` schema; every error response lists the codes it can carry in its own `x-problem-codes` array. The set grows over time: clients must branch on `code` for the ones they know and fall back to the HTTP status for the rest.',
       '',
       '## Mobile app version',
-      'The mobile app sends its own version in an `X-App-Version` header (`a.b.c`) on every request (ED-56). A response to such a request carries `X-App-Min-Version` (the oldest app version the server serves, `MOBILE_MIN_APP_VERSION`) and, when the server knows a newer release, `X-App-Latest-Version` (`MOBILE_LATEST_APP_VERSION`), so a signed-in app learns of a raised minimum on its next request. A request whose `X-App-Version` is below the minimum is refused with `426` (`app-update-required`; the problem document also carries `min_app_version`) before authentication, for every operation except `GET /v1/capabilities`, `/v1/health` and `/v1/version`; nothing is read or written. Requests without the header (the web app, scripts, integrations) are never checked. `GET /v1/capabilities` returns the same two versions for the Connect screen.',
+      'The mobile app sends its own version in an `X-App-Version` header (`a.b.c`) on every request. A response to such a request carries `X-App-Min-Version` (the oldest app version the server serves) and, when the server knows a newer release, `X-App-Latest-Version`, so a signed-in app learns of a raised minimum on its next request. A request whose `X-App-Version` is below the minimum is refused with `426` (`app-update-required`; the problem document also carries `min_app_version`) before authentication, for every operation except `GET /v1/capabilities`, `/v1/health` and `/v1/version`; nothing is read or written. Requests without the header (the web app, scripts, integrations) are never checked. `GET /v1/capabilities` returns the same two versions for the Connect screen.',
       '',
       '## Rate limits',
       'Per tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.',
@@ -91,7 +90,7 @@ const doc = {
   components: {
     securitySchemes: {
       sessionCookie: { type: 'apiKey', in: 'cookie', name: '__Host-at_session', description: 'Browser session cookie issued by `POST /v1/auth/login`. Mutations also need the `X-CSRF-Token` header.' },
-      operatorSession: { type: 'apiKey', in: 'cookie', name: '__Host-at_operator', description: 'Operator console session cookie issued by `POST /v1/operator/auth/login` (M4-TOPS-01, ED-58). Never a tenant credential. Mutations also need the `X-CSRF-Token` header (the operator session\'s own token).' },
+      operatorSession: { type: 'apiKey', in: 'cookie', name: '__Host-at_operator', description: 'Operator console session cookie issued by `POST /v1/operator/auth/login`. Never a tenant credential. Mutations also need the `X-CSRF-Token` header (the operator session\'s own token).' },
       bearerApiKey: { type: 'http', scheme: 'bearer', bearerFormat: 'at_<prefix>.<secret>', description: 'Scoped API key (also used by the mobile app after login). Send as `Authorization: Bearer <key>`.' },
     },
     parameters: {}, headers: {}, responses: {}, schemas: {},
@@ -114,20 +113,20 @@ const tagDefs = {
   Vendors: 'Suppliers and repair vendors.',
   Locations: 'Hierarchical locations.',
   People: 'Assignable people (employees, students, contractors), with or without a login.',
-  Departments: 'Managed departments (ED-17): the list people and assets are assigned to, instead of free text.',
+  Departments: 'Managed departments: the list people and assets are assigned to, instead of free text.',
   Accessories: 'Quantity-tracked items that are checked out and returned.',
   Consumables: 'Quantity-tracked items that are used up, with a stock ledger.',
-  Licenses: 'Software licences (M5-LIC, ED-66): records with an encrypted key, seats held by people or assets, expiry and warranty alerts.',
+  Licenses: 'Software licences: records with an encrypted key, seats held by people or assets, expiry and warranty alerts.',
   Loaners: 'Loaner pools: spare devices with quick check-out, due dates and overdue tracking.',
   Repairs: 'Repair and maintenance log.',
-  Stocktakes: 'Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51).',
+  Stocktakes: 'Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions.',
   Labels: 'Fixed label templates and PDF label sheets.',
   Imports: 'CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.',
-  Integrations: 'Connections to outside systems with encrypted credentials, and the Snipe-IT importer (M5-SNIPE, ED-71): URL and API token, connection test, a dry run of the whole migration through the import machinery, progress, resume and a reconciliation report. Administrators only (`integration:manage`).',
+  Integrations: 'Connections to outside systems with encrypted credentials, and the Snipe-IT importer: URL and API token, connection test, a dry run of the whole migration through the import machinery, progress, resume and a reconciliation report. Administrators only (`integration:manage`).',
   Attachments: 'File metadata and presigned upload/download.',
   Audit: 'Append-only audit log.',
-  Organisation: 'The organisation\'s own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).',
-  Operator: 'Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.',
+  Organisation: 'The organisation\'s own name and currency, and its first-run set-up guide with its activation events. Administrators only (`organisation:manage`).',
+  Operator: 'Operator console: our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.',
 };
 doc.tags = Object.entries(tagDefs).map(([name, description]) => ({ name, description }));
 
@@ -141,9 +140,9 @@ C.headers = {
   RateLimitReset: { description: 'Seconds until the window resets.', schema: int() },
   RetryAfter: { description: 'Seconds to wait before retrying.', schema: int() },
   IdempotentReplayed: { description: '`true` when the response is a replay of an earlier request with the same Idempotency-Key.', schema: bool() },
-  SetCookie: { description: 'Session cookie `__Host-at_session` (a sign-in may also set the device cookie `__Host-at_device`, ED-93).', schema: str() },
-  AppMinVersion: { description: 'Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version` (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
-  AppLatestVersion: { description: 'Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
+  SetCookie: { description: 'Session cookie `__Host-at_session` (a sign-in may also set a device cookie).', schema: str() },
+  AppMinVersion: { description: 'Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version`.', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
+  AppLatestVersion: { description: 'Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured.', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
 };
 
 C.parameters = {
@@ -198,24 +197,24 @@ const PROBLEM_CODES = {
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
   'settings-not-ready': [[409], 'The change needs a step before it: a mail or storage account must be saved before it is tested, and pass its test unchanged before it is switched on; and a change of the storage is refused while files are missing in the new one.'],
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
-  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.'],
-  'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`, or the operator console\'s Settings).'],
+  'provider-not-available': [[422], 'This kind of payment provider is not built yet, or it is not allowed on this installation.'],
+  'signup-disabled': [[403], 'Self-service sign-up is switched off on this server.'],
   // [ED-98] Sign in with Google / Microsoft
-  'federated-state-invalid': [[400], 'Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. The phone app (ED-105): the flow is not ours, was already used, or has another `state`. Start again.'],
-  'federated-token-invalid': [[401], 'Sign in with Google or Microsoft (ED-98): the provider refused the code (used, expired, another browser) or its ID token did not verify (signature, issuer, audience, expiry or nonce). Nothing was signed in.'],
-  'federated-not-linked': [[401], 'Sign in with Google or Microsoft (ED-98): no login here is linked to this provider account, and its email cannot link one (the provider did not verify it: Google `email_verified` false, Microsoft without `xms_edov`; or the organisation named has no such login). Extension member: `provider`.'],
-  'federated-email-unverified': [[403], 'Sign up with Google or Microsoft (ED-98): the provider did not verify the account\'s email, so it cannot replace the email check. Extension member: `provider`.'],
-  'federated-already-linked': [[409], 'Account > Security (ED-98): this provider account is already linked to another login of the organisation, or another account of the same provider is linked to yours.'],
-  'federated-provider-error': [[502], 'Sign in with Google or Microsoft (ED-98): the provider could not be reached or answered an error (its token endpoint or its keys). Nothing was signed in.'],
-  'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
-  'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
-  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `checkout_available`, and `approval_requested` (deprecated, always `false` since 0.6.7).'],
-  'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
+  'federated-state-invalid': [[400], 'Sign in with Google or Microsoft: the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. The phone app: the flow is not ours, was already used, or has another `state`. Start again.'],
+  'federated-token-invalid': [[401], 'Sign in with Google or Microsoft: the provider refused the code (used, expired, another browser) or its ID token did not verify (signature, issuer, audience, expiry or nonce). Nothing was signed in.'],
+  'federated-not-linked': [[401], 'Sign in with Google or Microsoft: no login here is linked to this provider account, and its email cannot link one (the provider did not verify it: Google `email_verified` false, Microsoft without `xms_edov`; or the organisation named has no such login). Extension member: `provider`.'],
+  'federated-email-unverified': [[403], 'Sign up with Google or Microsoft: the provider did not verify the account\'s email, so it cannot replace the email check. Extension member: `provider`.'],
+  'federated-already-linked': [[409], 'Account > Security: this provider account is already linked to another login of the organisation, or another account of the same provider is linked to yours.'],
+  'federated-provider-error': [[502], 'Sign in with Google or Microsoft: the provider could not be reached or answered an error (its token endpoint or its keys). Nothing was signed in.'],
+  'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email.'],
+  'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
+  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `checkout_available`, and `approval_requested` (deprecated, always `false` since 0.6.7).'],
+  'tenant-inactive': [[403], 'The organisation is suspended or being deleted: a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
   // [M6-TOPS-04] ED-82: the support console
-  'support-read-only': [[403], 'A support session (ED-82) whose organisation granted read-only access tried to change something (any POST, PUT, PATCH or DELETE but ending the session). Nothing was changed; the attempt is in the organisation\'s audit log.'],
-  'support-not-allowed': [[403], 'A support session (ED-82) may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks, Slack and Teams channels and connections to other systems, the notification rules, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation\'s settings and support access itself. Nothing was changed; the attempt is in the organisation\'s audit log.'],
-  'support-session-ended': [[401], 'The support session (ED-82) ended: its time (at most an hour, never past the grant) ran out, it was ended, the organisation revoked or replaced its support access, the Administrator who granted it is no longer one, or the operator signed out of the console.'],
-  'support-access-not-granted': [[403], 'Operator console (ED-82): the organisation has no active support access grant, so no support session can start. Only the organisation\'s Administrator can grant it.'],
+  'support-read-only': [[403], 'A support session whose organisation granted read-only access tried to change something (any POST, PUT, PATCH or DELETE but ending the session). Nothing was changed; the attempt is in the organisation\'s audit log.'],
+  'support-not-allowed': [[403], 'A support session may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks, Slack and Teams channels and connections to other systems, the notification rules, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation\'s settings and support access itself. Nothing was changed; the attempt is in the organisation\'s audit log.'],
+  'support-session-ended': [[401], 'The support session ended: its time (at most an hour, never past the grant) ran out, it was ended, the organisation revoked or replaced its support access, the Administrator who granted it is no longer one, or the support person signed out.'],
+  'support-access-not-granted': [[403], 'The organisation has no active support access grant, so no support session can start. Only the organisation\'s Administrator can grant it.'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind, and an e-mailed link to confirm a hand-over (`/v1/receipt-links/*`) that is unknown or was replaced by a newer one.'],
   'invitation-not-found': [[404], 'The invitation token is unknown, already accepted or revoked.'],
@@ -248,9 +247,9 @@ const PROBLEM_CODES = {
   'no-loaner-available': [[409], 'The loaner pool has no available member.'],
   'import-stale-dry-run': [[409], 'The dry run being committed is not the one reviewed: the file, mapping, options or value mapping changed after it, or a newer dry run exists.'],
   'import-wrong-state': [[409], 'The import is not in a state that allows this action (for example a commit before a dry run, or editing a running import). `state` and `allowed` say which.'],
-  'import-quota-exceeded': [[429], 'The organisation already runs as many imports at once as its plan allows (Free 1, Starter 2, Pro 3, Enterprise 4; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
-  'export-quota-exceeded': [[429], 'The organisation already has as many list exports waiting or being written as its plan allows (Free 3, Starter 5, Pro 8, Enterprise 12; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
-  // [LOAN] ED-20 loaner pools
+  'import-quota-exceeded': [[429], 'The organisation already runs as many imports at once as its plan allows (Free 1, Starter 2, Pro 3, Enterprise 4); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
+  'export-quota-exceeded': [[429], 'The organisation already has as many list exports waiting or being written as its plan allows (Free 3, Starter 5, Pro 8, Enterprise 12); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
+  // ED-20 loaner pools
   'loan-limit-reached': [[409], 'The borrower already holds the most open loans the pool allows (`max_loans_per_person`).'],
   'loaner-pool-inactive': [[409], 'The loaner pool is switched off (`is_active = false`): it lends nothing until it is switched on again.'],
   // [STK] M3-STK-01 stocktakes
@@ -293,7 +292,7 @@ C.responses = {
   PreconditionFailed: problemResponse('`If-Match` does not match the current version; re-read and retry.', undefined, ['precondition-failed']),
   PreconditionRequired: problemResponse('`If-Match` header is required for this operation.', undefined, ['precondition-required']),
   Unprocessable: problemResponse('Validation failed (see `errors[]`), or an Idempotency-Key was reused with a different body.', { type: 'https://api.assettracker.test/problems/validation', title: 'Validation failed', status: 422, code: 'validation', errors: [{ pointer: '/asset_tag', message: 'must not contain whitespace', code: 'pattern' }], request_id: '01JABCDEF0123456789' }, ['validation', 'idempotency-key-reuse']),
-  AppUpdateRequired: { ...problemResponse('The mobile app that sent `X-App-Version` is older than the server serves; nothing was done (ED-56).', { type: 'https://api.assettracker.test/problems/app-update-required', title: 'Update the app', status: 426, code: 'app-update-required', detail: 'This server needs version 0.4.0 or newer of the app; this app is 0.3.6. Update the app.', min_app_version: '0.4.0', request_id: '01JABCDEF0123456789' }, ['app-update-required']), headers: { 'X-Request-Id': H('RequestId'), 'X-App-Min-Version': H('AppMinVersion'), 'X-App-Latest-Version': H('AppLatestVersion') } },
+  AppUpdateRequired: { ...problemResponse('The mobile app that sent `X-App-Version` is older than the server serves; nothing was done.', { type: 'https://api.assettracker.test/problems/app-update-required', title: 'Update the app', status: 426, code: 'app-update-required', detail: 'This server needs version 0.4.0 or newer of the app; this app is 0.3.6. Update the app.', min_app_version: '0.4.0', request_id: '01JABCDEF0123456789' }, ['app-update-required']), headers: { 'X-Request-Id': H('RequestId'), 'X-App-Min-Version': H('AppMinVersion'), 'X-App-Latest-Version': H('AppLatestVersion') } },
   TooManyRequests: { ...problemResponse('Rate limit exceeded.', undefined, ['too-many-requests']), headers: { 'X-Request-Id': H('RequestId'), 'Retry-After': H('RetryAfter'), 'RateLimit-Limit': H('RateLimitLimit'), 'RateLimit-Remaining': H('RateLimitRemaining'), 'RateLimit-Reset': H('RateLimitReset') } },
 };
 
@@ -330,7 +329,7 @@ S_.BulkAssetUpdate = obj({
     category_id: uuid(),
     model_id: nuuid(),
     vendor_id: nuuid(),
-    department_id: nuuid('[ED-17] Department for every listed asset; `null` clears it.'),
+    department_id: nuuid('Department for every listed asset; `null` clears it.'),
     custom_data: S('CustomData'),
   }, [], { description: 'At least one of these. `custom_data` merges per key (`null` removes a key).', additionalProperties: false }),
 }, ['ids', 'changes'], { additionalProperties: false });
@@ -376,7 +375,7 @@ S_.Problem = obj({
   request_id: str(),
   errors: arr(S('FieldError')),
   usage: { type: 'object', description: 'Extension member of a `409` that refuses to delete or change something still in use: what references it (for example `{"assets": 12, "models": 3}`).', additionalProperties: int() },
-  min_app_version: str({ description: 'Extension member of `426 app-update-required` (ED-56): the oldest app version the server serves.' }),
+  min_app_version: str({ description: 'Extension member of `426 app-update-required`: the oldest app version the server serves.' }),
   latest_app_version: str({ description: 'Extension member of `426 app-update-required`, when the server knows the newest release.' }),
 }, ['type', 'title', 'status'], { description: 'RFC 9457 problem details.' });
 S_.ProblemCode = str({
@@ -447,7 +446,7 @@ defineResource('AssetModel', {
     default_depreciation_months: { type: ['integer', 'null'], minimum: 0 },
     eol_date: ndate(),
     notes: nstr(),
-    min_in_stock: { type: ['integer', 'null'], minimum: 0, maximum: 100000, description: '[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left.' },
+    min_in_stock: { type: ['integer', 'null'], minimum: 0, maximum: 100000, description: 'Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left.' },
   },
   required: ['category_id', 'name'],
 });
@@ -498,7 +497,7 @@ defineResource('Location', {
     longitude: { type: ['number', 'null'], minimum: -180, maximum: 180 },
     notes: nstr(),
     // 0.8.6 (AUDIT B.127): the main site (head office)
-    is_main_site: bool({ default: false, description: '0.8.6: the organisation\'s **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.' }),
+    is_main_site: bool({ default: false, description: '0.8.6: the organisation\'s **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations: the main site is organisation-wide.' }),
   },
   required: ['name'],
   readOnly: {
@@ -519,7 +518,7 @@ defineResource('Person', {
     email: nstr({ format: 'email' }),
     phone: nstr(),
     employee_ref: nstr({ description: 'Unique per tenant when set (employee / student number).' }),
-    department_id: nuuid('[ED-17] A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.'),
+    department_id: nuuid('A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.'),
     job_title: nstr(),
     location_id: nuuid('Primary or home location.'),
     company_id: uuid(),
@@ -529,11 +528,11 @@ defineResource('Person', {
   required: ['display_name'],
   readOnly: {
     user_id: ro(nuuid('Linked login account, if this person can sign in.')),
-    department: ro(nstr({ description: '[ED-17] The NAME of the linked department (read-only; write `department_id`). Kept so readers of the old free-text field keep working.' })),
+    department: ro(nstr({ description: 'The NAME of the linked department (read-only; write `department_id`). Kept so readers of the old free-text field keep working.' })),
     // [M2-W1] computed per request
     assets_held: ro(int({ minimum: 0, description: 'Number of assets currently checked out to this person.' })),
     // [ED-33] the login's own automatic record (v0.2.8)
-    is_login_placeholder: ro(bool({ description: "[ED-33] True for the login account's own automatic person record: the one the system made when the login was created (ED-15) or after an unlink, never chosen by anybody (`user_id` set, no `created_by` and no `updated_by`: a person that was linked to the login, or edited, is not). Such a record cannot be unlinked (409); link the login to a real person instead (`POST /v1/people/{id}/link-user`)." })),
+    is_login_placeholder: ro(bool({ description: "True for the login account's own automatic person record: the one the system made when the login was created or after an unlink, never chosen by anybody (`user_id` set, no `created_by` and no `updated_by`: a person that was linked to the login, or edited, is not). Such a record cannot be unlinked (409); link the login to a real person instead (`POST /v1/people/{id}/link-user`)." })),
   },
 });
 // [M2-W1] Deactivating a person who still holds assets is refused (409 with `usage.open_assignments`) unless
@@ -608,22 +607,22 @@ defineResource('Consumable', {
 });
 S_.Consumable.required.push('qty_on_hand', 'low_stock', 'label_code');
 defineResource('LoanerPool', {
-  description: 'A loaner pool (ED-20): a named set of spare devices (a Chromebook cart, a laptop trolley) with loan rules. An asset belongs to at most one pool.',
+  description: 'A loaner pool: a named set of spare devices (a Chromebook cart, a laptop trolley) with loan rules. An asset belongs to at most one pool.',
   props: {
     name: str({ minLength: 1, maxLength: 200, description: 'Unique among the live pools of the tenant, ignoring case and surrounding spaces (409 `conflict`, pointer `/name`).' }),
     description: nstr(),
     home_location_id: nuuid('Where returned devices go back to: a quick return moves the asset here unless the request names another location.'),
-    default_loan_days: { type: ['integer', 'null'], minimum: 1, description: 'Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation\'s `default_expected_return_days` (`GET /v1/settings/custody`), else 7 (ED-24); the result is never longer than `max_loan_days`.' },
+    default_loan_days: { type: ['integer', 'null'], minimum: 1, description: 'Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation\'s `default_expected_return_days` (`GET /v1/settings/custody`), else 7; the result is never longer than `max_loan_days`.' },
     max_loan_days: { type: ['integer', 'null'], minimum: 1, description: 'Longest a loan may run, counted from the day it started (also bounds an extension). Must be >= default_loan_days when that is set; null = no limit.' },
     max_loans_per_person: { type: ['integer', 'null'], minimum: 1, description: 'Most open loans one person may hold from this pool at once (409 `loan-limit-reached`); null = no limit.' },
     eligible_person_kinds: { type: ['array', 'null'], items: en(['employee', 'student', 'contractor', 'external']), minItems: 1, uniqueItems: true, description: 'Kinds of people who may borrow from the pool (422 `not-eligible` otherwise); null = every kind.' },
     owner_user_id: nuuid('The user told about overdue loans of this pool in addition to the borrower; without one the users who hold `loaner:manage` are told.'),
     is_active: bool({ default: true, description: 'false = the pool lends nothing (409 `loaner-pool-inactive`) but keeps its members and open loans.' }),
-    email_borrowers_without_login: { type: ['boolean', 'null'], description: 'Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody (ED-24). Overdue loans are always also reported to the pool owner or the loaner managers.' },
+    email_borrowers_without_login: { type: ['boolean', 'null'], description: 'Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody. Overdue loans are always also reported to the pool owner or the loaner managers.' },
   },
   required: ['name'],
   readOnly: {
-    effective_default_loan_days: ro(int({ minimum: 1, description: 'The loan length a request without `expected_return` gets right now: `default_loan_days`, else the organisation\'s `default_expected_return_days`, else 7, cut to `max_loan_days` (ED-24). What the loaner desk pre-fills.' })),
+    effective_default_loan_days: ro(int({ minimum: 1, description: 'The loan length a request without `expected_return` gets right now: `default_loan_days`, else the organisation\'s `default_expected_return_days`, else 7, cut to `max_loan_days`. What the loaner desk pre-fills.' })),
     member_count: ro(int({ minimum: 0, description: 'Live (not archived) assets in the pool.' })),
     available_count: ro(int({ minimum: 0, description: 'Members that can be lent right now: not archived, in a `deployable` state and not checked out.' })),
     checked_out_count: ro(int({ minimum: 0, description: 'Members that are checked out (a loan from the pool or a regular check-out).' })),
@@ -664,7 +663,7 @@ const assetProps = {
   model_id: nuuid(),
   status_id: uuid('Defaults to the tenant default status label.'),
   location_id: nuuid(),
-  department_id: nuuid('[ED-17] The owning / cost-centre department (optional); where the asset is stays `location_id`.'),
+  department_id: nuuid('The owning / cost-centre department (optional); where the asset is stays `location_id`.'),
   company_id: uuid('Defaults to the tenant default company.'),
   vendor_id: nuuid(),
   parent_asset_id: nuuid('Parent asset (e.g. a laptop in a cart).'),
@@ -684,14 +683,14 @@ S_.AssignmentSummary = obj({
   target_name: nstr(),
   checked_out_at: dt(),
   expected_return: ndate(),
-  overdue: bool({ description: '[M2-W1] Computed: the assignment is open and `expected_return` is before today (UTC).' }),
+  overdue: bool({ description: 'Computed: the assignment is open and `expected_return` is before today (UTC).' }),
   loaner_pool_id: nuuid(),
 }, ['assignment_id', 'target_type', 'target_id', 'checked_out_at']);
 S_.AssetDisposal = obj({
   disposed_on: date(),
   reason: en(['sold', 'donated', 'recycled', 'scrapped', 'stolen', 'returned_to_vendor', 'other']),
   note: nstr(),
-}, ['disposed_on', 'reason'], { description: '[M2-W1] Why and when the asset left the inventory.' });
+}, ['disposed_on', 'reason'], { description: 'Why and when the asset left the inventory.' });
 S_.Asset = obj({
   ...baseRead(true),
   ...assetProps,
@@ -836,7 +835,7 @@ S_.HistoryEvent = obj({
   actor_type: en(['user', 'api_key', 'integration', 'system']),
   actor_id: nuuid(),
   actor: { oneOf: [obj({ id: uuid(), display_name: str() }, ['id', 'display_name']), { type: 'null' }], description: 'Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists.' },
-  asset_tag: nstr({ description: '[M2-W1] Tag of the asset, so a per-person timeline can label its entries.' }),
+  asset_tag: nstr({ description: 'Tag of the asset, so a per-person timeline can label its entries.' }),
   assignment_id: nuuid(),
   transfer_id: nuuid(),
   summary: nstr(),
@@ -851,12 +850,12 @@ S_.HistoryEvent = obj({
     '- `checked_out`: `{assignment_id, target_type: "person"|"location"|"asset", target_id, target_name, expected_return, status: {from, to, from_id, to_id}, note?, attachment_ids?}`',
     '- `checked_in`: `{assignment_id, target_type, target_id, target_name, status: {from, to, from_id, to_id}, location?: {from, to}, condition?: "good"|"fair"|"poor"|"damaged", note?, attachment_ids?}`',
     '- `transferred`: `{from: {type, id, name} | null, to: {type, id, name}, from_assignment_id, to_assignment_id, status?: {from, to, from_id, to_id} (only for a transfer out of stock), location?: {from, to}, reason?, note?, attachment_ids?}`',
-    '- `custody_undone` ([M2-UX-02, ED-23]): written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`',
-    '- `receipt_confirmed`, `receipt_reported` (V1.1-6, ED-109): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)',
-    '- `receipt_sorted` (V1.1-6, ED-109): a reported hand-over was marked as sorted: `{assignment_id}`',
+    '- `custody_undone`: written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`',
+    '- `receipt_confirmed`, `receipt_reported` (V1.1-6): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)',
+    '- `receipt_sorted` (V1.1-6): a reported hand-over was marked as sorted: `{assignment_id}`',
     '- `archived`: `{}`; when the asset was disposed of: `{disposal: {disposed_on, reason, note}, from, to, from_name, to_name}`',
     '- `restored`: `{}` or `{was_disposed: true}`',
-    '- `label_printed` ([M2-W2 LABELS]): `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch',
+    '- `label_printed`: `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch',
     '- `repair_opened`, `repair_completed`, `imported`: reserved for later milestones (an empty object until then)',
   ].join('\n') },
 }, ['id', 'asset_id', 'at', 'event_type', 'actor_type']);
@@ -898,7 +897,7 @@ S_.StockMovementCreate = obj({
 S_.StockMovementList = obj({ data: arr(S('StockMovement')), page: S('PageInfo') }, ['data', 'page']);
 
 // loaners
-// [LOAN] BEGIN - loaner pools, quick loans, overdue, dashboard (ED-20, ED-21, ADR 0011)
+// BEGIN - loaner pools, quick loans, overdue, dashboard (ED-20, ED-21, ADR 0011)
 S_.LoanerPoolMember = obj({ asset_id: uuid(), loaner_pool_id: uuid(), added_at: dt(), available: bool({ description: 'Can be lent right now: not archived, in a `deployable` state and not checked out.' }), asset: S('Asset') }, ['asset_id', 'loaner_pool_id', 'added_at', 'available']);
 S_.LoanerPoolMemberList = obj({ data: arr(S('LoanerPoolMember')), page: S('PageInfo') }, ['data', 'page']);
 S_.LoanerPoolMembersBulk = obj({ ids: bulkIds() }, ['ids'], { additionalProperties: false, description: 'Asset ids (at most 100).' });
@@ -913,8 +912,8 @@ S_.LoanerPoolMemberBulkResult = obj({
 }, ['results', 'summary']);
 S_.LoanerCheckoutRequest = obj({
   person_id: uuid(),
-  asset_id: uuid('A specific pool member. If omitted, the next available member is chosen (ED-24: the member idle the longest, a device never lent first, ties by the lowest asset tag; the answer names it).'),
-  expected_return: date({ description: 'Defaults to today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days (ED-24), cut to `max_loan_days`; an explicit date must not exceed the start day + pool.max_loan_days.' }),
+  asset_id: uuid('A specific pool member. If omitted, the next available member is chosen (the member idle the longest, a device never lent first, ties by the lowest asset tag; the answer names it).'),
+  expected_return: date({ description: 'Defaults to today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days, cut to `max_loan_days`; an explicit date must not exceed the start day + pool.max_loan_days.' }),
   note: str({ maxLength: 2000 }),
 }, ['person_id'], { additionalProperties: false });
 S_.PersonBrief = obj({
@@ -1043,14 +1042,14 @@ S_.LoanerDashboard = obj({
   recent: arr(S('LoanerActivity'), { maxItems: 20, description: 'The latest check-outs and returns of loans from the pools, newest first (at most 20).' }),
 }, ['as_of', 'totals', 'pools', 'recent'], { description: 'Everything the loaner dashboard page shows, in one call. Each count has a list behind it: `GET /v1/loans` (`loaner_pool_id`, `state`) for out / overdue / due today, `GET /v1/loaner-pools/{id}/members?available=true` for available.' });
 S_.CustodySettings = obj({
-  default_expected_return_days: { type: ['integer', 'null'], minimum: 1, maximum: 366, description: 'Pre-fill for the expected return of a check-out or transfer: today + this many days; null = none. A hint for clients: the API never applies it to an ordinary check-out (one without `expected_return` stays open-ended); a loaner loan whose pool has no `default_loan_days` takes it (ED-24).' },
+  default_expected_return_days: { type: ['integer', 'null'], minimum: 1, maximum: 366, description: 'Pre-fill for the expected return of a check-out or transfer: today + this many days; null = none. A hint for clients: the API never applies it to an ordinary check-out (one without `expected_return` stays open-ended); a loaner loan whose pool has no `default_loan_days` takes it.' },
   loan_reminder_days: int({ minimum: 0, maximum: 30, default: 2, description: 'How many days before the due date a borrower of a loaner pool gets the "due soon" reminder; 0 = no reminder.' }),
 }, ['default_expected_return_days', 'loan_reminder_days']);
 S_.CustodySettingsUpdate = obj({
   default_expected_return_days: { type: ['integer', 'null'], minimum: 1, maximum: 366 },
   loan_reminder_days: int({ minimum: 0, maximum: 30 }),
 }, [], { additionalProperties: false, description: 'Replaces the settings; an omitted member is reset to its default (`null` / 2).' });
-// [LOAN] END
+// END
 
 // repairs
 S_.RepairCompleteRequest = obj({
@@ -1075,7 +1074,7 @@ S_.LabelTemplate = obj({
   slots: int({ description: 'Labels per sheet (`cols` x `rows`): the upper bound of a batch\'s `start_position`.' }),
   margin_top_mm: { type: 'number' }, margin_left_mm: { type: 'number' },
   gap_x_mm: { type: 'number', description: 'Space between two columns of labels.' }, gap_y_mm: { type: 'number', description: 'Space between two rows of labels.' },
-  offset_x_mm: { type: 'number', minimum: -10, maximum: 10, description: 'Calibration: shifts the whole sheet to the right (negative: left). Change it with `PATCH` after a test print (M2-TAG-04).' },
+  offset_x_mm: { type: 'number', minimum: -10, maximum: 10, description: 'Calibration: shifts the whole sheet to the right (negative: left). Change it with `PATCH` after a test print.' },
   offset_y_mm: { type: 'number', minimum: -10, maximum: 10, description: 'Calibration: shifts the whole sheet down (negative: up).' },
   code_type: en(['qr', 'code128', 'qr_and_code128'], { description: 'The codes the template draws unless a batch says otherwise.' }),
   fields: arr(en(LABEL_FIELD_VALUES), { description: 'The text lines the template prints unless a batch says otherwise, first line first.' }),
@@ -1099,8 +1098,8 @@ S_.LabelAssetFilter = obj({
   include_sublocations: bool({ default: true }),
   assigned: bool(), assigned_person_id: uuid(), overdue: bool(),
   company_id: uuid(), vendor_id: uuid(), parent_asset_id: uuid(),
-  import_job_id: uuid('[ED-38] The assets this import created ("Print labels for the new assets").'),
-  receipt_id: uuid('[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").'),
+  import_job_id: uuid('The assets this import created ("Print labels for the new assets").'),
+  receipt_id: uuid('The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").'),
   warranty_end_before: date(), warranty_end_after: date(),
   purchase_date_from: date(), purchase_date_to: date(),
   updated_since: dt(),
@@ -1171,7 +1170,7 @@ S_.AttachmentCreate = obj({
   content_type: str(),
   size_bytes: int({ format: 'int64', minimum: 0 }),
   sha256: str({ pattern: '^[0-9a-f]{64}$' }),
-  purpose: en(['picture'], { description: 'ED-48: `picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.' }),
+  purpose: en(['picture'], { description: '`picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.' }),
 }, ['entity_type', 'entity_id', 'filename', 'content_type', 'size_bytes'], { additionalProperties: false });
 S_.AttachmentUpload = obj({
   attachment: S('Attachment'),
@@ -1229,16 +1228,16 @@ S_.LoginSignup = obj({
   token: str({ minLength: 16, maxLength: 1000, description: 'For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined.' }),
   token_expires_at: dt({ description: 'For `signup_organisation_required`: when `token` stops working; sign in again for a new one.' }),
   step: S('CreateOrganisationStep'),
-}, ['email', 'email_verified'], { description: 'For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them).' });
+}, ['email', 'email_verified'], { description: 'For `signup_verification_required` and `signup_organisation_required`: the email and password of a sign-up that is not finished (no login matched them).' });
 S_.FederatedTicket = obj({
   provider: en(['google', 'microsoft']),
-  ticket: str({ minLength: 16, maxLength: 4000, example: 'fx.example-only-sealed-ticket-0000000000000000', description: 'The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`, ED-105). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.' }),
+  ticket: str({ minLength: 16, maxLength: 4000, example: 'fx.example-only-sealed-ticket-0000000000000000', description: 'The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.' }),
   ticket_expires_at: dt(),
   email: nstr({ description: 'The email the provider gave (lower case); for the sign-up form.' }),
   display_name: nstr({ description: 'The name the provider gave; a suggestion for the sign-up form.' }),
-}, ['provider', 'ticket', 'ticket_expires_at', 'email', 'display_name'], { description: '[ED-98] A sign-in with Google or Microsoft that needs one more step.' });
+}, ['provider', 'ticket', 'ticket_expires_at', 'email', 'display_name'], { description: 'A sign-in with Google or Microsoft that needs one more step.' });
 S_.LoginResponse = obj({
-  status: en(['authenticated', 'mfa_required', 'tenant_selection_required', 'signup_verification_required', 'signup_organisation_required', 'signup_details_required'], { description: '`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (ED-98, only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.' }),
+  status: en(['authenticated', 'mfa_required', 'tenant_selection_required', 'signup_verification_required', 'signup_organisation_required', 'signup_details_required'], { description: '`signup_verification_required` / `signup_organisation_required`: the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.' }),
   csrf_token: str({ description: 'For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations.' }),
   mfa: obj({ challenge_id: str(), methods: arr(en(['totp', 'webauthn', 'recovery_code'])) }, ['challenge_id', 'methods'], { description: 'For `mfa_required`.' }),
   tenants: arr(S('TenantChoice'), { description: 'For `tenant_selection_required`.' }),
@@ -1255,14 +1254,14 @@ S_.Me = obj({
   user: S('User'),
   tenant: obj({
     id: uuid(), name: str(), plan: str(), base_currency: str(), cell: str(),
-    time_zone: str({ examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).' }),
+    time_zone: str({ examples: ['Asia/Kolkata'], description: 'The organisation\'s IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).' }),
     branding: obj({
       logo_url: nstr({ format: 'uri', description: 'Absolute URL of the tenant logo. Always null until tenant branding ships (M4+).' }),
       accent_color: nstr({ pattern: '^#[0-9a-fA-F]{6}$', description: 'Accent colour as `#rrggbb`. Always null until tenant branding ships (M4+).' }),
-    }, ['logo_url', 'accent_color'], { description: 'Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme).' }),
+    }, ['logo_url', 'accent_color'], { description: 'Tenant branding for the web shell. Always present; both fields are currently null (clients use the default theme).' }),
   }, ['id', 'name', 'base_currency', 'time_zone', 'branding']),
   default_company_id: uuid(),
-  effective_time_zone: str({ examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.time_zone`); the organisation\'s for a support session. Dates without a time (a due date) are calendar days and are shown as they are.' }),
+  effective_time_zone: str({ examples: ['Asia/Kolkata'], description: 'The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.time_zone`); the organisation\'s for a support session. Dates without a time (a due date) are calendar days and are shown as they are.' }),
   permissions: arr(str(), { description: 'Effective permissions of the principal (role permissions, or the API key scopes).' }),
   role_assignments: arr(S('RoleAssignment')),
   auth: obj({ method: en(['session', 'api_key']), mfa_verified: bool(), api_key_id: nuuid(), scopes: arr(str()) }, ['method']),
@@ -1283,7 +1282,7 @@ S_.PasswordPolicy = obj({
   composition_rules: bool({ description: 'Always false: no required character classes. Length and the breach check are the policy.' }),
   breached_check: obj({
     enabled: bool(),
-    sources: arr(en(['local_list', 'online_k_anonymity']), { description: 'Always includes `local_list` (bundled, works offline and in self-hosted installs). `online_k_anonymity` is present only when the operator enabled the optional provider; only a hash prefix ever leaves the server.' }),
+    sources: arr(en(['local_list', 'online_k_anonymity']), { description: 'Always includes `local_list` (bundled, works offline and in self-hosted installs). `online_k_anonymity` is present only when the optional online check is enabled; only a hash prefix ever leaves the server.' }),
   }, ['enabled', 'sources']),
   rejection_codes: arr(en(['too-short', 'too-long', 'breached']), { description: 'Field codes returned in `errors[].code` at pointer `/password` on a 422.' }),
 }, ['min_length', 'max_length', 'composition_rules', 'breached_check'], { description: 'The password rules enforced by `POST /v1/auth/password/reset` and `POST /v1/auth/invitations/accept`. Defaults: min 12, max 128, breached-password check on (bundled local list; optional online k-anonymity provider). Clients read this instead of hardcoding limits.' });
@@ -1305,7 +1304,7 @@ S_.AcceptInvitationRequest = obj({
   token: str({ description: 'Single-use invitation token from the email link.' }),
   password: S('Password'),
   display_name: str({ minLength: 1, maxLength: 200 }),
-  accept_terms: bool({ const: true, description: '[0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept on the login (exported with the organisation\'s data, Users file) and the version in the `invitation.accepted` audit entry.' }),
+  accept_terms: bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts are kept on the login (exported with the organisation\'s data, Users file) and the version in the `invitation.accepted` audit entry.' }),
 }, ['token', 'password', 'display_name', 'accept_terms'], { additionalProperties: false });
 S_.MfaEnrolment = obj({
   secret: str({ description: 'Base32 TOTP shared secret, for manual entry.' }),
@@ -1359,12 +1358,12 @@ defineResource('User', {
     display_name: str({ minLength: 1, maxLength: 200 }),
     status: en(['invited', 'active', 'disabled']),
     locale: nstr(),
-    timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: '[ED-84] The person\'s own time zone for how times are shown to them (the apps and their mails); `null` = the organisation\'s. ' + 'An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).' }),
+    timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: 'The person\'s own time zone for how times are shown to them (the apps and their mails); `null` = the organisation\'s. ' + 'An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).' }),
     role_assignments: arr(S('RoleAssignment'), { minItems: 1 }),
   },
   required: ['email', 'display_name', 'role_assignments'],
   createOnly: { send_invite: bool({ default: true }) },
-  readOnly: { mfa_enabled: ro(bool()), last_login_at: ro(ndt()), person_id: ro(nuuid('[M2-USR-03] The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses.')) },
+  readOnly: { mfa_enabled: ro(bool()), last_login_at: ro(ndt()), person_id: ro(nuuid('The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses.')) },
 });
 S_.Role = obj({ id: uuid(), key: str(), name: str(), description: nstr(), permissions: arr(str()), is_builtin: bool() }, ['id', 'key', 'name', 'permissions', 'is_builtin']);
 S_.RoleList = obj({ data: arr(S('Role')) }, ['data']);
@@ -1499,14 +1498,14 @@ function crud({ tag, base, name, plural, singular, permBase, readPerm, writePerm
 // ---------------------------------------------------------------- AUTH
 addOp('/v1/auth/login', 'post', {
   tag: 'Auth', id: 'login', summary: 'Sign in with email and password', anon: true, mutate: true, idem: 'none', conflict: false,
-  description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email** (0.8.5, ED-93): a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
+  description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet**: only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email**: a sign-in from a browser not seen for the login in the last 90 days (recognised by a device cookie) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
   problems: { 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account, and for a sign-up with a wrong password or one that expired).' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The password was right, but the organisation is suspended or being deleted (`tenant-inactive`, detail "This workspace is not active. Contact your administrator."), or the hostname names another organisation (`forbidden`).' }, 429: THROTTLED },
   body: jsonBody(S('LoginRequest'), true, { email: 'alice@example.org', password: 'correct horse battery staple' }),
   success: { 200: { description: 'Authenticated, or a next step is required.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
 });
 addOp('/v1/auth/mfa/verify', 'post', {
   tag: 'Auth', id: 'verifyMfa', summary: 'Complete an MFA challenge', anon: true, mutate: true, idem: 'none', conflict: false,
-  description: 'Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email** (0.8.5, ED-93): after the second factor, a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
+  description: 'Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email**: after the second factor, a sign-in from a browser not seen for the login in the last 90 days (recognised by a device cookie) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
   problems: { 401: { codes: ['mfa-invalid-code', 'mfa-challenge-expired'], text: 'The code is wrong (also: a TOTP code replayed inside its window) or the challenge is gone.' }, 429: THROTTLED },
   body: jsonBody(S('MfaVerifyRequest')),
   success: { 200: { description: 'Session created.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
@@ -1519,17 +1518,17 @@ addOp('/v1/auth/logout', 'post', {
 addOp('/v1/auth/me', 'get', {
   tag: 'Auth', id: 'getMe', summary: 'Current principal', hasId: false,
   description: 'The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route.',
-  problems: { 401: { codes: ['unauthorized', 'session-expired'], text: 'No session, or it expired or was revoked.' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`).' } },
+  problems: { 401: { codes: ['unauthorized', 'session-expired'], text: 'No session, or it expired or was revoked.' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The organisation is suspended (`tenant-inactive`; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`).' } },
   success: { 200: okResp(200, 'The principal.', S('Me'), { replay: false }) },
 });
 
 // [ED-84] BEGIN - the person's own time zone (0.6.9)
 S_.MeUpdate = obj({
-  timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: 'Your own time zone for how times are shown to you; `null` = the organisation\'s. ' + 'An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.' }),
+  timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: 'Your own time zone for how times are shown to you; `null` = the organisation\'s. ' + 'An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.' }),
 }, [], { additionalProperties: false, description: 'Your own preferences. Leave a field out to keep it.' });
 addOp('/v1/auth/me', 'patch', {
   tag: 'Auth', id: 'updateMe', summary: 'Change your own preferences (time zone)', selfService: true, idem: 'none', conflict: false, hasId: false,
-  description: '[ED-84, 0.6.9] The signed-in person\'s own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).',
+  description: 'The signed-in person\'s own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).',
   body: jsonBody(S('MeUpdate'), true, { timezone: 'Europe/London' }),
   problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Not a browser session or the phone app (an API key, a support session), or a bad CSRF token.' }, 422: { codes: ['validation'], text: 'Not a time zone of the list (`/timezone`).' } },
   success: { 200: okResp(200, 'The principal, with the new preferences.', S('Me'), { replay: false }) },
@@ -1539,7 +1538,7 @@ addOp('/v1/auth/me', 'patch', {
 // ---- password policy, reset, invitations (unauthenticated)
 addOp('/v1/auth/password-policy', 'get', {
   tag: 'Auth', id: 'getPasswordPolicy', summary: 'Password policy', anon: true, noAuthError: true, hasId: false,
-  description: 'Public. The rules the server enforces for new passwords (minimum 12, maximum 128, breached-password check), so clients and forms do not hardcode them. The values can differ per deployment (self-hosted operators may enable the online breach provider).',
+  description: 'Public. The rules the server enforces for new passwords (minimum 12, maximum 128, breached-password check), so clients and forms do not hardcode them. The values can differ per installation.',
   problems: { 429: THROTTLED },
   success: { 200: okResp(200, 'The policy.', S('PasswordPolicy'), { replay: false }) },
 });
@@ -1566,7 +1565,7 @@ addOp('/v1/auth/invitations/{token}', 'get', {
 });
 addOp('/v1/auth/invitations/accept', 'post', {
   tag: 'Auth', id: 'acceptInvitation', summary: 'Accept an invitation and set a password', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-  description: 'Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both.',
+  description: 'Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`); the invitation email links both.',
   body: jsonBody(S('AcceptInvitationRequest')),
   problems: { ...ANON, 404: { codes: ['invitation-not-found'], text: 'Unknown token, or the invitation was already accepted or revoked.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired; an administrator can resend it.' }, 422: { codes: ['validation'], text: 'Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`; or the Terms of Service and Privacy policy not accepted: pointer `/accept_terms`.' } },
   success: { 200: { description: 'Account activated and signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
@@ -1689,7 +1688,7 @@ addOp('/v1/users/{id}/mfa', 'delete', {
 // ================================================================ [M2-USR-04] role assignments, one at a time (ED-27)
 addOp('/v1/users/{id}/role-assignments', 'post', {
   tag: 'Access', id: 'addUserRoleAssignment', summary: 'Add a role assignment to a user', perm: 'user:manage', params: [ID], ifMatch: true,
-  description: 'Adds ONE role assignment (a role for the whole organisation, or limited to a location subtree with `scope_type=location` and `location_id`, ED-26) to the user and returns the updated user with its new `ETag`. The rules of `PATCH /v1/users/{id}` apply: nobody grants a role with permissions they lack or wider than they hold them (`403`), a location-scoped assignment never grants the org-only permissions, an unknown or archived role or location is `422` (`/role_id`, `/location_id`). `409 conflict` when the user already holds the same role with the same scope or already has 20 assignments. The target\'s sessions are revoked (yours stays when you edit yourself) and the change is audited (`user.role_assigned`).',
+  description: 'Adds ONE role assignment (a role for the whole organisation, or limited to a location subtree with `scope_type=location` and `location_id`) to the user and returns the updated user with its new `ETag`. The rules of `PATCH /v1/users/{id}` apply: nobody grants a role with permissions they lack or wider than they hold them (`403`), a location-scoped assignment never grants the org-only permissions, an unknown or archived role or location is `422` (`/role_id`, `/location_id`). `409 conflict` when the user already holds the same role with the same scope or already has 20 assignments. The target\'s sessions are revoked (yours stays when you edit yourself) and the change is audited (`user.role_assigned`).',
   body: jsonBody(S('RoleAssignment')),
   success: { 201: okResp(201, 'The user with the new assignment.', S('User'), { etag: true }) },
 });
@@ -1757,7 +1756,7 @@ doc.paths['/v1/locations/{id}'].patch.description = 'Merge semantics. Changing `
 doc.paths['/v1/locations/{id}'].delete.description = 'Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Archiving the main site clears the mark (0.8.6): the organisation has no main site until one is chosen. Requires permission `location:manage`.';
 crud({
   tag: 'People', base: 'people', name: 'Person', plural: 'People', singular: 'person', readPerm: 'person:read', writePerm: 'person:manage',
-  filters: [arrQ('kind', en(['employee', 'student', 'contractor', 'external']), 'Filter by kind.'), qp('status', en(['active', 'inactive']), 'Filter by status.'), qp('department_id', uuid(), '[ED-17] People of this department.'), qp('location_id', uuid(), 'Home location.'), qp('employee_ref', str(), 'Exact employee / student number.'), qp('has_login', bool(), 'Only people with (true) or without (false) a login account.')],
+  filters: [arrQ('kind', en(['employee', 'student', 'contractor', 'external']), 'Filter by kind.'), qp('status', en(['active', 'inactive']), 'Filter by status.'), qp('department_id', uuid(), 'People of this department.'), qp('location_id', uuid(), 'Home location.'), qp('employee_ref', str(), 'Exact employee / student number.'), qp('has_login', bool(), 'Only people with (true) or without (false) a login account.')],
   sorts: ['display_name', 'created_at', 'employee_ref'], defSort: ['display_name'],
 });
 // [M2-W1] People rules (M2-USR-01)
@@ -1768,14 +1767,14 @@ doc.paths['/v1/people/{id}'].delete.description = 'Soft delete. `409 conflict` w
 S_.PersonLinkUserRequest = obj({ user_id: uuid('The login account (`User.id`) to link: live, in this tenant.') }, ['user_id'], { additionalProperties: false });
 addOp('/v1/people/{id}/link-user', 'post', {
   tag: 'People', id: 'linkPersonToUser', summary: 'Link a person to a login account', perm: 'user:manage', params: [ID], ifMatchOptional: true,
-  description: 'Makes the person the person record of the login account (Administrators only, audited as `person.user_linked`). Every login account already has the person the database created for it, so linking **replaces** that placeholder: it is archived (never deleted; its history keeps pointing at it) and a department it headed is headed by the linked person. The linked person keeps all of its assignments and history. One person per login and one login per person: a person that already has a login is 409 `person-already-linked`, a login whose person was chosen by somebody (not the system-made placeholder, which has no `created_by`) is 409 `login-already-linked` (unlink it first), a placeholder that still holds assets is 409 `login-person-in-use` (`usage.open_assignments`). Linking the pair that is already linked changes nothing (200). 422 `/user_id` when the account does not exist in the tenant or is archived. The person\'s name and email are not changed, but a later rename of the login account renames the person again (ED-15).',
+  description: 'Makes the person the person record of the login account (Administrators only, audited as `person.user_linked`). Every login account already has the person the database created for it, so linking **replaces** that placeholder: it is archived (never deleted; its history keeps pointing at it) and a department it headed is headed by the linked person. The linked person keeps all of its assignments and history. One person per login and one login per person: a person that already has a login is 409 `person-already-linked`, a login whose person was chosen by somebody (not the system-made placeholder, which has no `created_by`) is 409 `login-already-linked` (unlink it first), a placeholder that still holds assets is 409 `login-person-in-use` (`usage.open_assignments`). Linking the pair that is already linked changes nothing (200). 422 `/user_id` when the account does not exist in the tenant or is archived. The person\'s name and email are not changed, but a later rename of the login account renames the person again.',
   body: jsonBody(S('PersonLinkUserRequest'), true, { user_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d92' }),
   problems: { 409: { codes: ['person-already-linked', 'login-already-linked', 'login-person-in-use', 'conflict', 'idempotency-key-in-flight'], text: 'The person already has a login, the login already has a chosen person, or the login\'s own placeholder person still holds assets.' } },
   success: { 200: okResp(200, 'Linked. The person (`user_id` set); `ETag` is its new version.', S('Person'), { etag: true }) },
 });
 addOp('/v1/people/{id}/link-user', 'delete', {
   tag: 'People', id: 'unlinkPersonFromUser', summary: 'Unlink a person from its login account', perm: 'user:manage', params: [ID], ifMatchOptional: true,
-  description: 'Removes the login from the person (Administrators only, audited as `person.user_unlinked`). The person stays with all its assignments and history, as a person without a login. The login account keeps exactly one person (ED-15): a new one is created from its name and email (the email is left empty while a live person uses it, which is the case right after this call; `GET /v1/users/{id}` gives its `person_id`). 409 `conflict` when the person has no login, and when the person is the login\'s own automatic record (`is_login_placeholder`, ED-33): there is nothing to unlink, and unlinking it would only make another empty record with the same name. The login account is not changed, disabled or signed out.',
+  description: 'Removes the login from the person (Administrators only, audited as `person.user_unlinked`). The person stays with all its assignments and history, as a person without a login. The login account keeps exactly one person: a new one is created from its name and email (the email is left empty while a live person uses it, which is the case right after this call; `GET /v1/users/{id}` gives its `person_id`). 409 `conflict` when the person has no login, and when the person is the login\'s own automatic record (`is_login_placeholder`): there is nothing to unlink, and unlinking it would only make another empty record with the same name. The login account is not changed, disabled or signed out.',
   problems: { 409: { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The person has no login account to unlink, or is the login\'s own automatic record.' } },
   success: { 200: okResp(200, 'Unlinked. The person (`user_id` null); `ETag` is its new version.', S('Person'), { etag: true }) },
 });
@@ -1787,7 +1786,7 @@ S_.PersonErasureScheduled = obj({
 }, ['status', 'requested_at'], { description: 'An erasure on its way. The person then reads "Erased person": every personal field is emptied, the person is archived and inactive; custody, history, stocktakes, repairs and the audit log stay.' });
 addOp('/v1/people/{id}/erase', 'post', {
   tag: 'People', id: 'erasePerson', summary: 'Erase a person without a login (DPDP / GDPR erasure)', perm: 'organisation:manage', params: [ID], ifMatchOptional: true,
-  description: '[0.8.5, lawyer brief F-8] An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as our command line `person:erase` (ED-62), run by the scheduler as the retention role within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person\'s address in the organisation\'s sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.',
+  description: 'An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as for a deleted login, carried out within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person\'s address in the organisation\'s sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.',
   problems: { 409: { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The person has a login, is already erased, or a full data export is being made.' } },
   success: { 202: okResp(202, 'The erasure is queued.', S('PersonErasureScheduled'), { replay: false }) },
 });
@@ -1823,18 +1822,18 @@ const assetFilters = [
   arrQ('model_id', uuid(), 'Any of these models.'),
   qp('manufacturer_id', uuid(), 'Via the model.'),
   qp('location_id', uuid(), 'Assets at this location.'),
-  qp('department_id', uuid(), '[ED-17] Assets of this department.'),
+  qp('department_id', uuid(), 'Assets of this department.'),
   qp('include_sublocations', bool({ default: true }), 'With `location_id`: include the whole subtree.'),
   qp('company_id', uuid(), 'Filter by company.'),
   qp('vendor_id', uuid(), 'Filter by vendor.'),
   qp('parent_asset_id', uuid(), 'Children of this asset.'),
   qp('assigned_person_id', uuid(), 'Currently checked out to this person.'),
   qp('assigned', bool(), 'true = checked out, false = in stock.'),
-  qp('overdue', bool(), '[M2-W1] true = checked out with an `expected_return` before today (UTC); false = every other asset.'),
-  qp('loaner_pool_id', uuid(), '[LOAN] Members of this loaner pool (ED-20).'),
-  qp('in_loaner_pool', bool(), '[LOAN] true = member of any loaner pool, false = in none.'),
-  qp('import_job_id', uuid(), '[ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import\'s rows are purged (ED-25).'),
-  qp('receipt_id', uuid(), '[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`).'),
+  qp('overdue', bool(), 'True = checked out with an `expected_return` before today (UTC); false = every other asset.'),
+  qp('loaner_pool_id', uuid(), 'Members of this loaner pool.'),
+  qp('in_loaner_pool', bool(), 'True = member of any loaner pool, false = in none.'),
+  qp('import_job_id', uuid(), 'The assets this import created (its rows with result `created`). Matches nothing once the import\'s rows are purged.'),
+  qp('receipt_id', uuid(), 'The assets received together by this receipt (`POST /v1/asset-receipts`).'),
   qp('warranty_end_before', date(), 'Warranty ends on or before.'),
   qp('warranty_end_after', date(), 'Warranty ends on or after.'),
   qp('purchase_date_from', date(), 'Purchased on or after.'),
@@ -1846,7 +1845,7 @@ const assetFilters = [
 ];
 addOp('/v1/assets', 'get', {
   tag: 'Assets', id: 'listAssets', summary: 'List and search assets', perm: 'asset:read',
-  description: 'The main registry query. `q` searches tag, serial and name (trigram); `tag` / `serial` are exact. Soft-deleted assets are excluded unless `archived` says otherwise.\n\n[M2-REG-03, ED-22] `sort` also takes `location` (the full location path, `HQ > Floor 2 > Room 4`, case-insensitive), `assignee` (the name of whoever holds the asset: person, location or asset tag, case-insensitive) and `due` (the expected return date of the open custody). For these three keys an asset with no value (no location, not checked out, no expected return) is listed **last in both directions**, ordered by `id` among themselves, so a page boundary never splits or repeats rows. The other keys keep sorting an empty value as the smallest. Cursors are bound to the sort: a cursor of another sort is 400 `invalid-cursor`.',
+  description: 'The main registry query. `q` searches tag, serial and name (trigram); `tag` / `serial` are exact. Soft-deleted assets are excluded unless `archived` says otherwise.\n\n`sort` also takes `location` (the full location path, `HQ > Floor 2 > Room 4`, case-insensitive), `assignee` (the name of whoever holds the asset: person, location or asset tag, case-insensitive) and `due` (the expected return date of the open custody). For these three keys an asset with no value (no location, not checked out, no expected return) is listed **last in both directions**, ordered by `id` among themselves, so a page boundary never splits or repeats rows. The other keys keep sorting an empty value as the smallest. Cursors are bound to the sort: a cursor of another sort is 400 `invalid-cursor`.',
   params: listParams([...assetFilters, sortParam(['created_at', 'updated_at', 'asset_tag', 'name', 'purchase_date', 'warranty_end', 'location', 'assignee', 'due'], ['-created_at'])]),
   success: { 200: okResp(200, 'A page of assets.', S('AssetList'), { replay: false }) },
 });
@@ -1906,7 +1905,7 @@ addOp('/v1/assets/{id}/restore', 'post', {
 const probeOk = (description, schema) => ({ description, headers: { 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S(schema) } } });
 doc.paths['/v1/health'] = { get: {
   tags: ['System'], operationId: 'getHealth', summary: 'Health with a database round trip', security: [],
-  description: 'Liveness plus a database round trip (through PgBouncer when so configured). No credential needed. `503` with the same body shape when the database does not answer.',
+  description: 'Liveness plus a database round trip. No credential needed. `503` with the same body shape when the database does not answer.',
   responses: {
     200: probeOk('Healthy.', 'HealthResponse'),
     429: R('TooManyRequests'),
@@ -1920,11 +1919,11 @@ doc.paths['/v1/version'] = { get: {
 } };
 addOp('/v1/assets/{id}/clone', 'post', {
   tag: 'Assets', id: 'cloneAsset', summary: 'Clone an asset', perm: 'asset:create', params: [ID],
-  description: 'Creates `count` copies of the asset with fresh tags (the numbering template, or the explicit `asset_tags`) and a cleared serial. `copy_fields` chooses what is copied (default: all of `name`, `model_id`, `status_id`, `vendor_id`, `location_id`, `parent_asset_id`, `purchase_date`, `purchase_cost`, `order_number`, `warranty_end`, `notes`, `custom_data`). All or nothing: one transaction, one audit record and outbox event per copy.\n\nAdded by M1-REG-09 (not part of the first contract draft).',
+  description: 'Creates `count` copies of the asset with fresh tags (the numbering template, or the explicit `asset_tags`) and a cleared serial. `copy_fields` chooses what is copied (default: all of `name`, `model_id`, `status_id`, `vendor_id`, `location_id`, `parent_asset_id`, `purchase_date`, `purchase_cost`, `order_number`, `warranty_end`, `notes`, `custom_data`). All or nothing: one transaction, one audit record and outbox event per copy.\n\n',
   body: jsonBody(S('AssetCloneRequest'), false),
   success: { 201: okResp(201, 'The copies.', S('AssetCloneResult')) },
 });
-const BULK_NOTE = 'At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.\n\nAdded by M1-REG-09 (not part of the first contract draft).';
+const BULK_NOTE = 'At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.\n\n';
 addOp('/v1/assets/bulk-update', 'post', {
   tag: 'Assets', id: 'bulkUpdateAssets', summary: 'Edit many assets', perm: 'asset:update', hasId: false, conflict: false,
   description: 'Applies the same `changes` (status, category, model, vendor, department, `custom_data` merge) to every listed asset.\n\n' + BULK_NOTE,
@@ -1945,7 +1944,7 @@ addOp('/v1/assets/bulk-restore', 'post', {
 });
 addOp('/v1/settings/asset-tag-template', 'get', {
   tag: 'Assets', id: 'getAssetTagTemplate', summary: 'Get the asset tag numbering template', perm: 'catalog:read',
-  description: 'The template used to generate asset tags when `POST /v1/assets` omits `asset_tag`: `prefix` + the category `tag_prefix` (when `use_category_prefix`) + a counter zero-padded to `width`. Counters are per tenant and per full prefix; tags are never reused.\n\nAdded by M1-REG-06 (not part of the first contract draft).',
+  description: 'The template used to generate asset tags when `POST /v1/assets` omits `asset_tag`: `prefix` + the category `tag_prefix` (when `use_category_prefix`) + a counter zero-padded to `width`. Counters are per tenant and per full prefix; tags are never reused.\n\n',
   success: { 200: okResp(200, 'The template.', S('AssetTagTemplate'), { etag: true, replay: false }) },
 });
 addOp('/v1/settings/asset-tag-template', 'put', {
@@ -1968,7 +1967,7 @@ addOp('/v1/assets/{id}/assignments', 'get', {
 });
 addOp('/v1/scan/resolve', 'get', {
   tag: 'Assets', id: 'resolveScan', summary: 'Resolve a scanned code', perm: 'asset:read', hasId: true,
-  description: 'Accepts the opaque QR `label_code`, the whole label URL (`<PUBLIC_URL>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or (M2 wave 2) `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller\'s tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.',
+  description: 'Accepts the opaque QR `label_code`, the whole label URL (`https://<your address>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or also `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller\'s tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.',
   problems: { 409: { codes: ['conflict'], text: 'The serial number belongs to several assets; use the label or the asset tag.' } },
   params: [{ name: 'code', in: 'query', required: true, description: 'Scanned value.', schema: str({ minLength: 1, maxLength: 200 }) }],
   success: { 200: okResp(200, 'The matching asset, accessory or consumable.', S('ScanResolveResponse'), { replay: false }) },
@@ -2142,7 +2141,7 @@ addOp('/v1/consumables/{id}/movements', 'post', {
 });
 addOp('/v1/people/{id}/stock-movements', 'get', {
   tag: 'Consumables', id: 'listPersonStockMovements', summary: 'Consumption log of a person', perm: 'consumable:read',
-  description: 'Every stock movement issued to or returned by this person, across consumables, newest first (M2-ACC-02: "consume log queryable per person").',
+  description: 'Every stock movement issued to or returned by this person, across consumables, newest first ("consume log queryable per person").',
   params: [ID, P('Cursor'), P('Limit'), arrQ('reason', en(['receive', 'issue', 'return', 'adjust', 'correction']), 'Filter by reason.')],
   success: { 200: okResp(200, 'A page of movements, newest first.', S('StockMovementList'), { replay: false }) },
 });
@@ -2308,7 +2307,7 @@ addOp('/v1/people/{id}/stock-movements', 'get', {
 // [M5-LIC]: END
 
 // ---------------------------------------------------------------- LOANERS
-// [LOAN] BEGIN - loaner pools (M2-LOAN-01, ED-20, ED-21, ADR 0011)
+// BEGIN - loaner pools (M2-LOAN-01, ED-20, ED-21, ADR 0011)
 crud({
   tag: 'Loaners', base: 'loaner-pools', name: 'LoanerPool', plural: 'LoanerPools', singular: 'loaner pool', readPerm: 'loaner:read', writePerm: 'loaner:manage',
   filters: [qp('is_active', bool(), 'Only active / inactive pools.'), qp('home_location_id', uuid(), 'Pools whose home is this location.')], sorts: ['name', 'created_at'], defSort: ['name'],
@@ -2348,21 +2347,21 @@ addOp('/v1/loaner-pools/{id}/members/bulk-remove', 'post', {
 });
 addOp('/v1/loaner-pools/{id}/checkout', 'post', {
   tag: 'Loaners', id: 'checkoutLoaner', summary: 'Quick loan from the pool', perm: 'loaner:checkout', params: [ID], idem: 'required',
-  description: 'Checks out a specific pool member, or the next available one (lowest asset tag first), to a person with a due date: `expected_return`, else today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days (ED-24; never beyond the pool\'s `max_loan_days`). Without `asset_id` the device is the member that has been idle the longest (earliest return of its last custody period, a device never lent first), ties by the lowest asset tag. Return it with `POST /v1/assets/{id}/checkin` or `POST /v1/loans/return`. 409 `no-loaner-available` when the pool is empty, `loaner-pool-inactive` when it is switched off, `loan-limit-reached` when the borrower is at the pool\'s limit; 422 when the person is inactive or of a kind the pool does not serve (`not-eligible`) or the due date is past the pool\'s `max_loan_days`. Like a normal check-out it returns the updated asset (the client may not have known which pool member was chosen) and the assignment, which carries `loaner_pool_id`.',
+  description: 'Checks out a specific pool member, or the next available one (lowest asset tag first), to a person with a due date: `expected_return`, else today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days (never beyond the pool\'s `max_loan_days`). Without `asset_id` the device is the member that has been idle the longest (earliest return of its last custody period, a device never lent first), ties by the lowest asset tag. Return it with `POST /v1/assets/{id}/checkin` or `POST /v1/loans/return`. 409 `no-loaner-available` when the pool is empty, `loaner-pool-inactive` when it is switched off, `loan-limit-reached` when the borrower is at the pool\'s limit; 422 when the person is inactive or of a kind the pool does not serve (`not-eligible`) or the due date is past the pool\'s `max_loan_days`. Like a normal check-out it returns the updated asset (the client may not have known which pool member was chosen) and the assignment, which carries `loaner_pool_id`.',
   body: jsonBody(S('LoanerCheckoutRequest')),
   problems: { 409: { codes: ['no-loaner-available', 'loaner-pool-inactive', 'loan-limit-reached', 'asset-already-checked-out', 'asset-not-deployable', 'conflict', 'idempotency-key-in-flight'], text: 'The pool has nothing to lend, is switched off, or the borrower is at the limit; or (with `asset_id`) the device is out or not deployable.' } },
   success: { 201: okResp(201, 'Loan opened. Returns the updated asset and the new assignment; `ETag` is the new version of the asset.', S('CustodyResult'), { etag: true, location: true }) },
 });
 addOp('/v1/loaner-pools/{id}/quick-checkout', 'post', {
   tag: 'Loaners', id: 'quickCheckoutLoaners', summary: 'Quick loan by scanning: one borrower, many devices', perm: 'loaner:checkout', params: [ID], idem: 'required', conflict: false,
-  description: 'The quick check-out screen in one call: the borrower (`person_id`, or `borrower` = the scanned email / badge, see `QuickLoanRequest`) and the scanned devices (`codes`: label code or URL, asset tag, serial). The due date is `expected_return`, else today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days (ED-24). The borrower is validated once (whole request `422`: unknown, inactive, not eligible; `409 loaner-pool-inactive`); then every code is a loan of its own, in order, answered per item (`results[].status`, `results[].error`): unknown code `404`, ambiguous serial `409 conflict`, not a member of this pool `422` (`not-in-pool`, pointer `/codes/<i>`), already out `409 asset-already-checked-out`, not deployable `409 asset-not-deployable`, past the borrower\'s limit `409 loan-limit-reached`. A failing item does not roll back the others. Every loan is a normal check-out (one open custody per asset, history, audit, outbox) with the pool on the assignment. Unknown codes count towards the scan-resolve throttle (429 once exceeded). Replaying the same `Idempotency-Key` answers the stored result.',
+  description: 'The quick check-out screen in one call: the borrower (`person_id`, or `borrower` = the scanned email / badge, see `QuickLoanRequest`) and the scanned devices (`codes`: label code or URL, asset tag, serial). The due date is `expected_return`, else today (UTC) + the pool\'s `default_loan_days`, else + the organisation\'s `default_expected_return_days`, else + 7 days. The borrower is validated once (whole request `422`: unknown, inactive, not eligible; `409 loaner-pool-inactive`); then every code is a loan of its own, in order, answered per item (`results[].status`, `results[].error`): unknown code `404`, ambiguous serial `409 conflict`, not a member of this pool `422` (`not-in-pool`, pointer `/codes/<i>`), already out `409 asset-already-checked-out`, not deployable `409 asset-not-deployable`, past the borrower\'s limit `409 loan-limit-reached`. A failing item does not roll back the others. Every loan is a normal check-out (one open custody per asset, history, audit, outbox) with the pool on the assignment. Unknown codes count towards the scan-resolve throttle (429 once exceeded). Replaying the same `Idempotency-Key` answers the stored result.',
   body: jsonBody(S('QuickLoanRequest')),
   problems: { 404: { codes: ['not-found'], text: 'No such pool.' }, 409: { codes: ['loaner-pool-inactive', 'conflict', 'idempotency-key-in-flight'], text: 'The pool is switched off, the borrower text matches two people, or a request with the same Idempotency-Key is still running.' }, 422: { codes: ['validation', 'idempotency-key-reuse'], text: 'Bad body, unknown / inactive / ineligible borrower, or due date past the pool\'s maximum.' } },
   success: { 200: okResp(200, 'Per-device results (HTTP 200 whenever the request itself was valid).', S('QuickLoanResult')) },
 });
-// [LOAN] END
+// END
 
-// [LOAN] BEGIN - loans: list, return, extend, overdue, dashboard (M2-LOAN-02..04)
+// BEGIN - loans: list, return, extend, overdue, dashboard (M2-LOAN-02..04)
 addOp('/v1/loans', 'get', {
   tag: 'Loaners', id: 'listLoans', summary: 'List loans', perm: 'loaner:read', hasId: false,
   description: 'Loans from loaner pools (assignments with a `loaner_pool_id`): the click-through lists behind the dashboard. By default the open ones (`on_loan`, `due_today`, `overdue`); add `returned` to include closed ones. `q` matches the asset tag and name and the borrower\'s name.',
@@ -2371,7 +2370,7 @@ addOp('/v1/loans', 'get', {
 });
 addOp('/v1/loans/overdue', 'get', {
   tag: 'Loaners', id: 'listOverdueCheckouts', summary: 'Overdue check-outs', perm: 'loaner:read', hasId: false,
-  description: 'Open asset check-outs past `expected_return` (before today, UTC), loaner or not, to anyone or anywhere: the data behind the overdue view. Only loans from a loaner pool raise alerts (see ED-21). `days_overdue` counts whole days.',
+  description: 'Open asset check-outs past `expected_return` (before today, UTC), loaner or not, to anyone or anywhere: the data behind the overdue view. Only loans from a loaner pool raise alerts. `days_overdue` counts whole days.',
   params: [P('Cursor'), P('Limit'), qp('loaner_pool_id', uuid(), 'Only this pool.'), qp('person_id', uuid(), 'Only this borrower.'), sortParam(['expected_return', 'days_overdue'], ['expected_return'])],
   success: { 200: okResp(200, 'A page of overdue check-outs.', S('OverdueCheckoutList'), { replay: false }) },
 });
@@ -2398,11 +2397,11 @@ addOp('/v1/loaners/dashboard', 'get', {
   description: 'Per-pool counts (pool size, available, out, overdue, due today, due soon) with their totals, and the latest check-outs and returns. Counts cover live (not archived) pools and members; "today" is the UTC date (`as_of`). Inactive pools are listed (with `is_active: false`) and counted.',
   success: { 200: okResp(200, 'The dashboard.', S('LoanerDashboard'), { replay: false }) },
 });
-// [LOAN] END
-// [LOAN] BEGIN - tenant custody settings (M2-LIFE-09)
+// END
+// BEGIN - tenant custody settings (M2-LIFE-09)
 addOp('/v1/settings/custody', 'get', {
   tag: 'Custody', id: 'getCustodySettings', summary: 'Get the custody settings', perm: 'catalog:read', hasId: false,
-  description: 'Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).\n\nA caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).',
+  description: 'Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans).\n\nA caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).',
   extensions: { 'x-or-permission': 'asset:checkout' },
   success: { 200: okResp(200, 'The settings.', S('CustodySettings'), { etag: true, replay: false }) },
 });
@@ -2412,7 +2411,7 @@ addOp('/v1/settings/custody', 'put', {
   body: jsonBody(S('CustodySettingsUpdate')),
   success: { 200: okResp(200, 'The new settings.', S('CustodySettings'), { etag: true }) },
 });
-// [LOAN] END
+// END
 
 // ---------------------------------------------------------------- REPAIRS
 crud({
@@ -2440,7 +2439,7 @@ addOp('/v1/labels/templates/{id}', 'get', {
 });
 addOp('/v1/labels/templates/{id}', 'patch', {
   tag: 'Labels', id: 'updateLabelTemplate', summary: 'Calibrate a label template', perm: 'catalog:manage', params: [ID], ifMatch: true,
-  description: 'Sets the calibration offsets of a template after a test print on real label stock (M2-TAG-04). The geometry itself cannot be changed.',
+  description: 'Sets the calibration offsets of a template after a test print on real label stock. The geometry itself cannot be changed.',
   body: jsonBody(S('LabelTemplateUpdate')),
   success: { 200: okResp(200, 'The calibrated template.', S('LabelTemplate'), { etag: true }) },
 });
@@ -2472,7 +2471,7 @@ addOp('/v1/attachments', 'get', {
 });
 addOp('/v1/attachments', 'post', {
   tag: 'Attachments', id: 'createAttachment', summary: 'Start an upload', perm: 'attachment:write',
-  description: 'Creates the metadata row (`scan_status=pending`) and returns a presigned PUT URL with size and content-type conditions and a tenant-prefixed key. After the PUT, call `POST /v1/attachments/{id}/complete`.\n\nThe declared `content_type` must be on the allow-list (JPEG, PNG, WebP, GIF, PDF, Office documents, ODF, CSV; never SVG or HTML) and match the file name extension. An `import_file` may also be a `.txt` or `.tsv` text file declared as `text/csv`, `text/plain` or `text/tab-separated-values`; it is stored as `text/csv` and sniffed as CSV text (ED-40). The size must be within the organisation\'s cap. The owner (`entity_type` + `entity_id`) must exist in your organisation (`422` otherwise, also for an owner type that is not available yet). To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.',
+  description: 'Creates the metadata row (`scan_status=pending`) and returns a presigned PUT URL with size and content-type conditions and a tenant-prefixed key. After the PUT, call `POST /v1/attachments/{id}/complete`.\n\nThe declared `content_type` must be on the allow-list (JPEG, PNG, WebP, GIF, PDF, Office documents, ODF, CSV; never SVG or HTML) and match the file name extension. An `import_file` may also be a `.txt` or `.tsv` text file declared as `text/csv`, `text/plain` or `text/tab-separated-values`; it is stored as `text/csv` and sniffed as CSV text. The size must be within the organisation\'s cap. The owner (`entity_type` + `entity_id`) must exist in your organisation (`422` otherwise, also for an owner type that is not available yet). To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.',
   problems: { 413: { codes: ['payload-too-large'], text: 'The file is larger than the organisation\'s upload cap.' }, 415: { codes: ['unsupported-media-type'], text: 'The file type is not allowed, or does not match the file name extension.' } },
   body: jsonBody(S('AttachmentCreate')),
   success: { 201: okResp(201, 'Upload prepared.', S('AttachmentUpload'), { location: true }) },
@@ -2541,10 +2540,10 @@ addOp('/v1/files/{token}', 'get', {
 addOp('/v1/audit-log', 'get', {
   tag: 'Audit', id: 'listAuditLog', summary: 'Query the audit log', perm: 'audit:read', hasId: false,
   description: [
-    'Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation\'s own entries only; `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation\'s audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).',
+    'Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation\'s own entries only; `audit:read` is an organisation-wide permission (a location-scoped role never holds it). How long entries are kept is the organisation\'s audit retention (`GET /v1/settings/audit-log`).',
     'Secrets never appear (passwords, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.',
   ].join('\n\n'),
-  params: [P('Cursor'), P('Limit'), qp('entity_type', str({ maxLength: 60 }), 'Filter by entity type, e.g. `asset`.'), qp('entity_id', uuid(), 'Filter by entity id.'), qp('actor_user_id', uuid(), 'Filter by acting user.'), qp('actor_type', en(['user', 'api_key', 'integration', 'system']), '[M5-AUD-01] Filter by the kind of actor.'), qp('action', str({ maxLength: 100 }), 'Exact action, e.g. `asset.checkout`.'), qp('request_id', str({ maxLength: 200 }), 'Everything done by one request.'), qp('from', dt(), 'At or after.'), qp('to', dt(), 'Before.')],
+  params: [P('Cursor'), P('Limit'), qp('entity_type', str({ maxLength: 60 }), 'Filter by entity type, e.g. `asset`.'), qp('entity_id', uuid(), 'Filter by entity id.'), qp('actor_user_id', uuid(), 'Filter by acting user.'), qp('actor_type', en(['user', 'api_key', 'integration', 'system']), 'Filter by the kind of actor.'), qp('action', str({ maxLength: 100 }), 'Exact action, e.g. `asset.checkout`.'), qp('request_id', str({ maxLength: 200 }), 'Everything done by one request.'), qp('from', dt(), 'At or after.'), qp('to', dt(), 'Before.')],
   success: { 200: okResp(200, 'A page of audit entries.', S('AuditEntryList'), { replay: false }) },
 });
 
@@ -2561,7 +2560,7 @@ doc.tags.push(
 S_.Me.properties.mfa_policy = obj({
   required: bool({ description: 'True when the policy requires THIS user to have two-step verification (always false for API keys). While true, "Turn off" is refused with `403 mfa-required-by-policy`.' }),
   scope: en(['off', 'admins', 'all'], { description: 'Who the organisation requires to use two-step verification: nobody, administrators (roles holding `*` or `user:manage`), or everybody.' }),
-}, ['required', 'scope'], { description: 'The organisation\'s MFA policy and whether it applies to the caller (M2-AUTH-01).' });
+}, ['required', 'scope'], { description: 'The organisation\'s MFA policy and whether it applies to the caller.' });
 S_.Me.required.push('mfa_policy');
 
 // ---- M2-MNT-01: repairs and maintenance
@@ -2792,7 +2791,7 @@ S_.Me.required.push('mfa_policy');
 
 // ---- M2-REG-02: CSV export of lists
 {
-  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.';
+  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items`: `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.';
   S_.ExportCreate = obj({
     resource: en(['assets', 'people', 'locations', 'stocktake_items']),
     format: en(['csv'], { default: 'csv' }),
@@ -2856,9 +2855,9 @@ S_.Me.required.push('mfa_policy');
     blank_cells: en(['ignore', 'clear'], { default: 'ignore', description: 'Update only: an empty cell leaves the field alone, or empties it.' }),
     date_format: en(DATE_FORMATS, { default: 'auto', description: '`auto` reads ISO dates, month names and unambiguous day/month dates; `03/04/2024` needs `dmy` or `mdy`.' }),
     number_format: en(['auto', 'dot', 'comma'], { default: 'auto', description: 'The decimal separator of numbers in the file; `auto` decides where the text is unambiguous (`1.234,50`, `1,234.50`) and reads `1,234` as a thousand.' }),
-    default_currency: str({ pattern: '^[A-Z]{3}$', description: 'Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header\'s, else the organisation\'s base currency.' }),
+    default_currency: str({ pattern: '^[A-Z]{3}$', description: 'Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names. Else the header\'s, else the organisation\'s base currency.' }),
     external_source: str({ maxLength: 100, description: 'Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`).' }),
-    references: { type: 'object', additionalProperties: en(['create', 'must_exist']), description: 'Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). [AT-036] `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind.' },
+    references: { type: 'object', additionalProperties: en(['create', 'must_exist']), description: 'Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind.' },
     defaults: obj({ category: uuid(), status: uuid(), location: uuid(), department: uuid(), vendor: uuid() }, [], { additionalProperties: false, description: 'Ids used when a row\'s own cell is empty.' }),
     location_kind: en(['site', 'building', 'floor', 'room', 'storage', 'vehicle', 'other'], { default: 'other', description: 'Kind of the locations the import creates.' }),
     assign: bool({ default: true, description: 'Assets: check an asset out to the person in `assigned_to` (only when it can be checked out; otherwise a warning).' }),
@@ -2869,7 +2868,7 @@ S_.Me.required.push('mfa_policy');
     index: int({ minimum: 0, maximum: 499, description: '0-based column of the file.' }),
     target: nstr({ maxLength: 80, description: 'A field of the entity (`GET /v1/imports/presets` lists them), `cf:<custom field key>` for an asset custom field, or null to ignore the column.' }),
     date_format: en(DATE_FORMATS, { description: 'Overrides the job\'s date format for this column.' }),
-    currency: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation\'s currency": the Default currency option, else the organisation\'s). Omit it to take the header\'s currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted.' }),
+    currency: nstr({ pattern: '^[A-Z]{3}$', description: 'Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation\'s currency": the Default currency option, else the organisation\'s). Omit it to take the header\'s currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted.' }),
   }, ['index', 'target'], { additionalProperties: false });
   S_.ImportMapping = obj({
     columns: arr(S('ImportMappingColumn')),
@@ -2898,7 +2897,7 @@ S_.Me.required.push('mfa_policy');
     type: en(['empty', 'integer', 'number', 'date', 'boolean', 'email', 'text']),
     date_order: { type: ['string', 'null'], enum: ['iso', 'dmy', 'mdy', 'ambiguous', 'mixed', null], description: 'Date columns: the order the data allows; `ambiguous` needs an explicit date format.' },
     max_length: int(), samples: arr(str(), { description: 'Up to five distinct values.' }),
-    currency_hint: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation\'s currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column\'s plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11.' }),
+    currency_hint: nstr({ pattern: '^[A-Z]{3}$', description: 'The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation\'s currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column\'s plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11.' }),
   }, ['index', 'header', 'non_blank', 'blank', 'distinct', 'distinct_capped', 'duplicates', 'type', 'date_order', 'max_length', 'samples']);
   S_.RowIssue = obj({
     field: nstr({ description: 'The target field the problem belongs to (`serial`, `cf:os_version`), or null for the row as a whole.' }),
@@ -2907,7 +2906,7 @@ S_.Me.required.push('mfa_policy');
   S_.ImportJob = obj({
     id: uuid(),
     entity_type: en(ENTITY),
-    source: en(['csv', 'xlsx', 'google_admin_csv', 'snipeit'], { description: '`snipeit`: a child import of a Snipe-IT run (M5-SNIPE-02, ED-71), whose rows the run built from the objects it read; its dry run and commit are driven by the run.' }),
+    source: en(['csv', 'xlsx', 'google_admin_csv', 'snipeit'], { description: '`snipeit`: a child import of a Snipe-IT run, whose rows the run built from the objects it read; its dry run and commit are driven by the run.' }),
     preset_key: nstr({ description: 'The built-in preset the import was created from (`GET /v1/imports/presets`).' }),
     state: en(STATES, { description: 'draft (no file yet) -> uploaded -> analyzing -> analyzed -> mapped -> dry_running -> dry_run_done -> committing -> completed; `failed` and `cancelled` end it. Editing the mapping or options returns `dry_run_done` to `mapped`.' }),
     filename: nstr(),
@@ -2927,10 +2926,10 @@ S_.Me.required.push('mfa_policy');
     }, ['phase', 'processed', 'total', 'percent']),
     dry_run_digest: nstr({ description: 'Digest of the reviewed dry run (file, parse settings, mapping, options, value map and every row\'s outcome). Quote it in the commit request.' }),
     dry_run_at: ndt(), committed_at: ndt(), started_at: ndt(), finished_at: ndt(),
-    data_purged_at: ndt({ description: 'When the retention job removed the rows of the file, the profile, the sample rows, the value map and the uploaded file of this finished import (ED-25); null while they are kept. The counts, summary, mapping and options stay.' }),
+    data_purged_at: ndt({ description: 'When the retention job removed the rows of the file, the profile, the sample rows, the value map and the uploaded file of this finished import; null while they are kept. The counts, summary, mapping and options stay.' }),
     cancel_requested: bool(),
     error: nstr({ description: 'Why a failed import failed (a sentence; for a bad file it names the line).' }),
-    summary: { type: ['object', 'null'], additionalProperties: true, description: 'After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`, ED-41) and `base_currency` (the organisation\'s; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created).' },
+    summary: { type: ['object', 'null'], additionalProperties: true, description: 'After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`) and `base_currency` (the organisation\'s; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created).' },
     requested_by: uuid(),
     created_at: dt(), updated_at: dt(),
     profile: { type: ['array', 'null'], items: S('ImportColumnProfile'), description: 'Per-column statistics (only on a single import, not in lists). Without `import:run` the `samples` of each column are empty.' },
@@ -2941,7 +2940,7 @@ S_.Me.required.push('mfa_policy');
   S_.ImportList = obj({ data: arr(S('ImportJob')), page: S('PageInfo') }, ['data', 'page']);
   S_.ImportCreate = obj({
     entity_type: en(ENTITY),
-    preset_key: str({ minLength: 1, maxLength: 64, description: 'A built-in preset of the same entity type. `google_admin_chromeos` creates the Chromebook category and its custom fields when they do not exist (needs `catalog:manage` then); it maps the org unit path to the department (one value-map entry per unit, created when missing: `department:manage`) and Disabled / Deprovisioned devices to the archived (Retired) status (ED-29).' }),
+    preset_key: str({ minLength: 1, maxLength: 64, description: 'A built-in preset of the same entity type. `google_admin_chromeos` creates the Chromebook category and its custom fields when they do not exist (needs `catalog:manage` then); it maps the org unit path to the department (one value-map entry per unit, created when missing: `department:manage`) and Disabled / Deprovisioned devices to the archived (Retired) status.' }),
     options: S('ImportOptions'),
   }, ['entity_type'], { additionalProperties: false });
   S_.ImportUpdate = obj({
@@ -2976,7 +2975,7 @@ S_.Me.required.push('mfa_policy');
   S_.ImportValue = obj({
     value: str({ description: 'A distinct value of the column (trimmed).' }), count: int(),
     suggestion: { type: ['object', 'null'], properties: { id: uuid(), name: str() }, required: ['id', 'name'], description: 'The existing record the value resolves to by name, by the rules of the dry run (a model inside the category of its rows; a bare location name counting the locations this import creates). Null when nothing matches (the import creates it or reports the rows, by the kind\'s policy) and when `issue` is set.' },
-    issue: { type: ['object', 'null'], properties: { code: str({ description: '`ambiguous` (a bare location name that several locations have, counting those the import creates) or `invalid` (a model that exists only in another category than its rows\').' }), message: str(), rows: int({ minimum: 0, description: '[ED-40] How many of the value\'s rows will fail (at most `count`): for a model only the rows whose category it is not in.' }), categories: arr(str(), { description: '[ED-40] For a model: the categories, as the file writes them, of the rows that will fail. Empty otherwise.' }) }, required: ['code', 'message', 'rows', 'categories'], description: '[ED-37] Why the rows of this value will fail the dry run although a record of that name exists: they need a decision (map the value, or the category, or write the full path). Null otherwise.' },
+    issue: { type: ['object', 'null'], properties: { code: str({ description: '`ambiguous` (a bare location name that several locations have, counting those the import creates) or `invalid` (a model that exists only in another category than its rows\').' }), message: str(), rows: int({ minimum: 0, description: 'How many of the value\'s rows will fail (at most `count`): for a model only the rows whose category it is not in.' }), categories: arr(str(), { description: 'For a model: the categories, as the file writes them, of the rows that will fail. Empty otherwise.' }) }, required: ['code', 'message', 'rows', 'categories'], description: 'Why the rows of this value will fail the dry run although a record of that name exists: they need a decision (map the value, or the category, or write the full path). Null otherwise.' },
     entry: { oneOf: [S('ImportValueEntry'), { type: 'null' }], description: 'What the value map says now.' },
   }, ['value', 'count', 'suggestion', 'issue', 'entry']);
   S_.ImportValues = obj({ field: en(REFS), column: nstr(), distinct: int({ description: 'Distinct values in the column (`data` is capped by `limit`).' }), data: arr(S('ImportValue')) }, ['field', 'column', 'distinct', 'data']);
@@ -2988,7 +2987,7 @@ S_.Me.required.push('mfa_policy');
     columns: arr(S('ImportPresetColumn'), { description: 'The columns of the template with their data dictionary.' }),
   }, ['key', 'label', 'description', 'entity_type', 'source', 'notes', 'sets_up', 'columns']);
   S_.ImportPresetList = obj({ data: arr(S('ImportPreset')) }, ['data']);
-  S_.ImportTemplateColumn = obj({ header: str({ minLength: 1, maxLength: 200 }), target: nstr({ maxLength: 80 }), date_format: en(DATE_FORMATS), currency: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] The Purchase cost column\'s currency choice, as `ImportMappingColumn.currency`.' }) }, ['header', 'target'], { additionalProperties: false });
+  S_.ImportTemplateColumn = obj({ header: str({ minLength: 1, maxLength: 200 }), target: nstr({ maxLength: 80 }), date_format: en(DATE_FORMATS), currency: nstr({ pattern: '^[A-Z]{3}$', description: 'The Purchase cost column\'s currency choice, as `ImportMappingColumn.currency`.' }) }, ['header', 'target'], { additionalProperties: false });
   S_.ImportTemplate = obj({
     id: uuid(), name: str(), description: nstr(), entity_type: en(ENTITY),
     columns: arr(S('ImportTemplateColumn')), options: S('ImportOptions'),
@@ -3070,13 +3069,13 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/imports/{id}/values', 'get', {
     tag: 'Imports', id: 'listImportValues', summary: 'Distinct values of a reference column', perm: 'import:run', extraErrors: [422], params: [ID, { name: 'field', in: 'query', required: true, schema: en(REFS), description: 'The reference kind (the column mapped to it, or the preset constant).' }, P('Limit'), P('Q')],
-    description: 'For the value mapping step: the distinct values of the column mapped to the reference with their row counts, the existing record that matches each by name, and the current value-map entry. [ED-37] A value is resolved by the same rules as the dry run, so a value shown as matched never fails the dry run for its name: a model is looked up in the category (and manufacturer) of its rows, and a bare location name counts the locations the import itself creates from the paths of the same column; when a record of that name exists but the rows will still fail, `issue` says why.',
+    description: 'For the value mapping step: the distinct values of the column mapped to the reference with their row counts, the existing record that matches each by name, and the current value-map entry. A value is resolved by the same rules as the dry run, so a value shown as matched never fails the dry run for its name: a model is looked up in the category (and manufacturer) of its rows, and a bare location name counts the locations the import itself creates from the paths of the same column; when a record of that name exists but the rows will still fail, `issue` says why.',
     success: { 200: okResp(200, 'The values.', S('ImportValues'), { replay: false }) },
   });
   addOp('/v1/imports/{id}/dry-run', 'post', {
     tag: 'Imports', id: 'startImportDryRun', summary: 'Run the import without writing', perm: 'import:run', params: [ID], idem: 'none', extraErrors: [422],
     description: [
-      'Queues the dry run: every row is parsed with the mapping, its references are resolved, de-duplicated within the file and against the registry, and validated by the very code behind the API (`POST /v1/assets` ... in a mode that stops before the first write; people, locations and departments run the service in a transaction that is rolled back), then classified `create`, `update`, `skip` or `error` with per-row messages. The references the commit would create (category, model, location, department, person...) are created for real inside a savepoint that is rolled back after each batch, so a row that needs one is checked like any other row (ED-29); only a location below a parent the same import creates is left to the commit (counted in `summary.validated_at_commit`, row warning `validated-at-commit`). **No registry data is changed.** When it is done the import is `dry_run_done` with `dry_run_digest`, `counts.dry_run` and `summary`.',
+      'Queues the dry run: every row is parsed with the mapping, its references are resolved, de-duplicated within the file and against the registry, and validated by the very code behind the API (`POST /v1/assets` ... in a mode that stops before the first write; people, locations and departments run the service in a transaction that is rolled back), then classified `create`, `update`, `skip` or `error` with per-row messages. The references the commit would create (category, model, location, department, person...) are created for real inside a savepoint that is rolled back after each batch, so a row that needs one is checked like any other row; only a location below a parent the same import creates is left to the commit (counted in `summary.validated_at_commit`, row warning `validated-at-commit`). **No registry data is changed.** When it is done the import is `dry_run_done` with `dry_run_digest`, `counts.dry_run` and `summary`.',
       'The caller needs the permissions the commit would use (the write permission of the entity, `asset:update` when `on_match` is `update`, `catalog:manage` and the like when missing references are created).',
       IMPORT_NOTE,
     ].join('\n\n'),
@@ -3146,10 +3145,10 @@ S_.Me.required.push('mfa_policy');
   const REPORT_TYPES = [...SNIPE_OBJECTS, 'license_seats', 'files', 'history'];
   const RUN_STATES = ['fetching', 'fetched', 'dry_running', 'dry_run_done', 'committing', 'completed', 'failed', 'cancelled'];
   const TEST_KINDS = ['invalid-url', 'blocked-address', 'dns', 'tls', 'timeout', 'network', 'too-large', 'unauthorized', 'forbidden', 'not-found', 'not-snipeit', 'throttled', 'server'];
-  const rate = int({ minimum: 1, maximum: 6000, default: 120, description: 'Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).' });
-  const pageSize = int({ minimum: 1, maximum: 5000, default: 500, description: 'Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).' });
+  const rate = int({ minimum: 1, maximum: 6000, default: 120, description: 'Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its API throttle setting).' });
+  const pageSize = int({ minimum: 1, maximum: 5000, default: 500, description: 'Rows per page (Snipe-IT default maximum 500).' });
   const token = str({ minLength: 1, maxLength: 4096, writeOnly: true, description: 'The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).' });
-  const baseUrl = str({ minLength: 8, maxLength: 2000, description: 'The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).' });
+  const baseUrl = str({ minLength: 8, maxLength: 2000, description: 'The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless a self-hosted installation allows them.' });
 
   S_.IntegrationConnection = obj({
     id: uuid(),
@@ -3291,7 +3290,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/integrations/snipeit/runs/{id}/dry-run', 'post', {
     tag: 'Integrations', id: 'startSnipeItDryRun', summary: 'Dry run the whole migration', perm: 'integration:manage', params: [ID], idem: 'none',
-    description: 'From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run (M2-IMP); the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.',
+    description: 'From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run; the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.',
     problems: runProblems,
     success: runQueued('Dry run queued.'),
   });
@@ -3329,7 +3328,7 @@ S_.Me.required.push('mfa_policy');
     not_deployable: count('State types `undeployable` (in repair, broken), `pending` and, while not archived, `archived` (retired by hand). `state_type=undeployable,pending,archived`.'),
     lost: count('State type `lost`. `state_type=lost`.'),
     archived: count('Archived assets (`archived_at` set; disposed assets are archived), whatever their status; not part of `total`. `model_id=<id>&archived=only`.'),
-  }, ['total', 'in_stock', 'assigned', 'not_deployable', 'lost', 'archived'], { description: 'Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted.' });
+  }, ['total', 'in_stock', 'assigned', 'not_deployable', 'lost', 'archived'], { description: 'Units of one model by state. For a location-scoped principal only the assets inside its scope are counted.' });
   S_.ModelStock = obj({
     model_id: uuid(),
     name: str(),
@@ -3340,12 +3339,12 @@ S_.Me.required.push('mfa_policy');
     min_in_stock: { type: ['integer', 'null'], description: 'The model\'s minimum (`AssetModel.min_in_stock`); null = none.' },
     counts: S('ModelStockCounts'),
     low_stock: bool({ description: 'True while `min_in_stock` is set and `counts.in_stock <= min_in_stock`. For a location-scoped principal this compares the minimum with the units inside its scope.' }),
-  }, ['model_id', 'name', 'model_number', 'category', 'manufacturer', 'image_attachment_id', 'min_in_stock', 'counts', 'low_stock'], { description: '[M2-REG-04] A model with the units of it by state (ED-42).' });
+  }, ['model_id', 'name', 'model_number', 'category', 'manufacturer', 'image_attachment_id', 'min_in_stock', 'counts', 'low_stock'], { description: 'A model with the units of it by state.' });
   S_.ModelStockList = obj({ data: arr(S('ModelStock')), page: S('PageInfo') }, ['data', 'page']);
 
   addOp('/v1/model-stock', 'get', {
     tag: 'Models', id: 'listModelStock', summary: 'Units of each model by state', perm: 'asset:read', hasId: false,
-    description: 'The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal (ED-26) every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.',
+    description: 'The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.',
     params: listParams([
       qp('category_id', uuid(), 'Models of this category.'),
       qp('manufacturer_id', uuid(), 'Models of this manufacturer.'),
@@ -3355,24 +3354,24 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/models/{id}/stock', 'get', {
     tag: 'Models', id: 'getModelStock', summary: 'Units of one model by state', perm: 'asset:read', params: [ID],
-    description: 'The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal (ED-26) the counts cover the assets inside its scope.',
+    description: 'The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal the counts cover the assets inside its scope.',
     success: { 200: okResp(200, 'The model with its counts.', S('ModelStock'), { replay: false }) },
   });
 
-  const serials = arr(str({ minLength: 1, maxLength: 200, pattern: '\\S' }), { minItems: 1, maxItems: 500, description: 'The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of ED-35.' });
+  const serials = arr(str({ minLength: 1, maxLength: 200, pattern: '\\S' }), { minItems: 1, maxItems: 500, description: 'The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of' });
   S_.AssetReceiptCreate = obj({
     model_id: uuid('The model of every unit (live). The units take its category.'),
     serials,
     status_id: uuid('Status of the new units; default: the default status label ("Ready to deploy"). Not a status of state type `deployed` (nobody holds a unit that was just received).'),
-    location_id: nuuid('Where the units are. Required for a location-scoped principal, and inside its scope (ED-26).'),
-    department_id: nuuid('[ED-17] The owning department.'),
+    location_id: nuuid('Where the units are. Required for a location-scoped principal, and inside its scope.'),
+    department_id: nuuid('The owning department.'),
     vendor_id: nuuid('The supplier.'),
     purchase_date: ndate(),
     purchase_cost: nref('Money'),
     order_number: nstr({ maxLength: 200 }),
     notes: nstr({ maxLength: 10000 }),
     name: nstr({ maxLength: 200, description: 'Optional name of every unit.' }),
-  }, ['model_id', 'serials'], { additionalProperties: false, description: '[M2-REG-04] One delivery of N units of one model: a serial number per unit and the details they share (ED-42).' });
+  }, ['model_id', 'serials'], { additionalProperties: false, description: 'One delivery of N units of one model: a serial number per unit and the details they share.' });
   S_.AssetReceipt = obj({
     id: ro(uuid('The receipt. List or print its assets with `receipt_id=<id>` (`GET /v1/assets`, `LabelAssetFilter`).')),
     model_id: uuid(),
@@ -3396,7 +3395,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/asset-receipts', 'post', {
     tag: 'Assets', id: 'createAssetReceipt', summary: 'Receive units of a model', perm: 'asset:create', hasId: false, idem: 'required',
-    description: 'Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units\' in-stock count changes the model\'s low-stock state (ED-42). Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.',
+    description: 'Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units\' in-stock count changes the model\'s low-stock state. Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.',
     body: jsonBody(S('AssetReceiptCreate'), true, { model_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d93', serials: ['PF3K2A01', 'PF3K2A02', 'PF3K2A03'], purchase_date: '2026-11-30', purchase_cost: { amount_minor: 74900, currency: 'USD' }, order_number: 'PO-2211', location_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d94' }),
     conflict: false,
     problems: { 409: { codes: ['idempotency-key-in-flight'], text: 'A request with the same Idempotency-Key is still running.' } },
@@ -3424,7 +3423,7 @@ S_.Me.required.push('mfa_policy');
   del.summary = 'Delete an attachment';
   del.description = del.description.replace(
     'Soft delete.',
-    'Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43).',
+    'Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails).',
   );
 }
 // ================================================================ [ED-43] END
@@ -3452,10 +3451,10 @@ S_.Me.required.push('mfa_policy');
 {
   doc.info.description = doc.info.description.replace(
     'Role assignments can be scoped to the tenant, a company or a location subtree; reads and writes outside the scope behave as `404`.',
-    'Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage` (ED-71), `webhook:manage` (ED-74) and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide, ED-66; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.',
+    'Role assignments can be scoped to the tenant, a company or a location subtree. A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage` and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.',
   );
   S_.RoleAssignment.properties.scope_type.description =
-    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.';
+    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it; the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.';
   S_.RoleAssignment.properties.location_id.description =
     'Required when scope_type=location: an existing, active location; the grant covers it and its whole subtree. A missing or archived location is `422` (`not-found` at `/role_assignments/<n>/location_id`).';
   S_.ScopeLocation = obj({
@@ -3470,7 +3469,7 @@ S_.Me.required.push('mfa_policy');
       }, ['locations']),
       { type: 'null' },
     ],
-    description: '[M2-LOC-03] `null` when the principal holds at least one org-wide role assignment; otherwise the location subtrees it is limited to (the web shell shows "Scoped to: ..."). A principal with both kinds is limited per permission: see the Permissions section.',
+    description: '`null` when the principal holds at least one org-wide role assignment; otherwise the location subtrees it is limited to (the web shell shows "Scoped to: ..."). A principal with both kinds is limited per permission: see the Permissions section.',
   };
   S_.Me.required.push('location_scope');
 
@@ -3478,15 +3477,15 @@ S_.Me.required.push('mfa_policy');
     const op = doc.paths[path][method];
     op.description = op.description ? `${op.description} ${text}` : text;
   };
-  note('/v1/exports', 'post', 'A location-scoped requester (ED-26) gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.');
+  note('/v1/exports', 'post', 'A location-scoped requester gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.');
   note('/v1/exports', 'get', 'Every principal lists its own exports only.');
-  note('/v1/imports', 'get', 'A location-scoped principal (ED-26) lists only the imports it started itself.');
-  note('/v1/imports/{id}/commit', 'post', 'A location-scoped principal (ED-26) imports only inside its scope: rows match existing records inside the scope only, and a location, person or parent outside it is reported like one that does not exist. The scope at commit time travels with the job.');
-  note('/v1/labels/batches', 'post', 'For a location-scoped principal (ED-26) an asset outside its scope is reported like a missing one (`422` at `/asset_ids/<n>`), and a filter selects inside the scope only.');
-  note('/v1/loaners/dashboard', 'get', 'For a location-scoped principal (ED-26) the pools, counts and activity inside its scope.');
-  note('/v1/search', 'get', 'For a location-scoped principal (ED-26) assets, people and locations inside its scope only; models and categories are the tenant-wide catalogue.');
-  note('/v1/scan/resolve', 'get', 'A code of a record outside the scope of a location-scoped principal answers `404`, like an unknown code (ED-26).');
-  note('/v1/users', 'post', 'A role assignment can be limited to a location subtree with `scope_type=location` and `location_id` (ED-26).');
+  note('/v1/imports', 'get', 'A location-scoped principal lists only the imports it started itself.');
+  note('/v1/imports/{id}/commit', 'post', 'A location-scoped principal imports only inside its scope: rows match existing records inside the scope only, and a location, person or parent outside it is reported like one that does not exist. The scope at commit time travels with the job.');
+  note('/v1/labels/batches', 'post', 'For a location-scoped principal an asset outside its scope is reported like a missing one (`422` at `/asset_ids/<n>`), and a filter selects inside the scope only.');
+  note('/v1/loaners/dashboard', 'get', 'For a location-scoped principal the pools, counts and activity inside its scope.');
+  note('/v1/search', 'get', 'For a location-scoped principal assets, people and locations inside its scope only; models and categories are the tenant-wide catalogue.');
+  note('/v1/scan/resolve', 'get', 'A code of a record outside the scope of a location-scoped principal answers `404`, like an unknown code.');
+  note('/v1/users', 'post', 'A role assignment can be limited to a location subtree with `scope_type=location` and `location_id`.');
 }
 // ================================================================ [M2-LOC-03] END
 
@@ -3500,7 +3499,7 @@ S_.Me.required.push('mfa_policy');
   doc.info.description = doc.info.description.replace(
     '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
     [
-      '- **Mobile app (ED-44):** `Authorization: Bearer atm_<token>`, a short-lived access token (15 minutes by default) obtained with the authorization code flow and PKCE (S256 only): `POST /v1/auth/mobile/authorize` (email and password, the same throttling and organisation choice as the browser login; `mfa_required` continues at `POST /v1/auth/mobile/authorize/mfa`) returns a single-use code (60 s) bound to the client, the redirect URI, the PKCE challenge and the device; `POST /v1/auth/mobile/token` redeems it with the verifier for an access token and a refresh token. A refresh (`grant_type=refresh_token`, same device) rotates the refresh token; presenting a spent one again revokes the whole sign-in (`401 refresh-token-reused`). A signed-in phone is a session: it is listed by `GET /v1/auth/sessions` (and an administrator\'s `GET /v1/users/{id}/sessions`) with `client: mobile`, its device name and platform, and every revocation that ends a browser session ends it, at once. A bearer token reaches every route exactly as the cookie does (same tenant, permissions, location scope and MFA policy) and needs no `X-CSRF-Token`. Expired token: `401 access-token-expired` (refresh and retry); ended sign-in: `401 device-signed-out` (sign in again). Tokens are stored hashed.',
+      '- **Mobile app:** `Authorization: Bearer atm_<token>`, a short-lived access token (15 minutes by default) obtained with the authorization code flow and PKCE (S256 only): `POST /v1/auth/mobile/authorize` (email and password, the same throttling and organisation choice as the browser login; `mfa_required` continues at `POST /v1/auth/mobile/authorize/mfa`) returns a single-use code (60 s) bound to the client, the redirect URI, the PKCE challenge and the device; `POST /v1/auth/mobile/token` redeems it with the verifier for an access token and a refresh token. A refresh (`grant_type=refresh_token`, same device) rotates the refresh token; presenting a spent one again revokes the whole sign-in (`401 refresh-token-reused`). A signed-in phone is a session: it is listed by `GET /v1/auth/sessions` (and an administrator\'s `GET /v1/users/{id}/sessions`) with `client: mobile`, its device name and platform, and every revocation that ends a browser session ends it, at once. A bearer token reaches every route exactly as the cookie does (same tenant, permissions, location scope and MFA policy) and needs no `X-CSRF-Token`. Expired token: `401 access-token-expired` (refresh and retry); ended sign-in: `401 device-signed-out` (sign in again). Tokens are stored hashed.',
       '- **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
     ].join('\n'),
   );
@@ -3509,7 +3508,7 @@ S_.Me.required.push('mfa_policy');
     '- **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a signed-in person (a browser session or the mobile app\'s access token), not an API key, and no permission beyond being signed in (marked `x-self-service: true`).',
   );
   C.securitySchemes.bearerApiKey.description = 'Scoped API key for integrations and scripts. Send as `Authorization: Bearer <key>`.';
-  C.securitySchemes.bearerMobile = { type: 'http', scheme: 'bearer', bearerFormat: 'atm_<token>', description: 'Access token of the mobile app (`POST /v1/auth/mobile/token`, ED-44). Lives 15 minutes by default; refresh it with the refresh token. Never needs `X-CSRF-Token`.' };
+  C.securitySchemes.bearerMobile = { type: 'http', scheme: 'bearer', bearerFormat: 'atm_<token>', description: 'Access token of the mobile app (`POST /v1/auth/mobile/token`). Lives 15 minutes by default; refresh it with the refresh token. Never needs `X-CSRF-Token`.' };
   doc.security.push({ bearerMobile: [] });
   C.parameters.CsrfToken.description = 'Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens.';
   C.responses.Unauthorized = {
@@ -3519,20 +3518,20 @@ S_.Me.required.push('mfa_policy');
 
   // signed-in phones in the session list
   S_.SessionInfo.properties.id = uuid('Session id (not the cookie token). For a phone: its sign-in, which all its tokens belong to.');
-  S_.SessionInfo.properties.client = en(['browser', 'mobile'], { description: '[ED-44] `browser`: a cookie session. `mobile`: a phone signed in to the mobile app.' });
-  S_.SessionInfo.properties.device_name = nstr({ description: '[ED-44] The name the phone gave at sign-in (for example "Sam\'s iPhone"); null for browsers.' });
-  S_.SessionInfo.properties.device_platform = { type: ['string', 'null'], enum: ['ios', 'android', 'other', null], description: '[ED-44] The phone\'s platform; null for browsers.' };
+  S_.SessionInfo.properties.client = en(['browser', 'mobile'], { description: '`browser`: a cookie session. `mobile`: a phone signed in to the mobile app.' });
+  S_.SessionInfo.properties.device_name = nstr({ description: 'The name the phone gave at sign-in (for example "Sam\'s iPhone"); null for browsers.' });
+  S_.SessionInfo.properties.device_platform = { type: ['string', 'null'], enum: ['ios', 'android', 'other', null], description: 'The phone\'s platform; null for browsers.' };
   S_.SessionInfo.required.push('client', 'device_name', 'device_platform');
-  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`.' });
-  S_.Me.properties.tenant.properties.slug = str({ description: '[ED-44] The organisation\'s short name (as in `tenant_slug` of the sign-in and of Switch organisation).' });
+  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token; `api_key`.' });
+  S_.Me.properties.tenant.properties.slug = str({ description: 'The organisation\'s short name (as in `tenant_slug` of the sign-in and of Switch organisation).' });
   S_.Me.properties.tenant.required.push('slug');
   S_.Me.properties.session.description ='Lifetime of the current browser session or phone sign-in (for a phone `idle_expires_at` is when the refresh token lapses unused); null when authenticated with an API key.';
   S_.MfaEnrolmentConfirmed.properties.csrf_token.description += ' Absent when the enrolment was confirmed with a mobile access token (a phone has no cookie and no CSRF token; its sign-in is marked MFA-verified in place).';
   S_.MfaEnrolmentConfirmed.required = ['recovery_codes'];
   for (const [path, method] of [['/v1/auth/sessions', 'get'], ['/v1/auth/sessions', 'delete'], ['/v1/auth/sessions/{id}', 'delete'], ['/v1/users/{id}/sessions', 'get'], ['/v1/users/{id}/sessions/{session_id}', 'delete']]) {
     const op = doc.paths[path]?.[method];
-    if (!op) throw new Error(`[ED-44] missing ${method} ${path}`);
-    op.description = `${op.description} Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.`;
+    if (!op) throw new Error(`Missing ${method} ${path}`);
+    op.description = `${op.description} Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.`;
   }
   doc.paths['/v1/auth/sessions'].get.description = doc.paths['/v1/auth/sessions'].get.description.replace("The caller's unrevoked, unexpired browser sessions (devices)", "The caller's unrevoked, unexpired sessions: browsers and phones (devices)");
   doc.paths['/v1/auth/logout'].post.description = 'Revokes the current session and clears the cookie. With a mobile access token it ends the phone\'s sign-in (every token of it). For API keys this is a no-op `204`.';
@@ -3556,9 +3555,9 @@ S_.Me.required.push('mfa_policy');
     code: str({ description: 'For `authorization_code`: redeem it within `expires_in` seconds at `POST /v1/auth/mobile/token` with the PKCE verifier. Single use.' }),
     expires_in: int({ description: 'For `authorization_code`: seconds the code stays valid (60).' }),
     mfa: obj({ challenge_id: str(), methods: arr(en(['totp', 'recovery_code'])) }, ['challenge_id', 'methods'], { description: 'For `mfa_required`: continue at `POST /v1/auth/mobile/authorize/mfa`.' }),
-    tenants: arr(S('TenantChoice'), { description: 'For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead, ED-105).' }),
+    tenants: arr(S('TenantChoice'), { description: 'For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead).' }),
     federated: S('FederatedTicket'),
-  }, ['status'], { description: '`federated` (ED-105) only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft.' });
+  }, ['status'], { description: '`federated` only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft.' });
   S_.MobileAuthorizeMfaRequest = obj({
     challenge_id: str(),
     method: en(['totp', 'recovery_code']),
@@ -3604,8 +3603,8 @@ S_.Me.required.push('mfa_policy');
     api_version: en(['v1']),
     server_version: str({ description: 'Version of the running build (as `GET /v1/version`).' }),
     mobile: obj({
-      min_app_version: str({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Oldest mobile app version this server works with (`MOBILE_MIN_APP_VERSION`); an older app shows Update required, and its requests are refused with `426 app-update-required` (ED-56).' }),
-      latest_app_version: nstr({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Newest app release (`MOBILE_LATEST_APP_VERSION`); an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured.' }),
+      min_app_version: str({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Oldest mobile app version this server works with; an older app shows Update required, and its requests are refused with `426 app-update-required`.' }),
+      latest_app_version: nstr({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Newest app release; an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured.' }),
       client_id: str(),
       redirect_uris: arr(str()),
       pkce_methods: arr(en(['S256'])),
@@ -3614,13 +3613,13 @@ S_.Me.required.push('mfa_policy');
       mfa_methods: arr(en(['totp', 'recovery_code'])),
       access_token_ttl_seconds: int(),
     }, ['min_app_version', 'latest_app_version', 'client_id', 'redirect_uris', 'pkce_methods', 'grant_types', 'sign_in_methods', 'mfa_methods', 'access_token_ttl_seconds']),
-  }, ['product', 'api_version', 'server_version', 'mobile'], { description: 'What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data.' });
+  }, ['product', 'api_version', 'server_version', 'mobile'], { description: 'What a client checks before it stores this server. Contains no secret and no tenant data.' });
 
   const noCookie = { description: 'The result of the step.', headers: { 'X-Request-Id': H('RequestId') } };
   addOp('/v1/auth/mobile/authorize', 'post', {
     tag: 'Auth', id: 'mobileAuthorize', summary: 'Mobile sign-in: email and password', anon: true, mutate: true, idem: 'none', conflict: false,
-    description: 'First step of the mobile app\'s sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).',
-    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a malformed body.' }, 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 403: { codes: ['tenant-inactive', 'signup-unfinished'], text: 'The password was right, but the organisation is suspended (ED-58), or it is the password of a sign-up not finished yet (no login matched): finish it on the web (ED-78, 2026-12-09).' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: THROTTLED },
+    description: 'First step of the mobile app\'s sign-in. The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).',
+    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a malformed body.' }, 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 403: { codes: ['tenant-inactive', 'signup-unfinished'], text: 'The password was right, but the organisation is suspended, or it is the password of a sign-up not finished yet (no login matched): finish it on the web.' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: THROTTLED },
     body: jsonBody(S('MobileAuthorizeRequest')),
     success: { 200: { ...noCookie, content: { 'application/json': { schema: S('MobileAuthorizeResponse') } } } },
   });
@@ -3634,7 +3633,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/auth/mobile/token', 'post', {
     tag: 'Auth', id: 'mobileToken', summary: 'Mobile tokens: redeem a code or refresh', anon: true, mutate: true, idem: 'none', conflict: false,
     description: '`grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP.',
-    problems: { 400: { codes: ['invalid-grant', 'invalid-client', 'bad-request'], text: 'The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown.' }, 401: { codes: ['refresh-token-reused', 'device-signed-out'], text: 'The refresh token was replayed (the sign-in is now revoked), or the sign-in ended.' }, 403: { codes: ['tenant-inactive'], text: 'The organisation of the sign-in is suspended (ED-58): the code or refresh token is kept (not spent), and works again after a reactivation.' }, 429: { codes: ['too-many-requests'], text: 'Too many failed attempts from this address; see `Retry-After`.' } },
+    problems: { 400: { codes: ['invalid-grant', 'invalid-client', 'bad-request'], text: 'The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown.' }, 401: { codes: ['refresh-token-reused', 'device-signed-out'], text: 'The refresh token was replayed (the sign-in is now revoked), or the sign-in ended.' }, 403: { codes: ['tenant-inactive'], text: 'The organisation of the sign-in is suspended: the code or refresh token is kept (not spent), and works again after a reactivation.' }, 429: { codes: ['too-many-requests'], text: 'Too many failed attempts from this address; see `Retry-After`.' } },
     body: jsonBody(S('MobileTokenRequest')),
     success: { 200: { ...noCookie, description: 'A new access token and refresh token.', content: { 'application/json': { schema: S('MobileTokenResponse') } } } },
   });
@@ -3647,7 +3646,7 @@ S_.Me.required.push('mfa_policy');
   });
   doc.paths['/v1/capabilities'] = { get: {
     tags: ['System'], operationId: 'getCapabilities', summary: 'Server capabilities for the mobile app', security: [],
-    description: 'What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.',
+    description: 'What the mobile app checks before it stores a server URL: that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.',
     responses: { 200: probeOk('The capabilities.', 'CapabilitiesResponse'), 429: R('TooManyRequests') },
   } };
 }
@@ -3664,10 +3663,10 @@ S_.Me.required.push('mfa_policy');
     unexpected: int({ minimum: 0 }),
     unknown: int({ minimum: 0 }),
     misplaced: int({ minimum: 0, description: 'Found, but counted at a place that is neither where the asset is registered nor above it.' }),
-    checked_out: int({ minimum: 0, description: 'Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`, ED-54).' }),
+    checked_out: int({ minimum: 0, description: 'Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`).' }),
     flagged: int({ minimum: 0, description: 'Items flagged for review.' }),
     needs_attention: int({ minimum: 0, description: 'Items that need attention, each once: missing, pending, unexpected, unknown, misplaced or flagged.' }),
-  }, ['expected', 'found', 'missing', 'pending', 'unexpected', 'unknown', 'misplaced', 'checked_out', 'flagged', 'needs_attention'], { description: 'Counted inside the caller\'s locations (ED-26).' });
+  }, ['expected', 'found', 'missing', 'pending', 'unexpected', 'unknown', 'misplaced', 'checked_out', 'flagged', 'needs_attention'], { description: 'Counted inside the caller\'s locations.' });
   S_.Stocktake = obj({
     id: uuid(),
     name: str({ maxLength: 200 }),
@@ -3697,7 +3696,7 @@ S_.Me.required.push('mfa_policy');
   S_.StocktakeList = obj({ data: arr(S('Stocktake')), page: S('PageInfo') }, ['data', 'page']);
   S_.StocktakeCreate = obj({
     name: str({ minLength: 1, maxLength: 200, description: 'Default: the place, view or category name and today\'s date.' }),
-    location_id: uuid('Count this place (and, by default, everything below it). Required for a user limited to some locations (ED-26).'),
+    location_id: uuid('Count this place (and, by default, everything below it). Required for a user limited to some locations.'),
     include_sublocations: bool({ default: true }),
     category_id: uuid('Only assets of this category.'),
     saved_view_id: uuid('Start from the filters of this saved asset view (own or shared). With `location_id` / `category_id` those narrow it further.'),
@@ -3727,7 +3726,7 @@ S_.Me.required.push('mfa_policy');
     resolution_status: { type: ['string', 'null'], enum: ['applied', 'failed', null] },
     resolution_error: nstr({ description: 'Why a resolution failed (the asset changed meanwhile, for example).' }),
     resolved_at: ndt(),
-    unexpected_reason: { type: ['string', 'null'], enum: ['checked_out', 'elsewhere', 'in_place', null], description: 'Why an unexpected asset is unexpected, read from the asset as it is now (null for other results; ED-54). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there.' },
+    unexpected_reason: { type: ['string', 'null'], enum: ['checked_out', 'elsewhere', 'in_place', null], description: 'Why an unexpected asset is unexpected, read from the asset as it is now (null for other results). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there.' },
     checked_out: {
       oneOf: [obj({
         holder_type: en(['person', 'location', 'asset']),
@@ -3787,7 +3786,7 @@ S_.Me.required.push('mfa_policy');
   S_.StocktakeCancelRequest = obj({ note: str({ maxLength: 2000 }) }, [], { additionalProperties: false });
 
   const ITEM = { name: 'item_id', in: 'path', required: true, description: 'Stocktake item id.', schema: uuid() };
-  const SCOPE = 'A stocktake is inside a location-limited user\'s scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller\'s locations.';
+  const SCOPE = 'A stocktake is inside a location-limited user\'s scope by its place (one without a place is outside every scope); its items and counts cover only the assets inside the caller\'s locations.';
   const CLOSED = { codes: ['stocktake-closed', 'conflict', 'idempotency-key-in-flight'], text: 'The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running.' };
   addOp('/v1/stocktakes', 'get', {
     tag: 'Stocktakes', id: 'listStocktakes', summary: 'List stocktakes', perm: 'stocktake:read', hasId: false,
@@ -3816,14 +3815,14 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The variance summary.', S('StocktakeVariance'), { replay: false }) },
   });
   addOp('/v1/stocktakes/{id}/items', 'get', {
-    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, found at another place, or flagged.'), qp('misplaced', bool(), 'Only assets found at a place that is neither where they are registered nor above it.'), qp('checked_out', bool(), 'Only unexpected assets that are checked out (found here although checked out, ED-54).'), qp('flagged', bool(), 'Only items flagged for review.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
+    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, found at another place, or flagged.'), qp('misplaced', bool(), 'Only assets found at a place that is neither where they are registered nor above it.'), qp('checked_out', bool(), 'Only unexpected assets that are checked out (found here although checked out).'), qp('flagged', bool(), 'Only items flagged for review.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
     description: `The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). ${SCOPE}`,
     success: { 200: okResp(200, 'A page of items.', S('StocktakeItemList'), { replay: false }) },
   });
   addOp('/v1/stocktakes/{id}/scans', 'post', {
     tag: 'Stocktakes', id: 'scanStocktake', summary: 'Count one scanned code', perm: 'stocktake:manage', params: [ID], idem: 'required',
     description: [
-      'Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation\'s asset has it or an asset outside the caller\'s locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.',
+      'Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation\'s asset has it or an asset outside the caller\'s locations has it. The first count moves the stocktake from `open` to `in_progress`.',
       'Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).',
     ].join('\n\n'),
     body: jsonBody(S('StocktakeScanRequest')),
@@ -3839,7 +3838,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/stocktakes/{id}/items/{item_id}/flag', 'post', {
     tag: 'Stocktakes', id: 'flagStocktakeItem', summary: 'Flag an item for review, or clear the flag', perm: 'stocktake:manage', params: [ID, ITEM],
-    description: 'Flag for review (ED-54): set from the phone\'s unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).',
+    description: 'Flag for review: set from the phone\'s unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).',
     body: jsonBody(S('StocktakeItemFlag')),
     problems: { 409: CLOSED },
     success: { 200: okResp(200, 'The item and the new counts.', S('StocktakeMarkResult')) },
@@ -3847,7 +3846,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/stocktakes/{id}/complete', 'post', {
     tag: 'Stocktakes', id: 'completeStocktake', summary: 'Complete a stocktake with its resolutions', perm: 'stocktake:manage', params: [ID], idem: 'required', ifMatchOptional: true,
     description: [
-      'Every expected asset not counted becomes `missing`. Then each item\'s resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition, ED-54), `ignore` (recorded only). The asset\'s history and the audit log say what changed, with the stocktake\'s name in the note.',
+      'Every expected asset not counted becomes `missing`. Then each item\'s resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition), `ignore` (recorded only). The asset\'s history and the audit log say what changed, with the stocktake\'s name in the note.',
       'Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update`, checking in `asset:checkin` (`403` otherwise: an Auditor completes with `ignore`), and each acts only on assets inside that permission\'s scope.',
     ].join('\n\n'),
     body: jsonBody(S('StocktakeCompleteRequest'), false),
@@ -3894,7 +3893,7 @@ S_.Me.required.push('mfa_policy');
     mfa: obj({ methods: MFA_METHODS }, ['methods'], { description: 'For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet.' }),
   }, ['status']);
 
-  const RULES = 'A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation\'s own hostname (`403`). ED-59.';
+  const RULES = 'A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation\'s own hostname (`403`).';
   const SWITCH_ERRORS = {
     403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required'], text: 'Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation\'s own hostname.' },
     404: { codes: ['not-found'], text: 'No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown).' },
@@ -3904,7 +3903,7 @@ S_.Me.required.push('mfa_policy');
   };
   addOp('/v1/auth/organisations', 'get', {
     tag: 'Auth', id: 'listMyOrganisations', summary: 'List my organisations', selfService: true, hasId: false,
-    description: 'The organisations the caller\'s email can be signed in to (M4-TOPS-02): the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller\'s own logins; one entry means there is nothing to switch to. On an organisation\'s own hostname only the current one is listed.',
+    description: 'The organisations the caller\'s email can be signed in to: the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller\'s own logins; one entry means there is nothing to switch to. On an organisation\'s own hostname only the current one is listed.',
     problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
     success: { 200: okResp(200, 'The organisations.', S('OrganisationList'), { replay: false }) },
   });
@@ -3962,26 +3961,26 @@ S_.Me.required.push('mfa_policy');
     data: arr(S('FederatedIdentity')),
     providers: arr(S('FederatedProvider'), { description: 'The providers this server offers (the ones that can be linked).' }),
   }, ['data', 'providers']);
-  const FLOW = 'The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server\'s key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider\'s code is exchanged on the server with the client secret; the ID token is checked on the server (the provider\'s published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.';
-  const RULES = '**Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft\'s `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in\'s**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider\'s own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.';
+  const FLOW = 'The flow: the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server\'s key) in a short-lived cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider\'s code is exchanged on the server with the client secret; the ID token is checked on the server (the provider\'s published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.';
+  const RULES = '**Which account**: the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft\'s `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in\'s**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider\'s own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.';
   const FED_429 = { codes: ['too-many-requests'], text: 'Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`.' };
   const SIGNED_IN_OR_NEXT = { 200: { description: 'Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } };
 
   addOp('/v1/auth/federated/providers', 'get', {
     tag: 'Auth', id: 'listFederatedProviders', summary: 'Sign-in providers offered (Google, Microsoft)', anon: true, noAuthError: true, hasId: false,
-    description: 'Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each.',
+    description: 'Public. The sign-in providers this server offers: a provider is offered once it is set up. The sign-in and sign-up pages show a button for each.',
     success: { 200: okResp(200, 'The providers.', S('FederatedProviderList'), { replay: false }) },
   });
   addOp('/v1/auth/federated/{provider}/start', 'post', {
     tag: 'Auth', id: 'startFederatedSignIn', summary: 'Start a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, params: [PROVIDER_PARAM],
-    description: 'Public (ED-98). Sets the flow cookie and answers the provider\'s URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. ' + FLOW,
+    description: 'Public. Sets the flow cookie and answers the provider\'s URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. ' + FLOW,
     body: jsonBody(S('FederatedStartRequest'), false, { intent: 'sign_in' }),
     problems: { 403: { codes: ['forbidden'], text: 'The hostname names another organisation than `tenant_slug`.' }, 404: { codes: ['not-found'], text: 'The provider is not offered on this server.' }, 422: { codes: ['validation'], text: 'A malformed body.' }, 429: FED_429 },
     success: { 200: { description: 'Go to `authorization_url` (the flow cookie is set).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('FederatedStartResponse') } } } },
   });
   addOp('/v1/auth/federated/callback', 'post', {
     tag: 'Auth', id: 'completeFederatedSignIn', summary: 'Finish a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-98). The web app\'s callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. ' + RULES,
+    description: 'Public. The web app\'s callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. ' + RULES,
     body: jsonBody(S('FederatedCallbackRequest'), true, { provider: 'google', code: 'code-from-the-provider', state: 'state-from-the-provider-0000000000000000000' }),
     problems: {
       400: { codes: ['federated-state-invalid', 'bad-request'], text: 'Not a sign-in this browser started (no flow cookie, another state or provider), or it expired.' },
@@ -3996,7 +3995,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/federated/continue', 'post', {
     tag: 'Auth', id: 'continueFederatedSignIn', summary: 'Choose the organisation of a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.',
+    description: 'Public. After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.',
     body: jsonBody(S('FederatedContinueRequest'), true, { ticket: 'fx.sealed-ticket-example-only', tenant_slug: 'acme' }),
     problems: {
       400: { codes: ['federated-state-invalid', 'bad-request'], text: 'The ticket expired or is not ours.' },
@@ -4009,20 +4008,20 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/federated-identities', 'get', {
     tag: 'Auth', id: 'listMyFederatedIdentities', summary: 'My linked Google and Microsoft accounts', selfService: true, hasId: false,
-    description: 'Account > Security (ED-98): the provider accounts linked to the caller\'s login in this organisation, and the providers this server offers.',
+    description: 'Account > Security: the provider accounts linked to the caller\'s login in this organisation, and the providers this server offers.',
     problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
     success: { 200: okResp(200, 'The linked accounts.', S('FederatedIdentityList'), { replay: false }) },
   });
   addOp('/v1/auth/federated-identities/{provider}/start', 'post', {
     tag: 'Auth', id: 'startFederatedLink', summary: 'Start linking Google or Microsoft to my account', selfService: true, idem: 'none', conflict: false, params: [PROVIDER_PARAM],
-    description: 'Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only.' + SECRET_NOTE,
+    description: 'Account > Security. The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only.' + SECRET_NOTE,
     body: jsonBody(S('ReauthRequest')),
     problems: { 403: { codes: ['reauth-failed', 'forbidden', 'csrf-invalid', 'mfa-enrolment-required'], text: 'The password or code is wrong, or not a browser session with a valid CSRF token.' }, 404: { codes: ['not-found'], text: 'The provider is not offered on this server.' }, 422: { codes: ['validation'], text: 'Neither `password` nor `totp_code` was sent.' }, 429: THROTTLED },
     success: { 200: { description: 'Go to `authorization_url` (the flow cookie is set).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('FederatedStartResponse') } } } },
   });
   addOp('/v1/auth/federated-identities/{provider}', 'post', {
     tag: 'Auth', id: 'linkFederatedIdentity', summary: 'Link Google or Microsoft to my account', selfService: true, idem: 'none', params: [PROVIDER_PARAM],
-    description: 'Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller\'s login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing.' + SECRET_NOTE,
+    description: 'Account > Security: the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller\'s login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing.' + SECRET_NOTE,
     body: jsonBody(S('FederatedLinkRequest'), true, { code: 'code-from-the-provider', state: 'state-from-the-provider-0000000000000000000' }),
     problems: {
       400: { codes: ['federated-state-invalid', 'bad-request'], text: 'Not a link this browser session started, or it expired.' },
@@ -4038,7 +4037,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/federated-identities/{provider}', 'delete', {
     tag: 'Auth', id: 'unlinkFederatedIdentity', summary: 'Unlink Google or Microsoft from my account', selfService: true, params: [PROVIDER_PARAM],
-    description: 'Account > Security (ED-98): the provider account no longer signs in to the caller\'s login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).',
+    description: 'Account > Security: the provider account no longer signs in to the caller\'s login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).',
     problems: { 403: SELF_403, 404: { codes: ['not-found'], text: 'Not linked.' }, 409: { codes: ['conflict'], text: 'It is the only way left to sign in: set a password first.' } },
     success: { 204: okResp(204, 'Unlinked.') },
   });
@@ -4062,21 +4061,21 @@ S_.Me.required.push('mfa_policy');
     code: str({ minLength: 1, maxLength: 4096, description: '`code` the provider gave (from `assettracker://auth/federated?code=..&state=..`).' }),
     state: str({ minLength: 16, maxLength: 200, description: '`state` the provider gave; it must be the flow\'s (it starts with `m.`).' }),
   }, ['flow', 'code', 'state'], { additionalProperties: false });
-  const MOBILE_FLOW = 'The phone\'s flow (ED-105, RFC 8252 "OAuth 2.0 for Native Apps"): the app opens `authorization_url` in the system\'s browser window; the provider sends the person to the web app\'s callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider\'s PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.';
-  const RULES = 'The same checks as `POST /v1/auth/federated/callback` (ED-98): the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow\'s PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app\'s verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider\'s own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.';
+  const MOBILE_FLOW = 'The phone\'s flow (RFC 8252 "OAuth 2.0 for Native Apps"): the app opens `authorization_url` in the system\'s browser window; the provider sends the person to the web app\'s callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider\'s PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.';
+  const RULES = 'The same checks as `POST /v1/auth/federated/callback`: the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow\'s PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app\'s verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider\'s own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.';
   const FED_429 = { codes: ['too-many-requests'], text: 'Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`.' };
   const noCookie = { description: 'The result of the step.', headers: { 'X-Request-Id': H('RequestId') } };
 
   addOp('/v1/auth/mobile/federated/{provider}/start', 'post', {
     tag: 'Auth', id: 'mobileStartFederatedSignIn', summary: 'Mobile sign-in: start with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, params: [PROVIDER_PARAM],
-    description: 'Public (ED-105). The phone\'s request (client, redirect URI, the app\'s PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website\'s. ' + MOBILE_FLOW,
+    description: 'Public. The phone\'s request (client, redirect URI, the app\'s PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website\'s. ' + MOBILE_FLOW,
     body: jsonBody(S('MobileFederatedStartRequest')),
     problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a provider the product does not know.' }, 403: { codes: ['forbidden'], text: 'The hostname names another organisation than `tenant_slug`.' }, 404: { codes: ['not-found'], text: 'The provider is not offered on this server.' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: FED_429 },
     success: { 200: { ...noCookie, description: 'Open `authorization_url`; keep `flow`.', content: { 'application/json': { schema: S('MobileFederatedStartResponse') } } } },
   });
   addOp('/v1/auth/mobile/federated/callback', 'post', {
     tag: 'Auth', id: 'mobileCompleteFederatedSignIn', summary: 'Mobile sign-in: finish with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-105). The app sends the sealed `flow` with the `code` and `state` it got back. ' + RULES,
+    description: 'Public. The app sends the sealed `flow` with the `code` and `state` it got back. ' + RULES,
     body: jsonBody(S('MobileFederatedCallbackRequest'), true, { flow: 'sealed-flow-example-only-000000000000', code: 'code-from-the-provider', state: 'm.state-from-the-provider-00000000000000000' }),
     problems: {
       400: { codes: ['federated-state-invalid', 'bad-request'], text: 'Not a flow of ours, another state, already used, or expired.' },
@@ -4091,7 +4090,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/mobile/federated/continue', 'post', {
     tag: 'Auth', id: 'mobileContinueFederatedSignIn', summary: 'Mobile sign-in: choose the organisation of a Google or Microsoft sign-in', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-105). After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone\'s request the ticket carries. A website\'s ticket is refused here, and a phone\'s ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).',
+    description: 'Public. After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone\'s request the ticket carries. A website\'s ticket is refused here, and a phone\'s ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).',
     body: jsonBody(S('FederatedContinueRequest'), true, { ticket: 'fx.sealed-ticket-example-only', tenant_slug: 'acme' }),
     problems: {
       400: { codes: ['federated-state-invalid', 'bad-request'], text: 'The ticket expired, is not ours, or is not a phone\'s.' },
@@ -4112,12 +4111,12 @@ S_.Me.required.push('mfa_policy');
   S_.OrganisationSettings = obj({
     name: str({ minLength: 1, maxLength: 200, description: 'Shown in the app, in mails and on printed labels.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', examples: ['USD'], description: 'ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted.' }),
-    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser\'s zone.' }),
+    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: 'The organisation\'s IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser\'s zone.' }),
   }, ['name', 'base_currency', 'time_zone']);
   S_.OrganisationSettingsUpdate = obj({
     name: str({ minLength: 1, maxLength: 200, description: 'Trimmed.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', description: 'An ISO 4217 code the server knows (`422` otherwise).' }),
-    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). ' + 'An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.' }),
+    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: 'Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). ' + 'An IANA name of the shared list; an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.' }),
   }, ['name', 'base_currency'], { additionalProperties: false });
   S_.OnboardingStep = obj({
     key: en(STEP_KEYS, { description: '`details` organisation name, `currency`, `team` invite teammates, `import` spreadsheet import, `labels` print the first labels. Always all five, in this order.' }),
@@ -4128,7 +4127,7 @@ S_.Me.required.push('mfa_policy');
     first_asset_at: ndt({ description: 'The organisation\'s first asset (any path: form, import, phone).' }),
     hundred_assets_at: ndt({ description: 'When the organisation reached 100 assets that are not archived.' }),
     first_label_printed_at: ndt({ description: 'The first label sheet rendered (a label batch became `ready`).' }),
-  }, ['first_asset_at', 'hundred_assets_at', 'first_label_printed_at'], { description: 'Activation events of the beta metrics (plan decision 20), each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on.' });
+  }, ['first_asset_at', 'hundred_assets_at', 'first_label_printed_at'], { description: 'Activation events, each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on.' });
   S_.Onboarding = obj({
     status: en(GUIDE_STATUS, { description: '`open`: offered (the dashboard shows the set-up card); `completed`: every step done or skipped; `dismissed`: hidden by an administrator; `not_offered`: the organisation never had the guide (created before 0.4.0, or the demo data). `POST /v1/onboarding/start` opens it from any status.' }),
     started_at: ndt({ description: 'The first time the guide was opened or a step was marked.' }),
@@ -4143,18 +4142,18 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/settings/organisation', 'get', {
     tag: 'Organisation', id: 'getOrganisationSettings', summary: 'Get the organisation\'s name, currency and time zone', perm: 'organisation:manage', hasId: false,
-    description: 'The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).',
+    description: 'The name, the base currency and (since 0.6.9) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).',
     success: { 200: okResp(200, 'The organisation settings.', S('OrganisationSettings'), { etag: true, replay: false }) },
   });
   addOp('/v1/settings/organisation', 'put', {
     tag: 'Organisation', id: 'putOrganisationSettings', summary: 'Change the organisation\'s name, currency and time zone', perm: 'organisation:manage', ifMatch: true, conflict: false, hasId: false,
-    description: 'Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation\'s day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation\'s version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide\'s first two steps and Settings > Organisation.',
+    description: 'Replaces the name and the currency, and the time zone when it is sent (0.6.9: left out = unchanged; a new zone moves the organisation\'s day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation\'s version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide\'s first two steps and Settings > Organisation.',
     body: jsonBody(S('OrganisationSettingsUpdate'), true, { name: 'Acme Schools', base_currency: 'INR', time_zone: 'Asia/Kolkata' }),
     success: { 200: okResp(200, 'The new settings.', S('OrganisationSettings'), { etag: true }) },
   });
   addOp('/v1/onboarding', 'get', {
     tag: 'Organisation', id: 'getOnboarding', summary: 'The set-up guide and the activation events', perm: 'organisation:manage', hasId: false,
-    description: 'The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation (operator console, `cli tenant:create`) starts with the guide `open`; the web shows it to people who hold `organisation:manage`.',
+    description: 'The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation starts with the guide `open`; the web shows it to people who hold `organisation:manage`.',
     success: { 200: okResp(200, 'The guide.', S('Onboarding'), { replay: false }) },
   });
   addOp('/v1/onboarding/start', 'post', {
@@ -4208,7 +4207,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/data-exports', 'post', {
     tag: 'Organisation', id: 'createDataExport', summary: 'Export all of the organisation\'s data', perm: 'organisation:manage', hasId: false,
     description: [
-      'Queues a background job that writes everything the organisation holds into one zip archive and stores it for `DATA_EXPORT_RETENTION_DAYS` (default 7). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).',
+      'Queues a background job that writes everything the organisation holds into one zip archive and stores it for 7 days (by default). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).',
       ARCHIVE,
       'For data portability and data-protection access requests (India DPDP Act). Only an organisation-wide administrator (`organisation:manage`; a location-scoped administrator never has it) with a signed-in session or a phone sign-in; an API key gets `403`. One export at a time per organisation (`409` while one is queued or running). Audited (`export.requested`, sensitive read). No request body (an empty object is accepted).',
     ].join('\n\n'),
@@ -4231,7 +4230,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/data-exports/{id}/download', 'post', {
     tag: 'Organisation', id: 'downloadDataExport', summary: 'A download link for a data export', perm: 'organisation:manage', params: [ID],
-    description: 'Issues a short-lived signed link to the archive (`FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.',
+    description: 'Issues a short-lived signed link to the archive (2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.',
     problems: { 409: { codes: ['conflict'], text: 'No archive to download (not finished, failed, or deleted after the retention).' } },
     success: { 200: okResp(200, 'The link.', S('DataExportDownload')) },
   });
@@ -4243,7 +4242,7 @@ S_.Me.required.push('mfa_policy');
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential).' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
   const orgStatus = en(['active', 'suspended', 'pending_deletion'], { description: '`suspended`: every request and job of the organisation is refused, its data kept.' });
 
   S_.OperatorLoginRequest = obj({
@@ -4272,7 +4271,7 @@ S_.Me.required.push('mfa_policy');
     slug: str(),
     status: orgStatus,
     plan: S('OperatorPlan'),
-    active_assets: int({ minimum: 0, description: 'Active assets as the plans count them (ED-77): not archived, not disposed, not in a Retired status. A count only.' }),
+    active_assets: int({ minimum: 0, description: 'Active assets as the plans count them: not archived, not disposed, not in a Retired status. A count only.' }),
     users: int({ minimum: 0, description: 'Login accounts not archived (invited, active or disabled). A count only.' }),
     owner_email: nstr({ description: 'The first owner the organisation was created with (or its earliest administrator).' }),
     owner_status: { type: ['string', 'null'], enum: ['invited', 'active', 'disabled', null], description: '`invited`: the invitation has not been accepted yet (it can be resent).' },
@@ -4280,11 +4279,11 @@ S_.Me.required.push('mfa_policy');
     counted_at: dt({ description: 'When the counts were taken (they are refreshed when older than a minute).' }),
     activation: S('OnboardingActivation'),
     setup_guide: obj({
-      status: { type: ['string', 'null'], enum: ['open', 'completed', 'dismissed', 'not_offered', null], description: 'The first-run set-up guide (M4-TOPS-03); null before the first count of 0.4.0.' },
+      status: { type: ['string', 'null'], enum: ['open', 'completed', 'dismissed', 'not_offered', null], description: 'The first-run set-up guide; null before the first count of 0.4.0.' },
       started_at: ndt(),
       completed_at: ndt(),
       dismissed_at: ndt(),
-    }, ['status', 'started_at', 'completed_at', 'dismissed_at'], { description: 'Timestamps only, copied by the system with the counts (ED-60).' }),
+    }, ['status', 'started_at', 'completed_at', 'dismissed_at'], { description: 'Timestamps only, copied by the system with the counts.' }),
   }, ['id', 'name', 'slug', 'status', 'plan', 'active_assets', 'users', 'owner_email', 'owner_status', 'created_at', 'counted_at', 'activation', 'setup_guide']);
   S_.OperatorOrganisationList = obj({ data: arr(S('OperatorOrganisation')), page: S('PageInfo') }, ['data', 'page']);
   S_.OperatorOrganisationCreate = obj({
@@ -4293,7 +4292,7 @@ S_.Me.required.push('mfa_policy');
     owner_name: str({ minLength: 1, maxLength: 200, description: 'Shown in the invitation; the owner can change it when accepting. Default: the part of the email before `@`.' }),
     slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'Default: derived from the name.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', default: 'USD' }),
-    time_zone: str({ maxLength: 100, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s time zone: the console sends the operator\'s browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.' }),
+    time_zone: str({ maxLength: 100, examples: ['Asia/Kolkata'], description: 'The organisation\'s time zone: the console sends the operator\'s browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.' }),
   }, ['name', 'owner_email'], { additionalProperties: false });
   S_.OperatorStatusChange = obj({
     reason: str({ maxLength: 500, description: 'Recorded in the operator audit log.' }),
@@ -4303,7 +4302,7 @@ S_.Me.required.push('mfa_policy');
     at: dt(),
     operator_id: nuuid(),
     operator_email: nstr({ description: 'The operator, or for a failed sign-in the email that was tried.' }),
-    action: str({ examples: ['operator.organisation.suspend'], description: '`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`; recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.' }),
+    action: str({ examples: ['operator.organisation.suspend'], description: '`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`; recorded by the retention CLI and the scheduler (`operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.' }),
     outcome: en(['succeeded', 'failed']),
     organisation_id: nuuid(),
     organisation_name: nstr(),
@@ -4333,7 +4332,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/operator/organisations', 'get', {
     tag: 'Operator', id: 'listOperatorOrganisations', summary: 'List organisations (aggregate counts only)', hasId: false, extensions: OPERATOR,
-    description: 'Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation\'s data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner\'s email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.',
+    description: 'Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation\'s data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner\'s email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.',
     params: [
       P('Q'), P('Cursor'), P('Limit'), P('IncludeTotal'),
       arrQ('status', orgStatus, 'Only these statuses.'),
@@ -4342,7 +4341,7 @@ S_.Me.required.push('mfa_policy');
       arrQ('payment', en(['card', 'invoiced', 'none']), 'Only these ways of paying (`none`: nothing to pay).'),
       arrQ('owner', en(['pending', 'joined']), '`pending`: the first owner has not accepted the invitation yet; `joined`: the owner has (active or disabled since).'),
       arrQ('setup_guide', en(['not_offered', 'open', 'completed', 'dismissed']), 'The first-run set-up guide: `not_offered`, `open` (in progress), `completed` (finished), `dismissed`.'),
-      qp('support', en(['granted', 'none']), '`granted`: an active organisation whose Administrator granted support access now in force (ED-82); `none`: the others.'),
+      qp('support', en(['granted', 'none']), '`granted`: an active organisation whose Administrator granted support access now in force; `none`: the others.'),
       qp('created_from', date(), 'Created on or after this day (UTC).'),
       qp('created_to', date(), 'Created on or before this day (UTC); not before `created_from`.'),
       qp('sort', en(['created_at', '-created_at', 'name', '-name', 'active_assets', '-active_assets', 'users', '-users'], { default: '-created_at' }), 'One sort key, `-` = descending (the id is the tiebreaker).'),
@@ -4402,13 +4401,13 @@ S_.Me.required.push('mfa_policy');
     .replaceAll('code `too-short`, `too-long` or `breached`', 'code `too-short`, `too-long`, `repetitive` or `breached`')
     .replaceAll('for passwords `too-short`, `too-long`, `breached`', 'for passwords `too-short`, `too-long`, `repetitive`, `breached`; for a role assignment `company-scope-not-supported`')
     .replaceAll('no composition rules, NFKC-normalised, rejected if found in the breached-password list', 'no composition rules, NFKC-normalised, rejected if found in the breached-password list or made of a short repeated pattern or a plain sequence (`Aa1!Aa1!Aa1!`, `abcabcabcabc`, `qwertyuiop12`)')
-    .replaceAll('no composition rules, Unicode NFKC-normalised, and a breached-password check', 'no composition rules, Unicode NFKC-normalised, no short repeated pattern or plain sequence (AT-015), and a breached-password check');
+    .replaceAll('no composition rules, Unicode NFKC-normalised, and a breached-password check', 'no composition rules, Unicode NFKC-normalised, no short repeated pattern or plain sequence, and a breached-password check');
   walk(doc.info, rewrite);
   walk(doc.paths, rewrite);
   walk(C.schemas, rewrite);
   S_.PasswordPolicy.properties.rejection_codes = arr(en(['too-short', 'too-long', 'repetitive', 'breached']), { description: 'Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected.' });
   S_.RoleAssignment.properties.scope_type.description =
-    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).';
+    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it; the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH`.';
   const locked = doc['x-problem-codes']?.['account-locked'] ?? null;
   if (locked && typeof locked === 'object' && 'description' in locked) {
     locked.description = 'Too many failed sign-in or re-authentication attempts for this account. The account is locked for a while; see Retry-After.';
@@ -4420,17 +4419,17 @@ S_.Me.required.push('mfa_policy');
 // through the export job), the dashboard widgets, straight-line depreciation (settings on models and assets, the
 // book value computed on read).
 {
-  doc.tags.push({ name: 'Reports', description: 'Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation.' });
+  doc.tags.push({ name: 'Reports', description: 'Standard reports: pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation.' });
   const REPORT_KEYS = ['inventory', 'assets_by_location', 'assets_by_assignee', 'asset_aging', 'warranty_expiry', 'license_expiry', 'checkout_history', 'stocktake_variance', 'cost_summary', 'loaners_overdue', 'depreciation'];
 
   // ---- depreciation settings
-  const months = { type: ['integer', 'null'], minimum: 0, maximum: 1200, description: '[M5-RPT-04, ED-72] The asset\'s own depreciation period in months; `null` = the model\'s `default_depreciation_months`. `0` = fully depreciated at once.' };
-  const residual = { oneOf: [S('Money'), { type: 'null' }], description: '[M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost\'s currency and never above it (`422` at `/residual_value` otherwise). `null` = the model\'s `residual_percent` of the cost, else 0.' };
+  const months = { type: ['integer', 'null'], minimum: 0, maximum: 1200, description: 'The asset\'s own depreciation period in months; `null` = the model\'s `default_depreciation_months`. `0` = fully depreciated at once.' };
+  const residual = { oneOf: [S('Money'), { type: 'null' }], description: 'What the asset is worth at the end of the period, in the purchase cost\'s currency and never above it (`422` at `/residual_value` otherwise). `null` = the model\'s `residual_percent` of the cost, else 0.' };
   for (const s of ['Asset', 'AssetCreate', 'AssetUpdate']) {
     S_[s].properties.depreciation_months = months;
     S_[s].properties.residual_value = residual;
   }
-  const percent = { type: ['number', 'null'], minimum: 0, maximum: 100, multipleOf: 0.01, description: '[M5-RPT-04, ED-72] Residual value of the model\'s assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset\'s own `residual_value` comes first.' };
+  const percent = { type: ['number', 'null'], minimum: 0, maximum: 100, multipleOf: 0.01, description: 'Residual value of the model\'s assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset\'s own `residual_value` comes first.' };
   for (const s of ['AssetModel', 'AssetModelCreate', 'AssetModelUpdate']) S_[s].properties.residual_percent = percent;
 
   S_.AssetDepreciation = obj({
@@ -4448,7 +4447,7 @@ S_.Me.required.push('mfa_policy');
   }, ['asset_id', 'purchase_cost', 'purchase_date', 'months', 'months_source', 'residual_value', 'elapsed_months', 'current_value', 'depreciated', 'fully_depreciated_on', 'fully_depreciated']);
   addOp('/v1/assets/{id}/depreciation', 'get', {
     tag: 'Assets', id: 'getAssetDepreciation', summary: 'Today\'s book value of an asset (straight line)', perm: 'asset:read', params: [ID],
-    description: 'Straight-line depreciation (M5-RPT-04, ED-72), computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.',
+    description: 'Straight-line depreciation, computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.',
     success: { 200: okResp(200, 'The depreciation.', S('AssetDepreciation'), { replay: false }) },
   });
 
@@ -4502,7 +4501,7 @@ S_.Me.required.push('mfa_policy');
   }, ['report', 'as_of', 'data', 'page', 'totals']);
   addOp('/v1/reports', 'get', {
     tag: 'Reports', id: 'listReports', summary: 'The reports the caller can run', perm: 'report:read', hasId: false,
-    description: 'The standard reports (M5-RPT-01, ED-72) the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.',
+    description: 'The standard reports the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.',
     success: { 200: okResp(200, 'The catalogue.', S('ReportCatalogue'), { replay: false }) },
   });
   addOp('/v1/reports/{key}', 'get', {
@@ -4524,8 +4523,8 @@ S_.Me.required.push('mfa_policy');
   // ---- report exports through the export job
   S_.ExportCreate.properties.resource = en(['assets', 'people', 'locations', 'stocktake_items', 'report']);
   S_.ExportCreate.properties.format = en(['csv', 'xlsx'], { default: 'csv', description: '`xlsx`: one sheet with a bold, frozen header row; numbers as numbers, dates as dates, never a formula.' });
-  S_.ExportCreate.properties.columns = arr(str({ maxLength: 60 }), { maxItems: 60, default: [], description: '[M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.' });
-  S_.ExportCreate.properties.filters.description += ' For `report` (M5-RPT-02): `report` (required, a report key) and the report\'s own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`.';
+  S_.ExportCreate.properties.columns = arr(str({ maxLength: 60 }), { maxItems: 60, default: [], description: 'Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.' });
+  S_.ExportCreate.properties.filters.description += ' For `report`: `report` (required, a report key) and the report\'s own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`.';
   S_.Export.properties.resource = en(['assets', 'people', 'locations', 'stocktake_items', 'report']);
   S_.Export.properties.format = en(['csv', 'xlsx']);
   S_.Export.properties.columns = arr(str(), { description: 'The report columns asked for (empty = every column; always empty for a list export).' });
@@ -4560,7 +4559,7 @@ S_.Me.required.push('mfa_policy');
   }, ['count', 'items']);
   const widget = (path, id, summary, schema, description, params = []) => addOp(path, 'get', {
     tag: 'Reports', id, summary, perm: 'asset:read', hasId: false, params,
-    description: `${description}\n\nOne widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as \`GET /v1/assets\`; archived assets are left out.`,
+    description: `${description}\n\nOne widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as \`GET /v1/assets\`; archived assets are left out.`,
     success: { 200: okResp(200, 'The widget.', S(schema), { replay: false }) },
   });
   widget('/v1/dashboard/counts', 'getDashboardCounts', 'Asset counts by status, category and location', 'DashboardCounts', 'Counts of the assets the caller may read by status, by category (largest 8) and by place (largest 8, no place included).');
@@ -4595,7 +4594,7 @@ S_.Me.required.push('mfa_policy');
   }, ['retention_months'], { additionalProperties: false });
   addOp('/v1/settings/audit-log', 'get', {
     tag: 'Audit', id: 'getAuditLogSettings', summary: 'Get the audit retention', perm: 'audit:read', hasId: false,
-    description: 'How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).',
+    description: 'How long the organisation keeps its audit log. Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC); the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).',
     success: { 200: okResp(200, 'The settings.', S('AuditLogSettings'), { etag: true, replay: false }) },
   });
   addOp('/v1/settings/audit-log', 'put', {
@@ -4609,7 +4608,7 @@ S_.Me.required.push('mfa_policy');
   const RESOURCES = ['assets', 'people', 'locations', 'stocktake_items', 'report', 'audit_log'];
   S_.ExportCreate.properties.resource = en(RESOURCES);
   S_.Export.properties.resource = en(RESOURCES);
-  S_.ExportCreate.properties.filters.description += ' For `audit_log` (M5-AUD-01): the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON.';
+  S_.ExportCreate.properties.filters.description += ' For `audit_log`: the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON.';
 }
 // [M5-AUD] END
 
@@ -4640,7 +4639,7 @@ S_.Me.required.push('mfa_policy');
     previous_to: date(),
     days: int({ minimum: 1 }),
     interval: en(['day', 'week', 'month'], { description: 'The bucket size. Weeks start on Monday.' }),
-    time_zone: str({ examples: ['Asia/Kolkata'], description: 'The organisation\'s IANA time zone (ED-84): days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.' }),
+    time_zone: str({ examples: ['Asia/Kolkata'], description: 'The organisation\'s IANA time zone: days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.' }),
     as_of: dt(),
     buckets: arr(obj({ start: date(), end: date() }, ['start', 'end']), { description: 'The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive).' }),
     cards: arr(S('ReportOverviewCard'), { description: 'Only the cards the caller may read.' }),
@@ -4654,8 +4653,8 @@ S_.Me.required.push('mfa_policy');
       qp('interval', en(['day', 'week', 'month']), 'Bucket size. Default: `day` up to 31 days, `week` up to 186 days, `month` beyond. At most 400 buckets.'),
     ],
     description: [
-      'The Reports overview (founder request 2026-12-08, ED-72): the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.',
-      'Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites\' numbers). Licences are organisation-wide (ED-66): the licence cards count them all; the seat series count the seats held by people and assets inside the scope.',
+      'The Reports overview: the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.',
+      'Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites\' numbers). Licences are organisation-wide: the licence cards count them all; the seat series count the seats held by people and assets inside the scope.',
       'A period is at most 731 days; `from` after `to`, `to` after today, or more than 400 buckets is `400`.',
     ].join('\n\n'),
     success: { 200: okResp(200, 'The overview.', S('ReportOverview'), { replay: false }) },
@@ -4667,12 +4666,12 @@ S_.Me.required.push('mfa_policy');
 // secret shown once, signed deliveries with retries from the outbox relay, the delivery log, replay and rotation.
 // Administrators only (`webhook:manage`, organisation-wide).
 {
-  doc.tags.push({ name: 'Webhooks', description: 'Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`).' });
+  doc.tags.push({ name: 'Webhooks', description: 'Outgoing webhooks: endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`).' });
   const EVENT_TYPES = ['asset.created', 'asset.updated', 'asset.checked_out', 'asset.checked_in', 'asset.status_changed', 'license.expiring', 'stocktake.completed', 'loan.overdue'];
   const DELIVERY_STATES = ['pending', 'retrying', 'succeeded', 'dead', 'cancelled'];
   const PERM = 'webhook:manage';
   const eventType = en(EVENT_TYPES, { description: 'An event type of the catalogue (`GET /v1/webhooks/event-types`).' });
-  const url = str({ minLength: 8, maxLength: 2000, format: 'uri', description: 'Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.' });
+  const url = str({ minLength: 8, maxLength: 2000, format: 'uri', description: 'Where events are POSTed. `https` (plain `http` only for an address the installation allows, self-hosted only). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.' });
   const description = nstr({ maxLength: 500 });
   const events = arr(eventType, { minItems: 1, maxItems: 50, uniqueItems: true, description: 'The event types sent to this endpoint (at least one).' });
   const SECRET_TEXT = 'The signing secret, `whsec_` and 43 characters. Shown ONLY in this answer: it is stored encrypted and never returned again. Use it as the HMAC-SHA256 key (its UTF-8 bytes) to check `X-Signature` (see the webhook guide).';
@@ -4789,7 +4788,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/webhooks/{id}', 'delete', {
     tag: 'Webhooks', id: 'deleteWebhookEndpoint', summary: 'Delete a webhook endpoint', perm: PERM, params: [ID], ifMatch: true, conflict: false,
-    description: 'Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (`WEBHOOK_DELIVERY_RETENTION_MONTHS`, 3) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.',
+    description: 'Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (3 months by default) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.',
     success: { 204: okResp(204, 'Deleted.', null, { replay: false }) },
   });
   addOp('/v1/webhooks/{id}/pause', 'post', {
@@ -4819,7 +4818,7 @@ S_.Me.required.push('mfa_policy');
       qp('status', en(DELIVERY_STATES), 'Only deliveries in this state.'),
       qp('event_type', str({ maxLength: 100 }), 'Only deliveries of this event type (`ping` for tests).'),
     ],
-    description: `Newest first. The log keeps the months of \`WEBHOOK_DELIVERY_RETENTION_MONTHS\` (3 by default).`,
+    description: `Newest first. The log keeps 3 months by default.`,
     success: { 200: okResp(200, 'A page of deliveries.', S('WebhookDeliveryList'), { replay: false }) },
   });
   addOp('/v1/webhooks/{id}/deliveries/{deliveryId}', 'get', {
@@ -4842,17 +4841,17 @@ S_.Me.required.push('mfa_policy');
   const PERM = 'apikey:manage';
   doc.info.description = doc.info.description.replace(
     '- **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
-    '- **Integrations / scripts (ED-75):** `Authorization: Bearer <prefix>.<secret>`, an API key made in Settings > API keys or with `POST /v1/api-keys` (shown once, stored hashed). A key holds a chosen list of permissions (`resource:action`, no wildcards, never `apikey:manage`) and acts for its **owner**, the person who made it: on every request its permissions are cut down to what the owner holds then (a permission the owner lost answers `403` for the key; a deactivated or archived owner makes it answer `401`), with the owner\'s location scope. It can expire, is revoked at once, and records when and from which address it was last used (at most once a minute). Changes made with a key are audited with `actor_type: api_key` and the key\'s id (`actor_ref`). A key never reaches the self-service routes (sessions, MFA: `403`).',
+    '- **Integrations / scripts:** `Authorization: Bearer <prefix>.<secret>`, an API key made in Settings > API keys or with `POST /v1/api-keys` (shown once, stored hashed). A key holds a chosen list of permissions (`resource:action`, no wildcards, never `apikey:manage`) and acts for its **owner**, the person who made it: on every request its permissions are cut down to what the owner holds then (a permission the owner lost answers `403` for the key; a deactivated or archived owner makes it answer `401`), with the owner\'s location scope. It can expire, is revoked at once, and records when and from which address it was last used (at most once a minute). Changes made with a key are audited with `actor_type: api_key` and the key\'s id (`actor_ref`). A key never reaches the self-service routes (sessions, MFA: `403`).',
   );
   doc.info.description = doc.info.description.replace(
     '## Rate limits\nPer tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.',
-    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta; unlimited self-hosted with 0; an organisation can have its own limit). Every answer to an API key carries `RateLimit-Limit` (requests allowed this minute), `RateLimit-Remaining` (left) and `RateLimit-Reset` (seconds until the minute ends). Over the limit the request is refused, before anything is read or written, with `429 too-many-requests` (RFC 9457) and `Retry-After` (seconds). Signed-in people (browser and phone) are not counted by default; health and readiness are never limited. An unlimited organisation\'s answers carry no `RateLimit-*` fields.',
+    '## Rate limits\nPer organisation: all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the limit can differ per installation; an organisation can have its own limit). Every answer to an API key carries `RateLimit-Limit` (requests allowed this minute), `RateLimit-Remaining` (left) and `RateLimit-Reset` (seconds until the minute ends). Over the limit the request is refused, before anything is read or written, with `429 too-many-requests` (RFC 9457) and `Retry-After` (seconds). Signed-in people (browser and phone) are not counted by default; health and readiness are never limited. An unlimited organisation\'s answers carry no `RateLimit-*` fields.',
   );
   C.securitySchemes.bearerApiKey.bearerFormat = '<prefix>.<secret>';
-  C.securitySchemes.bearerApiKey.description = 'API key for integrations and scripts (ED-75): `Authorization: Bearer <prefix>.<secret>`. The permissions chosen when it was made, never more than its owner holds at the time of the request. Counted against the organisation\'s rate limit.';
-  doc['x-problem-codes']['too-many-requests'].description = 'Rate limit exceeded: the organisation\'s API keys used up this minute (ED-75), or a throttle (sign-in, scan lookups). Wait `Retry-After` seconds.';
+  C.securitySchemes.bearerApiKey.description = 'API key for integrations and scripts: `Authorization: Bearer <prefix>.<secret>`. The permissions chosen when it was made, never more than its owner holds at the time of the request. Counted against the organisation\'s rate limit.';
+  doc['x-problem-codes']['too-many-requests'].description = 'Rate limit exceeded: the organisation\'s API keys used up this minute, or a throttle (sign-in, scan lookups). Wait `Retry-After` seconds.';
   if (S_.AuditEntry?.properties?.actor_name) {
-    S_.AuditEntry.properties.actor_name = nstr({ description: 'Who acted, by name as it is now: a person\'s name (or email), an API key\'s name (`actor_type: api_key`, ED-75); `null` for the system or a deleted user or key.' });
+    S_.AuditEntry.properties.actor_name = nstr({ description: 'Who acted, by name as it is now: a person\'s name (or email), an API key\'s name (`actor_type: api_key`); `null` for the system or a deleted user or key.' });
   }
 
   const STATUS = ['active', 'expired', 'revoked', 'disabled'];
@@ -4913,13 +4912,13 @@ S_.Me.required.push('mfa_policy');
   const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise'];
   const MODULES = ['registry', 'custody', 'stocktake', 'maintenance', 'imports', 'reports', 'api_access', 'integrations', 'audit_log'];
   const FEATURES = ['location_scoping', 'saml', 'chat_alerts'];
-  const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).' });
+  const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order); `none`: nothing to pay (Free, or a plan given without payment).' });
   const planKey = (o = {}) => en(PLAN_KEYS, { description: '`free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).', ...o });
   const FORBIDDEN_CODES = ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'];
   const ACCESS_CODES = ['forbidden', 'mfa-enrolment-required', 'tenant-inactive'];
   const opById = (id) => {
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
-    throw new Error(`[M6-PLANS] no operation ${id}`);
+    throw new Error(`No operation ${id}`);
   };
   /** Adds problem codes to an operation's 403 (keeping the shared ones). */
   const add403 = (id, codes, text) => {
@@ -4932,7 +4931,7 @@ S_.Me.required.push('mfa_policy');
   // ---- the organisation's plan (Settings > Plan and billing)
   S_.PlanLimits = obj({
     assets: { type: ['integer', 'null'], minimum: 0, description: 'Active assets the plan allows (retired, disposed and archived assets never count); `null` = no limit.' },
-    users: { type: ['integer', 'null'], minimum: 1, description: 'Login accounts (not archived); `null` = no limit (every plan has unlimited users unless an operator set a limit).' },
+    users: { type: ['integer', 'null'], minimum: 1, description: 'Login accounts (not archived); `null` = no limit (every plan has unlimited users unless your agreement sets a limit).' },
     licenses: { type: ['integer', 'null'], minimum: 0, description: 'Software licence records (not archived); `null` = no limit (Free: 25).' },
   }, ['assets', 'users', 'licenses']);
   S_.PlanUsage = obj({
@@ -4949,34 +4948,34 @@ S_.Me.required.push('mfa_policy');
   S_.PlanOffer = obj({
     key: planKey(),
     name: str({ examples: ['Starter'] }),
-    price: nstr({ description: 'The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price.' }),
+    price: nstr({ description: 'The list price as the screens show it, once prices are set; `null` until then, and the screens show no price.' }),
     limits: S('PlanLimits'),
     includes: arr(str(), { description: 'What the plan includes, one line each.' }),
     features: S('PlanFeatures'),
-    addons_allowed: arr(en(['saml']), { maxItems: 1, description: 'Add-ons an operator may switch on for the plan (`saml` on Pro).' }),
-    api_requests_per_minute: { type: ['integer', 'null'], minimum: 1, description: 'API requests a minute the plan allows (ED-75); `null` = by agreement (Enterprise).' },
+    addons_allowed: arr(en(['saml']), { maxItems: 1, description: 'Add-ons available for the plan (`saml` on Pro).' }),
+    api_requests_per_minute: { type: ['integer', 'null'], minimum: 1, description: 'API requests a minute the plan allows; `null` = by agreement (Enterprise).' },
     by_agreement: bool({ description: 'Limits, price and terms are agreed with us (Enterprise): the screen says "Contact us" and offers no checkout.' }),
     checkout: bool({ description: 'Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro).' }),
   }, ['key', 'name', 'price', 'limits', 'includes', 'features', 'addons_allowed', 'api_requests_per_minute', 'by_agreement', 'checkout']);
   S_.PlanContract = obj({
-    start: ndate({ description: 'Contract start (operator-managed plans).' }),
-    end: ndate({ description: 'Contract end, inclusive. Operators get a reminder 30 and 7 days before it.' }),
-    grace_ends_on: ndate({ description: 'After `end` without renewal the plan keeps working until this day (inclusive; `PLAN_GRACE_DAYS`, 14 by default, or the organisation\'s own); after it the Free limits apply.' }),
+    start: ndate({ description: 'Contract start (agreement plans).' }),
+    end: ndate({ description: 'Contract end, inclusive. ' }),
+    grace_ends_on: ndate({ description: 'After `end` without renewal the plan keeps working until this day (inclusive; 14 days by default, or as agreed); after it the Free limits apply.' }),
   }, ['start', 'end', 'grace_ends_on']);
   S_.OrganisationPlan = obj({
     plan: obj({ key: planKey(), name: str({ examples: ['Free'] }) }, ['key', 'name'], { description: 'The plan in force now (Free once a contract lapsed).' }),
     payment: PAYMENT,
     managed_by_account_manager: bool({ description: '`true` for an invoiced plan: the screen says "Your plan is managed by your account manager" and shows no card form.' }),
     checkout_available: bool({ description: '`true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced.' }),
-    checkout_placeholder: bool({ description: '`true` while the payment provider is the built-in fake (development and tests only, ED-77): the checkout changes the plan without any payment.' }),
+    checkout_placeholder: bool({ description: '`true` while no real payment provider is set up (test installations): the checkout changes the plan without any payment.' }),
     limits: S('PlanLimits'),
     usage: { oneOf: [S('PlanUsage'), { type: 'null' }], description: 'What is in use. Only for the organisation\'s Administrators (`organisation:manage`, organisation-wide); `null` for everybody else.' },
     warnings: arr(en(['assets_near_limit', 'assets_at_limit', 'users_near_limit', 'users_at_limit', 'licenses_near_limit', 'licenses_at_limit', 'contract_ending', 'in_grace', 'lapsed']), { description: '`*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply.' }),
     modules: S('PlanModules'),
     features: S('PlanFeatures'),
     addons: arr(en(['saml'])),
-    api_requests_per_minute: { type: ['integer', 'null'], description: 'The organisation\'s API rate limit (ED-75): its own limit, else the plan\'s, else the server default; `null` = not limited.' },
-    contract: { oneOf: [S('PlanContract'), { type: 'null' }], description: 'Only for an operator-managed plan with a contract, and only for Administrators (`null` for everybody else).' },
+    api_requests_per_minute: { type: ['integer', 'null'], description: 'The organisation\'s API rate limit: its own limit, else the plan\'s, else the server default; `null` = not limited.' },
+    contract: { oneOf: [S('PlanContract'), { type: 'null' }], description: 'Only for an agreement plan with a contract, and only for Administrators (`null` for everybody else).' },
     includes: arr(str(), { description: 'What the plan includes, one line each.' }),
     offers: arr(S('PlanOffer'), { description: 'The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise).' }),
   }, ['plan', 'payment', 'managed_by_account_manager', 'checkout_available', 'checkout_placeholder', 'limits', 'usage', 'warnings', 'modules', 'features', 'addons', 'api_requests_per_minute', 'contract', 'includes', 'offers']);
@@ -4991,7 +4990,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/plan/checkout', 'post', {
     tag: 'Organisation', id: 'checkoutOrganisationPlan', summary: 'Move to a paid plan by card (placeholder checkout)', perm: 'organisation:manage', hasId: false, idem: 'none',
-    description: '**Placeholder until the payment provider is chosen (founder decision F-17, ED-77).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).',
+    description: '**Placeholder until the payment provider is chosen (founder decision F-17).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).',
     body: jsonBody(S('PlanCheckout'), true, { plan: 'starter' }),
     problems: { 403: { codes: [...FORBIDDEN_CODES, 'checkout-unavailable'], text: 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, or no payment provider).' }, 409: { codes: ['conflict'], text: 'Already on this plan, or more active assets in use than the plan allows (retire some first).' } },
     success: { 200: okResp(200, 'The organisation\'s plan, changed.', S('OrganisationPlan'), { replay: false }) },
@@ -5001,7 +5000,7 @@ S_.Me.required.push('mfa_policy');
   const LIMIT_TEXT = 'No permission, or the plan allows no more active assets (`plan-limit-reached`: `Your plan allows N active assets. Retire assets or upgrade.`).';
   for (const id of ['createAsset', 'cloneAsset', 'restoreAsset', 'bulkRestoreAssets', 'updateAsset', 'bulkUpdateAssets', 'createAssetReceipt', 'commitImport', 'commitSnipeItRun']) add403(id, ['plan-limit-reached'], LIMIT_TEXT);
   add403('createLicense', ['plan-limit-reached'], 'No permission, or the plan allows no more software licences (Free: 25; `plan-limit-reached`).');
-  add403('createUser', ['plan-limit-reached', 'plan-feature'], 'No permission, the plan allows no more login accounts (`plan-limit-reached`, only when an operator set a user limit), or a location-scoped role on a plan without location scoping (`plan-feature`).');
+  add403('createUser', ['plan-limit-reached', 'plan-feature'], 'No permission, the plan allows no more login accounts (`plan-limit-reached`, only when your agreement sets a user limit), or a location-scoped role on a plan without location scoping (`plan-feature`).');
   add403('updateUser', ['plan-feature'], 'No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept).');
   add403('addUserRoleAssignment', ['plan-feature'], 'No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`).');
   // Module flags: every operation of a module's tag (and the API keys) names its module; a module the plan leaves out
@@ -5024,19 +5023,19 @@ S_.Me.required.push('mfa_policy');
   S_.Problem.properties.feature = str({ description: 'Extension member of `403 plan-feature`: the module or feature the plan lacks (`location_scoping`, `reports`...).' });
   S_.Problem.properties.email = str({ description: 'Extension member of `403 second-free-organisation`: the verified email.' });
   S_.Problem.properties.organisation_name = str({ description: 'Extension member of `403 second-free-organisation`: the organisation waiting to be created.' });
-  S_.Problem.properties.approval_requested = bool({ deprecated: true, description: 'Extension member of `403 second-free-organisation`. **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).' });
+  S_.Problem.properties.approval_requested = bool({ deprecated: true, description: 'Extension member of `403 second-free-organisation`. **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).' });
   S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`).' });
   doc.info.description = doc.info.description.replace(
     /## Rate limits\nPer organisation \(ED-75\): all API keys of an organisation together may make a number of requests per minute \(a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta;/,
-    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro 600; ED-77), else for Enterprise its own limit or the installation default `RATE_LIMIT_PER_MINUTE`;',
+    '## Rate limits\nPer organisation: all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro 600), else for Enterprise its own limit or the installation default `RATE_LIMIT_PER_MINUTE`;',
   );
-  doc.info.description += '\n\n## Plans and limits (ED-77)\nEvery organisation has a plan (`GET /v1/plan`): Free (250 active assets, 25 software licences), Starter (500), Pro (2,500), Enterprise (by agreement). Every organisation starts on Free; an operator sets another plan (there is no exemption). Only active assets count: retired, disposed and archived assets never do. At the limit, adding active assets (create, clone, receipts, restore, a status out of Retired, imports, the Snipe-IT importer) is refused with `403 plan-limit-reached`; reading, exporting, checking in, retiring and archiving always work. A module or feature the plan does not include answers `403 plan-feature` (`x-plan-module` names an operation\'s module).';
+  doc.info.description += '\n\n## Plans and limits\nEvery organisation has a plan (`GET /v1/plan`): Free (250 active assets, 25 software licences), Starter (500), Pro (2,500), Enterprise (by agreement). Every organisation starts on Free. Only active assets count: retired, disposed and archived assets never do. At the limit, adding active assets (create, clone, receipts, restore, a status out of Retired, imports, the Snipe-IT importer) is refused with `403 plan-limit-reached`; reading, exporting, checking in, retiring and archiving always work. A module or feature the plan does not include answers `403 plan-feature` (`x-plan-module` names an operation\'s module).';
 
   // ---- operator console: the Plan action, the funnel (the approval of a second Free organisation was removed in 0.6.7)
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or not enabled on this server.' };
   S_.OperatorPlan = obj({
     key: planKey({ examples: ['free'] }),
     name: str({ examples: ['Free'] }),
@@ -5055,7 +5054,7 @@ S_.Me.required.push('mfa_policy');
     contract_end: ndate({ description: 'Inclusive. Reminders to the operators 30 and 7 days before; after it, without renewal, the grace and then the Free limits.' }),
     grace_days: { type: ['integer', 'null'], minimum: 0, maximum: 365, description: '`null` = the server default (`PLAN_GRACE_DAYS`, 14).' },
     note: nstr({ maxLength: 500, description: 'Invoice or purchase order number, or anything the next operator should know.' }),
-    signup_email: nstr({ description: 'The verified email that created the organisation through self-service sign-up (decision 30).' }),
+    signup_email: nstr({ description: 'The verified email that created the organisation through self-service sign-up.' }),
     effective: S('OrganisationPlanSummary'),
     updated_at: ndt(),
     updated_by: nstr({ description: 'The operator (email) or `checkout` / `signup`.' }),
@@ -5090,7 +5089,7 @@ S_.Me.required.push('mfa_policy');
       hundred_assets: int({ minimum: 0 }),
       first_label_printed: int({ minimum: 0 }),
     }, ['signup_started', 'email_verified', 'organisation_created', 'checkout_completed', 'first_asset', 'hundred_assets', 'first_label_printed']),
-  }, ['days', 'since', 'counts'], { description: 'The self-service activation funnel (M6-TOPS-01): counts only.' });
+  }, ['days', 'since', 'counts'], { description: 'The self-service activation funnel: counts only.' });
 
   addOp('/v1/operator/organisations/{id}/plan', 'get', {
     tag: 'Operator', id: 'getOperatorOrganisationPlan', summary: 'An organisation\'s plan settings', params: [ID], extensions: OPERATOR,
@@ -5100,7 +5099,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/operator/organisations/{id}/plan', 'put', {
     tag: 'Operator', id: 'setOperatorOrganisationPlan', summary: 'Set an organisation\'s plan (Plan action)', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: 'Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan\'s billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after).',
+    description: 'Sets the plan by hand: the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan\'s billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after).',
     body: jsonBody(S('OperatorPlanUpdate'), true, { plan_key: 'pro', payment: 'invoiced', asset_limit: 4000, addons: ['saml'], contract_start: '2027-01-01', contract_end: '2027-12-31', note: 'PO 2026-118' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation'], text: 'An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free.' } },
     success: { 200: okResp(200, 'The new plan settings.', S('OperatorPlanDetail'), { replay: false }) },
@@ -5113,13 +5112,13 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The funnel.', S('OperatorFunnel'), { replay: false }) },
   });
   const auditAction = S_.OperatorAuditEvent.properties.action;
-  auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
+  auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set`, `operator.signup.free_approved` (only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `plan.changed` (a card plan activated by a verified Razorpay payment), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
 
   // ---- self-service sign-up (public), in two steps (ED-78 and its amendment of 2026-12-09)
   const SIGNUP_403 = { codes: ['signup-disabled'], text: 'Sign-up is switched off on this server.' };
   const SIGNUP_429 = { codes: ['too-many-requests'], text: 'Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`.' };
   S_.SignupStatus = obj({
-    enabled: bool({ description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Sign up" and "Create an organisation".' }),
+    enabled: bool({ description: '`false`: the server takes no sign-ups; the web hides "Sign up" and "Create an organisation".' }),
     form_token: nstr({ description: 'Send back unchanged in `POST /v1/signup` (a signed timestamp: a form sent back within 3 seconds, or after a day, is not taken). `null` when sign-up is off.' }),
   }, ['enabled', 'form_token']);
   S_.SignupRequest = obj({
@@ -5128,21 +5127,21 @@ S_.Me.required.push('mfa_policy');
     password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'The password policy of the sign-in applies (`GET /v1/auth/password-policy`).' }),
     form_token: str({ minLength: 10, maxLength: 1000, description: 'From `GET /v1/signup`.' }),
     website: str({ maxLength: 200, description: 'Leave empty. A field people never see: a form that fills it is taken as a robot\'s (answered the same, nothing sent).' }),
-    accept_terms: bool({ const: true, description: '[0.8.5, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept with the sign-up and on the login it creates or joins (exported with the organisation\'s data, Users file).' }),
+    accept_terms: bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts are kept with the sign-up and on the login it creates or joins (exported with the organisation\'s data, Users file).' }),
   }, ['display_name', 'email', 'password', 'form_token', 'accept_terms'], { additionalProperties: false, description: 'Your own details only: the organisation comes in the second step, after the email is verified.' });
   S_.SignupAccepted = obj({
     status: en(['verification_sent']),
     email: str({ format: 'email' }),
   }, ['status', 'email'], { description: 'Always the same answer, whatever happened (the address is never confirmed or denied to the sender): a mail with a link goes to the address when it may sign up.' });
   S_.SignupResend = obj({ email: str({ format: 'email', maxLength: 320 }) }, ['email'], { additionalProperties: false });
-  const TOKEN = str({ minLength: 16, maxLength: 1000, description: 'From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).' });
+  const TOKEN = str({ minLength: 16, maxLength: 1000, description: 'From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`).' });
   const ORG_NAME = str({ minLength: 1, maxLength: 200, description: 'The organisation\'s name (shown in the app, in mails and on labels; it can be changed later).' });
   S_.SignupToken = obj({ token: TOKEN }, ['token'], { additionalProperties: false });
   S_.SignupPassword = obj({
     token: str({ minLength: 16, maxLength: 1000, description: 'From the link in the mail (a sign-in\'s token is refused: `403`).' }),
     password: str({ format: 'password', minLength: 1, maxLength: 1024 }),
   }, ['token', 'password'], { additionalProperties: false });
-  const BROWSER_ZONE = str({ maxLength: 100, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The browser\'s time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation\'s day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.' });
+  const BROWSER_ZONE = str({ maxLength: 100, examples: ['Asia/Kolkata'], description: 'The browser\'s time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation\'s day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.' });
   S_.SignupOrganisationCreate = obj({ token: TOKEN, organisation_name: ORG_NAME, time_zone: BROWSER_ZONE }, ['token', 'organisation_name'], { additionalProperties: false });
   S_.SignupJoin = obj({
     token: TOKEN,
@@ -5164,26 +5163,26 @@ S_.Me.required.push('mfa_policy');
     email: str({ format: 'email', description: 'The verified email (of the link, or of the sign-in).' }),
     display_name: str(),
     organisation_name: nstr({ description: 'The organisation waiting for a paid plan (a refused creation of a second Free organisation); `null` otherwise.' }),
-    approval_requested: bool({ deprecated: true, description: '**Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).' }),
+    approval_requested: bool({ deprecated: true, description: '**Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).' }),
     checkout_available: bool({ description: 'A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen).' }),
-    finish_by: ndt({ description: 'Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app.' }),
-    password_confirmed: bool({ description: 'The holder of the link confirmed the password chosen at sign-up, or set a new one (ED-78, 2026-12-09). While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app.' }),
+    finish_by: ndt({ description: 'Sign-up: until when the link works for this step (7 days after it was first opened). `null` in the app.' }),
+    password_confirmed: bool({ description: 'The holder of the link confirmed the password chosen at sign-up, or set a new one. While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app.' }),
     invitations: arr(S('OpenInvitation'), { description: 'Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out.' }),
   }, ['email', 'display_name', 'organisation_name', 'approval_requested', 'checkout_available', 'finish_by', 'password_confirmed', 'invitations'], { description: 'The second step: create an organisation, or join one that invited the email.' });
   const TOKEN_404 = { codes: ['token-invalid'], text: 'Unknown link, or the sign-up was already finished.' };
   const TOKEN_410 = { codes: ['token-expired'], text: 'The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in\'s token after its 30 minutes: sign in again.' };
   const SIGNED_IN = { 201: { description: 'Done: the person is signed in there.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } };
-  const SECOND_FREE = 'One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner.';
+  const SECOND_FREE = 'One Free organisation per person: when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no approval step: `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`.';
 
   addOp('/v1/signup', 'get', {
     tag: 'Sign-up', id: 'getSignupStatus', summary: 'Whether sign-up is open, and a form token', anon: true, noAuthError: true, hasId: false,
-    description: 'Public. Whether this server takes self-service sign-ups (`SIGNUP_ENABLED`: on in development and tests, off in production until the launch) and a fresh form token for the timing check.',
+    description: 'Public. Whether this server takes self-service sign-ups and a fresh form token for the timing check.',
     problems: { 429: SIGNUP_429 },
     success: { 200: okResp(200, 'Sign-up status.', S('SignupStatus'), { replay: false }) },
   });
   addOp('/v1/signup', 'post', {
     tag: 'Sign-up', id: 'signUp', summary: 'Sign up with your own details (the email is verified first)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
+    description: 'Public. The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
     body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '', accept_terms: true }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'A field is missing or wrong; the Terms of Service and Privacy policy not accepted at `/accept_terms`; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
     success: { 202: okResp(202, 'A verification link was mailed (if the address may sign up).', S('SignupAccepted'), { replay: false }) },
@@ -5197,28 +5196,28 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/signup/verify', 'post', {
     tag: 'Sign-up', id: 'verifySignup', summary: 'Verify the email: the second step', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link\'s (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.',
+    description: 'Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person 7 days to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link\'s (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.',
     body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'The second step.', S('CreateOrganisationStep'), { replay: false }) },
   });
   addOp('/v1/signup/password', 'post', {
     tag: 'Sign-up', id: 'confirmSignupPassword', summary: 'Confirm the password you chose at sign-up', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`); too many wrong ones answer `429`. Only the link\'s token (`403` for a sign-in\'s).',
+    description: 'Public. The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`); too many wrong ones answer `429`. Only the link\'s token (`403` for a sign-in\'s).',
     body: jsonBody(S('SignupPassword'), true, { token: 'tok_from_the_email_link_example_only', password: 'correct horse battery staple' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'forbidden'], text: 'Sign-up is off, or the token is a sign-in\'s.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'Not the password chosen at sign-up (`/password`, code `incorrect`).' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'Confirmed: the step, `password_confirmed` true.', S('CreateOrganisationStep'), { replay: false }) },
   });
   addOp('/v1/signup/password/new', 'post', {
     tag: 'Sign-up', id: 'setSignupPassword', summary: 'Set a new password for your sign-up', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-78, 2026-12-09). "Forgot the password you chose? Set a new one": the holder of the link (the mailbox) replaces the sign-up\'s password under the sign-in\'s password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link\'s token (`403` for a sign-in\'s).',
+    description: 'Public. "Forgot the password you chose? Set a new one": the holder of the link (the mailbox) replaces the sign-up\'s password under the sign-in\'s password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link\'s token (`403` for a sign-in\'s).',
     body: jsonBody(S('SignupPassword'), true, { token: 'tok_from_the_email_link_example_only', password: 'a new long passphrase of mine' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'forbidden'], text: 'Sign-up is off, or the token is a sign-in\'s.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'The password policy (`/password`: `too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'Set: the step, `password_confirmed` true.', S('CreateOrganisationStep'), { replay: false }) },
   });
   addOp('/v1/signup/organisation', 'post', {
     tag: 'Sign-up', id: 'createSignupOrganisation', summary: 'Create your organisation (Free)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. ' + SECOND_FREE + ' Limits per day of organisations created per email and per address (`429`, recorded in the security log).',
+    description: 'Public. Creates the organisation in seconds on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. ' + SECOND_FREE + ' Limits per day of organisations created per email and per address (`429`, recorded in the security log).',
     body: jsonBody(S('SignupOrganisationCreate'), true, { token: 'tok_from_the_email_link_example_only', organisation_name: 'Oak Valley School' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'second-free-organisation', 'signup-password-required'], text: 'Sign-up is off, the email already created a Free organisation, or the password was not confirmed from the link yet.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token, or no organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7).' }, 429: SIGNUP_429 },
     success: SIGNED_IN,
@@ -5233,19 +5232,19 @@ S_.Me.required.push('mfa_policy');
   S_.SignupFederatedRequest = obj({
     ticket: str({ minLength: 16, maxLength: 4000, description: '`federated.ticket` of the `signup_details_required` answer of `POST /v1/auth/federated/callback` (30 minutes).' }),
     display_name: str({ minLength: 1, maxLength: 200, description: 'Your name (the provider\'s is a suggestion).' }),
-    password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'Every account keeps a password (ED-98): it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.' }),
+    password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'Every account keeps a password: it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.' }),
     accept_terms: bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise), recorded as for `POST /v1/signup`.' }),
   }, ['ticket', 'display_name', 'password', 'accept_terms'], { additionalProperties: false });
   addOp('/v1/signup/federated', 'post', {
     tag: 'Sign-up', id: 'signUpFederated', summary: 'Sign up with Google or Microsoft (the provider verified the email)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (ED-98). After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.',
+    description: 'Public. After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.',
     body: jsonBody(S('SignupFederatedRequest'), true, { ticket: 'fx.sealed-ticket-example-only', display_name: 'Ana Silva', password: 'correct horse battery staple', accept_terms: true }),
     problems: { 400: { codes: ['federated-state-invalid', 'bad-request'], text: 'The ticket expired or is not ours.' }, 403: { codes: ['signup-disabled', 'federated-email-unverified'], text: 'Sign-up is off, or the ticket\'s email was not verified by the provider.' }, 422: { codes: ['validation'], text: 'A field is missing or wrong; the Terms not accepted at `/accept_terms`; a rejected password at `/password`.' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'The second step (`signup_organisation_required`).', S('LoginResponse'), { replay: false }) },
   });
   addOp('/v1/signup/checkout', 'post', {
     tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create your organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
+    description: 'Public. **Placeholder until the payment provider is chosen (F-17):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
     body: jsonBody(S('SignupCheckout'), true, { token: 'tok_from_the_email_link_example_only', plan: 'starter', organisation_name: 'Pine Ridge School' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'checkout-unavailable', 'signup-password-required'], text: 'Sign-up is off, there is no payment provider, or the password was not confirmed from the link yet.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token or plan, or no organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7).' }, 429: SIGNUP_429 },
     success: SIGNED_IN,
@@ -5258,8 +5257,8 @@ S_.Me.required.push('mfa_policy');
     time_zone: BROWSER_ZONE,
   }, ['organisation_name'], { additionalProperties: false });
   S_.NewOrganisationJoin = obj({ invitation_id: uuid('`id` of one of the step\'s `invitations`.') }, ['invitation_id'], { additionalProperties: false });
-  const IN_APP = 'Browser sessions only (the web\'s user menu), not on an organisation\'s own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).';
-  const SWITCHES = ' The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations).';
+  const IN_APP = 'Browser sessions only (the web\'s user menu), not on an organisation\'s own hostname (`403`); when sign-up is switched off it is refused like the public sign-up (`403 signup-disabled`).';
+  const SWITCHES = ' The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations).';
   const SWITCHED = (code) => ({ [code]: { description: 'Done: the browser session is now the new organisation\'s (with the new session cookie).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('SwitchOrganisationResponse') } } } });
   const IN_APP_403 = { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled'], text: 'Not a browser session, a bad CSRF token, a limited session, an organisation\'s own hostname, or sign-up is off.' };
   addOp('/v1/auth/new-organisation', 'get', {
@@ -5270,7 +5269,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/new-organisation', 'post', {
     tag: 'Auth', id: 'createNewOrganisation', summary: 'Create an organisation and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
+    description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person: `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
     body: jsonBody(S('NewOrganisationCreate'), true, { organisation_name: 'Pine Ridge School' }),
     problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled', 'second-free-organisation', 'checkout-unavailable'], text: 'Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan.' }, 422: { codes: ['validation'], text: 'No organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.6).' }, 429: SIGNUP_429 },
     success: SWITCHED(201),
@@ -5283,24 +5282,24 @@ S_.Me.required.push('mfa_policy');
     success: SWITCHED(200),
   });
   for (const code of ['token-invalid', 'token-expired']) {
-    doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`, ED-78).';
+    doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`).';
   }
   // 0.8.6 (AUDIT B.129, lawyer brief F-6, founder decision 2026-12-18): a signed-in person's new login carries their
   // acceptance of the Terms of Service and the Privacy policy in force, or the person is asked again
-  const TERMS_CARRY = ' Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person\'s acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`).';
-  const ACCEPT_TERMS_IN_APP = bool({ const: true, description: '[0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person\'s acceptance of the texts in force is carried over.' });
+  const TERMS_CARRY = ' Since 0.8.6 the new login is recorded with the person\'s acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`).';
+  const ACCEPT_TERMS_IN_APP = bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person\'s acceptance of the texts in force is carried over.' });
   S_.NewOrganisationCreate.properties.accept_terms = ACCEPT_TERMS_IN_APP;
   S_.NewOrganisationJoin.properties.accept_terms = ACCEPT_TERMS_IN_APP;
-  S_.CreateOrganisationStep.properties.terms_acceptance_required = bool({ example: false, description: '[0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person\'s logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. In a sign-up\'s own step (0.8.7): true only when the sign-up holds no acceptance of the texts in force (a sign-up from before 0.8.5, or the texts changed since); false: the sign-up\'s acceptance is used.' });
+  S_.CreateOrganisationStep.properties.terms_acceptance_required = bool({ example: false, description: 'Creating or joining here needs `accept_terms: true`: none of the signed-in person\'s logins accepted the Terms of Service and the Privacy policy in force (never, or only an older version). False: their acceptance is copied to the new login. In a sign-up\'s own step (0.8.7): true only when the sign-up holds no acceptance of the texts in force (a sign-up from before 0.8.5, or the texts changed since); false: the sign-up\'s acceptance is used.' });
   S_.CreateOrganisationStep.required.push('terms_acceptance_required');
   for (const id of ['createNewOrganisation', 'joinNewOrganisationInvitation']) opById(id).description += TERMS_CARRY;
-  // 0.8.7 (AUDIT B.131, lawyer brief F-6): a sign-up's second step by the same rule when its request holds no acceptance
+  // 0.8.7 (AUDIT B.131): a sign-up's second step by the same rule when its request holds no acceptance
   // of the texts in force (a sign-up from before 0.8.5, or the texts changed since)
-  const TERMS_SIGNUP = ' Since 0.8.7 (lawyer brief F-6) the login gets the sign-up\'s acceptance of the Terms of Service and the Privacy policy when it is of the version in force (`LEGAL_TERMS_VERSION`); when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).';
-  const ACCEPT_TERMS_SIGNUP = bool({ const: true, description: '[0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.' });
+  const TERMS_SIGNUP = ' Since 0.8.7 the login gets the sign-up\'s acceptance of the Terms of Service and the Privacy policy when it is of the version in force; when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).';
+  const ACCEPT_TERMS_SIGNUP = bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.' });
   for (const name of ['SignupOrganisationCreate', 'SignupJoin', 'SignupCheckout']) S_[name].properties.accept_terms = ACCEPT_TERMS_SIGNUP;
   for (const id of ['createSignupOrganisation', 'joinSignupInvitation', 'checkoutSignup']) opById(id).description += TERMS_SIGNUP;
-  doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.' });
+  doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up in two steps: your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.' });
 }
 // [M6-PLANS] END
 
@@ -5310,7 +5309,7 @@ S_.Me.required.push('mfa_policy');
 {
   const opById = (id) => {
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
-    throw new Error(`[M6-RAZORPAY] no operation ${id}`);
+    throw new Error(`No operation ${id}`);
   };
   const CARD_PLAN = en(['starter', 'pro']);
   const INTERVAL = en(['monthly', 'yearly'], { description: 'How often the plan is paid. Default `monthly`.' });
@@ -5327,7 +5326,7 @@ S_.Me.required.push('mfa_policy');
   S_.PlanOfferPrices = obj({
     monthly: nref('PlanPrice'),
     yearly: nref('PlanPrice'),
-  }, ['monthly', 'yearly'], { description: 'The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet").' });
+  }, ['monthly', 'yearly'], { description: 'The price per interval; `null` = no price is set yet, and that interval cannot be bought ("Prices are not set yet").' });
   S_.PlanOffer.properties.prices = { oneOf: [S('PlanOfferPrices'), { type: 'null' }], description: 'Card plans (Starter, Pro): the prices of the payment provider. `null` for Free and Enterprise.' };
   S_.PlanOffer.required.push('prices');
 
@@ -5355,14 +5354,14 @@ S_.Me.required.push('mfa_policy');
     update_payment_url: nstr({ examples: ['https://rzp.io/i/EXAMPLEonly'], description: 'Razorpay\'s page to authorise a new payment method after a failed payment; `null` otherwise.' }),
   }, ['provider', 'subscription_id', 'status', 'plan', 'interval', 'payment_state', 'current_period_end', 'renews_on', 'cancel_at_period_end', 'update_payment_url'], { description: 'The card subscription behind a plan paid through Razorpay (Administrators only).' });
   S_.PlanSoftLimit = obj({
-    assets_ceiling: int({ minimum: 0, examples: [600], description: 'Active assets allowed while the soft limit runs (`PLAN_SOFT_LIMIT_PERCENT`, 20 %, above the limit).' }),
+    assets_ceiling: int({ minimum: 0, examples: [600], description: 'Active assets allowed while the soft limit runs (20 % above the limit).' }),
     over_since: dt({ description: 'When the organisation went over its active-asset limit.' }),
-    ends_at: dt({ description: 'From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (`PLAN_SOFT_LIMIT_DAYS`, 30 days).' }),
-  }, ['assets_ceiling', 'over_since', 'ends_at'], { description: 'The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit.' });
+    ends_at: dt({ description: 'From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (after 30 days).' }),
+  }, ['assets_ceiling', 'over_since', 'ends_at'], { description: 'The soft asset limit of a paid card plan (Starter or Pro paid by card) while the organisation is over its active-asset limit.' });
   const plan = S_.OrganisationPlan;
-  plan.properties.payment_provider = en(['none', 'fake', 'razorpay'], { description: 'The payment provider of this server: `razorpay` (card plans through Razorpay Checkout), `fake` (development and tests: no payment), `none`.' });
+  plan.properties.payment_provider = en(['none', 'fake', 'razorpay'], { description: 'The payment provider of this server: `razorpay` (card plans through Razorpay Checkout), `fake` (test installations: no payment), `none`.' });
   plan.properties.subscription = { oneOf: [S('CardSubscription'), { type: 'null' }], description: 'The Razorpay subscription of a card plan; only for Administrators (`null` for everybody else and for plans not paid through Razorpay).' };
-  plan.properties.soft_limit = { oneOf: [S('PlanSoftLimit'), { type: 'null' }], description: '`null` unless a paid card plan is over its active-asset limit (the soft limit runs, ED-79).' };
+  plan.properties.soft_limit = { oneOf: [S('PlanSoftLimit'), { type: 'null' }], description: '`null` unless a paid card plan is over its active-asset limit (the soft limit runs).' };
   plan.properties.checkout = { ...S('ProviderCheckout'), description: 'Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet.' };
   plan.required.push('payment_provider', 'subscription', 'soft_limit');
   const warnings = plan.properties.warnings;
@@ -5408,40 +5407,40 @@ S_.Me.required.push('mfa_policy');
     cancel_at_period_end: bool(),
     payment_failed_at: ndt(),
     created_at: dt(),
-  }, ['provider', 'subscription_id', 'status', 'plan', 'interval', 'verified_at', 'current_period_end', 'cancel_at_period_end', 'payment_failed_at', 'created_at'], { description: 'Read-only: the organisation\'s newest Razorpay subscription (ED-79). Change or refund it on the Razorpay dashboard.' });
+  }, ['provider', 'subscription_id', 'status', 'plan', 'interval', 'verified_at', 'current_period_end', 'cancel_at_period_end', 'payment_failed_at', 'created_at'], { description: 'Read-only: the organisation\'s newest Razorpay subscription. Change or refund it on the Razorpay dashboard.' });
   S_.OperatorPlanDetail.properties.subscription = { oneOf: [S('OperatorPlanSubscription'), { type: 'null' }], description: 'The organisation\'s newest Razorpay subscription; `null` when it never paid by card through Razorpay.' };
   S_.OperatorPlanDetail.required.push('subscription');
 
   // ---- the plan page
   const checkout = opById('checkoutOrganisationPlan');
   checkout.summary = 'Move to a paid plan by card';
-  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay\'s three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay\'s signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` ("Prices are not set yet"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).';
+  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay\'s three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay\'s signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` ("Prices are not set yet"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).';
   checkout.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan).');
   checkout.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
-  checkout.responses['200'].description = 'The organisation\'s plan: changed (the fake provider), or unchanged with `checkout` (Razorpay: pay first).';
+  checkout.responses['200'].description = 'The organisation\'s plan: changed, or unchanged with `checkout` (Razorpay: pay first).';
 
   addOp('/v1/plan/checkout/confirm', 'post', {
     tag: 'Organisation', id: 'confirmOrganisationPlanCheckout', summary: 'Confirm a Razorpay payment and change the plan', perm: 'organisation:manage', hasId: false, idem: 'none', conflict: false,
-    description: 'After Razorpay Checkout\'s success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation\'s id is refused like a bad signature), that `razorpay_signature` is Razorpay\'s HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.',
+    description: 'After Razorpay Checkout\'s success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation\'s id is refused like a bad signature), that `razorpay_signature` is Razorpay\'s HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`plan.changed`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.',
     body: jsonBody(S('PlanCheckoutConfirm'), true, { razorpay_payment_id: 'pay_EXAMPLEonly0001', razorpay_subscription_id: 'sub_EXAMPLEonly0001', razorpay_signature: '5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e' }),
     problems: { 400: VERIFY_400, 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], text: 'No `organisation:manage`, or this server does not use Razorpay (`checkout-unavailable`).' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'The organisation\'s plan, changed.', S('OrganisationPlan'), { replay: false }) },
   });
   addOp('/v1/plan/subscription/cancel', 'post', {
     tag: 'Organisation', id: 'cancelOrganisationSubscription', summary: 'Cancel the card subscription at the end of the period', perm: 'organisation:manage', hasId: false, idem: 'none',
-    description: 'Cancels the organisation\'s Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.',
+    description: 'Cancels the organisation\'s Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the 7-day grace period and the Free limits. Audited (`plan.subscription_cancelled`). Choosing a plan again before the end starts a new subscription.',
     problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'], text: 'No `organisation:manage`.' }, 404: { codes: ['not-found'], text: 'This server does not use Razorpay.' }, 409: { codes: ['conflict'], text: 'No card subscription to cancel, or it is already cancelled at the period end.' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'The organisation\'s plan (`subscription.cancel_at_period_end` is `true`).', S('OrganisationPlan'), { replay: false }) },
   });
   addOp('/v1/plan/invoices', 'get', {
     tag: 'Organisation', id: 'listOrganisationInvoices', summary: 'The card plan\'s invoices (receipts)', perm: 'organisation:manage', hasId: false,
-    description: 'The invoices Razorpay made for the organisation\'s subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay\'s hosted invoice page. Empty without Razorpay. GST invoices are Razorpay\'s (the product never makes invoices, ED-77).',
+    description: 'The invoices Razorpay made for the organisation\'s subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay\'s hosted invoice page. Empty without Razorpay. GST invoices are Razorpay\'s (the product never makes invoices).',
     problems: { 502: PROVIDER_502 },
     success: { 200: okResp(200, 'The invoices.', S('PlanInvoiceList'), { replay: false }) },
   });
 
   // ---- the webhook
-  doc.tags.push({ name: 'Billing', description: 'The payment provider\'s webhook (Razorpay, ED-79). Called by Razorpay, never by clients.' });
+  doc.tags.push({ name: 'Billing', description: 'The payment provider\'s webhook (Razorpay). Called by Razorpay, never by clients.' });
   S_.RazorpayWebhookEvent = obj({
     entity: str({ examples: ['event'] }),
     account_id: str({ examples: ['acc_EXAMPLEonly0001'] }),
@@ -5457,10 +5456,10 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/billing/razorpay/webhook', 'post', {
     tag: 'Billing', id: 'receiveRazorpayWebhook', summary: 'Razorpay webhook', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
     params: [
-      { name: 'X-Razorpay-Signature', in: 'header', required: true, description: 'Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
+      { name: 'X-Razorpay-Signature', in: 'header', required: true, description: 'Hex HMAC-SHA256 of the raw body under the webhook secret, checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
       { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
     ],
-    description: '**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation\'s plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.',
+    description: '**Public, called by Razorpay only**: no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation\'s plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the 7-day grace period and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.',
     body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'subscription.charged', contains: ['subscription', 'payment'], payload: { subscription: { entity: { id: 'sub_EXAMPLEonly0001', status: 'active' } } }, created_at: 1765359000 }),
     problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'This server does not use Razorpay.' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
@@ -5469,21 +5468,21 @@ S_.Me.required.push('mfa_policy');
 
   // ---- paid creation in sign-up and in the app: pay first with Razorpay
   const PAYMENT_REQUIRED = { description: 'Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay\'s three values.', headers: { 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('PaymentRequired') } } };
-  const PAY_TEXT = ' **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up\'s subscription, Razorpay\'s signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly.';
+  const PAY_TEXT = ' **Razorpay**: the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up\'s subscription, Razorpay\'s signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly.';
   const signupCheckout = opById('checkoutSignup');
   signupCheckout.summary = 'Create your organisation on a paid plan';
-  signupCheckout.description = 'Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment.' + PAY_TEXT + ' Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.';
+  signupCheckout.description = 'Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in.' + PAY_TEXT + ' Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.';
   signupCheckout.responses['202'] = PAYMENT_REQUIRED;
   signupCheckout.responses['400'] = specificProblem('400', ['bad-request', 'payment-verification-failed'], 'Malformed body, or the payment could not be verified (`payment-verification-failed`).');
   signupCheckout.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
   const inApp = opById('createNewOrganisation');
-  inApp.description = inApp.description.replace('on Free, or on a paid plan through the placeholder checkout.', 'on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once).' + PAY_TEXT.replace('for this sign-up', 'for this person'));
+  inApp.description = inApp.description.replace('on Free, or on a paid plan through the placeholder checkout.', 'on Free, or on a paid plan (`plan` starter / pro).' + PAY_TEXT.replace('for this sign-up', 'for this person'));
   inApp.responses['202'] = PAYMENT_REQUIRED;
   inApp.responses['400'] = specificProblem('400', ['bad-request', 'payment-verification-failed'], 'Malformed body, or the payment could not be verified (`payment-verification-failed`).');
   inApp.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
-  S_.NewOrganisationCreate.properties.plan.description = 'Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; the fake provider in development and tests: at once; `403 checkout-unavailable` without a provider).';
+  S_.NewOrganisationCreate.properties.plan.description = 'Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; on a test installation: at once; `403 checkout-unavailable` without a provider).';
 
-  doc.info.description += '\n\n## Paying by card: Razorpay (ED-79)\nStarter and Pro are paid by card, UPI or net banking through Razorpay subscriptions (monthly or yearly, renewed automatically). `POST /v1/plan/checkout` answers a `checkout` for Razorpay Checkout; after the payment, `POST /v1/plan/checkout/confirm` (or Razorpay\'s signed webhook) changes the plan; the browser\'s word is never enough. A failed renewal keeps the plan for a grace period (`BILLING_PAYMENT_GRACE_DAYS`, 7) and notifies the Administrators; after it, the Free limits apply. Over the active-asset limit, a Starter or Pro plan paid by card has a soft limit (`soft_limit`: 30 days, up to 20 % more) before adding is refused.';
+  doc.info.description += '\n\n## Paying by card: Razorpay\nStarter and Pro are paid by card, UPI or net banking through Razorpay subscriptions (monthly or yearly, renewed automatically). `POST /v1/plan/checkout` answers a `checkout` for Razorpay Checkout; after the payment, `POST /v1/plan/checkout/confirm` (or Razorpay\'s signed webhook) changes the plan; the browser\'s word is never enough. A failed renewal keeps the plan for a grace period of 7 days and notifies the Administrators; after it, the Free limits apply. Over the active-asset limit, a Starter or Pro plan paid by card has a soft limit (`soft_limit`: 30 days, up to 20 % more) before adding is refused.';
 }
 // [M6-RAZORPAY] END
 
@@ -5492,9 +5491,9 @@ S_.Me.required.push('mfa_policy');
 // logins with the same email in other organisations); an Administrator deletes another person's login. Switched off at
 // once, erased after the grace by the scheduler (the person erasure of ED-62), cancellable meanwhile.
 {
-  const GRACE = '`ACCOUNT_DELETION_GRACE_DAYS` (default 7)';
+  const GRACE = '7 days by default';
   const WHAT = 'The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone\'s next request is `401 device-signed-out`), every API key the login created is revoked. ' +
-    `After ${GRACE} the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). ` +
+    `After ${GRACE} the scheduler erases the person's personal data exactly like a data-subject erasure: name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). ` +
     'Kept, without the person\'s details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. ' +
     'Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation\'s only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation.';
   const OTHER = obj({
@@ -5554,13 +5553,13 @@ S_.Me.required.push('mfa_policy');
   const LAST_409 = { codes: ['last-administrator'], text: 'The login is the organisation\'s only active Administrator: make someone else Administrator first, or ask support to delete the organisation.' };
   addOp('/v1/auth/me/deletion', 'get', {
     tag: 'Auth', id: 'getMyAccountDeletion', summary: 'What deleting my account would do', selfService: true, hasId: false,
-    description: 'Before "Delete my account" (ED-80): whether the caller is the organisation\'s only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.',
+    description: 'Before "Delete my account": whether the caller is the organisation\'s only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.',
     problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required', 'tenant-inactive'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
     success: { 200: okResp(200, 'What a deletion would do.', S('AccountDeletionPreview'), { replay: false }) },
   });
   addOp('/v1/auth/me/deletion', 'post', {
     tag: 'Auth', id: 'deleteMyAccount', summary: 'Delete my account', selfService: true, idem: 'none', hasId: false,
-    description: 'The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play\'s account deletion policy, the DPDP Act\'s right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). ' + WHAT +
+    description: 'The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play\'s account deletion policy, the DPDP Act\'s right to erasure). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). ' + WHAT +
       ' A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation\'s audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).',
     body: jsonBody(S('AccountDeletionRequest'), true, { password: 'correct horse battery staple', totp_code: '123456', all_organisations: false }),
     problems: { 403: REAUTH_403, 409: LAST_409, 422: { codes: ['validation'], text: 'No password, or no `totp_code` for a login with two-factor authentication (pointer `/totp_code`).' }, 429: THROTTLED },
@@ -5568,15 +5567,15 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/auth/account-deletion/confirm', 'post', {
     tag: 'Auth', id: 'confirmAccountDeletion', summary: 'Confirm deleting a login in another organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'The link mailed for "all my logins" (ED-80): confirms the deletion of the person\'s login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). ' + WHAT +
-      ' The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72).',
+    description: 'The link mailed for "all my logins": confirms the deletion of the person\'s login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). ' + WHAT +
+      ' The link works once, for 72 hours.',
     body: jsonBody(S('AccountDeletionConfirmRequest'), true, { token: 'tok_from_the_email_link_example_only' }),
     problems: { ...ANON, 404: { codes: ['token-invalid'], text: 'Unknown or used link, or the login is no longer active.' }, 409: LAST_409, 410: { codes: ['token-expired'], text: 'The link expired; ask again from the other organisation.' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed body, or the login\'s code is wrong or was already used.' } },
     success: { 200: okResp(200, 'Deleted (switched off, erasure scheduled), or the login\'s second factor is needed.', S('AccountDeletionConfirmResponse'), { replay: false }) },
   });
   addOp('/v1/auth/account-deletion/cancel', 'post', {
     tag: 'Auth', id: 'cancelAccountDeletion', summary: 'Cancel the deletion of my account', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'The link in the mail of a person\'s own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator\'s deletion has no such link (an Administrator cancels it).',
+    description: 'The link in the mail of a person\'s own deletion, before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator\'s deletion has no such link (an Administrator cancels it).',
     body: jsonBody(S('AccountDeletionCancelRequest'), true, { token: 'tok_from_the_email_link_example_only' }),
     problems: { ...ANON, 404: { codes: ['token-invalid'], text: 'Unknown or used link, or the account was already erased or the deletion cancelled.' }, 410: { codes: ['token-expired'], text: 'Too late: the erasure time has passed.' } },
     success: { 200: okResp(200, 'Cancelled.', S('AccountDeletionCancelResponse'), { replay: false }) },
@@ -5584,26 +5583,26 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/users/{id}/deletion', 'get', {
     tag: 'Access', id: 'getUserDeletion', summary: 'A user\'s scheduled deletion', perm: 'user:read', params: [ID],
-    description: 'The login\'s scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.',
+    description: 'The login\'s scheduled deletion: who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.',
     success: { 200: okResp(200, 'The scheduled deletion.', S('AccountDeletionStatus'), { replay: false }) },
   });
   addOp('/v1/users/{id}/deletion', 'post', {
     tag: 'Access', id: 'deleteUserAccount', summary: 'Delete a user\'s account', perm: 'user:manage', params: [ID],
-    description: 'An Administrator deletes another person\'s login (ED-80; Users > person > Delete account). ' + WHAT + ' The person\'s mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).',
+    description: 'An Administrator deletes another person\'s login (Users > person > Delete account). ' + WHAT + ' The person\'s mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).',
     problems: { 409: { codes: ['last-administrator', 'conflict'], text: 'The user is the organisation\'s only active Administrator (`last-administrator`), it is your own account, the account is already being deleted, or it was never taken up (`conflict`).' } },
     success: { 202: okResp(202, 'The login is switched off and its erasure scheduled.', S('AccountDeletionStatus')) },
   });
   addOp('/v1/users/{id}/deletion', 'delete', {
     tag: 'Access', id: 'cancelUserDeletion', summary: 'Cancel a user\'s deletion', perm: 'user:manage', params: [ID],
-    description: 'Cancels an Administrator\'s deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).',
+    description: 'Cancels an Administrator\'s deletion before the erasure: the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).',
     problems: { 404: { codes: ['not-found'], text: 'No such user, or no deletion is scheduled.' }, 409: { codes: ['conflict'], text: 'The person asked for this deletion themselves.' } },
     success: { 204: okResp(204, 'Cancelled.') },
   });
   const patchUser = (() => {
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === 'updateUser') return op;
-    throw new Error('[M6-MOBL-02] no updateUser');
+    throw new Error('No updateUser');
   })();
-  patchUser.description += ' While the user\'s account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.';
+  patchUser.description += ' While the user\'s account is being deleted the status and the email cannot change (`409`): cancel the deletion first.';
 }
 // [M6-MOBL-02] END
 
@@ -5614,7 +5613,7 @@ S_.Me.required.push('mfa_policy');
 {
   const opOf = (id) => {
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
-    throw new Error(`[M6-LIMITS] no operation ${id}`);
+    throw new Error(`No operation ${id}`);
   };
   const codesOf = (resp, fallback) => resp?.$ref ? (C.responses[resp.$ref.split('/').pop()]['x-problem-codes'] ?? fallback) : (resp?.['x-problem-codes'] ?? fallback);
   const addCodes = (id, status, codes, text, fallback) => {
@@ -5631,16 +5630,16 @@ S_.Me.required.push('mfa_policy');
   S_.PlanQuotas = obj({
     storage_bytes: BYTES({ examples: [1073741824], description: 'As `limits.storage_bytes`.' }),
     audit_retention_months: int({ minimum: 1, examples: [1], description: 'The longest the plan keeps the audit log, in whole months (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed); the organisation may choose less (`PUT /v1/settings/audit-log`), never more.' }),
-    concurrent_imports: int({ minimum: 1, examples: [1], description: 'Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; never above the server\'s `IMPORT_MAX_CONCURRENT`).' }),
+    concurrent_imports: int({ minimum: 1, examples: [1], description: 'Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; an installation may set a lower ceiling).' }),
     concurrent_exports: int({ minimum: 1, examples: [3], description: 'List exports of the whole organisation waiting or being written at the same time; one more is `429 export-quota-exceeded` (Free 3, Starter 5, Pro 8, Enterprise 12). Full data exports are not limited by this.' }),
     import_rows: int({ minimum: 1, examples: [5000], description: 'Data rows one import file may hold (Free 5,000, Starter 25,000, Pro and Enterprise 100,000); a bigger file fails its analysis with a message to split it.' }),
-  }, ['storage_bytes', 'audit_retention_months', 'concurrent_imports', 'concurrent_exports', 'import_rows'], { description: 'The plan\'s quotas besides the counted limits (ED-81): generous, so normal use never meets them.' });
+  }, ['storage_bytes', 'audit_retention_months', 'concurrent_imports', 'concurrent_exports', 'import_rows'], { description: 'The plan\'s quotas besides the counted limits: generous, so normal use never meets them.' });
   S_.AuditRetentionPending = obj({
     months: int({ minimum: 1, examples: [1], description: 'The shorter retention that applies from `purge_from`.' }),
-    purge_from: date({ examples: ['2027-01-09'], description: 'From this day the daily retention run removes the entries older than `months` (the notice period, `AUDIT_RETENTION_NOTICE_DAYS`, 30 days, after the smaller plan took effect).' }),
+    purge_from: date({ examples: ['2027-01-09'], description: 'From this day the daily retention run removes the entries older than `months` (30 days of notice after the smaller plan took effect).' }),
   }, ['months', 'purge_from'], { description: 'A smaller plan keeps the audit log for less time: announced to the Administrators (in the app and by mail), applied only after the notice. Moving to a bigger plan before then ends it.' });
   S_.PlanAuditRetention = obj({
-    max_months: int({ minimum: 1, examples: [1], description: 'The longest the plan keeps the audit log (never above the service\'s `AUDIT_LOG_RETENTION_MONTHS`).' }),
+    max_months: int({ minimum: 1, examples: [1], description: 'The longest the plan keeps the audit log (never above the service\'s own maximum).' }),
     in_force_months: int({ minimum: 1, examples: [36], description: 'The plan maximum the daily retention run applies today: `max_months`, or more while a smaller plan\'s notice runs.' }),
     pending: { oneOf: [S('AuditRetentionPending'), { type: 'null' }], description: '`null` unless a reduction is announced and not applied yet.' },
   }, ['max_months', 'in_force_months', 'pending']);
@@ -5651,7 +5650,7 @@ S_.Me.required.push('mfa_policy');
   const warnings = plan.properties.warnings;
   warnings.items.enum.splice(warnings.items.enum.indexOf('contract_ending'), 0, 'storage_near_limit', 'storage_at_limit', 'storage_over_limit', 'audit_retention_reducing');
   warnings.description += ' `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan\'s storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `storage_over_limit`: the organisation stores more than its plan includes (after a move to a smaller plan or a lapse) since `storage_over_since`: nothing is deleted, new uploads are refused, the Administrators are reminded monthly; `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`.';
-  plan.properties.storage_over_since = ndt({ description: 'ED-81 (amended 2026-12-10): when the organisation went over its plan\'s file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.' });
+  plan.properties.storage_over_since = ndt({ description: 'When the organisation went over its plan\'s file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.' });
   plan.required.push('storage_over_since');
   S_.PlanOffer.properties.quotas = S('PlanQuotas');
   S_.PlanOffer.required.push('quotas');
@@ -5665,16 +5664,16 @@ S_.Me.required.push('mfa_policy');
 
   // ---- where the quotas are enforced
   addCodes('createAttachment', '403', ['storage-limit-reached'], 'No permission, or the plan\'s storage is full (`storage-limit-reached`: "Your plan includes 1 GB of files. Delete files or upgrade."; extension members `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`). Downloading, deleting files and exports always work.', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive']);
-  opOf('createAttachment').description += '\n\nThe file must also fit the organisation\'s plan storage (ED-81: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.';
+  opOf('createAttachment').description += '\n\nThe file must also fit the organisation\'s plan storage (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.';
   opOf('createExport').responses['429'] = specificProblem('429', ['export-quota-exceeded', 'too-many-requests'], 'The organisation already has as many exports waiting or being written as its plan allows (`export-quota-exceeded`: Free 3, Starter 5, Pro 8, Enterprise 12; retry after `Retry-After`), or the general rate limit.');
-  opOf('createExport').description += '\n\nThe whole organisation may have only a few exports waiting or being written at once (its plan\'s `quotas.concurrent_exports`; ED-81), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.';
+  opOf('createExport').description += '\n\nThe whole organisation may have only a few exports waiting or being written at once (its plan\'s `quotas.concurrent_exports`), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.';
 
   // ---- the audit retention setting
   const ALS = S_.AuditLogSettings;
   ALS.properties.retention_months.description = 'How many whole months the organisation keeps its audit log; `null` = as long as its plan allows (`max_months`).';
   ALS.properties.effective_months = ro(int({ minimum: 1, description: 'The retention in force: `retention_months`, never above `in_force_months`.' }));
-  ALS.properties.max_months = ro(int({ minimum: 1, examples: [1], description: 'The longest the organisation may choose: its plan\'s maximum (ED-81; Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.' }));
-  ALS.properties.service_max_months = ro(int({ minimum: 1, examples: [36], description: 'The longest this service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`).' }));
+  ALS.properties.max_months = ro(int({ minimum: 1, examples: [1], description: 'The longest the organisation may choose: its plan\'s maximum (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.' }));
+  ALS.properties.service_max_months = ro(int({ minimum: 1, examples: [36], description: 'The longest this service keeps any audit log.' }));
   ALS.properties.plan = ro(obj({ key: en(['free', 'starter', 'pro', 'enterprise']), name: str({ examples: ['Free'] }) }, ['key', 'name'], { description: 'The plan in force.' }));
   ALS.properties.in_force_months = ro(int({ minimum: 1, description: 'The plan maximum the daily retention run applies today (above `max_months` while a smaller plan\'s notice runs, `pending`).' }));
   ALS.properties.pending = { oneOf: [S('AuditRetentionPending'), { type: 'null' }], readOnly: true, description: 'A smaller plan\'s retention, announced and applied from `purge_from`; `null` when none is pending.' };
@@ -5685,7 +5684,7 @@ S_.Me.required.push('mfa_policy');
   }, ['months', 'available', 'available_on']), { description: 'The choices the screen offers (1, 3, 6, 12, 24 and 36 months, and the plan\'s own maximum), each with whether the plan allows it.' }));
   ALS.required.push('service_max_months', 'plan', 'in_force_months', 'pending', 'options');
   S_.AuditLogSettingsUpdate.properties.retention_months.description = '`null` = as long as the plan allows. Above the plan\'s `max_months` is `422` (pointer `/retention_months`, code `plan-maximum`, naming the plan that keeps it that long).';
-  opOf('getAuditLogSettings').description += ' The plan sets the longest retention (ED-81): `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).';
+  opOf('getAuditLogSettings').description += ' The plan sets the longest retention: `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).';
   opOf('putAuditLogSettings').description += ' The organisation may choose less than its plan\'s maximum, never more (`422`, code `plan-maximum`).';
 
   // ---- the operator's overrides and the organisation's usage
@@ -5700,7 +5699,7 @@ S_.Me.required.push('mfa_policy');
   OPD.required.push('storage_limit_bytes', 'audit_retention_months', 'usage');
   S_.OperatorPlanUpdate.properties.storage_limit_bytes = { type: ['integer', 'null'], minimum: 0, maximum: 109951162777600, description: 'Override of the storage quota in bytes (`null` or absent: the plan\'s own).' };
   S_.OperatorPlanUpdate.properties.audit_retention_months = { type: ['integer', 'null'], minimum: 1, maximum: 120, description: 'Override of the longest audit retention in months (`null` or absent: the plan\'s own). Lowering it below what is kept starts the 30-day notice; it never purges at once.' };
-  opOf('setOperatorOrganisationPlan').description += ' Storage and audit retention can be overridden too (ED-81: Enterprise by agreement); both are audited with the rest.';
+  opOf('setOperatorOrganisationPlan').description += ' Storage and audit retention can be overridden too (Enterprise by agreement); both are audited with the rest.';
 
   // ---- paid but unfinished sign-ups (ED-79 question 5)
   S_.OperatorUnfinishedSignup = obj({
@@ -5730,7 +5729,7 @@ S_.Me.required.push('mfa_policy');
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   addOp('/v1/operator/unfinished-signups', 'get', {
     tag: 'Operator', id: 'listOperatorUnfinishedSignups', summary: 'Paid but unfinished sign-ups', hasId: false, extensions: { security: [{ operatorSession: [] }], 'x-operator': true },
-    description: 'Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5, ED-81): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.',
+    description: 'Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The paid but unfinished sign-ups.', S('OperatorUnfinishedSignupList'), { replay: false }) },
   });
@@ -5742,7 +5741,7 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The list, updated.', S('OperatorUnfinishedSignupList'), { replay: false }) },
   });
 
-  doc.info.description += '\n\n## Plan quotas (ED-81)\nBesides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).';
+  doc.info.description += '\n\n## Plan quotas\nBesides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).';
 }
 // [M6-LIMITS] END
 // [M6-TOPS-04] BEGIN the support console (M6-TOPS-04, ED-82): with the organisation's permission our staff look into
@@ -5761,7 +5760,7 @@ S_.Me.required.push('mfa_policy');
     id: uuid(),
     level: LEVEL,
     duration: en(['1h', '24h', '7d']),
-    note: nstr({ maxLength: 500, description: 'The Administrator\'s note or ticket reference; the operator console shows it with the grant.' }),
+    note: nstr({ maxLength: 500, description: 'The Administrator\'s note or ticket reference; the Axemtra team sees it with the grant.' }),
     granted_by: nPerson('The Administrator who granted it (null if that account was erased).'),
     granted_at: dt(),
     expires_at: dt(),
@@ -5780,18 +5779,18 @@ S_.Me.required.push('mfa_policy');
     grant_id: uuid(),
     operator_name: str({ description: 'The member of the Axemtra team who looked in.' }),
     level: LEVEL,
-    reason: str({ description: 'The reason or ticket the operator gave when starting the session.' }),
+    reason: str({ description: 'The reason or ticket given when the session was started.' }),
     started_at: dt(),
-    expires_at: dt({ description: 'At most an hour after the start (`SUPPORT_SESSION_MINUTES`), never after the grant\'s end.' }),
+    expires_at: dt({ description: 'At most an hour after the start, never after the grant\'s end.' }),
     ended_at: ndt(),
-    end_reason: { type: ['string', 'null'], enum: ['ended', 'grant_revoked', 'grant_replaced', 'expired', 'operator_signed_out', null], description: '`ended`: support or the operator console ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the operator signed out of the console.' },
+    end_reason: { type: ['string', 'null'], enum: ['ended', 'grant_revoked', 'grant_replaced', 'expired', 'operator_signed_out', null], description: '`ended`: the Axemtra team ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the support person signed out.' },
     status: en(['active', 'ended', 'expired']),
   }, ['id', 'grant_id', 'operator_name', 'level', 'reason', 'started_at', 'expires_at', 'ended_at', 'end_reason', 'status']);
   S_.SupportAccess = obj({
     active: { oneOf: [S('SupportGrant'), { type: 'null' }], description: 'The grant in force, if any.' },
     grants: arr(S('SupportGrant'), { description: 'The latest grants, newest first (at most 20), the active one included.' }),
     sessions: arr(S('SupportSessionSummary'), { description: 'The latest support sessions, newest first (at most 50): who from the Axemtra team looked, when, why and until when.' }),
-    session_minutes: int({ minimum: 1, description: 'The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60).' }),
+    session_minutes: int({ minimum: 1, description: 'The longest a single support session lasts (60 minutes).' }),
   }, ['active', 'grants', 'sessions', 'session_minutes']);
   S_.SupportActivity = obj({
     id: uuid('The audit log entry.'),
@@ -5813,38 +5812,38 @@ S_.Me.required.push('mfa_policy');
     level: LEVEL,
     reason: str(),
     expires_at: dt({ description: 'When the session ends by itself.' }),
-  }, ['session_id', 'operator_name', 'operator_email', 'organisation_name', 'level', 'reason', 'expires_at'], { description: 'Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it.' });
+  }, ['session_id', 'operator_name', 'operator_email', 'organisation_name', 'level', 'reason', 'expires_at'], { description: 'Present only for a support session (`auth.method: support`): the web shows the support banner from it.' });
 
-  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key', 'support'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`; `support`: a support session of the Axemtra team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.' });
-  S_.Me.properties.support = { oneOf: [S('SupportPrincipal'), { type: 'null' }], description: '[ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator\'s email) and `permissions` leave out everything a support session may never do.' };
+  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key', 'support'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token; `api_key`; `support`: a support session of the Axemtra team, acting for the Administrator who granted support access, limited by its level and a deny-list.' });
+  S_.Me.properties.support = { oneOf: [S('SupportPrincipal'), { type: 'null' }], description: 'The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the support person ("<name> (support)", the team\'s support address) and `permissions` leave out everything a support session may never do.' };
   S_.HistoryEvent.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support']);
-  S_.HistoryEvent.properties.actor.description += ' A support session (`actor_type: support`, ED-82) is named "<operator> (support)".';
-  S_.AuditEntry.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support'], { description: '`support`: a support session of the Axemtra team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".' });
+  S_.HistoryEvent.properties.actor.description += ' A support session (`actor_type: support`) is named "<name> (support)".';
+  S_.AuditEntry.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support'], { description: '`support`: a support session of the Axemtra team; `actor_ref` is the session, `actor_name` "<name> (support)".' });
   for (const p of doc.paths['/v1/audit-log'].get.parameters) {
     if (p.name === 'actor_type') p.schema = en(['user', 'api_key', 'integration', 'system', 'support']);
   }
 
-  C.securitySchemes.supportSession = { type: 'apiKey', in: 'cookie', name: '__Host-at_support', description: 'Support session cookie (ED-82), set by `POST /v1/operator/organisations/{id}/support-sessions` in the operator\'s browser (`at_support` when `SESSION_COOKIE_SECURE=false`). At most an hour, never past the organisation\'s grant. Accepted on the tenant routes with the limits of its level and the deny-list; mutations need the `X-CSRF-Token` of `GET /v1/auth/me`. It wins over a tenant session cookie in the same browser.' };
+  C.securitySchemes.supportSession = { type: 'apiKey', in: 'cookie', name: '__Host-at_support', description: 'Support session cookie, set by `POST /v1/operator/organisations/{id}/support-sessions` in the operator\'s browser (`at_support` when `SESSION_COOKIE_SECURE=false`). At most an hour, never past the organisation\'s grant. mutations need the `X-CSRF-Token` of `GET /v1/auth/me`. It wins over a tenant session cookie in the same browser.' };
   doc.security.push({ supportSession: [] });
-  doc.info.description += `\n\n## Support sessions (ED-82)\nWith an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (\`auth.method: support\` in \`GET /v1/auth/me\`, cookie \`__Host-at_support\`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches ${DENY} (\`403 support-not-allowed\`); a read-only session is refused every change (\`403 support-read-only\`). Every request it makes is in the organisation's audit log as the operator, marked as support (\`actor_type: support\`, action \`support.request\`), and in the operator audit log; the Administrators are notified when a session starts.`;
+  doc.info.description += `\n\n## Support sessions\nWith an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team can start a **support session**, after signing in again and giving a reason. The session is its own principal (\`auth.method: support\` in \`GET /v1/auth/me\`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches ${DENY} (\`403 support-not-allowed\`); a read-only session is refused every change (\`403 support-read-only\`). Every request it makes is in the organisation's audit log under that team member's name, marked as support (\`actor_type: support\`, action \`support.request\`); the Administrators are notified when a session starts.`;
   const FORBIDDEN_CODES = [...C.responses.Forbidden['x-problem-codes'], 'support-read-only', 'support-not-allowed'];
-  C.responses.Forbidden = problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential\'s organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82).', undefined, FORBIDDEN_CODES);
+  C.responses.Forbidden = problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential\'s organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`).', undefined, FORBIDDEN_CODES);
   C.responses.Unauthorized = {
     ...problemResponse('Missing, invalid or expired credentials.', undefined, [...C.responses.Unauthorized['x-problem-codes'], 'support-session-ended']),
     headers: C.responses.Unauthorized.headers,
   };
-  doc.paths['/v1/auth/logout'].post.description += ' For a support session (ED-82): ends the session (in the organisation\'s audit log and the operator audit log) and clears its cookie; it works in a read-only session too.';
-  doc.paths['/v1/auth/me'].get.description += ' For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end).';
+  doc.paths['/v1/auth/logout'].post.description += ' For a support session: ends the session (recorded in the organisation\'s audit log) and clears its cookie; it works in a read-only session too.';
+  doc.paths['/v1/auth/me'].get.description += ' For a support session `auth.method` is `support` and `support` describes the session (who, level, end).';
 
   const ADMIN = 'organisation:manage';
   addOp('/v1/settings/support-access', 'get', {
     tag: 'Organisation', id: 'getSupportAccess', summary: 'Support access: the grant, past grants and support sessions', perm: ADMIN, hasId: false,
-    description: 'Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.',
+    description: 'Settings > Support access: the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.',
     success: { 200: okResp(200, 'Support access.', S('SupportAccess'), { replay: false }) },
   });
   addOp('/v1/settings/support-access', 'post', {
     tag: 'Organisation', id: 'grantSupportAccess', summary: 'Grant support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
+    description: 'Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant nobody from the Axemtra team can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
     body: jsonBody(S('SupportGrantCreate'), true, { duration: '24h', level: 'read_only', note: 'HD-2291: labels print blank' }),
     problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never grants support access.' } },
     success: { 201: okResp(201, 'Granted.', S('SupportGrant')) },
@@ -5857,7 +5856,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/settings/support-access/sessions/{id}/activity', 'get', {
     tag: 'Organisation', id: 'listSupportSessionActivity', summary: 'What a support session did', perm: ADMIN, params: [ID, P('Cursor'), P('Limit')],
-    description: 'Every entry of the organisation\'s audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal\'s code), each change it made, and its start and end.',
+    description: 'Every entry of the organisation\'s audit log made by one support session, newest first: each request (`support.request`: what was read or changed, the answer, a refusal\'s code), each change it made, and its start and end.',
     success: { 200: okResp(200, 'A page of activity.', S('SupportActivityList'), { replay: false }) },
   });
 
@@ -5865,7 +5864,7 @@ S_.Me.required.push('mfa_policy');
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation or session, or the operator console is not enabled on this server.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation or session, or not enabled on this server.' };
   S_.OperatorSupportGrant = obj({
     organisation_id: uuid(),
     grant_id: uuid(),
@@ -5873,7 +5872,7 @@ S_.Me.required.push('mfa_policy');
     granted_at: dt(),
     expires_at: dt(),
     note: nstr({ description: 'The Administrator\'s note or ticket reference.' }),
-  }, ['organisation_id', 'grant_id', 'level', 'granted_at', 'expires_at', 'note'], { description: 'An organisation\'s support access grant in force (ED-82): ids, level and times only.' });
+  }, ['organisation_id', 'grant_id', 'level', 'granted_at', 'expires_at', 'note'], { description: 'An organisation\'s support access grant in force: ids, level and times only.' });
   S_.OperatorSupportGrantList = obj({ data: arr(S('OperatorSupportGrant')) }, ['data']);
   S_.OperatorSupportSessionStart = obj({
     code: str({ pattern: '^\\d{6}$', description: 'The current code of the operator\'s authenticator app: a support session always asks for it again.' }),
@@ -5898,32 +5897,32 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/support-grants', 'get', {
     tag: 'Operator', id: 'listOperatorSupportGrants', summary: 'Organisations that granted support access', hasId: false, extensions: OPERATOR,
-    description: 'Every support access grant in force (ED-82): the organisation, level, times and the Administrator\'s note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.',
+    description: 'Every support access grant in force: the organisation, level, times and the Administrator\'s note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.',
     problems: { 401: OP_401, 404: OP_404 },
     success: { 200: okResp(200, 'The grants in force.', S('OperatorSupportGrantList'), { replay: false }) },
   });
   addOp('/v1/operator/organisations/{id}/support-sessions', 'post', {
     tag: 'Operator', id: 'startOperatorSupportSession', summary: 'Start a support session', params: [ID], idem: 'none', conflict: false, extensions: OPERATOR,
-    description: 'Starts a support session in the organisation (ED-82) while it has a grant in force: the operator\'s authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator\'s browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation\'s web app in support mode. Written to the organisation\'s audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation\'s Administrators are notified (in the app and by email).',
+    description: 'Starts a support session in the organisation while it has a grant in force: the operator\'s authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator\'s browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation\'s web app in support mode. Written to the organisation\'s audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation\'s Administrators are notified (in the app and by email).',
     body: jsonBody(S('OperatorSupportSessionStart'), true, { code: '123456', reason: 'HD-2291: labels print blank' }),
     problems: { 401: OP_401, 403: { codes: ['forbidden', 'csrf-invalid', 'support-access-not-granted'], text: 'No CSRF token, or the organisation has no support access grant in force (`support-access-not-granted`).' }, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not active.' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'No reason, or the authenticator code is wrong or was already used.' }, 429: THROTTLED },
     success: { 201: { description: 'Started; the support cookie is set.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('OperatorSupportSession') } } } },
   });
   addOp('/v1/operator/support-sessions', 'get', {
     tag: 'Operator', id: 'listOperatorSupportSessions', summary: 'Recent support sessions', hasId: false, extensions: OPERATOR,
-    description: 'The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.',
+    description: 'The latest support sessions of every operator, newest first (at most 50); `organisation_id` narrows them to one organisation.',
     params: [qp('organisation_id', uuid(), 'Only the sessions in this organisation.')],
     problems: { 401: OP_401, 404: OP_404 },
     success: { 200: okResp(200, 'The sessions.', S('OperatorSupportSessionList'), { replay: false }) },
   });
   addOp('/v1/operator/support-sessions/{id}/end', 'post', {
     tag: 'Operator', id: 'endOperatorSupportSession', summary: 'End a support session', params: [ID], idem: 'none', conflict: false, extensions: OPERATOR,
-    description: 'Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.',
+    description: 'Ends a support session at once and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.',
     problems: { 401: OP_401, 403: OP_403, 404: OP_404 },
     success: { 204: { description: 'Ended; the support cookie is cleared.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') } } },
   });
   const auditAction = S_.OperatorAuditEvent.properties.action;
-  auditAction.description += ' Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).';
+  auditAction.description += ' Support console: `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).';
 }
 // [M6-TOPS-04] END
 // [M6-TOPS-06] BEGIN Help and support (M6-TOPS-06, ED-83): a signed-in person sends a Contact support message from the
@@ -5931,7 +5930,7 @@ S_.Me.required.push('mfa_policy');
 // outbox to the support team (`SUPPORT_EMAIL`) with a confirmation to the person. Session or phone only, never an API
 // key nor a support session; at most `SUPPORT_REQUESTS_PER_HOUR` (5) per person an hour.
 {
-  doc.tags.push({ name: 'Support', description: 'Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Axemtra team look into your data is Settings > Support access (tag Organisation, ED-82).' });
+  doc.tags.push({ name: 'Support', description: 'Help and support: Contact support from the app. Letting the Axemtra team look into your data is Settings > Support access (tag Organisation).' });
   const CATEGORY = en(['question', 'problem', 'billing', 'other'], { description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.' });
   S_.SupportRequestCreate = obj({
     category: CATEGORY,
@@ -5948,12 +5947,12 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/support/requests', 'post', {
     tag: 'Support', id: 'createSupportRequest', summary: 'Contact support', selfService: true, hasId: false, conflict: false,
-    description: 'Sends a message to the Axemtra support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).',
+    description: 'Sends a message to the Axemtra support team (Help and support). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most 5 messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).',
     body: jsonBody(S('SupportRequestCreate'), true, { category: 'problem', message: 'Labels print blank on our Brother QL-820 since this morning.', app_version: '0.6.7' }),
     problems: {
       403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'support-not-allowed'], text: 'Not a signed-in person (an API key, or a support session: `support-not-allowed`), a bad CSRF token, a limited session or a suspended organisation.' },
       422: { codes: ['validation', 'idempotency-key-reuse'], text: 'No category, a message shorter than 10 or longer than 5000 characters, or an unknown field.' },
-      429: { codes: ['too-many-requests'], text: 'More than `SUPPORT_REQUESTS_PER_HOUR` (5) messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support.' },
+      429: { codes: ['too-many-requests'], text: 'More than 5 messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support.' },
     },
     success: { 201: okResp(201, 'Sent: the reference, and where support replies.', S('SupportRequest')) },
   });
@@ -5983,7 +5982,7 @@ S_.Me.required.push('mfa_policy');
   ];
   const auditAction = S_.OperatorAuditEvent.properties.action;
   auditAction.enum = ACTIONS;
-  auditAction.description += ' Also `operator.organisation.api_limit_set` (an organisation\'s API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation\'s audit log deleted, ED-73), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff, ED-93), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.';
+  auditAction.description += ' Also `operator.organisation.api_limit_set` (an organisation\'s API rate limit set by the CLI), `operator.retention.audit_purged` (expired entries of an organisation\'s audit log deleted), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator). A new action is added to this enum first.';
   Object.assign(S_.OperatorAuditEvent.properties, {
     user_agent: nstr({ description: 'The browser of the operator (null for the scheduler, the CLI and Razorpay).' }),
     request_id: nstr({ description: 'The `X-Request-Id` of the request that wrote the entry.' }),
@@ -6065,7 +6064,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/support-requests', 'get', {
     tag: 'Operator', id: 'listOperatorSupportRequests', summary: 'Contact support messages of every organisation', hasId: false, extensions: OPERATOR,
-    description: 'The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).',
+    description: 'The Contact support messages (`POST /v1/support/requests`) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).',
     params: [
       P('Cursor'), P('Limit'),
       qp('organisation_id', uuid(), 'Only the messages of this organisation.'),
@@ -6085,7 +6084,7 @@ S_.Me.required.push('mfa_policy');
 {
   const opById = (id) => {
     for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
-    throw new Error(`[M6-PAYMENTS] no operation ${id}`);
+    throw new Error(`No operation ${id}`);
   };
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
@@ -6098,11 +6097,11 @@ S_.Me.required.push('mfa_policy');
 
   // ---- the public checkout, widened (additive: new fields, new enum values; ED-76)
   const pc = S_.ProviderCheckout;
-  pc.properties.provider = en(KINDS, { description: 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree\'s hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know.' });
+  pc.properties.provider = en(KINDS, { description: 'The provider of this checkout. Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree\'s hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know.' });
   pc.properties.key_id = str({ examples: ['rzp_test_EXAMPLEonlyKeyId'], description: 'The provider\'s PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server.' });
-  pc.properties.subscription_id = { ...pc.properties.subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): our subscription\'s reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.' };
+  pc.properties.subscription_id = { ...pc.properties.subscription_id, deprecated: true, description: 'Deprecated (0.7.0; removal not before 2027-06-14): our subscription\'s reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.' };
   Object.assign(pc.properties, {
-    provider_id: nuuid('The provider account (operator console) that takes this payment; `null` for the built-in test provider.'),
+    provider_id: nuuid('The provider account that takes this payment; `null` for the built-in test provider.'),
     checkout_id: uuid('Our id of this payment: send it back with the provider\'s answer to the confirming operation.'),
     order_id: nstr({ examples: ['order_EXAMPLEonly0001'], description: 'The provider\'s order of this payment (Razorpay Checkout\'s `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits).' }),
     customer_id: nstr({ examples: ['cust_EXAMPLEonly0001'], description: 'The provider\'s customer the mandate is saved for (Razorpay Checkout\'s `customer_id`).' }),
@@ -6123,10 +6122,10 @@ S_.Me.required.push('mfa_policy');
   // ---- the card subscription of GET /v1/plan, widened
   const cs = S_.CardSubscription;
   cs.properties.provider = en(KINDS, { description: 'The provider that takes this subscription\'s payments.' });
-  cs.properties.subscription_id = { ...cs.properties.subscription_id, description: 'Our subscription\'s reference (`sub_` + 32 hex digits; ED-85).' };
-  cs.properties.status = en(SUB_STATUS, { description: 'OUR subscription\'s status (ED-85): `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer\'s approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know.' });
+  cs.properties.subscription_id = { ...cs.properties.subscription_id, description: 'Our subscription\'s reference (`sub_` + 32 hex digits).' };
+  cs.properties.status = en(SUB_STATUS, { description: 'OUR subscription\'s status: `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer\'s approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know.' });
   cs.properties.payment_state = en(['paid', 'payment_failed', 'cancelled', 'approval_required'], { description: '`paid`; `approval_required`: approve and pay the renewal (`POST /v1/plan/subscription/approve-renewal`) before `renews_on`; `payment_failed`: a renewal charge failed, the plan works until the grace ends (`grace_ends_on`), pay now with the same operation; `cancelled`: the subscription ended.' });
-  cs.properties.update_payment_url = { ...cs.properties.update_payment_url, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): always `null`. Use `approval_required` and `POST /v1/plan/subscription/approve-renewal`.' };
+  cs.properties.update_payment_url = { ...cs.properties.update_payment_url, deprecated: true, description: 'Deprecated (0.7.0; removal not before 2027-06-14): always `null`. Use `approval_required` and `POST /v1/plan/subscription/approve-renewal`.' };
   Object.assign(cs.properties, {
     current_period_start: ndt({ description: 'The start of the period paid for.' }),
     approval_required: bool({ description: 'The renewal (or a failed one) waits for the customer: `POST /v1/plan/subscription/approve-renewal` opens a checkout for it.' }),
@@ -6138,8 +6137,8 @@ S_.Me.required.push('mfa_policy');
     payment_method: nstr({ examples: ['Visa ending 1111'], description: 'The saved payment method our renewals charge (card or UPI AutoPay), or `null`.' }),
   });
   cs.required.push('current_period_start', 'approval_required', 'renewal_in_progress', 'next_charge_on', 'grace_ends_on', 'renewal_amount', 'currency', 'payment_method');
-  cs.description = 'The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment.';
-  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `cashfree`, `payu` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`.' });
+  cs.description = 'The card subscription behind a plan paid online (Administrators only): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment.';
+  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today, or the one of its subscription: `razorpay`, `cashfree`, `payu` (0.7.1), `fake` (test installations: no payment), `none` (no online checkout); phase 2 adds `stripe`.' });
   S_.OrganisationPlan.properties.checkout.description = 'Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet.';
 
   // ---- confirming: the provider's answer (widened, compatible: fewer required members)
@@ -6149,12 +6148,12 @@ S_.Me.required.push('mfa_policy');
     razorpay_payment_id: oldConfirm.razorpay_payment_id,
     razorpay_order_id: str({ pattern: '^order_[A-Za-z0-9]{1,40}$', examples: ['order_EXAMPLEonly0001'], description: 'Razorpay Checkout\'s `razorpay_order_id` (the `order_id` of the `checkout`).' }),
     razorpay_signature: { ...oldConfirm.razorpay_signature, description: '`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `order_id|payment_id` under the key secret, checked on the server against OUR order id.' },
-    razorpay_subscription_id: { ...oldConfirm.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.' },
+    razorpay_subscription_id: { ...oldConfirm.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.' },
     provider_response: { type: 'object', additionalProperties: str({ maxLength: 500 }), maxProperties: 20, description: 'Another provider\'s checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone).' },
   }, [], { additionalProperties: false, description: 'The provider\'s answer after paying: `checkout_id` (or `razorpay_order_id`) with Razorpay\'s `razorpay_payment_id` and `razorpay_signature`, or with `provider_response`.' });
   for (const name of ['SignupCheckout', 'NewOrganisationCreate']) {
     const p = S_[name].properties;
-    p.razorpay_subscription_id = { ...p.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored.' };
+    p.razorpay_subscription_id = { ...p.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0; removal not before 2027-06-14): accepted and ignored.' };
     Object.assign(p, {
       checkout_id: uuid('The `checkout.checkout_id` of the `202` answer, sent back with the provider\'s answer.'),
       razorpay_order_id: S_.PlanCheckoutConfirm.properties.razorpay_order_id,
@@ -6163,21 +6162,21 @@ S_.Me.required.push('mfa_policy');
   }
   const confirm = opById('confirmOrganisationPlanCheckout');
   confirm.summary = 'Confirm a payment and change the plan';
-  confirm.description = 'After the provider\'s checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay\'s order id) is one it created for THIS organisation (another organisation\'s is refused like a bad signature), that the provider\'s signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way.';
+  confirm.description = 'After the provider\'s checkout succeeded: the server checks that the payment (`checkout_id`, or Razorpay\'s order id) is one it created for THIS organisation (another organisation\'s is refused like a bad signature), that the provider\'s signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and the audit log records it (`plan.changed`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way.';
   confirm.requestBody = jsonBody(S('PlanCheckoutConfirm'), true, { checkout_id: '0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f', razorpay_payment_id: 'pay_EXAMPLEonly0001', razorpay_order_id: 'order_EXAMPLEonly0001', razorpay_signature: '5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e' });
   confirm.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], 'No `organisation:manage`, or no online checkout on this server.');
   const checkout = opById('checkoutOrganisationPlan');
-  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier\'s state, IGST in another). The provider is chosen by the operator\'s routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider\'s checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`.';
+  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of our price list (Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier\'s state, IGST in another). The providers offered depend on the currency and country. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider\'s checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`.';
   const cancel = opById('cancelOrganisationSubscription');
-  cancel.description = 'Cancels the organisation\'s subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription.';
+  cancel.description = 'Cancels the organisation\'s subscription at the end of the period paid for: no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the 7-day grace period and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`). Choosing a plan again starts a new subscription.';
   cancel.responses['404'] = specificProblem('404', ['not-found'], 'Kept for compatibility; not answered any more.');
   delete cancel.responses['502'];
 
   addOp('/v1/plan/subscription/approve-renewal', 'post', {
     tag: 'Organisation', id: 'approveOrganisationRenewal', summary: 'Approve and pay the renewal', perm: 'organisation:manage', hasId: false, idem: 'none',
-    description: '"Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.',
+    description: '"Approve your renewal" and "Pay now". A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". ',
     problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], text: 'No `organisation:manage`, or the subscription\'s provider is no longer usable.' }, 409: { codes: ['conflict'], text: 'No renewal waits for approval, or a charge of it is already in progress.' }, 502: PROVIDER_502 },
-    success: { 200: okResp(200, 'The plan, with `checkout` when the customer pays at the provider; changed when paid at once (fake).', S('OrganisationPlan'), { replay: false }) },
+    success: { 200: okResp(200, 'The plan, with `checkout` when the customer pays at the provider; changed when paid at once (test installations).', S('OrganisationPlan'), { replay: false }) },
   });
 
   // ---- billing details and our invoices
@@ -6193,7 +6192,7 @@ S_.Me.required.push('mfa_policy');
     email: nstr({ format: 'email', examples: ['accounts@example.org'], description: 'Where invoices and billing mails go (else the person who paid).' }),
     phone: { ...PHONE, type: ['string', 'null'], description: 'The payer\'s mobile number for the saved payment method (Razorpay needs one for a card e-mandate).' },
     updated_at: ndt(),
-  }, ['legal_name', 'address_line1', 'address_line2', 'city', 'postal_code', 'state_code', 'country', 'gstin', 'email', 'phone', 'updated_at'], { description: 'The organisation\'s billing details for its GST tax invoices (ED-85). Every member but `country` is `null` until they are entered.' });
+  }, ['legal_name', 'address_line1', 'address_line2', 'city', 'postal_code', 'state_code', 'country', 'gstin', 'email', 'phone', 'updated_at'], { description: 'The organisation\'s billing details for its GST tax invoices. Every member but `country` is `null` until they are entered.' });
   S_.BillingDetailsUpdate = obj({
     legal_name: str({ minLength: 1, maxLength: 200 }),
     address_line1: str({ minLength: 1, maxLength: 200 }),
@@ -6208,7 +6207,7 @@ S_.Me.required.push('mfa_policy');
   }, ['legal_name', 'address_line1', 'city'], { additionalProperties: false });
   addOp('/v1/plan/billing-details', 'get', {
     tag: 'Organisation', id: 'getOrganisationBillingDetails', summary: 'The billing details for invoices', perm: 'organisation:manage', hasId: false,
-    description: 'The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation\'s GST tax invoices (ED-85).',
+    description: 'The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation\'s GST tax invoices.',
     success: { 200: okResp(200, 'The billing details.', S('BillingDetails'), { replay: false }) },
   });
   addOp('/v1/plan/billing-details', 'put', {
@@ -6219,7 +6218,7 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The billing details, saved.', S('BillingDetails'), { replay: false }) },
   });
   const inv = S_.PlanInvoice;
-  inv.description = 'One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year (ED-85).';
+  inv.description = 'One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year.';
   inv.properties.id = uuid('The invoice.');
   inv.properties.status = str({ examples: ['paid'], description: '`paid` (an invoice) or `credited` (a credit note).' });
   inv.properties.url = str({ examples: ['/v1/plan/invoices/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f/pdf'], description: 'The PDF (`GET /v1/plan/invoices/{id}/pdf`), relative to the API.' });
@@ -6240,7 +6239,7 @@ S_.Me.required.push('mfa_policy');
   inv.required.push('number', 'kind', 'amount_taxable', 'cgst', 'sgst', 'igst', 'tax_rate_percent', 'place_of_supply', 'supply_type', 'description', 'issued_on', 'original_invoice_id');
   const invoices = opById('listOrganisationInvoices');
   invoices.summary = 'The GST invoices and credit notes';
-  invoices.description = 'OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`.';
+  invoices.description = 'OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first. The PDF of each: `GET /v1/plan/invoices/{id}/pdf`.';
   delete invoices.responses['502'];
   addOp('/v1/plan/invoices/{id}/pdf', 'get', {
     tag: 'Organisation', id: 'downloadOrganisationInvoice', summary: 'Download an invoice (PDF)', perm: 'organisation:manage', params: [ID],
@@ -6253,11 +6252,11 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/billing/webhooks/{providerId}', 'post', {
     tag: 'Billing', id: 'receivePaymentWebhook', summary: 'Payment provider webhook', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: true,
     params: [
-      { name: 'providerId', in: 'path', required: true, description: 'The provider account (the operator console shows the URL).', schema: uuid() },
+      { name: 'providerId', in: 'path', required: true, description: 'The payment provider account.', schema: uuid() },
       { name: 'X-Razorpay-Signature', in: 'header', required: false, description: 'Razorpay: hex HMAC-SHA256 of the raw body under the provider\'s webhook secret, checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
       { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once per provider (a replay answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
     ],
-    description: '**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider\'s signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription\'s period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.',
+    description: '**Public, called by the payment provider only**: no session, API key, CSRF token or Idempotency-Key; the provider\'s signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription\'s period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.',
     body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'payment.captured', contains: ['payment'], payload: { payment: { entity: { id: 'pay_EXAMPLEonly0001', order_id: 'order_EXAMPLEonly0001', status: 'captured' } } }, created_at: 1765359000 }),
     problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'No such payment provider (or it was removed).' }, 502: PROVIDER_502 },
     success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
@@ -6267,8 +6266,8 @@ S_.Me.required.push('mfa_policy');
   S_.RazorpayWebhookReceived.properties.outcome.description = 'What was done: `paid`, `failed`, `pending`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `mandate_<status>`, `refund_noted`, `ignored`, ...';
   const legacy = opById('receiveRazorpayWebhook');
   legacy.deprecated = true;
-  legacy.description = 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard\'s webhook at the provider\'s own URL (shown in the console).';
-  doc.tags.find((t) => t.name === 'Billing').description = 'The payment providers\' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.';
+  legacy.description = 'Deprecated (0.7.0; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the first configured Razorpay account; `404` without one. Point the Razorpay dashboard\'s webhook at the provider\'s own URL.';
+  doc.tags.find((t) => t.name === 'Billing').description = 'The payment providers\' webhooks: one URL per provider account. Called by the providers, never by clients.';
 
   // ---- [M6-PAYMENTS-PAYU] PayU India (ED-85, payments phase 2): a hosted checkout reached by a form POST (the hash
   // computed on the server; the salt never reaches the browser), the customer's browser posted back to the API
@@ -6285,7 +6284,7 @@ S_.Me.required.push('mfa_policy');
     },
     description: 'A hosted checkout reached by a form POST (PayU): the page submits a form with `fields` to `action` (the browser leaves the app); PayU sends the browser back through `POST /v1/billing/checkout-return/{checkoutId}`, which lands on Settings > Plan and billing (or the sign-up) with `checkout` and `result`. `null` (or absent) for a script checkout (Razorpay Checkout).',
   };
-  pc.properties.provider.description = 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`.';
+  pc.properties.provider.description = 'The provider of this checkout. Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`.';
 
   // the webhook also takes PayU's form (its fields and reverse hash, no signature header)
   const payuHook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
@@ -6300,7 +6299,7 @@ S_.Me.required.push('mfa_policy');
     params: [
       { name: 'checkoutId', in: 'path', required: true, description: 'Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider.', schema: uuid() },
     ],
-    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation, also with the provider itself. A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
+    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation, also with the provider itself. A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
     body: { required: false, content: { 'application/x-www-form-urlencoded': { schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) }, example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' } } } },
     problems: { 400: { codes: ['bad-request'], text: 'Not a form, or the checkout id is not a uuid.' } },
     success: { 303: { description: 'To the web app\'s page that confirms the payment (`Location`), with `checkout` and `result`.', headers: { 'X-Request-Id': H('RequestId'), Location: { description: 'The web app: `/settings/plan/?checkout=...&result=paid|pending|failed` or `/signup/payment-return/?...`.', schema: str({ format: 'uri' }) } } } },
@@ -6319,7 +6318,7 @@ S_.Me.required.push('mfa_policy');
     payment_method: nstr({ examples: ['Visa ending 1111'] }),
   });
   ops.required.push('provider_id', 'provider_label', 'next_charge_at', 'grace_ends_at', 'payment_method');
-  ops.description = 'Read-only: the organisation\'s subscription of the payments engine (ED-85) and the provider it uses.';
+  ops.description = 'Read-only: the organisation\'s subscription of the payments engine and the provider it uses.';
   S_.OperatorPlanDetail.properties.subscription.description = 'The organisation\'s newest paid subscription and its provider; `null` when it never paid online.';
   S_.OperatorUnfinishedSignup.properties.subscription_id = str({ examples: ['sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f'], description: 'Our subscription\'s reference.' });
   S_.OperatorUnfinishedSignup.description = 'A subscription paid for a sign-up whose organisation does not exist. No payer email.';
@@ -6343,7 +6342,7 @@ S_.Me.required.push('mfa_policy');
     last_test: { oneOf: [obj({ at: dt(), ok: bool(), error: nstr() }, ['at', 'ok', 'error']), { type: 'null' }], description: 'The last connection test (`null`: never, or the keys changed since).' },
     usage: obj({ subscriptions: int({ minimum: 0 }), mandates: int({ minimum: 0 }), pending_payments: int({ minimum: 0 }) }, ['subscriptions', 'mandates', 'pending_payments'], { description: 'What uses it now (a removal is refused while any is above 0).' }),
     created_at: dt(), created_by: str(), updated_at: dt(), updated_by: str(),
-  }, ['id', 'kind', 'label', 'mode', 'status', 'key_id', 'secrets', 'settings', 'webhook_url', 'last_test', 'usage', 'created_at', 'created_by', 'updated_at', 'updated_by'], { description: 'A payment provider account (ED-85). Its secrets are encrypted and never answered.' });
+  }, ['id', 'kind', 'label', 'mode', 'status', 'key_id', 'secrets', 'settings', 'webhook_url', 'last_test', 'usage', 'created_at', 'created_by', 'updated_at', 'updated_by'], { description: 'A payment provider account. Its secrets are encrypted and never answered.' });
   S_.PaymentProviderList = obj({
     data: arr(S('PaymentProvider')),
     kinds: arr(obj({ kind: KIND, available: bool({ description: '`false`: coming in phase 2 (or `fake` in production).' }), key_id_label: nstr(), secrets: arr(str()) }, ['kind', 'available', 'key_id_label', 'secrets'])),
@@ -6369,7 +6368,7 @@ S_.Me.required.push('mfa_policy');
   const pp404 = { codes: ['not-found'], text: 'No such provider (or removed), or the operator console is off.' };
   addOp('/v1/operator/payment-providers', 'get', {
     tag: 'Operator', id: 'listOperatorPaymentProviders', summary: 'Payment providers', hasId: false, extensions: OPERATOR,
-    description: 'The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider\'s dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).',
+    description: 'The payment provider accounts: kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider\'s dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The providers.', S('PaymentProviderList'), { replay: false }) },
   });
@@ -6413,7 +6412,7 @@ S_.Me.required.push('mfa_policy');
   }
   addOp('/v1/operator/payment-routing', 'get', {
     tag: 'Operator', id: 'getOperatorPaymentRouting', summary: 'Payment routing rules', hasId: false, extensions: OPERATOR,
-    description: 'The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country.',
+    description: 'The ordered routing rules: which provider takes a new checkout, per currency and/or country.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The rules.', S('PaymentRouting'), { replay: false }) },
   });
@@ -6425,7 +6424,7 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The rules.', S('PaymentRouting'), { replay: false }) },
   });
 
-  doc.info.description += '\n\n## Payments (ED-85)\nThe payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator\'s routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer\'s approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.';
+  doc.info.description += '\n\n## Payments\nThe payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the chosen payment provider and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer\'s approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.';
 }
 // [M6-PAYMENTS] END
 // [PAYMENT-METHOD] BEGIN Card or UPI AutoPay, chosen before the checkout (0.7.1, ED-85 fix): a recurring Razorpay order
@@ -6441,7 +6440,7 @@ S_.Me.required.push('mfa_policy');
   const METHODS = (what) => arr(en(['card', 'upi']), { uniqueItems: true, maxItems: 2, examples: [['card', 'upi']], description: `The methods the customer may choose for ${what} (0.7.1): send one as \`method\`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods.` });
   S_.PlanCheckout.properties.method = METHOD;
   for (const name of ['SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.method = METHOD;
-  S_.OrganisationPlan.properties.payment_methods = METHODS('a new checkout (`POST /v1/plan/checkout`), through the provider the operator\'s routing chooses today');
+  S_.OrganisationPlan.properties.payment_methods = METHODS('a new checkout (`POST /v1/plan/checkout`), through the provider a new checkout goes to today');
   S_.OrganisationPlan.required.push('payment_methods');
   S_.CardSubscription.properties.payment_methods = METHODS('"Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`), through this subscription\'s provider; `[]` once it ended');
   S_.CardSubscription.required.push('payment_methods');
@@ -6477,7 +6476,7 @@ S_.Me.required.push('mfa_policy');
   const PHONE_REQUIRED = (what) => bool({ description: `0.7.2: \`true\` when the provider of ${what} needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as \`phone\`. \`false\`: only \`card\` needs one (where \`payment_methods\` offers the choice). Without it the checkout is \`422\` at \`/phone\` (\`phone-required\`) before anything is recorded.` });
   S_.CreateOrganisationStep.properties.phone_required = PHONE_REQUIRED('a paid plan of this step');
   S_.CreateOrganisationStep.required.push('phone_required');
-  S_.OrganisationPlan.properties.phone_required = PHONE_REQUIRED('a new checkout (the operator\'s routing today; a number in the billing details, or the one given at the paid sign-up, is used)');
+  S_.OrganisationPlan.properties.phone_required = PHONE_REQUIRED('a new checkout (a number in the billing details, or the one given at the paid sign-up, is used)');
   S_.OrganisationPlan.required.push('phone_required');
   for (const id of ['checkoutSignup', 'createNewOrganisation']) {
     opById(id).description += ' **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation\'s renewals and shown in its Billing details until they hold their own.';
@@ -6529,7 +6528,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/operator/organisations/{id}/payments/{paymentId}/refund', 'post', {
     tag: 'Operator', id: 'refundOperatorOrganisationPayment', summary: 'Refund a payment (Refund... action)', idem: 'none', conflict: true, extensions: OPERATOR,
     params: [ID, { name: 'paymentId', in: 'path', required: true, description: 'The payment (`payments[].id` of the plan settings).', schema: uuid() }],
-    description: 'Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund\'s state follows the provider\'s signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).',
+    description: 'Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund\'s state follows the provider\'s signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).',
     body: jsonBody(S('OperatorRefundCreate'), true, { amount: 174950, reason: 'Charged twice by mistake.', code: '123456', idempotency_key: 'rf-example-refund-0001' }),
     problems: {
       401: OP_401, 403: OP_403,
@@ -6572,22 +6571,22 @@ S_.Me.required.push('mfa_policy');
     label: str({ examples: ['Razorpay'], description: 'The provider\'s public name, to show the customer.' }),
     methods: arr(en(['card', 'upi']), { uniqueItems: true, maxItems: 2, examples: [['card', 'upi']], description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).' }),
     phone_required: bool({ description: 'It needs the payer\'s mobile number whatever method is chosen (Cashfree, PayU): send `phone`.' }),
-  }, ['id', 'kind', 'label', 'methods', 'phone_required'], { description: 'A payment provider the customer may choose (ED-88).' });
-  const PROVIDERS = (what) => arr(S('PaymentProviderOption'), { maxItems: 20, description: `ED-88 (0.8.0): the payment providers the customer may choose for ${what}, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's \`id\` as \`provider_id\`. \`payment_methods\` and \`phone_required\` describe the first (the 0.7.x answers).` });
+  }, ['id', 'kind', 'label', 'methods', 'phone_required'], { description: 'A payment provider the customer may choose.' });
+  const PROVIDERS = (what) => arr(S('PaymentProviderOption'), { maxItems: 20, description: `The payment providers the customer may choose for ${what}, in order of preference: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's \`id\` as \`provider_id\`. \`payment_methods\` and \`phone_required\` describe the first (the 0.7.x answers).` });
   S_.OrganisationPlan.properties.payment_providers = PROVIDERS('a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible');
   S_.OrganisationPlan.required.push('payment_providers');
-  S_.OrganisationPlan.properties.currency = nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country\'s (the billing details\' country, else the server\'s default) as the operator\'s price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator\'s exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.' });
+  S_.OrganisationPlan.properties.currency = nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'The currency of the prices in `offers` and of a new checkout: the paying country\'s (the billing details\' country, else the server\'s default) as the price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or a country-specific exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.' });
   S_.OrganisationPlan.required.push('currency');
   S_.CardSubscription.properties.payment_providers = PROVIDERS('"Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription\'s own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended');
   S_.CardSubscription.required.push('payment_providers');
   S_.CreateOrganisationStep.properties.payment_providers = PROVIDERS('a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`)');
   S_.CreateOrganisationStep.required.push('payment_providers');
-  const PROVIDER_ID = uuid('ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator\'s preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.');
+  const PROVIDER_ID = uuid('The payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.');
   S_.PlanCheckout.properties.provider_id = PROVIDER_ID;
   for (const name of ['SignupCheckout', 'NewOrganisationCreate', 'RenewalApproval']) S_[name].properties.provider_id = PROVIDER_ID;
-  S_.PlanOfferPrices.description += ' ED-88 (0.8.0): the operator\'s price list in the customer\'s currency (`currency`), before tax; `null`: not available in this currency.';
-  S_.PlanPrice.description += ' ED-88 (0.8.0): from the operator\'s price list, before tax (GST is added in India).';
-  const CHOICE_TEXT = ' **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer\'s choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).';
+  S_.PlanOfferPrices.description += ' The price list in the customer\'s currency (`currency`), before tax; `null`: not available in this currency.';
+  S_.PlanPrice.description += ' From the price list, before tax (GST is added in India).';
+  const CHOICE_TEXT = ' **Choosing the provider**: several providers may be offered (`payment_providers`); send the customer\'s choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).';
   for (const id of ['checkoutOrganisationPlan', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
     const op = opById(id);
     op.description += CHOICE_TEXT;
@@ -6603,9 +6602,9 @@ S_.Me.required.push('mfa_policy');
   }
 
   // ---- (3) the routing rules are the availability list
-  S_.PaymentRouting.description = 'The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x\'s "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first.';
-  S_.PaymentRouting.properties.priced_currencies.description = '0.7.2: the currencies with prices; ED-88: the operator\'s price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).';
-  opById('getOperatorPaymentRouting').description = 'The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).';
+  S_.PaymentRouting.description = 'The availability list (0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x\'s "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first.';
+  S_.PaymentRouting.properties.priced_currencies.description = '0.7.2: the currencies with prices; The operator\'s price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).';
+  opById('getOperatorPaymentRouting').description = 'The availability list (the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).';
   opById('setOperatorPaymentRouting').description = 'Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after).';
 
   // ---- (1) the price list
@@ -6621,7 +6620,7 @@ S_.Me.required.push('mfa_policy');
     notice_sent_at: ndt({ description: 'When the notice e-mails went out.' }),
     updated_at: dt(),
     updated_by: str({ examples: ['ops@example.com'] }),
-  }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list (ED-88).' });
+  }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list.' });
   S_.OperatorCountryCurrency = obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] }, updated_at: dt(), updated_by: str() }, ['country', 'currency', 'updated_at', 'updated_by'], { description: 'The operator\'s exception: this paying country pays in this currency.' });
   S_.OperatorPriceList = obj({
     prices: arr(S('OperatorPrice')),
@@ -6633,7 +6632,7 @@ S_.Me.required.push('mfa_policy');
     }, ['currency', 'countries']), { description: 'The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD.' }),
     fallback_currency: { ...CURRENCY, description: 'While a country\'s currency has no price at all its customers pay in this one (INR, as in 0.7.x).' },
     notice_days: int({ minimum: 1, examples: [30], description: 'The notice before an increase reaches existing subscriptions.' }),
-  }, ['prices', 'currencies', 'country_currencies', 'default_currencies', 'fallback_currency', 'notice_days'], { description: 'The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37).' });
+  }, ['prices', 'currencies', 'country_currencies', 'default_currencies', 'fallback_currency', 'notice_days'], { description: 'The price list per plan, billing period and currency, and the currency of each paying country.' });
   S_.OperatorPriceNotice = obj({
     plan: en(['starter', 'pro']), interval: en(['monthly', 'yearly']), currency: CURRENCY,
     from: AMOUNT({ examples: [349900], description: 'What existing subscriptions paid (before tax).' }),
@@ -6657,7 +6656,7 @@ S_.Me.required.push('mfa_policy');
   }, ['rules'], { additionalProperties: false });
   addOp('/v1/operator/prices', 'get', {
     tag: 'Operator', id: 'getOperatorPrices', summary: 'The price list', hasId: false, extensions: OPERATOR,
-    description: 'The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator\'s currency per paying country and the defaults.',
+    description: 'The price list per plan (Starter, Pro), billing period and currency, before tax (prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator\'s currency per paying country and the defaults.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The price list.', S('OperatorPriceList'), { replay: false }) },
   });
@@ -6678,7 +6677,7 @@ S_.Me.required.push('mfa_policy');
   });
   S_.OperatorAuditEvent.properties.action.enum.push('operator.billing.prices_updated', 'operator.billing.currency_rules_updated');
 
-  doc.info.description += '\n\n## Prices and the choice of provider (0.8.0, ED-88)\nPrices are kept by the operator per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator\'s exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers the operator enabled for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.';
+  doc.info.description += '\n\n## Prices and the choice of provider\nPrices are set per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or a country-specific exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers available for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.';
 }
 // [PRICES-CHOICE] END
 
@@ -6696,7 +6695,7 @@ S_.Me.required.push('mfa_policy');
   const COUNTRY_TEXT = 'ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader\'s language.';
   const WEEKDAY = int({ minimum: 1, maximum: 7, examples: [1], description: 'The first day of the organisation\'s weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country\'s (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.' });
   const FY_MONTH = int({ minimum: 1, maximum: 12, examples: [4], description: 'The month (1-12) the organisation\'s financial year starts in: the year of the depreciation report\'s "Depreciated this financial year" and of the Reports overview\'s financial-year periods. A new organisation takes its country\'s usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.' });
-  const ORG_COUNTRY = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ${COUNTRY_TEXT} Organisations from before 0.8.0 took the country of their billing details, else \`IN\`; a new one takes the creating browser's. Not the paying country (Billing details).` });
+  const ORG_COUNTRY = COUNTRY({ description: `The organisation's country: the starting point of its defaults (currency, first day of the week, financial year). ${COUNTRY_TEXT} Organisations from before 0.8.0 took the country of their billing details, else \`IN\`; a new one takes the creating browser's. Not the paying country (Billing details).` });
 
   // ---- the organisation's settings and Me
   Object.assign(S_.OrganisationSettings.properties, {
@@ -6706,16 +6705,16 @@ S_.Me.required.push('mfa_policy');
   });
   S_.OrganisationSettings.required.push('country', 'first_day_of_week', 'financial_year_start_month');
   Object.assign(S_.OrganisationSettingsUpdate.properties, {
-    country: COUNTRY({ description: `[ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ${COUNTRY_TEXT} A code that is not assigned is \`422\` at \`/country\`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.` }),
-    first_day_of_week: { ...WEEKDAY, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.' },
-    financial_year_start_month: { ...FY_MONTH, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.' },
+    country: COUNTRY({ description: `Optional: left out, unchanged (a client written before 0.8.0 keeps working). ${COUNTRY_TEXT} A code that is not assigned is \`422\` at \`/country\`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.` }),
+    first_day_of_week: { ...WEEKDAY, description: 'Optional: left out, unchanged. 1 Monday ... 7 Sunday.' },
+    financial_year_start_month: { ...FY_MONTH, description: 'Optional: left out, unchanged. 1 January ... 12 December.' },
   });
   for (const [id, summary] of [['getOrganisationSettings', 'Get the organisation\'s settings'], ['putOrganisationSettings', 'Change the organisation\'s settings']]) {
     const op = opById(id);
     op.summary = summary;
   }
-  opById('getOrganisationSettings').description += ' Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).';
-  opById('putOrganisationSettings').description += ' Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).';
+  opById('getOrganisationSettings').description += ' Since 0.8.0 also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).';
+  opById('putOrganisationSettings').description += ' Since 0.8.0 the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).';
   const me = S_.Me.properties.tenant;
   Object.assign(me.properties, {
     country: ORG_COUNTRY,
@@ -6725,22 +6724,22 @@ S_.Me.required.push('mfa_policy');
   me.required.push('country', 'first_day_of_week', 'financial_year_start_month');
 
   // ---- the country hint of the operations that create an organisation
-  const HINT = COUNTRY({ maxLength: 10, pattern: undefined, examples: ['IN'], description: '[ED-86, 0.8.0] The creating browser\'s country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request\'s `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation\'s currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.' });
+  const HINT = COUNTRY({ maxLength: 10, pattern: undefined, examples: ['IN'], description: 'The creating browser\'s country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request\'s `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation\'s currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.' });
   delete HINT.pattern;
   for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.country = HINT;
-  S_.OperatorOrganisationCreate.properties.country = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ${COUNTRY_TEXT} Left out: \`IN\`. The currency (unless \`base_currency\` is given), the first day of the week and the financial year start follow from it.` });
-  S_.OperatorOrganisationCreate.properties.base_currency = str({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country\'s usual currency (INR for India, EUR for the euro countries ...); before, always USD.' });
+  S_.OperatorOrganisationCreate.properties.country = COUNTRY({ description: `The organisation's country (the console sends the operator's browser's). ${COUNTRY_TEXT} Left out: \`IN\`. The currency (unless \`base_currency\` is given), the first day of the week and the financial year start follow from it.` });
+  S_.OperatorOrganisationCreate.properties.base_currency = str({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ISO 4217. **Changed in 0.8.0:** left out, the country\'s usual currency (INR for India, EUR for the euro countries ...); before, always USD.' });
 
   // ---- the operator console: country and paying country
   Object.assign(S_.OperatorOrganisation.properties, {
-    country: { ...COUNTRY(), type: ['string', 'null'], description: `[ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ${COUNTRY_TEXT} \`null\` before its first count of 0.8.0.` },
-    paying_country: { ...COUNTRY({ examples: ['IN'] }), type: ['string', 'null'], description: `[ED-86, 0.8.0] The country of its billing details (who pays; may differ from \`country\`). ${COUNTRY_TEXT} \`null\`: no billing details entered yet.` },
+    country: { ...COUNTRY(), type: ['string', 'null'], description: `The organisation's country (Settings > Organisation), as of the last count. ${COUNTRY_TEXT} \`null\` before its first count of 0.8.0.` },
+    paying_country: { ...COUNTRY({ examples: ['IN'] }), type: ['string', 'null'], description: `The country of its billing details (who pays; may differ from \`country\`). ${COUNTRY_TEXT} \`null\`: no billing details entered yet.` },
   });
   S_.OperatorOrganisation.required.push('country', 'paying_country');
   const list = opById('listOperatorOrganisations');
   list.parameters.splice(list.parameters.findIndex((p) => p.name === 'sort'), 0,
-    arrQ('country', str({ pattern: '^[A-Z]{2}$' }), '[ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count).'),
-    arrQ('paying_country', str({ pattern: '^([A-Z]{2}|none)$' }), '[ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet.'),
+    arrQ('country', str({ pattern: '^[A-Z]{2}$' }), 'Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count).'),
+    arrQ('paying_country', str({ pattern: '^([A-Z]{2}|none)$' }), 'Only organisations whose billing details are in these countries; `none`: no billing details entered yet.'),
   );
   list.description = list.description.replace('`created_from` / `created_to` (UTC days, both inclusive).', '`created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation\'s) and `paying_country` (its billing details\'; `none`: not entered; ED-86, 0.8.0).');
 
@@ -6749,40 +6748,40 @@ S_.Me.required.push('mfa_policy');
   const TAX_TYPE_TEXT = '`in_gstin` India\'s GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all).';
   const bd = S_.BillingDetails;
   Object.assign(bd.properties, {
-    region: nstr({ maxLength: 100, examples: ['19'], description: '[ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.' }),
-    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], examples: ['in_gstin'], description: `[ED-86, 0.8.0] The kind of \`tax_id\`: ${TAX_TYPE_TEXT} \`null\`: none.` },
-    tax_id: nstr({ maxLength: 50, examples: ['19AAACR5055K1Z4'], description: '[ED-86, 0.8.0] The customer\'s tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).' }),
+    region: nstr({ maxLength: 100, examples: ['19'], description: 'The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], examples: ['in_gstin'], description: `The kind of \`tax_id\`: ${TAX_TYPE_TEXT} \`null\`: none.` },
+    tax_id: nstr({ maxLength: 50, examples: ['19AAACR5055K1Z4'], description: 'The customer\'s tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).' }),
   });
   bd.required.push('region', 'tax_id_type', 'tax_id');
-  bd.properties.country = { ...bd.properties.country, description: '[ED-86] The paying entity\'s country (ISO 3166-1 alpha-2; may differ from the organisation\'s). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).' };
+  bd.properties.country = { ...bd.properties.country, description: 'The paying entity\'s country (ISO 3166-1 alpha-2; may differ from the organisation\'s). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).' };
   bd.properties.state_code = { ...bd.properties.state_code, description: 'India only: the GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST. Also given as `region`.' };
   bd.properties.gstin = { ...bd.properties.gstin, description: 'India only: the customer\'s GSTIN (optional; its first two digits are the state code). Also given as `tax_id` with `tax_id_type` `in_gstin`.' };
-  bd.properties.postal_code = { ...bd.properties.postal_code, description: '[ED-86] The postal code as entered (capitals where the country\'s format is checked): PIN code, ZIP code, postcode ...' };
-  bd.description = 'The organisation\'s billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered.';
+  bd.properties.postal_code = { ...bd.properties.postal_code, description: 'The postal code as entered (capitals where the country\'s format is checked): PIN code, ZIP code, postcode ...' };
+  bd.description = 'The organisation\'s billing details (any country since 0.8.0): who pays, printed on our invoices. Every member but `country` is `null` until they are entered.';
   const bu = S_.BillingDetailsUpdate;
   Object.assign(bu.properties, {
-    region: nstr({ maxLength: 100, examples: ['CA'], description: '[ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.' }),
-    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], description: `[ED-86, 0.8.0] Optional; with \`tax_id\`. ${TAX_TYPE_TEXT} A kind of another country than \`country\` is \`422\` at \`/tax_id_type\`.` },
-    tax_id: nstr({ maxLength: 60, examples: ['DE123456789'], description: '[ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).' }),
+    region: nstr({ maxLength: 100, examples: ['CA'], description: 'The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], description: `Optional; with \`tax_id\`. ${TAX_TYPE_TEXT} A kind of another country than \`country\` is \`422\` at \`/tax_id_type\`.` },
+    tax_id: nstr({ maxLength: 60, examples: ['DE123456789'], description: 'Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).' }),
   });
-  bu.properties.postal_code = { ...bu.properties.postal_code, description: '[ED-86] Required and checked where the country\'s format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked).' };
+  bu.properties.postal_code = { ...bu.properties.postal_code, description: 'Required and checked where the country\'s format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked).' };
   bu.properties.state_code = { ...bu.properties.state_code, description: 'India: the GST state code, required (or give it as `region`).' };
   bu.properties.gstin = { ...bu.properties.gstin, description: 'India: checked (15 characters, the check character, the state code of `state_code`). Or give it as `tax_id` with `tax_id_type` `in_gstin`.' };
   for (const [id, text] of [
-    ['getOrganisationBillingDetails', ' Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).'],
-    ['setOrganisationBillingDetails', ' **Any country since 0.8.0 (ED-86):** the address in the country\'s shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).'],
+    ['getOrganisationBillingDetails', ' Since 0.8.0 for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).'],
+    ['setOrganisationBillingDetails', ' **Any country since 0.8.0:** the address in the country\'s shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).'],
   ]) opById(id).description += text;
   opById('setOrganisationBillingDetails').responses['422'] = specificProblem('422', ['validation'], 'A member is missing or invalid: the state in India, a GSTIN whose check character or state does not match; outside India the region or postal code the country needs, or a tax ID of another country or format (`errors[].pointer` names the member).');
 
   // ---- the depreciation of the current financial year
   Object.assign(S_.AssetDepreciation.properties, {
-    financial_year_start: ndate({ examples: ['2026-04-01'], description: '[ED-86, 0.8.0] The first day of the organisation\'s current financial year (Settings > Organisation, `financial_year_start_month`).' }),
-    depreciated_this_financial_year: { ...nref('Money'), description: '[ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today\'s): the year\'s depreciation so far. `null` without a period, a cost or a purchase date.' },
+    financial_year_start: ndate({ examples: ['2026-04-01'], description: 'The first day of the organisation\'s current financial year (Settings > Organisation, `financial_year_start_month`).' }),
+    depreciated_this_financial_year: { ...nref('Money'), description: 'What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today\'s): the year\'s depreciation so far. `null` without a period, a cost or a purchase date.' },
   });
   S_.AssetDepreciation.required.push('financial_year_start', 'depreciated_this_financial_year');
 
   // ---- the overview's weeks
-  S_.ReportOverview.properties.first_day_of_week = { ...WEEKDAY, description: '[ED-86, 0.8.0] The day the weeks start on (the organisation\'s setting; 1 Monday ... 7 Sunday).' };
+  S_.ReportOverview.properties.first_day_of_week = { ...WEEKDAY, description: 'The day the weeks start on (the organisation\'s setting; 1 Monday ... 7 Sunday).' };
   S_.ReportOverview.properties.interval = { ...S_.ReportOverview.properties.interval, description: 'The bucket size. Weeks start on `first_day_of_week` (Monday before 0.8.0, and for every organisation created before it).' };
   S_.ReportOverview.required.push('first_day_of_week');
 }
@@ -6795,8 +6794,8 @@ S_.Me.required.push('mfa_policy');
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const LANGUAGE_NOTE = 'A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.';
-  const LOCALE_NOTE = 'A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.';
+  const LANGUAGE_NOTE = 'A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`) that is switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.';
+  const LOCALE_NOTE = 'A regional format: a BCP 47 tag of the shared list (for example `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.';
 
   S_.Language = obj({
     code: en(LANG_CODES, { description: 'ISO 639-1 code: the value stored and the name of the clients\' message file.' }),
@@ -6804,70 +6803,70 @@ S_.Me.required.push('mfa_policy');
     english_name: str({ examples: ['German'] }),
     dir: en(['ltr', 'rtl'], { description: '`rtl` for Arabic: the web sets `<html dir>` from it.' }),
     default_locale: str({ examples: ['de-DE'], description: 'The regional format a person of this language most likely uses (a starting point when nothing better is known).' }),
-    available: bool({ description: 'Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts.' }),
+    available: bool({ description: 'Switched on: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts.' }),
     beta: bool({ description: 'A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is.' }),
-  }, ['code', 'name', 'english_name', 'dir', 'default_locale', 'available', 'beta'], { description: '[ED-87] One of the product\'s languages.' });
+  }, ['code', 'name', 'english_name', 'dir', 'default_locale', 'available', 'beta'], { description: 'One of the product\'s languages.' });
   S_.LanguageList = obj({ data: arr(S('Language')) }, ['data']);
   addOp('/v1/languages', 'get', {
     tag: 'Auth', id: 'listLanguages', summary: 'The languages of the app', anon: true, noAuthError: true, hasId: false,
-    description: '[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
+    description: 'Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether each is switched on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
     success: { 200: okResp(200, 'The languages, in a fixed order (English first).', S('LanguageList'), { replay: false }) },
   });
 
   // ---- Me: the organisation's and the effective language and regional format (the phone app reads these too)
   Object.assign(S_.Me.properties.tenant.properties, {
-    language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The organisation\'s default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser\'s (`Accept-Language`) when available.' }),
-    locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The organisation\'s regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser\'s.' }),
+    language: en(LANG_CODES, { description: 'The organisation\'s default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser\'s (`Accept-Language`) when available.' }),
+    locale: str({ examples: ['en-IN'], description: 'The organisation\'s regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser\'s.' }),
   });
   S_.Me.properties.tenant.required.push('language', 'locale');
   Object.assign(S_.Me.properties, {
-    effective_language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation\'s.' }),
-    effective_locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation\'s (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.' }),
+    effective_language: en(LANG_CODES, { description: 'The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.language`), else `en`; always one that is switched on. A support session reads the organisation\'s.' }),
+    effective_locale: str({ examples: ['en-IN'], description: 'The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation\'s (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.' }),
   });
   S_.Me.required.push('effective_language', 'effective_locale');
 
   // ---- User: the person's own choices (read-only here; set with PATCH /v1/auth/me)
-  S_.User.properties.language = ro(nstr({ maxLength: 10, examples: ['de'], description: '[ED-87, 0.8.0] The person\'s own language; `null` = the organisation\'s. Set by the person with `PATCH /v1/auth/me`.' }));
-  S_.User.properties.locale = { ...S_.User.properties.locale, description: 'The person\'s own regional format (BCP 47, ED-87): how dates and numbers are shown to them; `null` = the organisation\'s. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation\'s is used).' };
+  S_.User.properties.language = ro(nstr({ maxLength: 10, examples: ['de'], description: 'The person\'s own language; `null` = the organisation\'s. Set by the person with `PATCH /v1/auth/me`.' }));
+  S_.User.properties.locale = { ...S_.User.properties.locale, description: 'The person\'s own regional format (BCP 47): how dates and numbers are shown to them; `null` = the organisation\'s. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation\'s is used).' };
 
   // ---- PATCH /v1/auth/me
   Object.assign(S_.MeUpdate.properties, {
-    language: nstr({ maxLength: 10, examples: ['de'], description: '[ED-87, 0.8.0] Your own language; `null` = the organisation\'s ("Same as the organisation"). ' + LANGUAGE_NOTE }),
-    locale: nstr({ maxLength: 35, examples: ['en-GB'], description: '[ED-87, 0.8.0] Your own regional format; `null` = the organisation\'s. ' + LOCALE_NOTE }),
+    language: nstr({ maxLength: 10, examples: ['de'], description: 'Your own language; `null` = the organisation\'s ("Same as the organisation"). ' + LANGUAGE_NOTE }),
+    locale: nstr({ maxLength: 35, examples: ['en-GB'], description: 'Your own regional format; `null` = the organisation\'s. ' + LOCALE_NOTE }),
   });
   {
     const op = doc.paths['/v1/auth/me'].patch;
     op.summary = 'Change your own preferences (time zone, language, regional format)';
-    op.description = op.description.replace('the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s).', 'the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-87) the language and the regional format of dates and numbers (`null` for any of them: the organisation\'s).').replace('the change of `timezone`', 'the change of `timezone`, `language`, `locale`').replace('(with `effective_time_zone`)', '(with `effective_time_zone`, `effective_language`, `effective_locale`)');
+    op.description = op.description.replace('the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s).', 'the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 the language and the regional format of dates and numbers (`null` for any of them: the organisation\'s).').replace('the change of `timezone`', 'the change of `timezone`, `language`, `locale`').replace('(with `effective_time_zone`)', '(with `effective_time_zone`, `effective_language`, `effective_locale`)');
     op.responses['422'].description = 'Not a time zone of the list (`/timezone`), not a language of the list or not available (`/language`, code `language-not-available`), or not a regional format of the list (`/locale`).';
   }
 
   // ---- Settings > Organisation
   Object.assign(S_.OrganisationSettings.properties, {
-    language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The organisation\'s default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.' }),
-    locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The organisation\'s regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import\'s date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.' }),
+    language: en(LANG_CODES, { description: 'The organisation\'s default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.' }),
+    locale: str({ examples: ['en-IN'], description: 'The organisation\'s regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import\'s date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.' }),
   });
   S_.OrganisationSettings.required.push('language', 'locale');
   Object.assign(S_.OrganisationSettingsUpdate.properties, {
-    language: str({ maxLength: 10, examples: ['en'], description: '[ED-87, 0.8.0] Optional: left out, unchanged. ' + LANGUAGE_NOTE }),
-    locale: str({ maxLength: 35, examples: ['en-IN'], description: '[ED-87, 0.8.0] Optional: left out, unchanged. ' + LOCALE_NOTE }),
+    language: str({ maxLength: 10, examples: ['en'], description: 'Optional: left out, unchanged. ' + LANGUAGE_NOTE }),
+    locale: str({ maxLength: 35, examples: ['en-IN'], description: 'Optional: left out, unchanged. ' + LOCALE_NOTE }),
   });
   {
     const op = doc.paths['/v1/settings/organisation'].put;
     op.summary = 'Change the organisation\'s name, currency, time zone, language and regional format';
-    op.description += ' Since 0.8.0 (ED-87) also the default language and regional format (each left out = unchanged); a person\'s own choices come first for them.';
+    op.description += ' Since 0.8.0 also the default language and regional format (each left out = unchanged); a person\'s own choices come first for them.';
   }
 
   // ---- a new organisation's language and regional format (sign-up, Create an organisation, the operator console)
-  const NEW_LANGUAGE = str({ maxLength: 35, examples: ['en'], description: '[ED-87, 0.8.0] The new organisation\'s language (what the sign-up page shows). Left out: the first available language of the browser\'s `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.' });
-  const NEW_LOCALE = str({ maxLength: 35, examples: ['en-IN'], description: '[ED-87, 0.8.0] The new organisation\'s regional format. Left out: the first format of the list that the browser\'s `Accept-Language` names, else its language\'s usual one. Never refused: a value not of the list gives `en-IN`.' });
+  const NEW_LANGUAGE = str({ maxLength: 35, examples: ['en'], description: 'The new organisation\'s language (what the sign-up page shows). Left out: the first available language of the browser\'s `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.' });
+  const NEW_LOCALE = str({ maxLength: 35, examples: ['en-IN'], description: 'The new organisation\'s regional format. Left out: the first format of the list that the browser\'s `Accept-Language` names, else its language\'s usual one. Never refused: a value not of the list gives `en-IN`.' });
   for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate', 'OperatorOrganisationCreate']) {
     Object.assign(S_[name].properties, { language: NEW_LANGUAGE, locale: NEW_LOCALE });
   }
 
   // ---- CSV exports in the organisation's regional format
-  S_.ExportCreate.properties.value_format = en(['iso', 'regional'], { default: 'iso', description: '[ED-87, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation\'s regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.' });
-  S_.Export.properties.value_format = en(['iso', 'regional'], { description: '[ED-87, 0.8.0] The value format the export was requested with.' });
+  S_.ExportCreate.properties.value_format = en(['iso', 'regional'], { default: 'iso', description: 'How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation\'s regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.' });
+  S_.Export.properties.value_format = en(['iso', 'regional'], { description: 'The value format the export was requested with.' });
 
   // ---- the operator switches the languages
   S_.OperatorLanguage = obj({
@@ -6882,14 +6881,14 @@ S_.Me.required.push('mfa_policy');
   }, [], { additionalProperties: false });
   addOp('/v1/operator/languages', 'get', {
     tag: 'Operator', id: 'listOperatorLanguages', summary: 'Languages', hasId: false, extensions: OPERATOR,
-    description: '[ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change.',
+    description: 'The seven languages of the product, which are switched on and which are marked beta, with the last change.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The languages.', S('OperatorLanguageList'), { replay: false }) },
   });
   addOp('/v1/operator/languages/{code}', 'patch', {
     tag: 'Operator', id: 'updateOperatorLanguage', summary: 'Switch a language on or off', hasId: true, idem: 'none', conflict: false, extensions: OPERATOR,
     params: [{ name: 'code', in: 'path', required: true, schema: en(LANG_CODES), description: 'The language.' }],
-    description: '[ED-87, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation\'s language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).',
+    description: 'Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation\'s language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).',
     body: jsonBody(S('OperatorLanguageUpdate'), true, { available: true, beta: true }),
     problems: { 401: OP_401, 403: OP_403, 404: { codes: ['not-found'], text: 'Not a language of the product, or the operator console is off.' }, 422: { codes: ['validation'], text: 'English switched off or marked beta (`source-language`), or a malformed body.' } },
     success: { 200: okResp(200, 'The language.', S('OperatorLanguage'), { replay: false }) },
@@ -6935,18 +6934,18 @@ S_.Me.required.push('mfa_policy');
     prices: obj({ starter: PERIODS, pro: PERIODS }, ['starter', 'pro']),
   }, ['currency', 'tax', 'prices'], { description: 'The list prices of one currency (0.8.1).' });
   S_.PublicPrices = obj({
-    country: str({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: 'The country the `currency` is for: the `country` asked (upper case), else the server\'s default country (`BILLING_DEFAULT_COUNTRY`).' }),
-    currency: { ...CURRENCY, description: 'The currency a checkout from `country` pays in, by the checkout\'s own rule (ED-88): the operator\'s exception for the country, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.' },
+    country: str({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: 'The country the `currency` is for: the `country` asked (upper case), else the server\'s default country.' }),
+    currency: { ...CURRENCY, description: 'The currency a checkout from `country` pays in, by the checkout\'s own rule: a country-specific exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.' },
     fallback_currency: { ...CURRENCY, description: 'The currency paid while a country\'s own currency has no price at all (INR).' },
     currencies: arr(S('PublicCurrencyPrices'), { maxItems: 200, description: 'Every currency with at least one price, INR first, then by code.' }),
-  }, ['country', 'currency', 'fallback_currency', 'currencies'], { description: 'The public price list (0.8.1): the operator\'s list prices (the console\'s Prices page) and the currency of a country.' });
+  }, ['country', 'currency', 'fallback_currency', 'currencies'], { description: 'The public price list (0.8.1): the list prices and the currency of a country.' });
   addOp('/v1/public/prices', 'get', {
     tag: 'Billing', id: 'getPublicPrices', summary: 'The public price list', anon: true, noAuthError: true, hasId: false,
     params: [
       qp('country', str({ pattern: '^[A-Za-z]{2}$', examples: ['DE'] }), 'ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor\'s browser language: `currency` is the one a checkout from it pays in. Left out: the server\'s default country.'),
       { name: 'If-None-Match', in: 'header', required: false, description: 'The `ETag` of a cached copy: unchanged, the answer is `304` with no body.', schema: str({ maxLength: 200 }) },
     ],
-    description: '[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console\'s **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor\'s browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website\'s origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address; over it `429 too-many-requests` with `Retry-After`.',
+    description: 'Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every priced currency, in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor\'s browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website\'s own origins only; a simple GET needs no preflight. Limited per address; over it `429 too-many-requests` with `Retry-After`.',
     success: { 200: okResp(200, 'The price list and the country\'s currency.', S('PublicPrices'), { replay: false }) },
   });
   const op = doc.paths['/v1/public/prices'].get;
@@ -6954,7 +6953,7 @@ S_.Me.required.push('mfa_policy');
   Object.assign(op.responses['200'].headers, {
     ETag: PRICES_ETAG,
     'Cache-Control': { description: 'Always `public, max-age=300`.', schema: str({ examples: ['public, max-age=300'] }) },
-    'Access-Control-Allow-Origin': { description: 'The request\'s `Origin` when it is one of the website\'s (`SITE_URL`); absent otherwise.', schema: str({ examples: ['https://axemtra.com'] }) },
+    'Access-Control-Allow-Origin': { description: 'The request\'s `Origin` when it is one of the website\'s; absent otherwise.', schema: str({ examples: ['https://axemtra.com'] }) },
   });
   op.responses['200'].content['application/json'].example = {
     country: 'DE', currency: 'EUR', fallback_currency: 'INR',
@@ -6981,8 +6980,8 @@ S_.Me.required.push('mfa_policy');
   const P = S_.OrganisationPlan.properties;
   // ---- (1) why this currency, and the tax sentence
   P.currency_reason = { type: ['string', 'null'], enum: ['billing_country', 'default_country', 'fallback', null], examples: ['billing_country'], description: '0.8.2: why `currency`: `billing_country` (the currency of the country in the billing details), `default_country` (no billing details yet: the server\'s default country, `paying_country`), `fallback` (INR, because `wanted_currency`, the paying country\'s own currency, has no price at all yet). Say it above the plans ("Prices in USD because your billing country is United States"). `null` when it cannot be worked out. Clients must accept values they do not know.' };
-  P.paying_country = nstr({ pattern: '^[A-Z]{2}$', examples: ['US'], description: '0.8.2: the paying country the currency comes from: the billing details\' country, else the server\'s default country (`BILLING_DEFAULT_COUNTRY`).' });
-  P.wanted_currency = { ...CURRENCY, type: ['string', 'null'], description: '0.8.2: the paying country\'s own currency (the operator\'s exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.' };
+  P.paying_country = nstr({ pattern: '^[A-Z]{2}$', examples: ['US'], description: '0.8.2: the paying country the currency comes from: the billing details\' country, else the server\'s default country.' });
+  P.wanted_currency = { ...CURRENCY, type: ['string', 'null'], description: '0.8.2: the paying country\'s own currency (a country-specific exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.' };
   P.tax_note = { type: ['string', 'null'], enum: ['gst', 'before_tax', null], examples: ['before_tax'], description: '0.8.2: the tax sentence under the prices. `gst`: the prices are in INR, before GST, and GST (18 %) is added to the payment (an Indian card or UPI always pays it; a card issued outside India gets the GST part refunded at once). `before_tax`: another currency, before tax; such a payment is taken from a card issued outside India and is an export of services without GST. Clients must accept values they do not know.' };
   P.no_payment_option = bool({ description: '0.8.2: `true` when online payment works on this server but no payment provider takes `currency` yet (no provider\'s "Currencies accepted" has it): say "There is no way to pay in USD online yet" instead of the plans\' buttons; `checkout_available` is `false`.' });
   S_.OrganisationPlan.required.push('currency_reason', 'paying_country', 'wanted_currency', 'tax_note', 'no_payment_option');
@@ -7105,7 +7104,7 @@ S_.Me.required.push('mfa_policy');
   };
   walk(S_);
   walk(doc.paths);
-  const MOR = 'Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer\'s local VAT or sales tax, and issues the invoice; our subscription follows its webhooks.';
+  const MOR = 'Paddle is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer\'s local VAT or sales tax, and issues the invoice; our subscription follows its webhooks.';
   // ---- the checkout: Paddle.js's overlay with the transaction
   const pc = S_.ProviderCheckout;
   pc.properties.provider.description += ` Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), \`Paddle.Environment.set('sandbox')\` when \`environment\` is \`sandbox\`, \`Paddle.Initialize({ token: key_id })\` and \`Paddle.Checkout.open({ transactionId: order_id })\`; after its \`checkout.completed\` event confirm with \`checkout_id\` (the server fetches the transaction from Paddle). ${MOR}`;
@@ -7150,17 +7149,17 @@ S_.Me.required.push('mfa_policy');
   for (const id of ['addOperatorPaymentProvider', 'testOperatorPaymentProvider']) {
     const op = opById(id);
     op.description += id === 'addOperatorPaymentProvider'
-      ? ' **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice).'
+      ? ' **Paddle**: the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice).'
       : ' **Paddle** (0.8.3): the test also prepares the two products of our plans at Paddle once (`settings.product_ids`).';
   }
   // ---- the checkout and the webhooks
   for (const id of ['checkoutOrganisationPlan']) {
     const op = opById(id);
-    op.description += ` **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India is refused before anything is recorded (\`409 payment-location-mismatch\`); a payment Paddle places in India is refunded through Paddle and the subscription ended. Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.`;
+    op.description += ` **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when it is available. A customer the evidence already places in India is refused before anything is recorded (\`409 payment-location-mismatch\`); a payment Paddle places in India is refunded through Paddle and the subscription ended. Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.`;
   }
   const wh = opById('receivePaymentWebhook');
   wh.description += ' **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once.';
-  doc.info.description += '\n\n## Paddle, the Merchant of Record outside India (0.8.3)\nOutside India the operator can enable **Paddle** (provider kind `paddle`): Paddle sells to the customer, renews and retries the subscription, charges and files the local VAT or sales tax and issues the invoice. The checkout answers a Paddle transaction (`order_id`) to open with Paddle.js (`key_id` is the client-side token); `subscription.merchant_of_record` says who bills a subscription; the invoice list holds Paddle\'s invoices too (`issuer: paddle`, PDF through our API). Paddle is never offered for INR or to a customer the evidence places in India.';
+  doc.info.description += '\n\n## Paddle, the Merchant of Record outside India (0.8.3)\nOutside India, **Paddle** can be offered (provider kind `paddle`): Paddle sells to the customer, renews and retries the subscription, charges and files the local VAT or sales tax and issues the invoice. The checkout answers a Paddle transaction (`order_id`) to open with Paddle.js (`key_id` is the client-side token); `subscription.merchant_of_record` says who bills a subscription; the invoice list holds Paddle\'s invoices too (`issuer: paddle`, PDF through our API). Paddle is never offered for INR or to a customer the evidence places in India.';
 }
 // [PADDLE] END
 // [STRIPE] BEGIN - Stripe (Stripe Billing) as a payment provider for customers OUTSIDE India (0.8.7, ED-99, founder
@@ -7186,7 +7185,7 @@ S_.Me.required.push('mfa_policy');
   };
   walk(S_);
   walk(doc.paths);
-  const SELLER = 'Stripe (0.8.7, ED-99) runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.';
+  const SELLER = 'Stripe runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.';
   // ---- the checkout: Stripe Checkout's hosted page
   const pc = S_.ProviderCheckout;
   pc.properties.redirect_url = str({ format: 'uri', examples: ['https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly'], description: '0.8.7, Stripe only (absent for the others): Stripe Checkout\'s hosted page. Send the browser there (a plain navigation); Stripe brings it back to our page with `checkout` (our checkout id), `provider=stripe` and `result` (`paid` or `cancelled`) in the address; then confirm with `checkout_id` (the server fetches the session from Stripe; the address proves nothing).' });
@@ -7211,7 +7210,7 @@ S_.Me.required.push('mfa_policy');
       amount: int({ minimum: 0, examples: [1900], description: 'Minor units of `currency`.' }),
       label: str({ maxLength: 200, examples: ['VAT 19% (DE)'], description: 'The tax as Stripe named it.' }),
     }, ['amount', 'label']), { type: 'null' }],
-    description: '0.8.7 (ED-99): on our invoice of a Stripe payment by a customer outside India when the operator switched on Stripe Tax: the tax of the customer\'s country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise.',
+    description: '0.8.7: on our invoice of a Stripe payment by a customer outside India when Stripe Tax is used: the tax of the customer\'s country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise.',
   };
   inv.required.push('foreign_tax');
   // ---- the operator's provider settings (Stripe)
@@ -7227,18 +7226,18 @@ S_.Me.required.push('mfa_policy');
   for (const id of ['addOperatorPaymentProvider', 'testOperatorPaymentProvider']) {
     const op = opById(id);
     op.description += id === 'addOperatorPaymentProvider'
-      ? ' **Stripe** (0.8.7, ED-99): the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).'
+      ? ' **Stripe**: the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).'
       : ' **Stripe** (0.8.7): the test reads the account (its country and default currency; the secret key\'s mode must be the publishable key\'s) and prepares the two products of our plans once (`settings.product_ids`).';
   }
   for (const id of ['checkoutOrganisationPlan']) {
     const op = opById(id);
-    op.description += ' **Stripe** (0.8.7, ED-99): offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.';
+    op.description += ' **Stripe**: offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.';
   }
   const wh = opById('receivePaymentWebhook');
   wh.description += ' **Stripe** (0.8.7): `Stripe-Signature` (`t=...,v1=...`, the hex HMAC-SHA256 of `t.raw body` under the endpoint\'s signing secret; any `v1` may match while a secret is rolled), `t` within 5 minutes; events `checkout.session.*` and `invoice.paid` / `.payment_failed` / `.payment_action_required` (the session or invoice fetched; a renewal is recorded as our renewal payment with our invoice), `customer.subscription.*` (fetched: `past_due` starts the grace, a cancellation ends ours at the period end), `refund.*`, `charge.refund.updated`, `charge.refunded` (a refund\'s status). Each event `id` once.';
   const invoices = opById('listOrganisationInvoices');
   invoices.description += ' Since 0.8.7 a Stripe payment has our own invoice (`issuer: asset_tracker`), with `foreign_tax` when Stripe Tax collected a tax of the customer\'s country.';
-  doc.info.description += '\n\n## Stripe, for customers outside India (0.8.7)\nThe operator can enable **Stripe** (provider kind `stripe`) beside Paddle for customers outside India. Stripe runs the subscription (Stripe Checkout, renewals, retries) but we are the seller: each payment gets our own invoice (an export of services; with Stripe Tax on, the tax of the customer\'s country that Stripe collected is shown as `foreign_tax`). The checkout answers `redirect_url` (Stripe Checkout); `subscription.renewed_by` says who renews a subscription. Stripe is never offered for INR or to a customer the evidence places in India.';
+  doc.info.description += '\n\n## Stripe, for customers outside India (0.8.7)\n**Stripe** (provider kind `stripe`) can be offered beside Paddle to customers outside India. Stripe runs the subscription (Stripe Checkout, renewals, retries) but we are the seller: each payment gets our own invoice (an export of services; with Stripe Tax on, the tax of the customer\'s country that Stripe collected is shown as `foreign_tax`). The checkout answers `redirect_url` (Stripe Checkout); `subscription.renewed_by` says who renews a subscription. Stripe is never offered for INR or to a customer the evidence places in India.';
 }
 // [STRIPE] END
 // [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
@@ -7262,17 +7261,17 @@ S_.Me.required.push('mfa_policy');
   principal.properties.operator_email = {
     ...principal.properties.operator_email,
     deprecated: true,
-    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email: the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
+    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team\'s support address; the organisation sees the support person\'s name (`operator_name`).',
   };
-  me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address, not the operator\'s.';
+  me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address.';
   S_.Me.properties.mfa_policy.properties.scope.description = 'Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.';
   const ORG_ONLY = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
   const ORG_ONLY_FIXED = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
   const scope = S_.RoleAssignment.properties.scope_type;
   scope.description = scope.description.replace(ORG_ONLY, ORG_ONLY_FIXED);
   doc.info.description = doc.info.description.replace(
-    '`notification:manage`, `integration:manage` (ED-71),',
-    '`notification:manage`, `integration:manage` (ED-71), `organisation:manage` (the organisation\'s own settings, its data export and the set-up guide),',
+    '`notification:manage`, `integration:manage`,',
+    '`notification:manage`, `integration:manage`, `organisation:manage` (the organisation\'s own settings, its data export and the set-up guide),',
   );
   doc.info.description += '\n\n## Invalid credentials (0.8.2)\nA request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; too many of them from one address answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.';
 }
@@ -7288,7 +7287,7 @@ S_.Me.required.push('mfa_policy');
   };
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
   const count = (description) => int({ minimum: 0, examples: [1240], description });
   const nms = (description) => ({ type: ['integer', 'null'], minimum: 0, examples: [180], description });
 
@@ -7304,17 +7303,17 @@ S_.Me.required.push('mfa_policy');
     throttled_7d: count('`429` answers of the last 7 days.'),
     p95_ms_7d: nms('95th percentile of the last 7 days (ms); `null` without requests.'),
     summarised_at: ndt({ description: 'When the summary was computed (every 5 minutes from the hourly usage); `null`: no usage in the last 7 days.' }),
-  }, ['requests_24h', 'errors_4xx_24h', 'errors_5xx_24h', 'throttled_24h', 'p95_ms_24h', 'requests_7d', 'errors_4xx_7d', 'errors_5xx_7d', 'throttled_7d', 'p95_ms_7d', 'summarised_at'], { description: '[M6-TOPS-03, ED-96, 0.8.5] The organisation\'s usage, from the 5-minute summary. Counts only: no person, IP address or URL.' });
-  S_.OperatorOrganisation.properties.usage = { ...S('OperatorOrganisationUsageSummary'), description: '[0.8.5] In the organisation list only (left out by create, suspend and reactivate).' };
+  }, ['requests_24h', 'errors_4xx_24h', 'errors_5xx_24h', 'throttled_24h', 'p95_ms_24h', 'requests_7d', 'errors_4xx_7d', 'errors_5xx_7d', 'throttled_7d', 'p95_ms_7d', 'summarised_at'], { description: 'The organisation\'s usage, from the 5-minute summary. Counts only: no person, IP address or URL.' });
+  S_.OperatorOrganisation.properties.usage = { ...S('OperatorOrganisationUsageSummary'), description: 'In the organisation list only (left out by create, suspend and reactivate).' };
 
   const list = opById('listOperatorOrganisations');
   const sort = list.parameters.find((p) => p.name === 'sort');
   const USAGE_SORTS = ['requests_24h', 'errors_24h', 'p95_24h', 'requests_7d', 'errors_7d', 'p95_7d'];
   sort.schema.enum.push(...USAGE_SORTS.flatMap((k) => [k, `-${k}`]));
   list.parameters.splice(list.parameters.indexOf(sort), 0,
-    arrQ('usage', en(['server_errors', 'client_errors', 'throttled', 'active', 'idle']), '[ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days.'),
+    arrQ('usage', en(['server_errors', 'client_errors', 'throttled', 'active', 'idle']), 'By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days.'),
   );
-  list.description += ' **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.';
+  list.description += ' **Usage**: every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.';
 
   const RANGE = en(['24h', '7d', '30d', '90d', '13m'], { default: '7d', description: '`24h` and `7d`: one point per hour; `30d`, `90d` and `13m` (13 months): one point per day. Hourly detail is kept 30 days, daily totals 13 months.' });
   const totals = (extra = {}, req = []) => obj({
@@ -7364,7 +7363,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/organisations/{id}/usage', 'get', {
     tag: 'Operator', id: 'getOperatorOrganisationUsage', summary: 'An organisation\'s usage and errors', params: [ID, qp('range', RANGE, 'The period.')], extensions: OPERATOR,
-    description: '[M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).',
+    description: 'How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).',
     problems: { 401: OP_401, 404: OP_404 },
     success: { 200: okResp(200, 'The usage of the period.', S('OperatorOrganisationUsage'), { replay: false }) },
   });
@@ -7380,17 +7379,17 @@ S_.Me.required.push('mfa_policy');
     throw new Error(`no operation ${id}`);
   };
   S_.PushDeviceStatus = obj({
-    available: bool({ description: 'Phone notifications are switched on on this server (`PUSH_ENABLED`; Cloud). When false the app does not offer the setting.' }),
+    available: bool({ description: 'Phone notifications are switched on on this server (Cloud). When false the app does not offer the setting.' }),
     registered: bool({ description: 'This phone sign-in has a push token registered.' }),
     platform: { type: ['string', 'null'], enum: ['ios', 'android', null], description: 'The platform registered with the token.' },
     registered_at: ndt({ description: 'When the token was registered or last refreshed.' }),
-  }, ['available', 'registered', 'platform', 'registered_at'], { description: '[0.8.5] Push notifications of THIS phone sign-in.' });
+  }, ['available', 'registered', 'platform', 'registered_at'], { description: 'Push notifications of THIS phone sign-in.' });
   S_.PushDeviceRegistration = obj({
     token: str({ minLength: 10, maxLength: 250, description: 'The Expo push token (`ExponentPushToken[...]` or `ExpoPushToken[...]`) from `getExpoPushTokenAsync`. Stored encrypted; never shown again.' }),
     platform: en(['ios', 'android']),
-  }, ['token', 'platform'], { additionalProperties: false, description: '[0.8.5] The phone\'s push token.' });
+  }, ['token', 'platform'], { additionalProperties: false, description: 'The phone\'s push token.' });
   const PHONE_ONLY = { codes: ['forbidden'], text: 'Not a phone sign-in (a browser session, an API key or a support session).' };
-  const PUSH_NOTE = ' Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).';
+  const PUSH_NOTE = ' Push notifications on the phone (Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).';
   addOp('/v1/auth/push-device', 'get', {
     tag: 'Auth', id: 'getPushDevice', summary: 'Push notifications of this phone', selfService: true, hasId: false,
     description: 'Whether phone notifications are available on this server and registered for this phone sign-in.' + PUSH_NOTE,
@@ -7401,7 +7400,7 @@ S_.Me.required.push('mfa_policy');
     tag: 'Auth', id: 'registerPushDevice', summary: 'Register this phone for push notifications', selfService: true, hasId: false, idem: 'none', conflict: false,
     description: 'Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent.' + PUSH_NOTE,
     body: jsonBody(S('PushDeviceRegistration'), true, { token: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]', platform: 'android' }),
-    problems: { 403: PHONE_ONLY, 409: { codes: ['conflict'], text: 'Phone notifications are not available on this server (`PUSH_ENABLED` is off).' }, 422: { codes: ['validation'], text: 'Not an Expo push token, or an unknown platform.' } },
+    problems: { 403: PHONE_ONLY, 409: { codes: ['conflict'], text: 'Phone notifications are not available on this server (switched off on this installation).' }, 422: { codes: ['validation'], text: 'Not an Expo push token, or an unknown platform.' } },
     success: { 200: okResp(200, 'Registered.', S('PushDeviceStatus')) },
   });
   addOp('/v1/auth/push-device', 'delete', {
@@ -7411,11 +7410,11 @@ S_.Me.required.push('mfa_policy');
     success: { 204: okResp(204, 'Deleted.') },
   });
 
-  const PUSH_PREF = bool({ description: '[0.8.5] Send to the person\'s phone (push notification; ED-95). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties).' });
+  const PUSH_PREF = bool({ description: 'Send to the person\'s phone (push notification). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties).' });
   S_.NotificationPreference.properties.push = PUSH_PREF;
   S_.NotificationPreference.required.push('push');
   S_.NotificationPreferenceUpdate.properties.push = bool();
-  S_.NotificationPreferenceList.properties.push_available = bool({ description: '[0.8.5] Phone notifications exist on this server (`PUSH_ENABLED`; Cloud): show the Phone column (`push`). When false `push` has no effect.' });
+  S_.NotificationPreferenceList.properties.push_available = bool({ description: 'Phone notifications exist on this server (Cloud): show the Phone column (`push`). When false `push` has no effect.' });
   S_.NotificationPreferenceList.required.push('push_available');
   opById('updateNotificationPreference').description = 'Chooses in-app, email (`immediate`, `digest`, `off`) and phone (`push`, 0.8.5) delivery for one notification type. Omitted fields keep their current value (or the default).';
   S_.NotificationDelivery.properties.channel = en(['in_app', 'email', 'push']);
@@ -7424,11 +7423,11 @@ S_.Me.required.push('mfa_policy');
   const channel = deliveries.parameters.find((p) => p.name === 'channel');
   channel.schema = en(['in_app', 'email', 'push']);
 
-  const REVIEW = ' **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple\'s and Google\'s reviewers sign in to): its account is refused here with `403 forbidden`.';
+  const REVIEW = ' The demo organisation\'s account is refused here with `403 forbidden`.';
   doc.paths['/v1/auth/mfa/enrol'].post.description += REVIEW + ' Two-step verification there would lock the next reviewer out; the organisation\'s MFA policy never applies to it either.';
   for (const method of ['get', 'post']) doc.paths['/v1/auth/new-organisation'][method].description += REVIEW + ' The account works only inside the demo organisation.';
   doc.paths['/v1/auth/new-organisation/join'].post.description += REVIEW;
-  doc.info.description += '\n\n## Push notifications on the phone (0.8.5)\nOn Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo\'s push service with generic text and ids only. Not available when `PUSH_ENABLED` is off (`available: false`).';
+  doc.info.description += '\n\n## Push notifications on the phone (0.8.5)\nOn Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo\'s push service with generic text and ids only. Not available on every installation (`available: false`).';
 }
 // [M6-MOBL-03] END
 // [M6-LIFECYCLE] BEGIN - cancelling an organisation, its purge after the window, the legal hold (M6-TOPS-02) and the
@@ -7437,11 +7436,11 @@ S_.Me.required.push('mfa_policy');
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or not enabled on this server.' };
   const OP_422 = { codes: ['validation'], text: 'A missing reason, a reason over 500 characters, or a malformed body.' };
 
   const org = S_.OperatorOrganisation;
-  org.properties.status.description += ' A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.';
+  org.properties.status.description += ' A cancelled organisation is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.';
   org.properties.cancellation = {
     oneOf: [obj({
       cancelled_at: dt(),
@@ -7449,14 +7448,14 @@ S_.Me.required.push('mfa_policy');
       reason: nstr({ description: 'The reason the operator gave.' }),
       purge_notice_sent_at: ndt({ description: 'When the last notice before the purge was mailed to the Administrators; `null` until then.' }),
     }, ['cancelled_at', 'purge_after', 'reason', 'purge_notice_sent_at']), { type: 'null' }],
-    description: '[ED-94, 0.8.5] `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back.',
+    description: '`null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back.',
   };
   org.properties.legal_hold = {
     oneOf: [obj({
       reason: nstr(),
       since: dt(),
     }, ['reason', 'since']), { type: 'null' }],
-    description: '[ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files.',
+    description: '`null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files.',
   };
   org.required.push('cancellation', 'legal_hold');
 
@@ -7471,30 +7470,30 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/organisations/{id}/cancel', 'post', {
     tag: 'Operator', id: 'cancelOperatorOrganisation', summary: 'Cancel an organisation (purged after the window)', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: '[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).',
+    description: 'The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).',
     body: jsonBody(S('OperatorCancel'), true, { reason: 'Customer asked to close the account (ticket 4711).' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is already cancelled, or it is being deleted.' }, 422: OP_422 },
     success: { 200: okResp(200, 'The organisation, now cancelled.', S('OperatorOrganisation'), { replay: false }) },
   });
   addOp('/v1/operator/organisations/{id}/undo-cancel', 'post', {
     tag: 'Operator', id: 'undoCancelOperatorOrganisation', summary: 'Undo the cancellation of an organisation', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: '[ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).',
+    description: 'Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).',
     body: jsonBody(S('OperatorStatusChange'), false),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not cancelled, or its purge has already started.' } },
     success: { 200: okResp(200, 'The organisation, no longer cancelled.', S('OperatorOrganisation'), { replay: false }) },
   });
   addOp('/v1/operator/organisations/{id}/legal-hold', 'put', {
     tag: 'Operator', id: 'setOperatorOrganisationLegalHold', summary: 'Put an organisation on legal hold, or lift it', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: '[ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).',
+    description: 'On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).',
     body: jsonBody(S('OperatorLegalHold'), true, { hold: true, reason: 'Litigation hold requested by counsel.' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is being deleted.' }, 422: OP_422 },
     success: { 200: okResp(200, 'The organisation.', S('OperatorOrganisation'), { replay: false }) },
   });
   const reactivate = doc.paths['/v1/operator/organisations/{id}/reactivate'].post;
-  reactivate.description += ' A cancelled organisation is `409` (use Undo cancel, ED-94).';
+  reactivate.description += ' A cancelled organisation is `409` (use Undo cancel).';
   S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.cancel', 'operator.organisation.cancel_undone', 'operator.organisation.legal_hold', 'operator.organisation.purge_notice');
 
-  PROBLEM_CODES['tenant-inactive'][1] = PROBLEM_CODES['tenant-inactive'][1].replace('The organisation is suspended or being deleted (ED-58)', 'The organisation is suspended, cancelled (ED-94) or being deleted (ED-58)');
+  PROBLEM_CODES['tenant-inactive'][1] = PROBLEM_CODES['tenant-inactive'][1].replace('The organisation is suspended or being deleted', 'The organisation is suspended, cancelled or being deleted');
 
   // ---- the storage clean-up (M6-TOPS-05)
   S_.Attachment.properties.removed = ro({
@@ -7502,10 +7501,10 @@ S_.Me.required.push('mfa_policy');
       at: dt(),
       reason: en(['over_storage']),
     }, ['at', 'reason']), { type: 'null' }],
-    description: '[ED-94, 0.8.5] The file itself was removed by the storage clean-up (the organisation was over its plan\'s file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise.',
+    description: 'The file itself was removed by the storage clean-up (the organisation was over its plan\'s file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise.',
   });
   const plan = S_.OrganisationPlan;
-  plan.properties.storage_cleanup_on = ndate({ description: '[ED-94, 0.8.5] When the organisation has been over its plan\'s file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.' });
+  plan.properties.storage_cleanup_on = ndate({ description: 'When the organisation has been over its plan\'s file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.' });
   plan.required.push('storage_cleanup_on');
 }
 // [M6-LIFECYCLE] END
@@ -7570,32 +7569,32 @@ S_.Me.required.push('mfa_policy');
   const emailOk = (text) => ({ 200: okResp(200, text, S('OperatorEmailSettings'), { etag: true, replay: false }) });
   addOp('/v1/operator/settings/email', 'get', {
     tag: 'Operator', id: 'getOperatorEmailSettings', summary: 'The mail account', hasId: false, extensions: OPERATOR,
-    description: '[ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server\'s own. Passwords only as "set" and their last 4 characters.',
+    description: 'The mail account in force, the draft waiting to be tested or switched on, and the server\'s own. Passwords only as "set" and their last 4 characters.',
     problems: { 401: OP_401, 404: OP_404 }, success: emailOk('The email settings.'),
   });
   addOp('/v1/operator/settings/email', 'put', {
     tag: 'Operator', id: 'saveOperatorEmailDraft', summary: 'Save a mail account as a draft', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared.${EVERY} Audited (\`operator.settings.email_saved\`, the names of the changed fields).`,
+    description: `Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared.${EVERY} Audited (\`operator.settings.email_saved\`, the names of the changed fields).`,
     body: jsonBody(S('OperatorEmailDraft'), true, { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'mailer@example.com', password: 'EXAMPLE-only-password', from_name: 'Axemtra', from_email: 'no-reply@example.com', code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a host on a private network (`blocked-address`), a password that must be entered again, or a wrong code.' }, 429: OP_429 },
     success: emailOk('The email settings with the new draft.'),
   });
   addOp('/v1/operator/settings/email/test', 'post', {
     tag: 'Operator', id: 'testOperatorEmailDraft', summary: 'Send a test email', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: '[ED-101, 0.8.8] Sends one email through the draft to the signed-in operator\'s own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).',
+    description: 'Sends one email through the draft to the signed-in operator\'s own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).',
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft.') },
     success: emailOk('The email settings with the result of the test.'),
   });
   addOp('/v1/operator/settings/email/switch-on', 'post', {
     tag: 'Operator', id: 'switchOnOperatorEmail', summary: 'Switch the tested mail account on', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed.${EVERY} Audited (\`operator.settings.email_switched_on\`).`,
+    description: `The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed.${EVERY} Audited (\`operator.settings.email_switched_on\`).`,
     body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, or its test has not passed since it was saved.'), 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
     success: emailOk('The email settings.'),
   });
   addOp('/v1/operator/settings/email/use-server', 'post', {
     tag: 'Operator', id: 'useServerEmail', summary: 'Use the server\'s mail account again', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] Email goes through the server's own account (\`SMTP_URL\`, \`MAIL_FROM\`) again. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.email_switched_off\`).`,
+    description: `Email goes through the server's own account (\`SMTP_URL\`, \`MAIL_FROM\`) again. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.email_switched_off\`).`,
     body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('The server\'s account is already in use.'), 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
     success: emailOk('The email settings.'),
@@ -7606,7 +7605,7 @@ S_.Me.required.push('mfa_policy');
   S_.PublicImage = obj({
     url: str({ examples: [`/v1/public/images/${IMAGE_ID}.png`], description: 'On the API\'s own origin. It changes with the image, so it may be cached for ever.' }),
     width: int({ minimum: 1, examples: [480] }), height: int({ minimum: 1, examples: [120] }),
-  }, ['url', 'width', 'height'], { description: 'A logo or favicon set by the operator (a PNG encoded by the server).' });
+  }, ['url', 'width', 'height'], { description: 'A logo or favicon (a PNG encoded by the server).' });
   const IMAGE = (description) => ({ oneOf: [S('PublicImage'), { type: 'null' }], description });
   S_.OperatorBrandingSettings = obj({
     logo: IMAGE('`null`: the product\'s own mark.'), favicon: IMAGE('`null`: the product\'s own icon.'), ...UPDATED,
@@ -7620,19 +7619,19 @@ S_.Me.required.push('mfa_policy');
   const brandingOk = (text) => ({ 200: okResp(200, text, S('OperatorBrandingSettings'), { etag: true, replay: false }) });
   addOp('/v1/operator/settings/branding', 'get', {
     tag: 'Operator', id: 'getOperatorBrandingSettings', summary: 'The logo and the favicon', hasId: false, extensions: OPERATOR,
-    description: '[ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser\'s tab.',
+    description: 'The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser\'s tab.',
     problems: { 401: OP_401, 404: OP_404 }, success: brandingOk('The branding.'),
   });
   addOp('/v1/operator/settings/branding/{kind}', 'put', {
     tag: 'Operator', id: 'setOperatorBrandingImage', summary: 'Change the logo or the favicon', params: [KIND], ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
+    description: `The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
     body: jsonBody(S('OperatorImageUpload'), true, { content_type: 'image/png', data_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'Not a picture that can be used (`unsupported-type`, `type-mismatch`, `too-large`, `too-small`, `unreadable`), or a wrong code.' }, 429: OP_429 },
     success: brandingOk('The branding.'),
   });
   addOp('/v1/operator/settings/branding/{kind}/use-default', 'post', {
     tag: 'Operator', id: 'useDefaultBrandingImage', summary: 'Use the product\'s own logo or favicon again', params: [KIND], ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
+    description: `Removes the uploaded image from the apps, emails and new documents.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
     body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
     success: brandingOk('The branding.'),
@@ -7676,12 +7675,12 @@ S_.Me.required.push('mfa_policy');
   const generalOk = { 200: okResp(200, 'The general settings.', S('OperatorGeneralSettings'), { etag: true, replay: false }) };
   addOp('/v1/operator/settings/general', 'get', {
     tag: 'Operator', id: 'getOperatorGeneralSettings', summary: 'General settings', hasId: false, extensions: OPERATOR,
-    description: '[ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server\'s own configuration says. Client secrets only as "set" and their last 4 characters.',
+    description: 'The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server\'s own configuration says. Client secrets only as "set" and their last 4 characters.',
     problems: { 401: OP_401, 404: OP_404 }, success: generalOk,
   });
   addOp('/v1/operator/settings/general', 'put', {
     tag: 'Operator', id: 'updateOperatorGeneralSettings', summary: 'Change the general settings', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: `[ED-101, 0.8.8] Replaces the whole tab; \`null\` (\`server\` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards.${EVERY} Audited (\`operator.settings.general_updated\`, the names of the changed fields).`,
+    description: `Replaces the whole tab; \`null\` (\`server\` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards.${EVERY} Audited (\`operator.settings.general_updated\`, the names of the changed fields).`,
     body: jsonBody(S('OperatorGeneralSettingsUpdate'), true, { support_email: 'support@axemtra.com', signup: 'on', company: { legal_name: 'Example Software Private Limited', address: '12 Example Road, Mumbai 400001', gstin: null, cin: null, state_code: '27' }, google: null, microsoft: null, code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field (the shape of the CIN included), a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code.' }, 429: OP_429 },
     success: generalOk,
@@ -7696,11 +7695,11 @@ S_.Me.required.push('mfa_policy');
   S_.PublicSettings = obj({
     support_email: str({ ...SUPPORT, description: 'Where people get help.' }),
     logo: IMAGE('`null`: show the app\'s own mark.'), favicon: IMAGE('`null`: show the app\'s own icon.'),
-  }, ['support_email', 'logo', 'favicon'], { description: 'What the operator set for everybody to see (ED-101).' });
+  }, ['support_email', 'logo', 'favicon'], { description: 'Settings everybody may see.' });
   const CACHE = (value) => ({ description: `Always \`${value}\`.`, schema: str({ examples: [value] }) });
   addOp('/v1/public/settings', 'get', {
     tag: 'System', id: 'getPublicSettings', summary: 'The support address, logo and favicon', anon: true, noAuthError: true, hasId: false,
-    description: '[ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.',
+    description: 'Public and read-only, no private data: what the web and phone apps show. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.',
     success: { 200: okResp(200, 'The settings.', S('PublicSettings'), { replay: false }) },
   });
   doc.paths['/v1/public/settings'].get.responses['200'].headers['Cache-Control'] = CACHE('public, max-age=60');
@@ -7710,7 +7709,7 @@ S_.Me.required.push('mfa_policy');
       { name: 'file', in: 'path', required: true, description: 'The SHA-256 of the image with `.png`, as answered by `GET /v1/public/settings`.', schema: str({ pattern: '^[0-9a-f]{64}\\.png$', examples: [`${IMAGE_ID}.png`] }) },
       { name: 'If-None-Match', in: 'header', required: false, description: 'The `ETag` of a cached copy: the answer is `304` with no body.', schema: str({ maxLength: 200 }) },
     ],
-    description: '[ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever.',
+    description: 'Public. A logo or favicon image, current or earlier: the address names the content, so it never changes and may be cached for ever.',
     problems: { 400: { codes: ['bad-request'], text: 'Not the address of an image.' }, 404: { codes: ['not-found'], text: 'There is no such image.' } },
     success: {
       200: { description: 'The PNG.', headers: { 'X-Request-Id': H('RequestId'), 'Cache-Control': CACHE('public, max-age=31536000, immutable'), ETag: { description: 'The image\'s id.', schema: str({ examples: [`"${IMAGE_ID}"`] }) } }, content: { 'image/png': { schema: str({ format: 'binary' }) } } },
@@ -7718,7 +7717,7 @@ S_.Me.required.push('mfa_policy');
     },
   });
 
-  doc.info.description += '\n\n## Operator settings (0.8.8)\nThe operator console sets the mail account, the logo and favicon, the support address, public sign-up, the company on the invoices and the sign-in keys (`/v1/operator/settings/...`) in place of the server\'s configuration. The apps read the public part at `GET /v1/public/settings`.';
+  doc.info.description += '\n\n## Public settings (0.8.8)\nThe apps read the logo and favicon, the support address and whether public sign-up is open at `GET /v1/public/settings`.';
 }
 // [OPERATOR-SETTINGS] END
 
@@ -7811,39 +7810,39 @@ S_.Me.required.push('mfa_policy');
   const ok = (text) => ({ 200: okResp(200, text, S('OperatorStorageSettings'), { etag: true, replay: false }) });
   addOp('/v1/operator/settings/storage', 'get', {
     tag: 'Operator', id: 'getOperatorStorageSettings', summary: 'The file storage', hasId: false, extensions: OPERATOR,
-    description: '[ED-102, 0.8.9] Where customers\' files are: the account in force, the draft with the result of each step of its test, and the server\'s own storage. Secret keys only as "set" and their last 4 characters.',
+    description: 'Where customers\' files are: the account in force, the draft with the result of each step of its test, and the server\'s own storage. Secret keys only as "set" and their last 4 characters.',
     problems: { 401: OP_401, 404: OP_404 }, success: ok('The storage settings.'),
   });
   addOp('/v1/operator/settings/storage', 'put', {
     tag: 'Operator', id: 'saveOperatorStorageDraft', summary: 'Save a storage account as a draft', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
-    description: `[ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (\`file_origins\` of \`GET /v1/public/settings\`).${EVERY} Audited (\`operator.settings.storage_saved\`, the names of the changed fields).`,
+    description: `Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (\`file_origins\` of \`GET /v1/public/settings\`).${EVERY} Audited (\`operator.settings.storage_saved\`, the names of the changed fields).`,
     body: jsonBody(S('OperatorStorageDraft'), true, { provider: 's3', bucket: 'axemtra-files', access_key_id: 'EXAMPLEKEYID', region: 'ap-south-1', secret_key: 'EXAMPLE-only-secret', code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['settings-not-ready'], text: 'This server keeps its files on its own disk, so nothing can be changed here (`read_only`).' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a secret key that must be entered again, or a wrong code.' }, 429: OP_429 },
     success: ok('The storage settings with the new draft.'),
   });
   addOp('/v1/operator/settings/storage/test', 'post', {
     tag: 'Operator', id: 'testOperatorStorageDraft', summary: 'Test the storage account', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: '[ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft\'s bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser\'s own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).',
+    description: 'The server lists, writes, reads and deletes a small file in the draft\'s bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser\'s own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).',
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, or its stored key cannot be read.') },
     success: ok('The storage settings with the results.'),
   });
   addOp('/v1/operator/settings/storage/test/browser', 'post', {
     tag: 'Operator', id: 'reportOperatorStorageBrowserTest', summary: 'Report the browser\'s part of the test', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: '[ED-102, 0.8.9] What happened when the operator\'s browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).',
+    description: 'What happened when the operator\'s browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).',
     body: jsonBody(S('OperatorStorageBrowserResult'), true, { result: 'ok' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no test waiting for the browser.'), 422: { codes: ['validation'], text: 'A malformed field.' } },
     success: ok('The storage settings with the result.'),
   });
   addOp('/v1/operator/settings/storage/switch-on', 'post', {
     tag: 'Operator', id: 'switchOnOperatorStorage', summary: 'Switch the tested storage account on', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: `[ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first.${EVERY} Audited (\`operator.settings.storage_switched_on\`).`,
+    description: `Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first.${EVERY} Audited (\`operator.settings.storage_switched_on\`).`,
     body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, its test has not passed in the last hour, or files are missing in the new storage.'), 422: CODE_422, 429: OP_429 },
     success: ok('The storage settings.'),
   });
   addOp('/v1/operator/settings/storage/use-server', 'post', {
     tag: 'Operator', id: 'useServerStorage', summary: 'Use the server\'s storage again', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
-    description: `[ED-102, 0.8.9] Back to the storage in the server's own settings (\`S3_*\`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.storage_switched_off\`).`,
+    description: `Back to the storage in the server's own settings (\`S3_*\`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.storage_switched_off\`).`,
     body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('The server\'s storage is already in use, does not work, or files are missing there.'), 422: CODE_422, 429: OP_429 },
     success: ok('The storage settings.'),
@@ -7856,7 +7855,7 @@ S_.Me.required.push('mfa_policy');
 
   S_.PublicSettings.properties.file_origins = {
     type: ['array', 'null'], items: str({ examples: ['https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com'] }),
-    description: '[ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server\'s own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones).',
+    description: 'The addresses signed upload and download links may point to now: the server\'s own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones).',
   };
   S_.PublicSettings.required.push('file_origins');
 
@@ -8126,7 +8125,7 @@ S_.Me.required.push('mfa_policy');
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
-  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or not enabled on this server.' };
 
   const count = (description) => int({ minimum: 0, description });
   S_.OperatorDemoWritten = obj({
@@ -8147,18 +8146,18 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/organisations/{id}/demo-reset', 'post', {
     tag: 'Operator', id: 'requestOperatorDemoReset', summary: 'Reset the demo data of the sales demo organisation', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: '[ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.',
+    description: 'Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.',
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'Not the sales demo organisation, a reset of it is already running, or an earlier one is still waiting to start.' }, 503: { codes: ['unavailable'], text: 'The reset could not be queued; nothing was changed. Try again.' } },
     success: { 202: okResp(202, 'The reset is queued.', S('OperatorDemoReset'), { replay: false }) },
   });
   addOp('/v1/operator/organisations/{id}/demo-reset', 'get', {
     tag: 'Operator', id: 'getOperatorDemoReset', summary: 'The newest demo data reset of an organisation', params: [ID], extensions: OPERATOR,
-    description: '[ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.',
+    description: 'Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.',
     problems: { 401: OP_401, 404: OP_404 },
     success: { 200: okResp(200, 'The newest reset.', S('OperatorDemoReset'), { replay: false }) },
   });
 
-  S_.OperatorOrganisation.properties.demo = { type: ['string', 'null'], enum: ['sales_demo', 'app_review', null], readOnly: true, description: '[ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores\' reviewers use; `null`: an ordinary organisation.' };
+  S_.OperatorOrganisation.properties.demo = { type: ['string', 'null'], enum: ['sales_demo', 'app_review', null], readOnly: true, description: '`sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores\' reviewers use; `null`: an ordinary organisation.' };
   S_.OperatorOrganisation.required.push('demo');
   S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.demo_reset_requested', 'operator.organisation.demo_reset');
   // What the demo organisation refuses: the sentence each `403` carries.
@@ -8205,7 +8204,7 @@ S_.Me.required.push('mfa_policy');
   const DAY = '2026-12-08';
   /** Realistic values by property name (strings unless the schema says otherwise). */
   const HINTS = {
-    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@example.com', support_email: 'support@oakvalley.example.org',
+    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'support@example.com', operator_name: 'Sam Patel', support_email: 'support@oakvalley.example.org',
     display_name: 'Maria Lopez', first_name: 'Maria', last_name: 'Lopez', person_name: 'Maria Lopez', holder_name: 'Maria Lopez', owner_name: 'Ana Silva', manager_name: 'Ana Silva', contact_name: 'Ana Silva', actor_name: 'Ana Silva', requested_by_name: 'Ana Silva', started_by_name: 'Ana Silva', counted_by_name: 'Ana Silva', completed_by_name: 'Ana Silva', flagged_by_name: 'Ana Silva', target_name: 'Maria Lopez', entity_name: 'LAP-00042', licensed_to: 'Oak Valley School',
     asset_tag: 'LAP-00042', serial: '5CG2481XYZ', model_number: '7440', order_number: 'PO-2026-118', employee_ref: 'E-10442', external_id: '1042', external_source: 'snipeit', ticket_ref: 'HD-2291', person_ref: 'E-10442', actor_ref: 'Ana Silva', ref: 'PO-2026-118',
     notes: 'Bought with the 2026 laptop refresh.', note: 'Loan for the exam week.', description: 'Laptops for the science department.', reason: 'Screen cracked.', message: 'Delivered.', help_text: 'Gold, silver or bronze, as on the purchase order.', checkin_note: 'Returned with charger.', force_note: 'Found in room 12 during the stocktake.', resolution_notes: 'Replaced the screen.', issue: 'Screen cracked', unassign_note: 'Left the school.',
@@ -8417,7 +8416,7 @@ S_.Me.required.push('mfa_policy');
     // [M6-TOPS-04] ED-82
     'support-read-only': 'This support session has read-only access. If a change is needed, the organisation\'s Administrator grants support access again with "Allow changes" (Settings > Support access) and support starts a new session, or the Administrator makes the change.',
     'support-not-allowed': 'A support session never does this, whatever access was granted. Ask the organisation\'s Administrator to do it while signed in to their own account.',
-    'support-session-ended': 'Close the support view. While the organisation\'s grant is still active, start a new session from the operator console (the authenticator code again).',
+    'support-session-ended': 'Close the support view. While the organisation\'s grant is still active, a new session can be started.',
     'support-access-not-granted': 'Ask the organisation\'s Administrator to grant support access (Settings > Support access), then start the session again.',
     'invalid-grant': 'Start the mobile sign-in again; codes and refresh tokens are single-use and short-lived.',
     'invalid-client': 'Use the registered `client_id` and one of its registered `redirect_uri` values.',
@@ -8439,11 +8438,11 @@ S_.Me.required.push('mfa_policy');
     // [M6-RAZORPAY] ED-79
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
     'payment-location-mismatch': 'Set India as the billing country in Billing details (Settings > Plan and billing) and pay again: in rupees, with GST. The refused payment was refunded in full.',
-    'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
+    'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its connection is not set up correctly (contact support).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
     // [OPERATOR-SETTINGS] ED-101
-    'settings-not-ready': 'Follow the order in the operator console: save the mail or storage account, test it, then switch it on. A change after the test needs a new test. When files are missing in the new storage, copy them first (`detail` says how many were missing).',
-    'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',
+    'settings-not-ready': 'Save the account, test it, then switch it on; a change after the test needs a new test (`detail` says what is missing).',
+    'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     // [ED-98]
     'federated-state-invalid': 'Start the sign-in again from the same browser (`POST /v1/auth/federated/{provider}/start`), and finish it within 10 minutes. Cookies must be allowed.',
@@ -8502,20 +8501,20 @@ S_.Me.required.push('mfa_policy');
     unavailable: 'Retry later with backoff; the service or one of its dependencies is starting or down.',
   };
   for (const code of Object.keys(PROBLEM_CODES)) {
-    if (!PROBLEM_FIXES[code]) throw new Error(`[M5-API-DOCS] no fix text for problem code ${code}`);
+    if (!PROBLEM_FIXES[code]) throw new Error(`No fix text for problem code ${code}`);
     doc['x-problem-codes'][code].fix = PROBLEM_FIXES[code];
   }
-  for (const code of Object.keys(PROBLEM_FIXES)) if (!PROBLEM_CODES[code]) throw new Error(`[M5-API-DOCS] fix text for unknown problem code ${code}`);
-  S_.Problem.description = 'RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets `PROBLEM_TYPE_BASE`). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the page docs/developers/errors.md.';
+  for (const code of Object.keys(PROBLEM_FIXES)) if (!PROBLEM_CODES[code]) throw new Error(`Fix text for unknown problem code ${code}`);
+  S_.Problem.description = 'RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets another). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the Errors page of the developer documentation.';
 
   // -- info: what is current, and where the developer docs are.
   doc.info.summary = 'REST API of Axemtra: everything the web app and the mobile app do.';
   doc.info.description = doc.info.description.replace(
     /^Axemtra REST API, milestones[^\n]*/,
-    'The Axemtra REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.',
+    'The Axemtra REST API. Everything the web app does goes through this API, so a script can do what a person can do on screen.',
   ) + '\n\n' + [
     '## Developer documentation',
-    'Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/axemtra.postman_collection.json`.',
+    'Plain-language guides with copy-paste examples are on the documentation site: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document can be downloaded there too.',
     '',
     '## Examples',
     'Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.',

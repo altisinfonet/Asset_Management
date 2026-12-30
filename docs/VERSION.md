@@ -48,6 +48,13 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
+- **Public material without internals** (AUDIT B.161, deep audit 2026-12-30): the public API description
+  (`GET /v1/openapi.json`, the documentation site's copy and the Postman collection), the guides and the developer pages
+  no longer carry decision or requirement ids, notes about who decided, operator console details, server setting names,
+  internal cookie names or "unreleased" wording. Staff sign-in schemes and, on the documentation site, the schemas only
+  the operator console uses are left out. The website's help pages now drop repository-only blocks. Tests fail on any
+  of these patterns.
+
 ### Security
 
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning

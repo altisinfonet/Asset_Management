@@ -16,6 +16,9 @@ export const GUIDES_DIR = path.resolve(process.cwd(), '../../docs/guides');
 /** The name the guides are written with. */
 const SOURCE_NAME = 'Axemtra';
 
+/** Notes meant for the repository only; never published (as on the documentation site). */
+const HIDDEN = /<!--\s*docs-site:hide:start\s*-->[\s\S]*?<!--\s*docs-site:hide:end\s*-->/g;
+
 /**
  * Guides that are not for customers: 10 is the founder's Expo Go test guide (a development set-up), replaced by
  * the store apps at launch; 32 is the sales demo organisation, for our own team only.
@@ -138,7 +141,9 @@ function firstParagraph(body: string): string {
 
 function readGuide(file: string): { summary: GuideSummary; body: string } {
   const slug = file.replace(/\.md$/, '');
-  const source = withProductName(readFileSync(path.join(GUIDES_DIR, file), 'utf8'));
+  const source = withProductName(
+    readFileSync(path.join(GUIDES_DIR, file), 'utf8').replace(HIDDEN, ''),
+  );
   const { title, body } = splitTitle(source);
   return {
     summary: { slug, number: Number(slug.slice(0, 2)), title, description: firstParagraph(body) },

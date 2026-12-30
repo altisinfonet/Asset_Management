@@ -13,6 +13,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import { publicContract } from '../../../apps/api/scripts/bundle-openapi.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '../../..');
@@ -38,7 +39,7 @@ function table(headers, rows) {
 const codes = Object.entries(doc['x-problem-codes'] ?? {});
 codes.sort(([a, x], [b, y]) => Math.min(...x.status) - Math.min(...y.status) || a.localeCompare(b));
 const catalogue = [
-  `Generated from the contract (\`x-problem-codes\` in \`docs/engineering/openapi.yaml\`): **${codes.length} codes**. The \`type\` of each problem is \`https://api.assettracker.test/problems/<code>\` (an installation can change the base with \`PROBLEM_TYPE_BASE\`).`,
+  `Generated from the API description (\`x-problem-codes\` of \`GET /v1/openapi.json\`): **${codes.length} codes**. The \`type\` of each problem is \`https://api.assettracker.test/problems/<code>\` (an installation can change the base).`,
   '',
   ...table(
     ['HTTP', 'Code', 'What it means', 'How to fix it'],
@@ -104,9 +105,10 @@ function requestOf(pathTemplate, method, op) {
   if (anon || op['x-operator'] || op['x-self-service']) request.auth = { type: 'noauth' };
   return request;
 }
-const tagOrder = (doc.tags ?? []).map((t) => t.name);
+const tagOrder = (publicContract(doc).tags ?? []).map((t) => t.name);
 const folders = new Map(tagOrder.map((t) => [t, []]));
-for (const [p, item] of Object.entries(doc.paths)) {
+// the collection is published: without the operator console, like GET /v1/openapi.json
+for (const [p, item] of Object.entries(publicContract(doc).paths)) {
   for (const m of METHOD_ORDER) {
     const op = item[m];
     if (!op) continue;

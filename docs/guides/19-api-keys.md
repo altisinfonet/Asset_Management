@@ -1,6 +1,6 @@
 # API keys: let a script or another system use Axemtra
 
-Version 0.5.5 (M5-API-01, M5-API-02, decision ED-75). Who can do this: **Administrators** only (permission
+Who can do this: **Administrators** only (permission
 `apikey:manage`; a site-limited administrator does not have it).
 
 An **API key** is a password for a program. A script, a spreadsheet or another system (a helpdesk, an inventory
@@ -88,8 +88,7 @@ When the minute is used up, the answer is `429 Too Many Requests` with a `Retry-
 long and try again; good scripts slow down when `RateLimit-Remaining` gets low. People using the web app or the phone
 app are not counted. If your organisation needs more, ask us: we can raise your limit.
 
-**Self-hosted:** the limit is `RATE_LIMIT_PER_MINUTE` in the server settings (`0` = no limit). One organisation's own
-limit: `cli tenant:api-limit --slug <slug> --per-minute <number>|unlimited|default`.
+**Self-hosted:** the limit is set in the server settings, and it can be changed per organisation.
 
 ## Questions
 

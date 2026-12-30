@@ -5,7 +5,7 @@ once and your personal data is erased **7 days** later; until then you can chang
 email we send you. Administrators can also delete another person's account. This guide shows how, what is deleted and
 what is kept.
 
-- Written for **version 0.6.5** (unreleased; ED-80).
+- Written for **version 0.6.5**.
 - Your account belongs to one organisation. If you have accounts in several organisations with the same email, you
   can delete them all at once (see step 4 below).
 - The public page **`/delete-account`** (linked under the sign-in form and from the Privacy policy) explains the same without signing in.

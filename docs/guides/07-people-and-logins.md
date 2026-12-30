@@ -199,8 +199,7 @@ invitation**, which goes to the new address). If you change your own address, yo
 Every login has one or more roles (**Settings**, **Users and roles**, tab **Roles** lists them). There are five
 built-in roles; custom roles come later. A role can be given for the whole organisation or limited to one location
 and everything inside it ([Limit a user to a site](06-limit-a-user-to-a-site.md)); limited to a location, the rows
-marked "whole organisation only" below do not apply. This table is the rule the server enforces (since 0.5.1 it is
-also the founder's confirmed design, AT-028).
+marked "whole organisation only" below do not apply. This table is the rule the server enforces.
 
 | What                                                          | Administrator | Asset manager | Technician | Auditor | Viewer |
 | ------------------------------------------------------------- | :-----------: | :-----------: | :--------: | :-----: | :----: |

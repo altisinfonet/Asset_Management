@@ -1,6 +1,6 @@
 # Deprecation policy
 
-How we change the API without breaking your integration (ED-76).
+How we change the API without breaking your integration.
 
 ## The promise
 
@@ -50,5 +50,5 @@ The product is at version `0.x` (beta). This policy applies from the 0.5.5 relea
 
 One exception is on record: two operations released in 0.6.1 on 2026-12-09, `POST /v1/signup/approval-request` and
 `POST /v1/auth/new-organisation/approval-request`, were **removed at once** in 0.6.2 (they now answer `404`), without a
-deprecation period. They were one day old, no one outside the web app called them (the Cloud beta is not live yet), and
+deprecation period. They were one day old, no one outside the web app called them, and
 the product decision they served was reversed. Anything released to partners follows the 6 months.

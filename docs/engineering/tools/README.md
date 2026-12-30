@@ -9,6 +9,9 @@
   `build/api-reference/index.html` (Redocly CLI through `npx`, pinned). Not published.
 - Examples, curl samples and problem fixes are made by the `[M5-API-DOCS]` block at the end of `gen.mjs`: a new
   operation gets them automatically; hand-written ones go into its `EXAMPLE_OVERRIDES` map (by operationId).
+- The descriptions are public (`GET /v1/openapi.json`, the documentation site): no ids, decisions, server setting
+  names or operator console details in them (only in operator operations, which are not published). Tests:
+  `apps/api/src/openapi/public-contract.test.ts`, `apps/docs/src/lib/public-material.test.ts`.
 
 # SQL tests
 

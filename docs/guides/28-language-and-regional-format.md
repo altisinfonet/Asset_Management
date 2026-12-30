@@ -5,7 +5,7 @@ buttons, the pages, the emails and the invoices. The **regional format** is how 
 or 12/15/2026, 1,234.50 or 1.234,50. The organisation has a default for both, and everybody can choose their own. This
 guide explains both, with examples.
 
-- Written for **version 0.8.0** (ED-87, plan decision 37).
+- Written for **version 0.8.0**.
 - **For now everything is in English.** Hindi, Spanish, French, German, Arabic and Bengali follow; each one appears in the
   language lists as soon as it is ready, without an app update. Until then the regional format is what you can change.
 - The organisation's settings are changed by an Administrator; everybody can choose their own.

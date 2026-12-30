@@ -4,7 +4,7 @@ Axemtra uses two time zone settings. The **organisation's time zone** decides wh
 everybody: what is "today", when a loan is **Due today** or **Overdue**, and when the reminder emails go out. Your
 **own time zone** only decides how clock times are shown to you. This guide explains both, with examples.
 
-- Written for **version 0.6.9** (ED-84).
+- Written for **version 0.6.9**.
 - The organisation's time zone is changed by an Administrator; everybody can choose their own.
 - Why the time zone (and the language) is both in the organisation's settings and in your preferences: guide
   [28](28-language-and-regional-format.md), "Organisation settings or your own preferences?".

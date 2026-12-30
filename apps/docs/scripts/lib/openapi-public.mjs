@@ -21,6 +21,58 @@ const SOURCE_NAME = 'Axemtra';
  * @typedef {{ productName?: string, apiUrl?: string }} PublicOptions
  */
 
+// The same rules as apps/api/scripts/bundle-openapi.mjs (the docs image does not hold apps/api):
+// staff sessions are no customer credential, and a component only the operator console used is not published.
+const STAFF_SCHEMES = ['operatorSession', 'supportSession'];
+const PRUNED_KINDS = ['schemas', 'responses', 'parameters', 'headers', 'requestBodies', 'examples'];
+
+/** @param {Record<string, any>} spec */
+function dropStaffSchemes(spec) {
+  for (const name of STAFF_SCHEMES) delete spec.components?.securitySchemes?.[name];
+  const owners = [
+    spec,
+    ...Object.values(spec.paths ?? {}).flatMap((item) => METHODS.map((m) => item[m])),
+  ];
+  for (const owner of owners) {
+    if (!owner?.security) continue;
+    owner.security = owner.security.filter(
+      (/** @type {object} */ r) => !STAFF_SCHEMES.some((name) => name in r),
+    );
+  }
+}
+
+/** @param {any} node @param {Set<string>} found @returns {Set<string>} */
+function refsIn(node, found) {
+  if (Array.isArray(node)) node.forEach((n) => refsIn(n, found));
+  else if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (k === '$ref' && typeof v === 'string' && v.startsWith('#/components/')) found.add(v);
+      else refsIn(v, found);
+    }
+  }
+  return found;
+}
+
+/** @param {Record<string, any>} spec */
+function pruneComponents(spec) {
+  const { components = {}, ...rest } = spec;
+  const kept = refsIn(rest, new Set());
+  const queue = [...kept];
+  while (queue.length > 0) {
+    const [, , kind = '', name = ''] = (queue.pop() ?? '').split('/');
+    for (const ref of refsIn(components[kind]?.[name], new Set())) {
+      if (kept.has(ref)) continue;
+      kept.add(ref);
+      queue.push(ref);
+    }
+  }
+  for (const kind of PRUNED_KINDS) {
+    for (const name of Object.keys(components[kind] ?? {})) {
+      if (!kept.has(`#/components/${kind}/${name}`)) delete components[kind][name];
+    }
+  }
+}
+
 /**
  * @param {string} file the contract (YAML)
  * @param {PublicOptions} [options]
@@ -45,6 +97,8 @@ export function publicSpec(file, options = {}) {
     if (!METHODS.some((m) => item[m])) delete spec.paths[p];
   }
   spec.tags = (spec.tags ?? []).filter((/** @type {{ name: string }} */ t) => usedTags.has(t.name));
+  dropStaffSchemes(spec);
+  pruneComponents(spec);
   if (options.apiUrl) spec.servers = [{ url: options.apiUrl, description: productName }];
   return spec;
 }

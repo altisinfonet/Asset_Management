@@ -198,7 +198,7 @@ test('security.txt is in the export and served as text (RFC 9116)', async ({ req
   const response = await request.get('/.well-known/security.txt');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
-  expect(await response.text()).toContain('Contact: mailto:security@');
+  expect(await response.text()).toContain(`Contact: mailto:${siteConfig.securityEmail}`);
 });
 
 test('sitemap.xml and robots.txt use the configured domain', async ({ request }) => {

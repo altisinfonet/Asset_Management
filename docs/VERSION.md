@@ -108,6 +108,13 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   gallery (`/ui`) is no longer in the production web export; toasts sit above an open drawer's footer, so they no
   longer cover its buttons.
 
+### Changed
+
+- **Phone app linked to Expo** (F-08): `apps/mobile/app.json` names the owner `altisinfonets-team`, the slug
+  `axemtra` (was `assettracker`, never built) and the EAS project id; the new `apps/mobile/eas.json` has the
+  `preview` and `production` builds ([store-readiness.md](engineering/store-readiness.md)). Push notifications
+  can get a token in a real build now. Expo Go is not affected.
+
 ### Security
 
 - **Reporting a weakness** (AUDIT B.166): the website's Security page has a "Report a security issue" section

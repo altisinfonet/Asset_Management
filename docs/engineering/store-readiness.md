@@ -54,6 +54,14 @@ and the name (F-30); the store **submission** (M6) needs rows 1 to 6, 13 and 16 
 ED-80):** row 2 is built (Delete my account in the app and on the web, the public page); what remains of it is the
 founder's (the lawyer's text, the final URL, the support mailbox).
 
+**Update 2026-12-30: the Expo project.** The organisation `altisinfonets-team` owns the EAS project **Axemtra**
+(slug `axemtra`, id `48f650be-dcb5-4bb8-835d-e4e0d8afbcb5`); `app.json` has `owner`, the slug and
+`extra.eas.projectId`. `apps/mobile/eas.json`: `preview` (internal distribution, an Android `.apk` to install
+directly) and `production` (store builds, the build number counted by Expo: `appVersionSource: remote`,
+`autoIncrement`); both use pnpm 12.21.0, because Expo's build images ship pnpm 11. Run `eas` from `apps/mobile`
+(Expo's monorepo rule). The link scheme stays `assettracker` (the phone's Google and Microsoft sign-in return to
+it). No over-the-air updates yet (`expo-updates` is not installed; ED-107 adds it with the first store build).
+
 ## 3. Draft privacy answers (from what the app actually sends)
 
 What leaves the phone, and why. The app has no analytics, advertising or crash-reporting SDK.

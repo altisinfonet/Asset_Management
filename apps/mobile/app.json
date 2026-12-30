@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Axemtra",
-    "slug": "assettracker",
+    "slug": "axemtra",
+    "owner": "altisinfonets-team",
     "version": "0.8.13",
     "orientation": "portrait",
     "scheme": "assettracker",
@@ -80,6 +81,9 @@
       ]
     ],
     "extra": {
+      "eas": {
+        "projectId": "48f650be-dcb5-4bb8-835d-e4e0d8afbcb5"
+      },
       "links": {
         "storeIos": "",
         "storeAndroid": "",

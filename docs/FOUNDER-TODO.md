@@ -104,7 +104,9 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
 - [x] **Google Play Console**, organisation account (F-07): **exists** (founder 2026-12-16). Still to do: check whether
       Google asks for a 14-day closed test with 12 testers (new personal accounts do; organisation accounts usually
       not); if it does, we plan those 14 days; and give the release access for the first Android build.
-- [ ] **Expo account** (F-08): **free**. Invite me by giving me access, or send me the account name.
+- [x] **Expo account** (F-08): **done 2026-12-30**. The organisation **altisinfonets-team** (display name
+      "altisinfonet's team") owns the project **Axemtra** (slug `axemtra`); `apps/mobile/app.json` names both and the
+      project id, and `apps/mobile/eas.json` has the `preview` and `production` builds.
 - [ ] **Test phones** (F-02): one low-end Android phone, one older iPhone, a current phone of each kind. The app needs
       **iOS 16.4 or later** and **Android 7 or later**.
 
@@ -162,8 +164,8 @@ The lawyer and the pictures take the longest.
       scheduler. A new password: add `--new-password` (it signs the reviewer out everywhere).
 - [ ] **Phone notifications** (M6-MOBL-03, built in 0.8.5; free on Expo's plans). They cannot be tried in Expo Go on
       Android (Expo removed remote push from Expo Go in SDK 53), so they need a development or store build:
-  1. create a free **Expo account** and an EAS project (`eas init` in `apps/mobile`); this writes the project id into
-     `app.json` (`extra.eas.projectId`), which the app needs to get a push token;
+  1. ~~create a free **Expo account** and an EAS project~~ done 2026-12-30: the project id is in `app.json`
+     (`extra.eas.projectId`), which the app needs to get a push token;
   2. Android: a Firebase project and its FCM V1 service account key, uploaded with `eas credentials`; iPhone: the APNs
      key, created by `eas credentials` from your Apple developer account (F-04);
   3. optional: an Expo **access token** with "enhanced push security" on, put in `EXPO_ACCESS_TOKEN` (or

@@ -151,8 +151,8 @@ export const operatorMessages = {
           'Nobody can sign in any more and its scheduled jobs stop, as for a suspension. Its Administrators get an email with the deletion date and how to ask for a data export. After the retention period all its data and files are deleted for good. You can undo the cancellation until then.',
         cancelConfirm: 'Cancel organisation',
         retentionDays: 'Days until deletion',
-        retentionDaysHint: 'Between 7 and 365. Empty: {days} days.',
-        retentionDaysInvalid: 'Enter a number of days between 7 and 365.',
+        retentionDaysHint: 'Between 30 and 365. Empty: {days} days.',
+        retentionDaysInvalid: 'Enter a number of days between 30 and 365.',
         reasonRequired: 'Enter a reason.',
         undoTitle: 'Undo the cancellation of {name}?',
         undoDescription:

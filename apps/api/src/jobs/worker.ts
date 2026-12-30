@@ -62,7 +62,8 @@ export interface JobWorkerDeps {
  *     -> handler(payload, { tx }) -> COMMIT -> pg-boss marks the job complete
  *
  * Failure throws back to pg-boss: retry with exponential backoff (catalogue), then the dead-letter
- * queue. A suspended tenant's jobs complete as `skipped`; an unknown tenant's fail (poisoned).
+ * queue. A suspended tenant's jobs complete as `skipped` (except the queues marked `runsWhileSuspended`); an unknown
+ * tenant's fail (poisoned).
  * No handler can run without tenant context: tenant queues are only reachable through this wrapper,
  * and the wrapper validates `payload.tenantId` before anything else.
  */
@@ -170,7 +171,9 @@ export class JobWorker {
             }
             const entry = await controlPlane.resolveTenant(tenantId);
             if (!entry) throw new UnknownTenantError(tenantId);
-            if (entry.status !== 'active') {
+            const suspendedRun =
+              entry.status === 'suspended' && queueDefinition(queue)?.runsWhileSuspended;
+            if (entry.status !== 'active' && !suspendedRun) {
               logger.warn(
                 { queue, tenant_id: tenantId, status: entry.status },
                 'job skipped: tenant not active',

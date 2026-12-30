@@ -87,6 +87,13 @@ describe('loadConfig', () => {
 });
 
 describe('retention (M4-DB-02, ED-62)', () => {
+  it('keeps a cancelled organisation 30 days or longer, as the Privacy policy says (B.162)', () => {
+    expect(loadConfig({ ...api }).ORGANISATION_CANCEL_RETENTION_DAYS).toBe(30);
+    expect(() => loadConfig({ ...api, ORGANISATION_CANCEL_RETENTION_DAYS: '29' })).toThrow(
+      /ORGANISATION_CANCEL_RETENTION_DAYS/,
+    );
+  });
+
   it('keeps 36 months of audit log and 84 of asset history by default, never less than 12', () => {
     const c = loadConfig({ ...api });
     expect(c.AUDIT_LOG_RETENTION_MONTHS).toBe(36);

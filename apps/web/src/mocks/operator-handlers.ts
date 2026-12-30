@@ -774,8 +774,8 @@ async function cancelOrganisation({
     return validation([{ pointer: '/reason', message: 'Required' }]);
   }
   const days = body.retention_days ?? 30;
-  if (typeof days !== 'number' || !Number.isInteger(days) || days < 7 || days > 365) {
-    return validation([{ pointer: '/retention_days', message: 'Between 7 and 365' }]);
+  if (typeof days !== 'number' || !Number.isInteger(days) || days < 30 || days > 365) {
+    return validation([{ pointer: '/retention_days', message: 'Between 30 and 365' }]);
   }
   const action = 'operator.organisation.cancel';
   if (org.cancellation || org.status === 'pending_deletion') {

@@ -148,7 +148,7 @@ again.
 Below Suspend / Reactivate the menu has **Cancel organisation...** (or **Undo cancel...** once cancelled) and **Legal
 hold...** (or **Lift legal hold...**); none of them once the organisation is being deleted.
 
-- **Cancel organisation...** asks for a reason (required) and the days until deletion (7 to 365; empty: 30,
+- **Cancel organisation...** asks for a reason (required) and the days until deletion (30 to 365; empty: 30,
   `ORGANISATION_CANCEL_RETENTION_DAYS`). The organisation is suspended at once (everything above applies), its data is
   kept, and its Administrators are mailed in their language with the deletion day and how to ask support for their data.
   The name cell says "Cancelled: deleted on <day>". Reactivate is not offered (and is `409`) while cancelled.

@@ -7,10 +7,12 @@ The rules: [ED-94](../decisions.md). Commands: [README.md](README.md#conventions
 ## 1. Cancel an organisation
 
 Operator console > Organisations > the row's Actions > **Cancel organisation...**. A reason is required (it goes to the
-operator audit); "Days until deletion" is 7 to 365, empty = `ORGANISATION_CANCEL_RETENTION_DAYS` (30).
+operator audit); "Days until deletion" is 30 to 365, empty = `ORGANISATION_CANCEL_RETENTION_DAYS` (30). Never fewer than
+30: that is what the Privacy policy and Terms say, and the daily job does not purge an organisation earlier even if
+its stored day says so.
 
 What happens at once: the organisation is **suspended** (nobody can sign in, phone and API keys refused with
-`403 tenant-inactive`, its jobs stop), its data is kept, and its Administrators get an email in their language with the
+`403 tenant-inactive`, its jobs stop, except that expired export files are still deleted), its data is kept, and its Administrators get an email in their language with the
 deletion day and how to ask for their data. The row shows "Cancelled: deleted on <day>". Reactivate is not offered
 while cancelled.
 
@@ -62,7 +64,8 @@ psql_ -c "select d.slug, l.cancelled_at, l.purge_after, l.purge_notice_at, l.leg
 
 ## 5. `OrganisationPurgeFailed`
 
-`organisation_lifecycle_total{result="failed"}` grew: a last notice could not be mailed to anyone, or a purge failed.
+`organisation_lifecycle_total{result="failed"}` grew: a last notice could not be mailed to anyone, or the notice or
+purge of an organisation failed. The others of the same run are still handled.
 
 ```bash
 docker logs --since 26h "$SCHED" 2>&1 | grep -E 'organisation lifecycle|organisation .*:' | tail -n 20

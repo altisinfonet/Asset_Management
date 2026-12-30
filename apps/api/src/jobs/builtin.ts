@@ -1,12 +1,24 @@
+import type { Logger } from 'pino';
+import { captureError } from '../observability/index.js';
 import { ensurePartitions, withOwnerClient } from '../db/maintenance.js';
 import {
   dropExpiredPartitions,
   purgeExpiredAuditEntries,
   purgeExpiredRecords,
+  type ErasureRunResult,
   type PartitionRetention,
   type RecordRetention,
 } from '../retention/index.js';
 import type { JobHandlerRegistry } from './registry.js';
+
+/** Rows an erasure run could not erase: logged and sent to error tracking; the next run tries them again. */
+function reportFailed(what: string, failed: ErasureRunResult['failed'], logger: Logger): void {
+  if (failed.length === 0) return;
+  logger.error({ failed: failed.length, rows: failed }, `${what}: some rows failed`);
+  captureError(new Error(`${what}: ${failed.length} failed: ${failed[0]!.reason}`), {
+    tags: { queue: 'account.deletion-erase' },
+  });
+}
 
 /**
  * The first real jobs (M1-PLAT-07):
@@ -30,14 +42,12 @@ export function registerBuiltinJobs(
     /** ED-81: the plan's grace after a contract end (which plan's audit maximum applies), `PLAN_GRACE_DAYS`. */
     planGraceDays?: number;
     /** ED-80: erases the deleted accounts whose grace has passed (bound to the retention pool), if configured. */
-    eraseDueAccounts?: () => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
+    eraseDueAccounts?: () => Promise<ErasureRunResult>;
     /**
      * 0.8.5 (lawyer brief F-8): erases the people an Administrator asked to erase (bound to the retention pool), all
      * organisations or the one named by the api's wake-up job.
      */
-    eraseRequestedPeople?: (
-      tenantId?: string,
-    ) => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
+    eraseRequestedPeople?: (tenantId?: string) => Promise<ErasureRunResult>;
   },
 ): void {
   registry.registerTenant('tenant.heartbeat', async (payload, ctx) => {
@@ -51,7 +61,8 @@ export function registerBuiltinJobs(
       ctx.logger.info('account erasure skipped: no RETENTION_DATABASE_URL');
       return;
     }
-    const { erased, refused } = await options.eraseDueAccounts();
+    const { erased, refused, failed } = await options.eraseDueAccounts();
+    reportFailed('account erasure', failed, ctx.logger);
     if (erased.length > 0 || refused.length > 0) {
       ctx.logger.info(
         { erased: erased.length, refused: refused.map((r) => r.reason) },
@@ -60,6 +71,7 @@ export function registerBuiltinJobs(
     }
     if (options.eraseRequestedPeople) {
       const people = await options.eraseRequestedPeople();
+      reportFailed('requested person erasure', people.failed, ctx.logger);
       if (people.erased.length > 0 || people.refused.length > 0) {
         ctx.logger.info(
           { erased: people.erased.length, refused: people.refused.map((r) => r.reason) },
@@ -76,9 +88,10 @@ export function registerBuiltinJobs(
       return;
     }
     const organisation = (payload as { organisation?: unknown }).organisation;
-    const { erased, refused } = await options.eraseRequestedPeople(
+    const { erased, refused, failed } = await options.eraseRequestedPeople(
       typeof organisation === 'string' ? organisation : undefined,
     );
+    reportFailed('requested person erasure', failed, ctx.logger);
     ctx.logger.info(
       { erased: erased.length, refused: refused.map((r) => r.reason) },
       'requested person erasure done',

@@ -1,10 +1,12 @@
 import type { Logger } from 'pino';
 import type { ControlPlaneService } from '../control-plane/index.js';
+import { queueDefinition } from './catalogue.js';
 import type { PgBossJobQueue } from './job-queue.js';
 
 /**
  * A cron-like producer: every `everySeconds` it enqueues a job, one per ACTIVE TENANT (enumerated
- * from the control plane: ids and status only) or one global job.
+ * from the control plane: ids and status only; a queue marked `runsWhileSuspended` also gets the
+ * suspended ones) or one global job.
  *
  * SINGLETON KEYS make two schedulers safe: each job is enqueued with
  * `singletonKey = <producer>[:<tenantId>]` and `singletonSeconds = everySeconds`, which pg-boss
@@ -121,7 +123,7 @@ export const PRODUCERS: readonly Producer[] = [
 
 export interface SchedulerDeps {
   queue: Pick<PgBossJobQueue, 'enqueue'>;
-  controlPlane: Pick<ControlPlaneService, 'listActiveTenants'>;
+  controlPlane: Pick<ControlPlaneService, 'listActiveTenants' | 'listTenantsNotBeingDeleted'>;
   logger: Logger;
   producers?: readonly Producer[];
   now?: () => number;
@@ -181,7 +183,9 @@ export class Scheduler {
       );
       return id ? 1 : 0;
     }
-    const tenants = await controlPlane.listActiveTenants();
+    const tenants = queueDefinition(producer.queue)?.runsWhileSuspended
+      ? await controlPlane.listTenantsNotBeingDeleted()
+      : await controlPlane.listActiveTenants();
     for (const tenant of tenants) {
       const id = await queue.enqueue(
         producer.queue,

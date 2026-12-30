@@ -12,6 +12,12 @@ import { versionAtLeast } from './app-version.js';
 export const APP_ROLES = ['api', 'worker', 'scheduler', 'migrate'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
+/**
+ * The shortest time a cancelled organisation's data is kept before the purge: the Privacy policy and Terms of service
+ * say 30 days. Neither the setting nor an operator's choice goes below it.
+ */
+export const MIN_CANCEL_RETENTION_DAYS = 30;
+
 const postgresUrl = z
   .string()
   .refine((v) => /^postgres(ql)?:\/\//.test(v), 'must be a postgres:// or postgresql:// URL');
@@ -604,10 +610,16 @@ const envSchema = z
     ACCOUNT_DELETION_CONFIRM_HOURS: z.coerce.number().int().min(1).max(168).default(72),
     /**
      * Organisation lifecycle (M6-TOPS-02, ED-94): days between an operator's Cancel organisation and the scheduler's
-     * purge of everything of it (the operator may choose another number per cancellation, 7-365), and the days before
+     * purge of everything of it (the operator may choose a longer one per cancellation, up to 365; never shorter than
+     * {@link MIN_CANCEL_RETENTION_DAYS}), and the days before
      * the purge on which the Administrators get the last notice.
      */
-    ORGANISATION_CANCEL_RETENTION_DAYS: z.coerce.number().int().min(7).max(365).default(30),
+    ORGANISATION_CANCEL_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .min(MIN_CANCEL_RETENTION_DAYS)
+      .max(365)
+      .default(30),
     ORGANISATION_PURGE_NOTICE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     /**
      * The storage clean-up after 12 months over the plan (M6-TOPS-05, ED-94): OFF until the Terms of Service state the

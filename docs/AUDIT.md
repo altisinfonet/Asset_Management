@@ -7674,6 +7674,23 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   descriptions, and the repository files themselves are not covered. The tests match patterns, not meaning: a weakness
   or threshold described in plain words still needs a reader. Behaviour limits customers need (rate, plan and message
   limits) stay documented.
+### B.162 Data-lifecycle gaps of the deep audit - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit (2026-12-30, M2, M3, M4) found three places where the code did not keep the Privacy policy:
+  export files of suspended or cancelled organisations never expired (the scheduler fanned out to active organisations
+  only and the worker skipped the others); one failing erasure stopped every erasure after it; a cancellation could be
+  given 7 days although Privacy and Terms say 30.
+- **Change:** `export.sweep` and `data_export.sweep` are marked `runsWhileSuspended` (catalogue): the scheduler also
+  queues them for suspended organisations and the worker runs them; never for one being purged. Account and requested
+  person erasures are independent per row (`failed` in the result, logged, sent to error tracking, tried again on the
+  next run); the lifecycle job's notices and purge claims likewise. The cancellation window is 30 to 365 days (API,
+  console, setting) and the job never purges earlier than 30 days after the cancellation.
+- **Tests:** `test/retention/data-lifecycle.e2e.test.ts` (five tests, each failing before the change); `jobs.test.ts`
+  (the fan-out); `env.test.ts` (the setting); the organisation-lifecycle e2e and the console's test moved to 30 days
+  or more.
+- **Given up / open:** the other sweeps (abandoned uploads, label files) still wait while an organisation is suspended.
+  The organisation purge still deletes payment and refund rows although Privacy says billing records are kept 8 years
+  (audit M6, needs a decision); the notice of policy, terms and sub-processor changes (audit M5) does not exist yet.
 
 ## C. Open items
 

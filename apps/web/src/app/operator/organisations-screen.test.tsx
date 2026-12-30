@@ -262,18 +262,18 @@ describe('OrganisationsScreen', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Cancel Acme Schools?' });
     expect(dialog).toHaveTextContent('deleted for good');
     await expectNoA11yViolations(container.ownerDocument.body);
-    // the reason is required, the days between 7 and 365
+    // the reason is required, the days between 30 and 365
     await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
     expect(await within(dialog).findByText('Enter a reason.')).toBeVisible();
     expect(within(dialog).getByLabelText(/^Reason/)).toHaveFocus();
     await user.type(within(dialog).getByLabelText(/^Reason/), 'Customer closed the account');
-    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '3');
+    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '29');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
     expect(
-      await within(dialog).findByText('Enter a number of days between 7 and 365.'),
+      await within(dialog).findByText('Enter a number of days between 30 and 365.'),
     ).toBeVisible();
     await user.clear(within(dialog).getByLabelText(/^Days until deletion/));
-    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '14');
+    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '45');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(row('Acme Schools')).getByText('Suspended')).toBeVisible();
@@ -282,7 +282,7 @@ describe('OrganisationsScreen', () => {
     );
     expect(operatorState().audit[0]).toMatchObject({
       action: 'operator.organisation.cancel',
-      detail: { reason: 'Customer closed the account', retention_days: 14 },
+      detail: { reason: 'Customer closed the account', retention_days: 45 },
     });
 
     // cancelled: no Reactivate, Undo cancel instead

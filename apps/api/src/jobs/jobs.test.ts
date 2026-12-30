@@ -261,7 +261,10 @@ describe('Scheduler producers', () => {
     const enqueue = vi.fn(async () => 'id');
     const scheduler = new Scheduler({
       queue: { enqueue } as never,
-      controlPlane: { listActiveTenants: async () => [{ tenantId: A }, { tenantId: B }] as never },
+      controlPlane: {
+        listActiveTenants: async () => [{ tenantId: A }, { tenantId: B }] as never,
+        listTenantsNotBeingDeleted: async () => [] as never,
+      },
       logger: silent,
       producers: [PRODUCERS[0]!],
       now: () => 120_000,
@@ -274,5 +277,25 @@ describe('Scheduler producers', () => {
       { tenantId: A, bucket: 2 },
       { singletonKey: `tenant-heartbeat:${A}`, singletonSeconds: 60 },
     );
+  });
+
+  it('a suspended organisation still gets the export sweeps, and only those', async () => {
+    const enqueue = vi.fn(async () => 'id');
+    const scheduler = new Scheduler({
+      queue: { enqueue } as never,
+      controlPlane: {
+        listActiveTenants: async () => [{ tenantId: A }] as never,
+        // A is active, B is suspended
+        listTenantsNotBeingDeleted: async () => [{ tenantId: A }, { tenantId: B }] as never,
+      },
+      logger: silent,
+      now: () => 120_000,
+    });
+    await scheduler.tick();
+    const forB = (enqueue.mock.calls as unknown as Array<[string, { tenantId?: string }]>)
+      .filter(([, data]) => data.tenantId === B)
+      .map(([queue]) => queue)
+      .sort();
+    expect(forB).toEqual(['data_export.sweep', 'export.sweep']);
   });
 });

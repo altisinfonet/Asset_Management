@@ -54,6 +54,13 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   internal cookie names or "unreleased" wording. Staff sign-in schemes and, on the documentation site, the schemas only
   the operator console uses are left out. The website's help pages now drop repository-only blocks. Tests fail on any
   of these patterns.
+- Data export files of a suspended or cancelled organisation are now deleted when they expire, like everyone else's
+  (`export.sweep`, `data_export.sweep`) (B.162).
+- One account or person that cannot be erased, or one organisation whose purge notice or purge fails, no longer stops
+  the others in the same run; it is logged and tried again (B.162).
+- A cancelled organisation is kept at least 30 days: the operator's "Days until deletion" is 30 to 365,
+  `ORGANISATION_CANCEL_RETENTION_DAYS` must be 30 or more (a smaller value now stops the start), and the purge waits
+  30 days even for an earlier stored day (B.162).
 
 ### Security
 

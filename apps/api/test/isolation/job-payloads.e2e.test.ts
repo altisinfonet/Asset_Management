@@ -120,6 +120,7 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
       controlPlane: {
         // only the tenant id is read by the fan-out
         listActiveTenants: async () => [{ tenantId: t.tenantId }] as never,
+        listTenantsNotBeingDeleted: async () => [{ tenantId: t.tenantId }] as never,
       },
       logger: pino({ level: 'silent' }),
     });

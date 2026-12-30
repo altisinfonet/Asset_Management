@@ -67,6 +67,18 @@ export class ControlPlaneService {
     return rows.map(toEntry);
   }
 
+  /** Active and suspended (or cancelled) organisations: the fan-out of the sweeps that run while suspended. */
+  async listTenantsNotBeingDeleted(): Promise<TenantRegistryEntry[]> {
+    const rows = await this.tenancy.withPreTenantTx((trx) =>
+      trx.tenant_directory.findMany({
+        where: { status: { in: ['active', 'suspended'] } },
+        select: REGISTRY_FIELDS,
+        orderBy: { created_at: 'asc' },
+      }),
+    );
+    return rows.map(toEntry);
+  }
+
   /** Requests and jobs for a non-active (or unknown) tenant are rejected here. */
   async assertTenantActive(tenantId: string): Promise<TenantRegistryEntry> {
     const entry = await this.resolveTenant(tenantId);

@@ -43,7 +43,8 @@ import { bucketKey, ThrottleService } from './throttle.service.js';
 const MFA_CHALLENGE_TTL_MS = 5 * 60_000;
 const MFA_CHALLENGE_MAX_ATTEMPTS = 5;
 /** Throttle: invitation lookups, password reset submissions, reset requests (per IP per window). */
-const TOKEN_ENDPOINT_MAX_PER_IP = 60;
+/** Failed lookups of a mailed link's token per address and throttle window, before `429`. */
+export const TOKEN_ENDPOINT_MAX_PER_IP = 60;
 const FORGOT_MAX_PER_IP = 10;
 const FORGOT_MAX_PER_EMAIL = 3;
 /**

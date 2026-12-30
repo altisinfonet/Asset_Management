@@ -19,6 +19,7 @@ import {
 import { asBytes, TenancyService, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { loadGrants, lowerEmail } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
+import { TOKEN_ENDPOINT_MAX_PER_IP } from './auth.service.js';
 import { AuthMailer } from './auth-mailer.service.js';
 import type {
   AccountDeletionCancelBody,
@@ -336,13 +337,42 @@ export class AccountDeletionService {
 
   // ------------------------------------------------------------------------ the mailed links
 
-  /** The open row of a link, or `404 token-invalid` / `410 token-expired`. */
-  private async rowOfToken(token: string, status: 'awaiting_confirmation' | 'scheduled') {
+  /**
+   * The open row of a link, or `404 token-invalid` / `410 token-expired`. Failed lookups are counted per address and
+   * logged, like every other mailed link (AUDIT B.160).
+   */
+  private async rowOfToken(
+    token: string,
+    status: 'awaiting_confirmation' | 'scheduled',
+    client: ClientInfo,
+  ) {
+    const ipBucket = `deletion:ip:${client.ip ?? 'unknown'}`;
+    const wait = await this.throttle.blockedFor(ipBucket, TOKEN_ENDPOINT_MAX_PER_IP);
+    if (wait > 0) {
+      throw new ApiProblem({
+        code: 'too-many-requests',
+        detail: 'Too many attempts. Try again later.',
+        headers: { 'Retry-After': String(wait) },
+      });
+    }
+    const failed = async (tenantId?: string) => {
+      await this.throttle.hit(ipBucket);
+      await this.securityLog.record({
+        eventType: 'other',
+        tenantId,
+        client,
+        detail: { event: 'account_deletion_token_invalid' },
+      });
+    };
     const row = await this.identity.tx((itx) =>
       itx.account_deletion.findUnique({ where: { token_hash: asBytes(hashToken(token)) } }),
     );
-    if (!row || row.status !== status) throw authProblem.tokenInvalid();
+    if (!row || row.status !== status) {
+      await failed(row?.tenant_id);
+      throw authProblem.tokenInvalid();
+    }
     if (!row.token_expires_at || row.token_expires_at.getTime() <= Date.now()) {
+      await failed(row.tenant_id);
       throw authProblem.tokenExpired();
     }
     return row;
@@ -365,7 +395,7 @@ export class AccountDeletionService {
     | { status: 'scheduled'; erase_after: string; organisation: { name: string } }
     | { status: 'mfa_required'; mfa: { methods: string[] } }
   > {
-    const row = await this.rowOfToken(body.token, 'awaiting_confirmation');
+    const row = await this.rowOfToken(body.token, 'awaiting_confirmation', client);
     const acctBucket = `mfa:acct:${row.user_id}`;
     const ipBucket = `mfa:ip:${client.ip ?? 'unknown'}`;
     // Reserved before the code is checked (review 2026-12-16, M1): parallel guesses are counted one by one.
@@ -474,7 +504,7 @@ export class AccountDeletionService {
     body: AccountDeletionCancelBody,
     client: ClientInfo,
   ): Promise<{ status: 'cancelled'; organisation: { name: string } }> {
-    const row = await this.rowOfToken(body.token, 'scheduled');
+    const row = await this.rowOfToken(body.token, 'scheduled', client);
     const name = await this.tenancy.withTenantTx(
       { tenantId: row.tenant_id, actorId: row.user_id, locationScope: null },
       async (trx) => {

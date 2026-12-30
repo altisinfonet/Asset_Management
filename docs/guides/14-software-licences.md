@@ -1,7 +1,7 @@
 # 14. Software licences
 
 Record the software your organisation pays for, give its seats to people or devices, keep the licence key safe and be
-told before a licence runs out (and before a device's warranty ends). Written for **version 0.5.1** (unreleased); no
+told before a licence runs out (and before a device's warranty ends). Written for **version 0.5.1**; no
 screenshots yet.
 
 **Who can do what**

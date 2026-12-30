@@ -66,8 +66,7 @@ curl -b cookies.txt -X POST "$AT_BASE_URL/v1/api-keys" \
 # -> 201 {"id": "...", "key_prefix": "Ab3dE5fG7hJ9", "secret": "Ab3dE5fG7hJ9.<...>", ...}
 ```
 
-The session cookie is `Secure`: over plain `http` (a developer machine) the server uses the name `at_session` instead
-when `SESSION_COOKIE_SECURE=false`.
+The session cookie is `Secure`.
 
 ### Scopes
 
@@ -103,8 +102,8 @@ A key's permissions cannot be changed: make a new key, switch the script over, r
 ### Rate limits
 
 All API keys of an organisation together may make a number of requests a minute (a fixed one-minute window; the
-plan's rate: Free 60, Starter 120, Pro 600, Enterprise by agreement; a self-hosted installation sets
-`RATE_LIMIT_PER_MINUTE`, `0` = no limit; our staff can give an organisation its own limit). The whole story, with a
+plan's rate: Free 60, Starter 120, Pro 600, Enterprise by agreement; a self-hosted installation sets its own
+limit; our staff can give an organisation its own limit). The whole story, with a
 retry loop, is on [Rate limits](rate-limits.md). Every answer to a key carries:
 
 | Header                | Meaning                                                |

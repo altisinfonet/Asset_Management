@@ -15,8 +15,8 @@ minute), for all its API keys together:
 | Pro        | 600                                     |
 | Enterprise | by agreement                            |
 
-Our staff can give an organisation its own limit. A self-hosted installation sets the default with
-`RATE_LIMIT_PER_MINUTE` (`0` means no limit).
+Our staff can give an organisation its own limit. A self-hosted installation sets its own default in
+its server settings (it can also be switched off).
 
 What is not counted:
 

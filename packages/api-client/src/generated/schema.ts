@@ -192,7 +192,7 @@ export interface paths {
         put?: never;
         /**
          * Receive units of a model
-         * @description Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units' in-stock count changes the model's low-stock state (ED-42). Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.
+         * @description Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units' in-stock count changes the model's low-stock state. Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.
          *
          *     Requires permission `asset:create`.
          */
@@ -236,7 +236,7 @@ export interface paths {
          * List and search assets
          * @description The main registry query. `q` searches tag, serial and name (trigram); `tag` / `serial` are exact. Soft-deleted assets are excluded unless `archived` says otherwise.
          *
-         *     [M2-REG-03, ED-22] `sort` also takes `location` (the full location path, `HQ > Floor 2 > Room 4`, case-insensitive), `assignee` (the name of whoever holds the asset: person, location or asset tag, case-insensitive) and `due` (the expected return date of the open custody). For these three keys an asset with no value (no location, not checked out, no expected return) is listed **last in both directions**, ordered by `id` among themselves, so a page boundary never splits or repeats rows. The other keys keep sorting an empty value as the smallest. Cursors are bound to the sort: a cursor of another sort is 400 `invalid-cursor`.
+         *     `sort` also takes `location` (the full location path, `HQ > Floor 2 > Room 4`, case-insensitive), `assignee` (the name of whoever holds the asset: person, location or asset tag, case-insensitive) and `due` (the expected return date of the open custody). For these three keys an asset with no value (no location, not checked out, no expected return) is listed **last in both directions**, ordered by `id` among themselves, so a page boundary never splits or repeats rows. The other keys keep sorting an empty value as the smallest. Cursors are bound to the sort: a cursor of another sort is 400 `invalid-cursor`.
          *
          *     Requires permission `asset:read`.
          */
@@ -366,7 +366,7 @@ export interface paths {
          * Clone an asset
          * @description Creates `count` copies of the asset with fresh tags (the numbering template, or the explicit `asset_tags`) and a cleared serial. `copy_fields` chooses what is copied (default: all of `name`, `model_id`, `status_id`, `vendor_id`, `location_id`, `parent_asset_id`, `purchase_date`, `purchase_cost`, `order_number`, `warranty_end`, `notes`, `custom_data`). All or nothing: one transaction, one audit record and outbox event per copy.
          *
-         *     Added by M1-REG-09 (not part of the first contract draft).
+         *
          *
          *     Requires permission `asset:create`.
          */
@@ -386,7 +386,7 @@ export interface paths {
         };
         /**
          * Today's book value of an asset (straight line)
-         * @description Straight-line depreciation (M5-RPT-04, ED-72), computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.
+         * @description Straight-line depreciation, computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.
          *
          *     Requires permission `asset:read`.
          */
@@ -636,7 +636,7 @@ export interface paths {
          *
          *     At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.
          *
-         *     Added by M1-REG-09 (not part of the first contract draft).
+         *
          *
          *     Requires permission `asset:delete`.
          */
@@ -662,7 +662,7 @@ export interface paths {
          *
          *     At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.
          *
-         *     Added by M1-REG-09 (not part of the first contract draft).
+         *
          *
          *     Requires permission `asset:update`.
          */
@@ -688,7 +688,7 @@ export interface paths {
          *
          *     At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.
          *
-         *     Added by M1-REG-09 (not part of the first contract draft).
+         *
          *
          *     Requires permission `asset:delete`.
          */
@@ -714,7 +714,7 @@ export interface paths {
          *
          *     At most 100 ids per request. The response is `200` with one result per id, in request order (`results[].status` is the status the single-asset operation would have returned, `results[].error` the problem document when it failed); a failing item does not roll back the others. Each item writes its own audit record and outbox event, plus one `bulk_operation` audit record for the request. Idempotent with `Idempotency-Key`.
          *
-         *     Added by M1-REG-09 (not part of the first contract draft).
+         *
          *
          *     Requires permission `asset:update`.
          */
@@ -854,13 +854,13 @@ export interface paths {
          * Start an upload
          * @description Creates the metadata row (`scan_status=pending`) and returns a presigned PUT URL with size and content-type conditions and a tenant-prefixed key. After the PUT, call `POST /v1/attachments/{id}/complete`.
          *
-         *     The declared `content_type` must be on the allow-list (JPEG, PNG, WebP, GIF, PDF, Office documents, ODF, CSV; never SVG or HTML) and match the file name extension. An `import_file` may also be a `.txt` or `.tsv` text file declared as `text/csv`, `text/plain` or `text/tab-separated-values`; it is stored as `text/csv` and sniffed as CSV text (ED-40). The size must be within the organisation's cap. The owner (`entity_type` + `entity_id`) must exist in your organisation (`422` otherwise, also for an owner type that is not available yet). To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.
+         *     The declared `content_type` must be on the allow-list (JPEG, PNG, WebP, GIF, PDF, Office documents, ODF, CSV; never SVG or HTML) and match the file name extension. An `import_file` may also be a `.txt` or `.tsv` text file declared as `text/csv`, `text/plain` or `text/tab-separated-values`; it is stored as `text/csv` and sniffed as CSV text. The size must be within the organisation's cap. The owner (`entity_type` + `entity_id`) must exist in your organisation (`422` otherwise, also for an owner type that is not available yet). To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.
          *
          *     A **closed repair** (`entity_type=maintenance_record` with status `completed` or `cancelled`) still takes files, such as the final invoice that arrives later, but only from a caller that also holds `repair:manage` (`403` otherwise). Files of a closed repair are kept: they cannot be deleted.
          *
          *     Requires permission `attachment:write`.
          *
-         *     The file must also fit the organisation's plan storage (ED-81: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.
+         *     The file must also fit the organisation's plan storage (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.
          */
         post: operations["createAttachment"];
         delete?: never;
@@ -887,7 +887,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an attachment
-         * @description Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43). `409` while the attachment is the primary picture of an asset or model (clear it there first), and for every caller, the Administrator included, while the attachment belongs to a closed repair (status `completed` or `cancelled`): "The repair is closed: its files are kept. Add a corrected file instead."
+         * @description Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails). `409` while the attachment is the primary picture of an asset or model (clear it there first), and for every caller, the Administrator included, while the attachment belongs to a closed repair (status `completed` or `cancelled`): "The repair is closed: its files are kept. Add a corrected file instead."
          *
          *     Requires permission `attachment:write`.
          */
@@ -928,7 +928,7 @@ export interface paths {
         };
         /**
          * Query the audit log
-         * @description Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation's own entries only; `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation's audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).
+         * @description Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation's own entries only; `audit:read` is an organisation-wide permission (a location-scoped role never holds it). How long entries are kept is the organisation's audit retention (`GET /v1/settings/audit-log`).
          *
          *     Secrets never appear (passwords, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.
          *
@@ -976,7 +976,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel the deletion of my account
-         * @description The link in the mail of a person's own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator's deletion has no such link (an Administrator cancels it).
+         * @description The link in the mail of a person's own deletion, before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator's deletion has no such link (an Administrator cancels it).
          */
         post: operations["cancelAccountDeletion"];
         delete?: never;
@@ -996,7 +996,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm deleting a login in another organisation
-         * @description The link mailed for "all my logins" (ED-80): confirms the deletion of the person's login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72).
+         * @description The link mailed for "all my logins": confirms the deletion of the person's login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After 7 days by default the scheduler erases the person's personal data exactly like a data-subject erasure: name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The link works once, for 72 hours.
          */
         post: operations["confirmAccountDeletion"];
         delete?: never;
@@ -1014,7 +1014,7 @@ export interface paths {
         };
         /**
          * My linked Google and Microsoft accounts
-         * @description Account > Security (ED-98): the provider accounts linked to the caller's login in this organisation, and the providers this server offers.
+         * @description Account > Security: the provider accounts linked to the caller's login in this organisation, and the providers this server offers.
          */
         get: operations["listMyFederatedIdentities"];
         put?: never;
@@ -1036,12 +1036,12 @@ export interface paths {
         put?: never;
         /**
          * Link Google or Microsoft to my account
-         * @description Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller's login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Account > Security: the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller's login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["linkFederatedIdentity"];
         /**
          * Unlink Google or Microsoft from my account
-         * @description Account > Security (ED-98): the provider account no longer signs in to the caller's login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).
+         * @description Account > Security: the provider account no longer signs in to the caller's login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).
          */
         delete: operations["unlinkFederatedIdentity"];
         options?: never;
@@ -1060,7 +1060,7 @@ export interface paths {
         put?: never;
         /**
          * Start linking Google or Microsoft to my account
-         * @description Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Account > Security. The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["startFederatedLink"];
         delete?: never;
@@ -1080,7 +1080,7 @@ export interface paths {
         put?: never;
         /**
          * Start a sign-in with Google or Microsoft
-         * @description Public (ED-98). Sets the flow cookie and answers the provider's URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server's key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider's code is exchanged on the server with the client secret; the ID token is checked on the server (the provider's published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.
+         * @description Public. Sets the flow cookie and answers the provider's URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. The flow: the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server's key) in a short-lived cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider's code is exchanged on the server with the client secret; the ID token is checked on the server (the provider's published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.
          */
         post: operations["startFederatedSignIn"];
         delete?: never;
@@ -1100,7 +1100,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a sign-in with Google or Microsoft
-         * @description Public (ED-98). The web app's callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. **Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft's `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in's**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider's own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.
+         * @description Public. The web app's callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. **Which account**: the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft's `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in's**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider's own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.
          */
         post: operations["completeFederatedSignIn"];
         delete?: never;
@@ -1120,7 +1120,7 @@ export interface paths {
         put?: never;
         /**
          * Choose the organisation of a sign-in with Google or Microsoft
-         * @description Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.
+         * @description Public. After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.
          */
         post: operations["continueFederatedSignIn"];
         delete?: never;
@@ -1138,7 +1138,7 @@ export interface paths {
         };
         /**
          * Sign-in providers offered (Google, Microsoft)
-         * @description Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each.
+         * @description Public. The sign-in providers this server offers: a provider is offered once it is set up. The sign-in and sign-up pages show a button for each.
          */
         get: operations["listFederatedProviders"];
         put?: never;
@@ -1180,7 +1180,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation and set a password
-         * @description Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both.
+         * @description Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`); the invitation email links both.
          */
         post: operations["acceptInvitation"];
         delete?: never;
@@ -1200,7 +1200,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password
-         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email** (0.8.5, ED-93): a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.
+         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet**: only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email**: a sign-in from a browser not seen for the login in the last 90 days (recognised by a device cookie) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.
          */
         post: operations["login"];
         delete?: never;
@@ -1220,7 +1220,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`. For a support session (ED-82): ends the session (in the organisation's audit log and the operator audit log) and clears its cookie; it works in a read-only session too.
+         * @description Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`. For a support session: ends the session (recorded in the organisation's audit log) and clears its cookie; it works in a read-only session too.
          */
         post: operations["logout"];
         delete?: never;
@@ -1238,7 +1238,7 @@ export interface paths {
         };
         /**
          * Current principal
-         * @description The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route. For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end).
+         * @description The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route. For a support session `auth.method` is `support` and `support` describes the session (who, level, end).
          */
         get: operations["getMe"];
         put?: never;
@@ -1248,7 +1248,7 @@ export interface paths {
         head?: never;
         /**
          * Change your own preferences (time zone, language, regional format)
-         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-87) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).
+         * @description The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -1262,13 +1262,13 @@ export interface paths {
         };
         /**
          * What deleting my account would do
-         * @description Before "Delete my account" (ED-80): whether the caller is the organisation's only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.
+         * @description Before "Delete my account": whether the caller is the organisation's only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.
          */
         get: operations["getMyAccountDeletion"];
         put?: never;
         /**
          * Delete my account
-         * @description The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play's account deletion policy, the DPDP Act's right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation's audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).
+         * @description The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play's account deletion policy, the DPDP Act's right to erasure). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After 7 days by default the scheduler erases the person's personal data exactly like a data-subject erasure: name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation's audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).
          */
         post: operations["deleteMyAccount"];
         delete?: never;
@@ -1308,7 +1308,7 @@ export interface paths {
         put?: never;
         /**
          * Start TOTP enrolment
-         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2: on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. Two-step verification there would lock the next reviewer out; the organisation's MFA policy never applies to it either.
+         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2: on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before. The demo organisation's account is refused here with `403 forbidden`. Two-step verification there would lock the next reviewer out; the organisation's MFA policy never applies to it either.
          */
         post: operations["startMfaEnrolment"];
         delete?: never;
@@ -1368,7 +1368,7 @@ export interface paths {
         put?: never;
         /**
          * Complete an MFA challenge
-         * @description Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email** (0.8.5, ED-93): after the second factor, a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.
+         * @description Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email**: after the second factor, a sign-in from a browser not seen for the login in the last 90 days (recognised by a device cookie) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.
          */
         post: operations["verifyMfa"];
         delete?: never;
@@ -1388,7 +1388,7 @@ export interface paths {
         put?: never;
         /**
          * Mobile sign-in: email and password
-         * @description First step of the mobile app's sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).
+         * @description First step of the mobile app's sign-in. The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).
          */
         post: operations["mobileAuthorize"];
         delete?: never;
@@ -1428,7 +1428,7 @@ export interface paths {
         put?: never;
         /**
          * Mobile sign-in: start with Google or Microsoft
-         * @description Public (ED-105). The phone's request (client, redirect URI, the app's PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website's. The phone's flow (ED-105, RFC 8252 "OAuth 2.0 for Native Apps"): the app opens `authorization_url` in the system's browser window; the provider sends the person to the web app's callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider's PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.
+         * @description Public. The phone's request (client, redirect URI, the app's PKCE challenge, device; optionally `tenant_slug`) is checked like `POST /v1/auth/mobile/authorize` (`400 invalid-client` first) and sealed with a new state, nonce and PKCE verifier into `flow`. Starting is limited per address like the website's. The phone's flow (RFC 8252 "OAuth 2.0 for Native Apps"): the app opens `authorization_url` in the system's browser window; the provider sends the person to the web app's callback page with the same registration as the website; that page sees the `m.` at the start of `state` and hands `code` and `state` to the app (`assettracker://auth/federated`) without calling the API. The client secret, the provider's PKCE verifier and every provider token stay on the server; the app holds only its own PKCE verifier for our one-time code. No cookie is set.
          */
         post: operations["mobileStartFederatedSignIn"];
         delete?: never;
@@ -1448,7 +1448,7 @@ export interface paths {
         put?: never;
         /**
          * Mobile sign-in: finish with Google or Microsoft
-         * @description Public (ED-105). The app sends the sealed `flow` with the `code` and `state` it got back. The same checks as `POST /v1/auth/federated/callback` (ED-98): the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow's PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app's verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider's own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.
+         * @description Public. The app sends the sealed `flow` with the `code` and `state` it got back. The same checks as `POST /v1/auth/federated/callback`: the state in constant time, the provider, 10 minutes, the code exchange with the client secret and the flow's PKCE verifier, the ID token, the linking rules (a linked account; else an email the provider verified links the login of that email). The flow works **once**: a second callback with it is `400 federated-state-invalid`. **The answers are those of `POST /v1/auth/mobile/authorize`:** `authorization_code` (redeem it at `POST /v1/auth/mobile/token` with the app's verifier), `mfa_required` (then `POST /v1/auth/mobile/authorize/mfa`; the provider's own multi-factor never replaces ours), or `tenant_selection_required` with `federated.ticket` (then `POST /v1/auth/mobile/federated/continue`). No sign-up on the phone: a verified email with no account is `401 federated-not-linked` (sign up on the website). Audited `auth.federated_signin` with `client: mobile`. Failures count per address like failed sign-ins (`429`) and are written to the security log.
          */
         post: operations["mobileCompleteFederatedSignIn"];
         delete?: never;
@@ -1468,7 +1468,7 @@ export interface paths {
         put?: never;
         /**
          * Mobile sign-in: choose the organisation of a Google or Microsoft sign-in
-         * @description Public (ED-105). After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone's request the ticket carries. A website's ticket is refused here, and a phone's ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).
+         * @description Public. After `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only, with the phone's request the ticket carries. A website's ticket is refused here, and a phone's ticket by `POST /v1/auth/federated/continue` (`400 federated-state-invalid`).
          */
         post: operations["mobileContinueFederatedSignIn"];
         delete?: never;
@@ -1508,7 +1508,7 @@ export interface paths {
         put?: never;
         /**
          * Switch organisation (mobile app)
-         * @description The phone's sign-in moves to another organisation of the caller's email: a new access and refresh token for the same device and client, and every token of the current sign-in stops working. Needs the mobile access token. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description The phone's sign-in moves to another organisation of the caller's email: a new access and refresh token for the same device and client, and every token of the current sign-in stops working. Needs the mobile access token. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["mobileSwitchOrganisation"];
         delete?: never;
@@ -1546,13 +1546,13 @@ export interface paths {
         };
         /**
          * Create an organisation: the step
-         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
+         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); when sign-up is switched off it is refused like the public sign-up (`403 signup-disabled`). The demo organisation's account is refused here with `403 forbidden`. The account works only inside the demo organisation.
          */
         get: operations["getNewOrganisationStep"];
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro). **Razorpay**: the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person: `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); when sign-up is switched off it is refused like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider**: several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). The demo organisation's account is refused here with `403 forbidden`. The account works only inside the demo organisation.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -1572,7 +1572,7 @@ export interface paths {
         put?: never;
         /**
          * Join an organisation that invited you, and switch to it
-         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`.
+         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); when sign-up is switched off it is refused like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). The demo organisation's account is refused here with `403 forbidden`.
          */
         post: operations["joinNewOrganisationInvitation"];
         delete?: never;
@@ -1590,7 +1590,7 @@ export interface paths {
         };
         /**
          * List my organisations
-         * @description The organisations the caller's email can be signed in to (M4-TOPS-02): the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller's own logins; one entry means there is nothing to switch to. On an organisation's own hostname only the current one is listed.
+         * @description The organisations the caller's email can be signed in to: the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller's own logins; one entry means there is nothing to switch to. On an organisation's own hostname only the current one is listed.
          */
         get: operations["listMyOrganisations"];
         put?: never;
@@ -1610,7 +1610,7 @@ export interface paths {
         };
         /**
          * Password policy
-         * @description Public. The rules the server enforces for new passwords (minimum 12, maximum 128, breached-password check), so clients and forms do not hardcode them. The values can differ per deployment (self-hosted operators may enable the online breach provider).
+         * @description Public. The rules the server enforces for new passwords (minimum 12, maximum 128, breached-password check), so clients and forms do not hardcode them. The values can differ per installation.
          */
         get: operations["getPasswordPolicy"];
         put?: never;
@@ -1670,18 +1670,18 @@ export interface paths {
         };
         /**
          * Push notifications of this phone
-         * @description Whether phone notifications are available on this server and registered for this phone sign-in. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         * @description Whether phone notifications are available on this server and registered for this phone sign-in. Push notifications on the phone (Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
          */
         get: operations["getPushDevice"];
         /**
          * Register this phone for push notifications
-         * @description Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         * @description Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent. Push notifications on the phone (Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
          */
         put: operations["registerPushDevice"];
         post?: never;
         /**
          * Stop push notifications on this phone
-         * @description Deletes the push token of this phone sign-in (the person turned phone notifications off). Idempotent: `204` also when none was registered. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         * @description Deletes the push token of this phone sign-in (the person turned phone notifications off). Idempotent: `204` also when none was registered. Push notifications on the phone (Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
          */
         delete: operations["unregisterPushDevice"];
         options?: never;
@@ -1698,14 +1698,14 @@ export interface paths {
         };
         /**
          * List my active sessions
-         * @description The caller's unrevoked, unexpired sessions: browsers and phones (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions). Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
+         * @description The caller's unrevoked, unexpired sessions: browsers and phones (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions). Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.
          */
         get: operations["listMySessions"];
         put?: never;
         post?: never;
         /**
          * Sign out everywhere else
-         * @description Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
+         * @description Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`. Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.
          */
         delete: operations["revokeOtherSessions"];
         options?: never;
@@ -1725,7 +1725,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke one of my sessions
-         * @description Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
+         * @description Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`. Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.
          */
         delete: operations["revokeMySession"];
         options?: never;
@@ -1744,7 +1744,7 @@ export interface paths {
         put?: never;
         /**
          * Switch organisation (browser)
-         * @description Opens a new browser session in another organisation of the caller's email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Opens a new browser session in another organisation of the caller's email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["switchOrganisation"];
         delete?: never;
@@ -1764,7 +1764,7 @@ export interface paths {
         put?: never;
         /**
          * Return from a hosted checkout (PayU)
-         * @description **Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation, also with the provider itself. A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again). Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`.
+         * @description **Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation, also with the provider itself. A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again). Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`.
          */
         post: operations["returnFromHostedCheckout"];
         delete?: never;
@@ -1785,7 +1785,7 @@ export interface paths {
         /**
          * Razorpay webhook
          * @deprecated
-         * @description Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL (shown in the console). Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`.
+         * @description Deprecated (0.7.0; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the first configured Razorpay account; `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL. Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`.
          */
         post: operations["receiveRazorpayWebhook"];
         delete?: never;
@@ -1805,7 +1805,7 @@ export interface paths {
         put?: never;
         /**
          * Payment provider webhook
-         * @description **Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): verified before anything is read. Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`. Since 0.8.1: a notice that cannot be verified never changes a state; a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event never makes a cancelled mandate active again (`mandate_stays_cancelled`). **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once. **Stripe** (0.8.7): `Stripe-Signature` (`t=...,v1=...`, the hex HMAC-SHA256 of `t.raw body` under the endpoint's signing secret; any `v1` may match while a secret is rolled), `t` within 5 minutes; events `checkout.session.*` and `invoice.paid` / `.payment_failed` / `.payment_action_required` (the session or invoice fetched; a renewal is recorded as our renewal payment with our invoice), `customer.subscription.*` (fetched: `past_due` starts the grace, a cancellation ends ours at the period end), `refund.*`, `charge.refund.updated`, `charge.refunded` (a refund's status). Each event `id` once.
+         * @description **Public, called by the payment provider only**: no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): verified before anything is read. Limited per address (0.8.1); over it `429 too-many-requests` with `Retry-After`. Since 0.8.1: a notice that cannot be verified never changes a state; a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event never makes a cancelled mandate active again (`mandate_stays_cancelled`). **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once. **Stripe** (0.8.7): `Stripe-Signature` (`t=...,v1=...`, the hex HMAC-SHA256 of `t.raw body` under the endpoint's signing secret; any `v1` may match while a secret is rolled), `t` within 5 minutes; events `checkout.session.*` and `invoice.paid` / `.payment_failed` / `.payment_action_required` (the session or invoice fetched; a renewal is recorded as our renewal payment with our invoice), `customer.subscription.*` (fetched: `past_due` starts the grace, a cancellation ends ours at the period end), `refund.*`, `charge.refund.updated`, `charge.refunded` (a refund's status). Each event `id` once.
          */
         post: operations["receivePaymentWebhook"];
         delete?: never;
@@ -1823,7 +1823,7 @@ export interface paths {
         };
         /**
          * Server capabilities for the mobile app
-         * @description What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.
+         * @description What the mobile app checks before it stores a server URL: that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -2087,7 +2087,7 @@ export interface paths {
          * Recent activity
          * @description The last 10 events of the history of the assets the caller may read, within the last 30 days.
          *
-         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *     One widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
          *
          *     Requires permission `asset:read`.
          */
@@ -2111,7 +2111,7 @@ export interface paths {
          * Asset counts by status, category and location
          * @description Counts of the assets the caller may read by status, by category (largest 8) and by place (largest 8, no place included).
          *
-         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *     One widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
          *
          *     Requires permission `asset:read`.
          */
@@ -2135,7 +2135,7 @@ export interface paths {
          * Warranties and licences ending soon
          * @description Warranties (and, with `license:read`, licences) that end within `days` (default 30), soonest first: the count and the first 8.
          *
-         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *     One widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
          *
          *     Requires permission `asset:read`.
          */
@@ -2159,7 +2159,7 @@ export interface paths {
          * Low stock
          * @description Consumables (with `consumable:read`) and accessories (with `accessory:read`) at or below their minimum, inside the caller's scope, and, for organisation-wide readers, models at or below their minimum in stock: the count and the 8 furthest below.
          *
-         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *     One widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
          *
          *     Requires permission `asset:read`.
          */
@@ -2183,7 +2183,7 @@ export interface paths {
          * Overdue returns
          * @description Assets checked out past their due date (loans included), the longest overdue first: the count and the first 8.
          *
-         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *     One widget of the dashboard: each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
          *
          *     Requires permission `asset:read`.
          */
@@ -2213,7 +2213,7 @@ export interface paths {
         put?: never;
         /**
          * Export all of the organisation's data
-         * @description Queues a background job that writes everything the organisation holds into one zip archive and stores it for `DATA_EXPORT_RETENTION_DAYS` (default 7). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).
+         * @description Queues a background job that writes everything the organisation holds into one zip archive and stores it for 7 days (by default). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).
          *
          *     The archive is a zip file: `README.md` (what every file is), `manifest.json` (format and schema versions, app version, created at, row counts and columns), `data/<entity>.csv` (every exported table with all of its columns: assets with custom fields, categories, manufacturers, models, status labels, vendors, locations, departments, people, users without any secret, roles and role assignments, custody and loans, loaner pools, repairs, accessories, consumables, stock movements, stocktakes and their items, saved views, attachments, the audit log of the last 365 days, notification rules and preferences, organisation settings...), `data.json` (the same rows as one JSON document), `import/{locations,departments,people,assets}.csv` (the layout of the import wizard, for a round trip into a new organisation) and `files/<attachment id>/<filename>` (the original of every clean file and picture). Passwords, MFA secrets, sessions, tokens and recovery codes are never exported.
          *
@@ -2261,7 +2261,7 @@ export interface paths {
         put?: never;
         /**
          * A download link for a data export
-         * @description Issues a short-lived signed link to the archive (`FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.
+         * @description Issues a short-lived signed link to the archive (2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -2345,11 +2345,11 @@ export interface paths {
          *
          *     The caller also needs the read permission of the list (`asset:read`, `person:read`, `location:read` or, for the items of a stocktake, `stocktake:read`; `403` otherwise). Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe so spreadsheets never run them as formulas. Asset exports include one `cf:<key>` column per custom field. At most 100,000 rows. Requested and downloaded exports are audited (sensitive read).
          *
-         *     The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.
+         *     The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items`: `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.
          *
-         *     Requires permission `export:run`. A location-scoped requester (ED-26) gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.
+         *     Requires permission `export:run`. A location-scoped requester gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.
          *
-         *     The whole organisation may have only a few exports waiting or being written at once (its plan's `quotas.concurrent_exports`; ED-81), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.
+         *     The whole organisation may have only a few exports waiting or being written at once (its plan's `quotas.concurrent_exports`), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.
          */
         post: operations["createExport"];
         delete?: never;
@@ -2413,7 +2413,7 @@ export interface paths {
         };
         /**
          * Health with a database round trip
-         * @description Liveness plus a database round trip (through PgBouncer when so configured). No credential needed. `503` with the same body shape when the database does not answer.
+         * @description Liveness plus a database round trip. No credential needed. `503` with the same body shape when the database does not answer.
          */
         get: operations["getHealth"];
         put?: never;
@@ -2489,7 +2489,7 @@ export interface paths {
          * List imports
          * @description Newest first. Without the heavy members (`profile`, `samples`, `value_map`, `confidence`): fetch one import for those.
          *
-         *     Requires permission `import:read`. A location-scoped principal (ED-26) lists only the imports it started itself.
+         *     Requires permission `import:read`. A location-scoped principal lists only the imports it started itself.
          */
         get: operations["listImports"];
         put?: never;
@@ -2619,7 +2619,7 @@ export interface paths {
          *
          *     Every long step is a background job: poll `GET /v1/imports/{id}` (`state`, `progress`, `counts`) until it leaves the running state. Nothing is written to the registry before the commit; a dry run changes no registry data.
          *
-         *     Requires permission `import:run`. A location-scoped principal (ED-26) imports only inside its scope: rows match existing records inside the scope only, and a location, person or parent outside it is reported like one that does not exist. The scope at commit time travels with the job.
+         *     Requires permission `import:run`. A location-scoped principal imports only inside its scope: rows match existing records inside the scope only, and a location, person or parent outside it is reported like one that does not exist. The scope at commit time travels with the job.
          */
         post: operations["commitImport"];
         delete?: never;
@@ -2639,7 +2639,7 @@ export interface paths {
         put?: never;
         /**
          * Run the import without writing
-         * @description Queues the dry run: every row is parsed with the mapping, its references are resolved, de-duplicated within the file and against the registry, and validated by the very code behind the API (`POST /v1/assets` ... in a mode that stops before the first write; people, locations and departments run the service in a transaction that is rolled back), then classified `create`, `update`, `skip` or `error` with per-row messages. The references the commit would create (category, model, location, department, person...) are created for real inside a savepoint that is rolled back after each batch, so a row that needs one is checked like any other row (ED-29); only a location below a parent the same import creates is left to the commit (counted in `summary.validated_at_commit`, row warning `validated-at-commit`). **No registry data is changed.** When it is done the import is `dry_run_done` with `dry_run_digest`, `counts.dry_run` and `summary`.
+         * @description Queues the dry run: every row is parsed with the mapping, its references are resolved, de-duplicated within the file and against the registry, and validated by the very code behind the API (`POST /v1/assets` ... in a mode that stops before the first write; people, locations and departments run the service in a transaction that is rolled back), then classified `create`, `update`, `skip` or `error` with per-row messages. The references the commit would create (category, model, location, department, person...) are created for real inside a savepoint that is rolled back after each batch, so a row that needs one is checked like any other row; only a location below a parent the same import creates is left to the commit (counted in `summary.validated_at_commit`, row warning `validated-at-commit`). **No registry data is changed.** When it is done the import is `dry_run_done` with `dry_run_digest`, `counts.dry_run` and `summary`.
          *
          *     The caller needs the permissions the commit would use (the write permission of the entity, `asset:update` when `on_match` is `update`, `catalog:manage` and the like when missing references are created).
          *
@@ -2707,7 +2707,7 @@ export interface paths {
         };
         /**
          * Distinct values of a reference column
-         * @description For the value mapping step: the distinct values of the column mapped to the reference with their row counts, the existing record that matches each by name, and the current value-map entry. [ED-37] A value is resolved by the same rules as the dry run, so a value shown as matched never fails the dry run for its name: a model is looked up in the category (and manufacturer) of its rows, and a bare location name counts the locations the import itself creates from the paths of the same column; when a record of that name exists but the rows will still fail, `issue` says why.
+         * @description For the value mapping step: the distinct values of the column mapped to the reference with their row counts, the existing record that matches each by name, and the current value-map entry. A value is resolved by the same rules as the dry run, so a value shown as matched never fails the dry run for its name: a model is looked up in the category (and manufacturer) of its rows, and a bare location name counts the locations the import itself creates from the paths of the same column; when a record of that name exists but the rows will still fail, `issue` says why.
          *
          *     Requires permission `import:run`.
          */
@@ -2953,7 +2953,7 @@ export interface paths {
         put?: never;
         /**
          * Dry run the whole migration
-         * @description From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run (M2-IMP); the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.
+         * @description From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run; the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.
          *
          *     Requires permission `integration:manage`.
          */
@@ -3027,7 +3027,7 @@ export interface paths {
          * Request a PDF label sheet
          * @description Queues a worker job that renders QR and/or Code128 labels for the assets (explicit `asset_ids`, or the current list `filter`) into a PDF on the chosen template, starting at `start_position` on the first sheet. Answers `202` with the batch; poll `GET /v1/labels/batches/{id}` until `status` is `ready`, then download the PDF from the short-lived `download_url`. Each QR encodes `<web base url>/s/<label_code>`, each Code128 the asset tag. A `label_printed` event is added to the history of every asset when the file is ready, and a `label.batch.ready` event (ids only) is published.
          *
-         *     Requires permission `asset:label`. For a location-scoped principal (ED-26) an asset outside its scope is reported like a missing one (`422` at `/asset_ids/<n>`), and a filter selects inside the scope only.
+         *     Requires permission `asset:label`. For a location-scoped principal an asset outside its scope is reported like a missing one (`422` at `/asset_ids/<n>`), and a filter selects inside the scope only.
          */
         post: operations["createLabelBatch"];
         delete?: never;
@@ -3099,7 +3099,7 @@ export interface paths {
         head?: never;
         /**
          * Calibrate a label template
-         * @description Sets the calibration offsets of a template after a test print on real label stock (M2-TAG-04). The geometry itself cannot be changed.
+         * @description Sets the calibration offsets of a template after a test print on real label stock. The geometry itself cannot be changed.
          *
          *     Requires permission `catalog:manage`.
          */
@@ -3115,7 +3115,7 @@ export interface paths {
         };
         /**
          * The languages of the app
-         * @description [ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
+         * @description Public (the sign-in and sign-up pages use it too). The seven languages of the product with whether each is switched on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
          */
         get: operations["listLanguages"];
         put?: never;
@@ -3345,7 +3345,7 @@ export interface paths {
         put?: never;
         /**
          * Quick loan from the pool
-         * @description Checks out a specific pool member, or the next available one (lowest asset tag first), to a person with a due date: `expected_return`, else today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days (ED-24; never beyond the pool's `max_loan_days`). Without `asset_id` the device is the member that has been idle the longest (earliest return of its last custody period, a device never lent first), ties by the lowest asset tag. Return it with `POST /v1/assets/{id}/checkin` or `POST /v1/loans/return`. 409 `no-loaner-available` when the pool is empty, `loaner-pool-inactive` when it is switched off, `loan-limit-reached` when the borrower is at the pool's limit; 422 when the person is inactive or of a kind the pool does not serve (`not-eligible`) or the due date is past the pool's `max_loan_days`. Like a normal check-out it returns the updated asset (the client may not have known which pool member was chosen) and the assignment, which carries `loaner_pool_id`.
+         * @description Checks out a specific pool member, or the next available one (lowest asset tag first), to a person with a due date: `expected_return`, else today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days (never beyond the pool's `max_loan_days`). Without `asset_id` the device is the member that has been idle the longest (earliest return of its last custody period, a device never lent first), ties by the lowest asset tag. Return it with `POST /v1/assets/{id}/checkin` or `POST /v1/loans/return`. 409 `no-loaner-available` when the pool is empty, `loaner-pool-inactive` when it is switched off, `loan-limit-reached` when the borrower is at the pool's limit; 422 when the person is inactive or of a kind the pool does not serve (`not-eligible`) or the due date is past the pool's `max_loan_days`. Like a normal check-out it returns the updated asset (the client may not have known which pool member was chosen) and the assignment, which carries `loaner_pool_id`.
          *
          *     Requires permission `loaner:checkout`.
          */
@@ -3461,7 +3461,7 @@ export interface paths {
         put?: never;
         /**
          * Quick loan by scanning: one borrower, many devices
-         * @description The quick check-out screen in one call: the borrower (`person_id`, or `borrower` = the scanned email / badge, see `QuickLoanRequest`) and the scanned devices (`codes`: label code or URL, asset tag, serial). The due date is `expected_return`, else today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days (ED-24). The borrower is validated once (whole request `422`: unknown, inactive, not eligible; `409 loaner-pool-inactive`); then every code is a loan of its own, in order, answered per item (`results[].status`, `results[].error`): unknown code `404`, ambiguous serial `409 conflict`, not a member of this pool `422` (`not-in-pool`, pointer `/codes/<i>`), already out `409 asset-already-checked-out`, not deployable `409 asset-not-deployable`, past the borrower's limit `409 loan-limit-reached`. A failing item does not roll back the others. Every loan is a normal check-out (one open custody per asset, history, audit, outbox) with the pool on the assignment. Unknown codes count towards the scan-resolve throttle (429 once exceeded). Replaying the same `Idempotency-Key` answers the stored result.
+         * @description The quick check-out screen in one call: the borrower (`person_id`, or `borrower` = the scanned email / badge, see `QuickLoanRequest`) and the scanned devices (`codes`: label code or URL, asset tag, serial). The due date is `expected_return`, else today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days. The borrower is validated once (whole request `422`: unknown, inactive, not eligible; `409 loaner-pool-inactive`); then every code is a loan of its own, in order, answered per item (`results[].status`, `results[].error`): unknown code `404`, ambiguous serial `409 conflict`, not a member of this pool `422` (`not-in-pool`, pointer `/codes/<i>`), already out `409 asset-already-checked-out`, not deployable `409 asset-not-deployable`, past the borrower's limit `409 loan-limit-reached`. A failing item does not roll back the others. Every loan is a normal check-out (one open custody per asset, history, audit, outbox) with the pool on the assignment. Unknown codes count towards the scan-resolve throttle (429 once exceeded). Replaying the same `Idempotency-Key` answers the stored result.
          *
          *     Requires permission `loaner:checkout`.
          */
@@ -3483,7 +3483,7 @@ export interface paths {
          * Loaner dashboard
          * @description Per-pool counts (pool size, available, out, overdue, due today, due soon) with their totals, and the latest check-outs and returns. Counts cover live (not archived) pools and members; "today" is the UTC date (`as_of`). Inactive pools are listed (with `is_active: false`) and counted.
          *
-         *     Requires permission `loaner:read`. For a location-scoped principal (ED-26) the pools, counts and activity inside its scope.
+         *     Requires permission `loaner:read`. For a location-scoped principal the pools, counts and activity inside its scope.
          */
         get: operations["getLoanerDashboard"];
         put?: never;
@@ -3569,7 +3569,7 @@ export interface paths {
         };
         /**
          * Overdue check-outs
-         * @description Open asset check-outs past `expected_return` (before today, UTC), loaner or not, to anyone or anywhere: the data behind the overdue view. Only loans from a loaner pool raise alerts (see ED-21). `days_overdue` counts whole days.
+         * @description Open asset check-outs past `expected_return` (before today, UTC), loaner or not, to anyone or anywhere: the data behind the overdue view. Only loans from a loaner pool raise alerts. `days_overdue` counts whole days.
          *
          *     Requires permission `loaner:read`.
          */
@@ -3723,7 +3723,7 @@ export interface paths {
         };
         /**
          * Units of each model by state
-         * @description The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal (ED-26) every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.
+         * @description The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.
          *
          *     Requires permission `asset:read`.
          */
@@ -3801,7 +3801,7 @@ export interface paths {
         };
         /**
          * Units of one model by state
-         * @description The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal (ED-26) the counts cover the assets inside its scope.
+         * @description The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal the counts cover the assets inside its scope.
          *
          *     Requires permission `asset:read`.
          */
@@ -4149,7 +4149,7 @@ export interface paths {
         };
         /**
          * The set-up guide and the activation events
-         * @description The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation (operator console, `cli tenant:create`) starts with the guide `open`; the web shows it to people who hold `organisation:manage`.
+         * @description The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation starts with the guide `open`; the web shows it to people who hold `organisation:manage`.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -4377,7 +4377,7 @@ export interface paths {
         };
         /**
          * Languages
-         * @description [ED-87, 0.8.0] The seven languages of the product, which are switched on and which are marked beta, with the last change.
+         * @description The seven languages of the product, which are switched on and which are marked beta, with the last change.
          */
         get: operations["listOperatorLanguages"];
         put?: never;
@@ -4403,7 +4403,7 @@ export interface paths {
         head?: never;
         /**
          * Switch a language on or off
-         * @description [ED-87, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).
+         * @description Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).
          */
         patch: operations["updateOperatorLanguage"];
         trace?: never;
@@ -4437,7 +4437,7 @@ export interface paths {
         };
         /**
          * List organisations (aggregate counts only)
-         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`. **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.
+         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`. **Usage**: every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.
          */
         get: operations["listOperatorOrganisations"];
         put?: never;
@@ -4463,7 +4463,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel an organisation (purged after the window)
-         * @description [ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).
+         * @description The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).
          */
         post: operations["cancelOperatorOrganisation"];
         delete?: never;
@@ -4481,13 +4481,13 @@ export interface paths {
         };
         /**
          * The newest demo data reset of an organisation
-         * @description [ED-110] Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.
+         * @description Whether a reset is running, and how the newest one ended: how many records the scheduler wrote, or why it failed. A reset that has not reported back after 15 minutes counts as failed.
          */
         get: operations["getOperatorDemoReset"];
         put?: never;
         /**
          * Reset the demo data of the sales demo organisation
-         * @description [ED-110] Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.
+         * @description Puts the sales demo organisation (`demo: sales_demo`) back to its demo data. The reset runs in the scheduler: the answer says `running`, and `GET` on the same path says how it ended. Only that organisation can be reset, one reset at a time. Written to the operator audit log.
          */
         post: operations["requestOperatorDemoReset"];
         delete?: never;
@@ -4506,7 +4506,7 @@ export interface paths {
         get?: never;
         /**
          * Put an organisation on legal hold, or lift it
-         * @description [ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).
+         * @description On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).
          */
         put: operations["setOperatorOrganisationLegalHold"];
         post?: never;
@@ -4527,7 +4527,7 @@ export interface paths {
         put?: never;
         /**
          * Refund a payment (Refund... action)
-         * @description Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund's state follows the provider's signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).
+         * @description Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund's state follows the provider's signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).
          */
         post: operations["refundOperatorOrganisationPayment"];
         delete?: never;
@@ -4550,7 +4550,7 @@ export interface paths {
         get: operations["getOperatorOrganisationPlan"];
         /**
          * Set an organisation's plan (Plan action)
-         * @description Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after). Storage and audit retention can be overridden too (ED-81: Enterprise by agreement); both are audited with the rest.
+         * @description Sets the plan by hand: the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after). Storage and audit retention can be overridden too (Enterprise by agreement); both are audited with the rest.
          */
         put: operations["setOperatorOrganisationPlan"];
         post?: never;
@@ -4571,7 +4571,7 @@ export interface paths {
         put?: never;
         /**
          * Reactivate a suspended organisation
-         * @description Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited. A cancelled organisation is `409` (use Undo cancel, ED-94).
+         * @description Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited. A cancelled organisation is `409` (use Undo cancel).
          */
         post: operations["reactivateOperatorOrganisation"];
         delete?: never;
@@ -4611,7 +4611,7 @@ export interface paths {
         put?: never;
         /**
          * Start a support session
-         * @description Starts a support session in the organisation (ED-82) while it has a grant in force: the operator's authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator's browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation's web app in support mode. Written to the organisation's audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation's Administrators are notified (in the app and by email).
+         * @description Starts a support session in the organisation while it has a grant in force: the operator's authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator's browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation's web app in support mode. Written to the organisation's audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation's Administrators are notified (in the app and by email).
          */
         post: operations["startOperatorSupportSession"];
         delete?: never;
@@ -4651,7 +4651,7 @@ export interface paths {
         put?: never;
         /**
          * Undo the cancellation of an organisation
-         * @description [ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).
+         * @description Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).
          */
         post: operations["undoCancelOperatorOrganisation"];
         delete?: never;
@@ -4669,7 +4669,7 @@ export interface paths {
         };
         /**
          * An organisation's usage and errors
-         * @description [M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).
+         * @description How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).
          */
         get: operations["getOperatorOrganisationUsage"];
         put?: never;
@@ -4689,13 +4689,13 @@ export interface paths {
         };
         /**
          * Payment providers
-         * @description The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).
+         * @description The payment provider accounts: kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).
          */
         get: operations["listOperatorPaymentProviders"];
         put?: never;
         /**
          * Add a payment provider
-         * @description Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after. **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice). **Stripe** (0.8.7, ED-99): the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).
+         * @description Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after. **Paddle**: the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice). **Stripe**: the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).
          */
         post: operations["addOperatorPaymentProvider"];
         delete?: never;
@@ -4801,7 +4801,7 @@ export interface paths {
         };
         /**
          * Payment routing rules
-         * @description The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).
+         * @description The availability list (the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).
          */
         get: operations["getOperatorPaymentRouting"];
         /**
@@ -4825,7 +4825,7 @@ export interface paths {
         };
         /**
          * The price list
-         * @description The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator's currency per paying country and the defaults.
+         * @description The price list per plan (Starter, Pro), billing period and currency, before tax (prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator's currency per paying country and the defaults.
          */
         get: operations["getOperatorPrices"];
         put?: never;
@@ -4865,7 +4865,7 @@ export interface paths {
         };
         /**
          * The logo and the favicon
-         * @description [ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser's tab.
+         * @description The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser's tab.
          */
         get: operations["getOperatorBrandingSettings"];
         put?: never;
@@ -4886,7 +4886,7 @@ export interface paths {
         get?: never;
         /**
          * Change the logo or the favicon
-         * @description [ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
+         * @description The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
          */
         put: operations["setOperatorBrandingImage"];
         post?: never;
@@ -4907,7 +4907,7 @@ export interface paths {
         put?: never;
         /**
          * Use the product's own logo or favicon again
-         * @description [ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
+         * @description Removes the uploaded image from the apps, emails and new documents. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
          */
         post: operations["useDefaultBrandingImage"];
         delete?: never;
@@ -4925,12 +4925,12 @@ export interface paths {
         };
         /**
          * The mail account
-         * @description [ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server's own. Passwords only as "set" and their last 4 characters.
+         * @description The mail account in force, the draft waiting to be tested or switched on, and the server's own. Passwords only as "set" and their last 4 characters.
          */
         get: operations["getOperatorEmailSettings"];
         /**
          * Save a mail account as a draft
-         * @description [ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_saved`, the names of the changed fields).
+         * @description Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_saved`, the names of the changed fields).
          */
         put: operations["saveOperatorEmailDraft"];
         post?: never;
@@ -4951,7 +4951,7 @@ export interface paths {
         put?: never;
         /**
          * Switch the tested mail account on
-         * @description [ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_on`).
+         * @description The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_on`).
          */
         post: operations["switchOnOperatorEmail"];
         delete?: never;
@@ -4971,7 +4971,7 @@ export interface paths {
         put?: never;
         /**
          * Send a test email
-         * @description [ED-101, 0.8.8] Sends one email through the draft to the signed-in operator's own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).
+         * @description Sends one email through the draft to the signed-in operator's own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).
          */
         post: operations["testOperatorEmailDraft"];
         delete?: never;
@@ -4991,7 +4991,7 @@ export interface paths {
         put?: never;
         /**
          * Use the server's mail account again
-         * @description [ED-101, 0.8.8] Email goes through the server's own account (`SMTP_URL`, `MAIL_FROM`) again. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_off`).
+         * @description Email goes through the server's own account (`SMTP_URL`, `MAIL_FROM`) again. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_off`).
          */
         post: operations["useServerEmail"];
         delete?: never;
@@ -5009,12 +5009,12 @@ export interface paths {
         };
         /**
          * General settings
-         * @description [ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server's own configuration says. Client secrets only as "set" and their last 4 characters.
+         * @description The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server's own configuration says. Client secrets only as "set" and their last 4 characters.
          */
         get: operations["getOperatorGeneralSettings"];
         /**
          * Change the general settings
-         * @description [ED-101, 0.8.8] Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields).
+         * @description Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields).
          */
         put: operations["updateOperatorGeneralSettings"];
         post?: never;
@@ -5033,12 +5033,12 @@ export interface paths {
         };
         /**
          * The file storage
-         * @description [ED-102, 0.8.9] Where customers' files are: the account in force, the draft with the result of each step of its test, and the server's own storage. Secret keys only as "set" and their last 4 characters.
+         * @description Where customers' files are: the account in force, the draft with the result of each step of its test, and the server's own storage. Secret keys only as "set" and their last 4 characters.
          */
         get: operations["getOperatorStorageSettings"];
         /**
          * Save a storage account as a draft
-         * @description [ED-102, 0.8.9] Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (`file_origins` of `GET /v1/public/settings`). Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_saved`, the names of the changed fields).
+         * @description Saves the account as a draft: no customer's file goes there until it is tested and switched on. The address is built from the values, never typed. Any earlier test result is cleared; the web server allows the new address from now on (`file_origins` of `GET /v1/public/settings`). Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_saved`, the names of the changed fields).
          */
         put: operations["saveOperatorStorageDraft"];
         post?: never;
@@ -5059,7 +5059,7 @@ export interface paths {
         put?: never;
         /**
          * Switch the tested storage account on
-         * @description [ED-102, 0.8.9] Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_on`).
+         * @description Files are stored in and read from the draft's bucket, within a minute in every process, without a restart. Only a draft whose every step passed at most an hour ago; the files are looked for once more, and the switch is refused when one is missing. The app copies nothing: a developer copies the files first. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_on`).
          */
         post: operations["switchOnOperatorStorage"];
         delete?: never;
@@ -5079,7 +5079,7 @@ export interface paths {
         put?: never;
         /**
          * Test the storage account
-         * @description [ED-102, 0.8.9] The server lists, writes, reads and deletes a small file in the draft's bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser's own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).
+         * @description The server lists, writes, reads and deletes a small file in the draft's bucket (in a folder no organisation uses). When the bucket is not the one in use, it also looks for up to 200 files, spread over all organisations, in the new one. `200` also when a step failed, with the reason. The answer has the signed links for the browser's own step (`browser_test`). No code is asked: it changes no setting. Audited (`operator.settings.storage_tested`).
          */
         post: operations["testOperatorStorageDraft"];
         delete?: never;
@@ -5099,7 +5099,7 @@ export interface paths {
         put?: never;
         /**
          * Report the browser's part of the test
-         * @description [ED-102, 0.8.9] What happened when the operator's browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).
+         * @description What happened when the operator's browser uploaded and downloaded the test file. The server looks at the uploaded file itself before it believes an `ok`, and deletes it. Audited (`operator.settings.storage_tested`).
          */
         post: operations["reportOperatorStorageBrowserTest"];
         delete?: never;
@@ -5119,7 +5119,7 @@ export interface paths {
         put?: never;
         /**
          * Use the server's storage again
-         * @description [ED-102, 0.8.9] Back to the storage in the server's own settings (`S3_*`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_off`).
+         * @description Back to the storage in the server's own settings (`S3_*`). It is tested first, and refused when that is another bucket and files are missing there: files added since the switch must be copied back first. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.storage_switched_off`).
          */
         post: operations["useServerStorage"];
         delete?: never;
@@ -5137,7 +5137,7 @@ export interface paths {
         };
         /**
          * Organisations that granted support access
-         * @description Every support access grant in force (ED-82): the organisation, level, times and the Administrator's note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.
+         * @description Every support access grant in force: the organisation, level, times and the Administrator's note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.
          */
         get: operations["listOperatorSupportGrants"];
         put?: never;
@@ -5157,7 +5157,7 @@ export interface paths {
         };
         /**
          * Contact support messages of every organisation
-         * @description The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).
+         * @description The Contact support messages (`POST /v1/support/requests`) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).
          */
         get: operations["listOperatorSupportRequests"];
         put?: never;
@@ -5177,7 +5177,7 @@ export interface paths {
         };
         /**
          * Recent support sessions
-         * @description The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.
+         * @description The latest support sessions of every operator, newest first (at most 50); `organisation_id` narrows them to one organisation.
          */
         get: operations["listOperatorSupportSessions"];
         put?: never;
@@ -5199,7 +5199,7 @@ export interface paths {
         put?: never;
         /**
          * End a support session
-         * @description Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.
+         * @description Ends a support session at once and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.
          */
         post: operations["endOperatorSupportSession"];
         delete?: never;
@@ -5217,7 +5217,7 @@ export interface paths {
         };
         /**
          * Paid but unfinished sign-ups
-         * @description Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5, ED-81): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.
+         * @description Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.
          */
         get: operations["listOperatorUnfinishedSignups"];
         put?: never;
@@ -5335,7 +5335,7 @@ export interface paths {
         put?: never;
         /**
          * Erase a person without a login (DPDP / GDPR erasure)
-         * @description [0.8.5, lawyer brief F-8] An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as our command line `person:erase` (ED-62), run by the scheduler as the retention role within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person's address in the organisation's sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.
+         * @description An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as for a deleted login, carried out within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person's address in the organisation's sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -5401,14 +5401,14 @@ export interface paths {
         put?: never;
         /**
          * Link a person to a login account
-         * @description Makes the person the person record of the login account (Administrators only, audited as `person.user_linked`). Every login account already has the person the database created for it, so linking **replaces** that placeholder: it is archived (never deleted; its history keeps pointing at it) and a department it headed is headed by the linked person. The linked person keeps all of its assignments and history. One person per login and one login per person: a person that already has a login is 409 `person-already-linked`, a login whose person was chosen by somebody (not the system-made placeholder, which has no `created_by`) is 409 `login-already-linked` (unlink it first), a placeholder that still holds assets is 409 `login-person-in-use` (`usage.open_assignments`). Linking the pair that is already linked changes nothing (200). 422 `/user_id` when the account does not exist in the tenant or is archived. The person's name and email are not changed, but a later rename of the login account renames the person again (ED-15).
+         * @description Makes the person the person record of the login account (Administrators only, audited as `person.user_linked`). Every login account already has the person the database created for it, so linking **replaces** that placeholder: it is archived (never deleted; its history keeps pointing at it) and a department it headed is headed by the linked person. The linked person keeps all of its assignments and history. One person per login and one login per person: a person that already has a login is 409 `person-already-linked`, a login whose person was chosen by somebody (not the system-made placeholder, which has no `created_by`) is 409 `login-already-linked` (unlink it first), a placeholder that still holds assets is 409 `login-person-in-use` (`usage.open_assignments`). Linking the pair that is already linked changes nothing (200). 422 `/user_id` when the account does not exist in the tenant or is archived. The person's name and email are not changed, but a later rename of the login account renames the person again.
          *
          *     Requires permission `user:manage`.
          */
         post: operations["linkPersonToUser"];
         /**
          * Unlink a person from its login account
-         * @description Removes the login from the person (Administrators only, audited as `person.user_unlinked`). The person stays with all its assignments and history, as a person without a login. The login account keeps exactly one person (ED-15): a new one is created from its name and email (the email is left empty while a live person uses it, which is the case right after this call; `GET /v1/users/{id}` gives its `person_id`). 409 `conflict` when the person has no login, and when the person is the login's own automatic record (`is_login_placeholder`, ED-33): there is nothing to unlink, and unlinking it would only make another empty record with the same name. The login account is not changed, disabled or signed out.
+         * @description Removes the login from the person (Administrators only, audited as `person.user_unlinked`). The person stays with all its assignments and history, as a person without a login. The login account keeps exactly one person: a new one is created from its name and email (the email is left empty while a live person uses it, which is the case right after this call; `GET /v1/users/{id}` gives its `person_id`). 409 `conflict` when the person has no login, and when the person is the login's own automatic record (`is_login_placeholder`): there is nothing to unlink, and unlinking it would only make another empty record with the same name. The login account is not changed, disabled or signed out.
          *
          *     Requires permission `user:manage`.
          */
@@ -5427,7 +5427,7 @@ export interface paths {
         };
         /**
          * Consumption log of a person
-         * @description Every stock movement issued to or returned by this person, across consumables, newest first (M2-ACC-02: "consume log queryable per person").
+         * @description Every stock movement issued to or returned by this person, across consumables, newest first ("consume log queryable per person").
          *
          *     Requires permission `consumable:read`.
          */
@@ -5469,16 +5469,16 @@ export interface paths {
         };
         /**
          * The billing details for invoices
-         * @description The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).
+         * @description The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices.
          *
-         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).
+         *     Requires permission `organisation:manage`. Since 0.8.0 for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).
          */
         get: operations["getOrganisationBillingDetails"];
         /**
          * Set the billing details for invoices
          * @description Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).
          *
-         *     Requires permission `organisation:manage`. **Any country since 0.8.0 (ED-86):** the address in the country's shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).
+         *     Requires permission `organisation:manage`. **Any country since 0.8.0:** the address in the country's shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).
          */
         put: operations["setOrganisationBillingDetails"];
         post?: never;
@@ -5499,7 +5499,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`); a payment Paddle places in India is refunded through Paddle and the subscription ended. Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once. **Stripe** (0.8.7, ED-99): offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of our price list (Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The providers offered depend on the currency and country. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider**: several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when it is available. A customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`); a payment Paddle places in India is refunded through Paddle and the subscription ended. Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once. **Stripe**: offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -5519,7 +5519,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a payment and change the plan
-         * @description After the provider's checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way. **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
+         * @description After the provider's checkout succeeded: the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and the audit log records it (`plan.changed`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way. **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["confirmOrganisationPlanCheckout"];
         delete?: never;
@@ -5537,7 +5537,7 @@ export interface paths {
         };
         /**
          * The GST invoices and credit notes
-         * @description OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`. Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours. Since 0.8.7 a Stripe payment has our own invoice (`issuer: asset_tracker`), with `foreign_tax` when Stripe Tax collected a tax of the customer's country.
+         * @description OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first. The PDF of each: `GET /v1/plan/invoices/{id}/pdf`. Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours. Since 0.8.7 a Stripe payment has our own invoice (`issuer: asset_tracker`), with `foreign_tax` when Stripe Tax collected a tax of the customer's country.
          */
         get: operations["listOrganisationInvoices"];
         put?: never;
@@ -5581,9 +5581,9 @@ export interface paths {
         put?: never;
         /**
          * Approve and pay the renewal
-         * @description "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
+         * @description "Approve your renewal" and "Pay now". A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now".
          *
-         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
+         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider**: several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["approveOrganisationRenewal"];
         delete?: never;
@@ -5603,7 +5603,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel the card subscription at the end of the period
-         * @description Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription. A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1). **Merchant of Record** (0.8.3): a subscription billed by Paddle (`subscription.merchant_of_record`) is cancelled at Paddle first (at the end of the period); when Paddle refuses or cannot be reached nothing changes (`502`).
+         * @description Cancels the organisation's subscription at the end of the period paid for: no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the 7-day grace period and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`). Choosing a plan again starts a new subscription. A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1). **Merchant of Record** (0.8.3): a subscription billed by Paddle (`subscription.merchant_of_record`) is cancelled at Paddle first (at the end of the period); when Paddle refuses or cannot be reached nothing changes (`502`).
          */
         post: operations["cancelOrganisationSubscription"];
         delete?: never;
@@ -5621,7 +5621,7 @@ export interface paths {
         };
         /**
          * A logo or favicon
-         * @description [ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever.
+         * @description Public. A logo or favicon image, current or earlier: the address names the content, so it never changes and may be cached for ever.
          */
         get: operations["getPublicImage"];
         put?: never;
@@ -5641,7 +5641,7 @@ export interface paths {
         };
         /**
          * The public price list
-         * @description [0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console's **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address; over it `429 too-many-requests` with `Retry-After`.
+         * @description Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every priced currency, in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's own origins only; a simple GET needs no preflight. Limited per address; over it `429 too-many-requests` with `Retry-After`.
          */
         get: operations["getPublicPrices"];
         put?: never;
@@ -5661,7 +5661,7 @@ export interface paths {
         };
         /**
          * The support address, logo and favicon
-         * @description [ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.
+         * @description Public and read-only, no private data: what the web and phone apps show. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.
          */
         get: operations["getPublicSettings"];
         put?: never;
@@ -5805,7 +5805,7 @@ export interface paths {
         };
         /**
          * The reports the caller can run
-         * @description The standard reports (M5-RPT-01, ED-72) the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.
+         * @description The standard reports the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.
          *
          *     Requires permission `report:read`.
          */
@@ -5851,9 +5851,9 @@ export interface paths {
         };
         /**
          * The Reports overview: summary cards and activity over a period
-         * @description The Reports overview (founder request 2026-12-08, ED-72): the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.
+         * @description The Reports overview: the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.
          *
-         *     Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites' numbers). Licences are organisation-wide (ED-66): the licence cards count them all; the seat series count the seats held by people and assets inside the scope.
+         *     Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites' numbers). Licences are organisation-wide: the licence cards count them all; the seat series count the seats held by people and assets inside the scope.
          *
          *     A period is at most 731 days; `from` after `to`, `to` after today, or more than 400 buckets is `400`.
          *
@@ -5973,9 +5973,9 @@ export interface paths {
         };
         /**
          * Resolve a scanned code
-         * @description Accepts the opaque QR `label_code`, the whole label URL (`<PUBLIC_URL>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or (M2 wave 2) `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller's tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.
+         * @description Accepts the opaque QR `label_code`, the whole label URL (`https://<your address>/s/<label_code>` or `/s/<label_code>`: its last path segment is used) a Code128 `asset_tag` or the exact device `serial` number (matched case-insensitively, tried in that order; `match_type` says which one it was), and returns the asset with the actions allowed right now. `entity_type` says what the code identifies: `asset`, or also `accessory` / `consumable`, which are found by the `label_code` of their label only and answered with their own member (`accessory` / `consumable`) and actions; the accessory and consumable answers need `accessory:read` / `consumable:read` (without it the code is a plain 404). `404` when nothing matches in the caller's tenant and scope: unknown, foreign and out-of-scope codes are indistinguishable. Enumeration resistance: a signed-in caller whose lookups keep missing is answered `429` with `Retry-After` for every code until the window ends (hits never count towards the limit). The web route `/s/<label_code>` sends signed-out users to sign-in first and reveals nothing about the code; this endpoint answers `401` without a credential whatever the code. Responses are `Cache-Control: private, no-store`. A serial number is not unique per organisation: when it belongs to more than one asset the answer is `409 conflict` (scan the label or enter the tag instead) rather than a guess.
          *
-         *     Requires permission `asset:read`. A code of a record outside the scope of a location-scoped principal answers `404`, like an unknown code (ED-26).
+         *     Requires permission `asset:read`. A code of a record outside the scope of a location-scoped principal answers `404`, like an unknown code.
          */
         get: operations["resolveScan"];
         put?: never;
@@ -5999,7 +5999,7 @@ export interface paths {
          *
          *     **Availability:** `asset`, `model`, `category`, `person` (name, email, employee number) and `location` (name, code) results. Matching is a case-insensitive prefix / trigram match on tag, serial, name and code. Archived records are excluded.
          *
-         *     Requires permission `search:read`. For a location-scoped principal (ED-26) assets, people and locations inside its scope only; models and categories are the tenant-wide catalogue.
+         *     Requires permission `search:read`. For a location-scoped principal assets, people and locations inside its scope only; models and categories are the tenant-wide catalogue.
          */
         get: operations["search"];
         put?: never;
@@ -6021,7 +6021,7 @@ export interface paths {
          * Get the asset tag numbering template
          * @description The template used to generate asset tags when `POST /v1/assets` omits `asset_tag`: `prefix` + the category `tag_prefix` (when `use_category_prefix`) + a counter zero-padded to `width`. Counters are per tenant and per full prefix; tags are never reused.
          *
-         *     Added by M1-REG-06 (not part of the first contract draft).
+         *
          *
          *     Requires permission `catalog:read`.
          */
@@ -6049,9 +6049,9 @@ export interface paths {
         };
         /**
          * Get the audit retention
-         * @description How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
+         * @description How long the organisation keeps its audit log. Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC); the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
          *
-         *     Requires permission `audit:read`. The plan sets the longest retention (ED-81): `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).
+         *     Requires permission `audit:read`. The plan sets the longest retention: `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).
          */
         get: operations["getAuditLogSettings"];
         /**
@@ -6077,7 +6077,7 @@ export interface paths {
         };
         /**
          * Get the custody settings
-         * @description Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it, ED-24) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).
+         * @description Organisation-wide custody defaults: `default_expected_return_days` (the web app pre-fills the expected return of check-out and transfer dialogs with today + N days; the API never applies it to an ordinary check-out, but a loaner loan whose pool has no `default_loan_days` takes it) and `loan_reminder_days` (lead time of the "due soon" reminder of loaner loans), and `receiver_confirmation` (whom to ask to confirm a hand-over).
          *
          *     A caller with `asset:checkout` may read them too, without `catalog:read` (the check-out dialogs follow them).
          *
@@ -6163,16 +6163,16 @@ export interface paths {
         };
         /**
          * Get the organisation's settings
-         * @description The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
+         * @description The name, the base currency and (since 0.6.9) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
          *
-         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).
+         *     Requires permission `organisation:manage`. Since 0.8.0 also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).
          */
         get: operations["getOrganisationSettings"];
         /**
          * Change the organisation's name, currency, time zone, language and regional format
-         * @description Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
+         * @description Replaces the name and the currency, and the time zone when it is sent (0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
          *
-         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed). Since 0.8.0 (ED-87) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
+         *     Requires permission `organisation:manage`. Since 0.8.0 the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed). Since 0.8.0 also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
          */
         put: operations["putOrganisationSettings"];
         post?: never;
@@ -6191,7 +6191,7 @@ export interface paths {
         };
         /**
          * Support access: the grant, past grants and support sessions
-         * @description Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
+         * @description Settings > Support access: the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -6199,7 +6199,7 @@ export interface paths {
         put?: never;
         /**
          * Grant support access
-         * @description Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
+         * @description Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant nobody from the Axemtra team can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
          *
          *     Requires permission `organisation:manage`.
          */
@@ -6225,7 +6225,7 @@ export interface paths {
         };
         /**
          * What a support session did
-         * @description Every entry of the organisation's audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal's code), each change it made, and its start and end.
+         * @description Every entry of the organisation's audit log made by one support session, newest first: each request (`support.request`: what was read or changed, the answer, a refusal's code), each change it made, and its start and end.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -6247,13 +6247,13 @@ export interface paths {
         };
         /**
          * Whether sign-up is open, and a form token
-         * @description Public. Whether this server takes self-service sign-ups (`SIGNUP_ENABLED`: on in development and tests, off in production until the launch) and a fresh form token for the timing check.
+         * @description Public. Whether this server takes self-service sign-ups and a fresh form token for the timing check.
          */
         get: operations["getSignupStatus"];
         put?: never;
         /**
          * Sign up with your own details (the email is verified first)
-         * @description Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).
+         * @description Public. The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).
          */
         post: operations["signUp"];
         delete?: never;
@@ -6273,7 +6273,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. **Razorpay**: the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider**: several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -6293,7 +6293,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up with Google or Microsoft (the provider verified the email)
-         * @description Public (ED-98). After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.
+         * @description Public. After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.
          */
         post: operations["signUpFederated"];
         delete?: never;
@@ -6313,7 +6313,7 @@ export interface paths {
         put?: never;
         /**
          * Join an organisation that invited you
-         * @description Public. Accepts one of the step's open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule. Since 0.8.7 (lawyer brief F-6) the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force (`LEGAL_TERMS_VERSION`); when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
+         * @description Public. Accepts one of the step's open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule. Since 0.8.7 the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force; when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
          */
         post: operations["joinSignupInvitation"];
         delete?: never;
@@ -6333,7 +6333,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation (Free)
-         * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner. Limits per day of organisations created per email and per address (`429`, recorded in the security log). Since 0.8.7 (lawyer brief F-6) the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force (`LEGAL_TERMS_VERSION`); when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
+         * @description Public. Creates the organisation in seconds on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person: when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no approval step: `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`. Limits per day of organisations created per email and per address (`429`, recorded in the security log). Since 0.8.7 the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force; when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
          */
         post: operations["createSignupOrganisation"];
         delete?: never;
@@ -6353,7 +6353,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm the password you chose at sign-up
-         * @description Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`); too many wrong ones answer `429`. Only the link's token (`403` for a sign-in's).
+         * @description Public. The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`); too many wrong ones answer `429`. Only the link's token (`403` for a sign-in's).
          */
         post: operations["confirmSignupPassword"];
         delete?: never;
@@ -6373,7 +6373,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password for your sign-up
-         * @description Public (ED-78, 2026-12-09). "Forgot the password you chose? Set a new one": the holder of the link (the mailbox) replaces the sign-up's password under the sign-in's password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link's token (`403` for a sign-in's).
+         * @description Public. "Forgot the password you chose? Set a new one": the holder of the link (the mailbox) replaces the sign-up's password under the sign-in's password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link's token (`403` for a sign-in's).
          */
         post: operations["setSignupPassword"];
         delete?: never;
@@ -6413,7 +6413,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the email: the second step
-         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.
+         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person 7 days to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.
          */
         post: operations["verifySignup"];
         delete?: never;
@@ -6487,7 +6487,7 @@ export interface paths {
         };
         /**
          * List stocktakes
-         * @description Stocktakes, newest first, with their counts. A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+         * @description Stocktakes, newest first, with their counts. A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope); its items and counts cover only the assets inside the caller's locations.
          *
          *     Requires permission `stocktake:read`.
          */
@@ -6517,7 +6517,7 @@ export interface paths {
         };
         /**
          * Get a stocktake
-         * @description One stocktake with its counts and progress (the web polls it for live progress). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+         * @description One stocktake with its counts and progress (the web polls it for live progress). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope); its items and counts cover only the assets inside the caller's locations.
          *
          *     Requires permission `stocktake:read`.
          */
@@ -6563,7 +6563,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a stocktake with its resolutions
-         * @description Every expected asset not counted becomes `missing`. Then each item's resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition, ED-54), `ignore` (recorded only). The asset's history and the audit log say what changed, with the stocktake's name in the note.
+         * @description Every expected asset not counted becomes `missing`. Then each item's resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition), `ignore` (recorded only). The asset's history and the audit log say what changed, with the stocktake's name in the note.
          *
          *     Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update`, checking in `asset:checkin` (`403` otherwise: an Auditor completes with `ignore`), and each acts only on assets inside that permission's scope.
          *
@@ -6585,7 +6585,7 @@ export interface paths {
         };
         /**
          * List stocktake items
-         * @description The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+         * @description The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope); its items and counts cover only the assets inside the caller's locations.
          *
          *     Requires permission `stocktake:read`.
          */
@@ -6609,7 +6609,7 @@ export interface paths {
         put?: never;
         /**
          * Flag an item for review, or clear the flag
-         * @description Flag for review (ED-54): set from the phone's unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).
+         * @description Flag for review: set from the phone's unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).
          *
          *     Requires permission `stocktake:manage`.
          */
@@ -6653,7 +6653,7 @@ export interface paths {
         put?: never;
         /**
          * Count one scanned code
-         * @description Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation's asset has it or an asset outside the caller's locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.
+         * @description Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation's asset has it or an asset outside the caller's locations has it. The first count moves the stocktake from `open` to `in_progress`.
          *
          *     Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).
          *
@@ -6699,7 +6699,7 @@ export interface paths {
         put?: never;
         /**
          * Contact support
-         * @description Sends a message to the Axemtra support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).
+         * @description Sends a message to the Axemtra support team (Help and support). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most 5 messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).
          */
         post: operations["createSupportRequest"];
         delete?: never;
@@ -6725,7 +6725,7 @@ export interface paths {
          * Create or invite a user
          * @description Creates an account in status `invited` and (with `send_invite`) emails a single-use invitation link. A matching `Person` record is created automatically.
          *
-         *     Requires permission `user:manage`. A role assignment can be limited to a location subtree with `scope_type=location` and `location_id` (ED-26).
+         *     Requires permission `user:manage`. A role assignment can be limited to a location subtree with `scope_type=location` and `location_id`.
          */
         post: operations["createUser"];
         delete?: never;
@@ -6761,7 +6761,7 @@ export interface paths {
          * Update a user and role assignments
          * @description `role_assignments`, when present, replaces the full set. The last active `tenant_admin` cannot be removed or disabled (409).
          *
-         *     Requires permission `user:manage`. While the user's account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.
+         *     Requires permission `user:manage`. While the user's account is being deleted the status and the email cannot change (`409`): cancel the deletion first.
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -6775,7 +6775,7 @@ export interface paths {
         };
         /**
          * A user's scheduled deletion
-         * @description The login's scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.
+         * @description The login's scheduled deletion: who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.
          *
          *     Requires permission `user:read`.
          */
@@ -6783,14 +6783,14 @@ export interface paths {
         put?: never;
         /**
          * Delete a user's account
-         * @description An Administrator deletes another person's login (ED-80; Users > person > Delete account). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The person's mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).
+         * @description An Administrator deletes another person's login (Users > person > Delete account). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After 7 days by default the scheduler erases the person's personal data exactly like a data-subject erasure: name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in our security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The person's mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).
          *
          *     Requires permission `user:manage`.
          */
         post: operations["deleteUserAccount"];
         /**
          * Cancel a user's deletion
-         * @description Cancels an Administrator's deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).
+         * @description Cancels an Administrator's deletion before the erasure: the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).
          *
          *     Requires permission `user:manage`.
          */
@@ -6877,7 +6877,7 @@ export interface paths {
         put?: never;
         /**
          * Add a role assignment to a user
-         * @description Adds ONE role assignment (a role for the whole organisation, or limited to a location subtree with `scope_type=location` and `location_id`, ED-26) to the user and returns the updated user with its new `ETag`. The rules of `PATCH /v1/users/{id}` apply: nobody grants a role with permissions they lack or wider than they hold them (`403`), a location-scoped assignment never grants the org-only permissions, an unknown or archived role or location is `422` (`/role_id`, `/location_id`). `409 conflict` when the user already holds the same role with the same scope or already has 20 assignments. The target's sessions are revoked (yours stays when you edit yourself) and the change is audited (`user.role_assigned`).
+         * @description Adds ONE role assignment (a role for the whole organisation, or limited to a location subtree with `scope_type=location` and `location_id`) to the user and returns the updated user with its new `ETag`. The rules of `PATCH /v1/users/{id}` apply: nobody grants a role with permissions they lack or wider than they hold them (`403`), a location-scoped assignment never grants the org-only permissions, an unknown or archived role or location is `422` (`/role_id`, `/location_id`). `409 conflict` when the user already holds the same role with the same scope or already has 20 assignments. The target's sessions are revoked (yours stays when you edit yourself) and the change is audited (`user.role_assigned`).
          *
          *     Requires permission `user:manage`.
          */
@@ -6921,7 +6921,7 @@ export interface paths {
          * List a user's active sessions
          * @description Administrator view of the same device list as `GET /v1/auth/sessions` (`current` is always false). Not paginated.
          *
-         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
+         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.
          */
         get: operations["listUserSessions"];
         put?: never;
@@ -6946,7 +6946,7 @@ export interface paths {
          * Revoke one session of a user
          * @description Revokes a single session of another user (the user's whole set is also revoked by role change, deactivation and password reset). Audited.
          *
-         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
+         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too: revoking one ends all of its tokens at once.
          */
         delete: operations["revokeUserSession"];
         options?: never;
@@ -7080,7 +7080,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a webhook endpoint
-         * @description Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (`WEBHOOK_DELIVERY_RETENTION_MONTHS`, 3) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.
+         * @description Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (3 months by default) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.
          *
          *     Requires permission `webhook:manage`.
          */
@@ -7105,7 +7105,7 @@ export interface paths {
         };
         /**
          * The delivery log of an endpoint
-         * @description Newest first. The log keeps the months of `WEBHOOK_DELIVERY_RETENTION_MONTHS` (3 by default).
+         * @description Newest first. The log keeps 3 months by default.
          *
          *     Requires permission `webhook:manage`.
          */
@@ -7302,7 +7302,7 @@ export interface components {
                 vendor_id?: string | null;
                 /**
                  * Format: uuid
-                 * @description [ED-17] Department for every listed asset; `null` clears it.
+                 * @description Department for every listed asset; `null` clears it.
                  */
                 department_id?: string | null;
                 custom_data?: components["schemas"]["CustomData"];
@@ -7361,7 +7361,7 @@ export interface components {
             /** @description Process role: `api`, `worker`, `scheduler` or `migrate`. */
             role: string;
         };
-        /** @description RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets `PROBLEM_TYPE_BASE`). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the page docs/developers/errors.md. */
+        /** @description RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets another). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the Errors page of the developer documentation. */
         Problem: {
             /**
              * Format: uri-reference
@@ -7380,7 +7380,7 @@ export interface components {
             usage?: {
                 [key: string]: number;
             };
-            /** @description Extension member of `426 app-update-required` (ED-56): the oldest app version the server serves. */
+            /** @description Extension member of `426 app-update-required`: the oldest app version the server serves. */
             min_app_version?: string;
             /** @description Extension member of `426 app-update-required`, when the server knows the newest release. */
             latest_app_version?: string;
@@ -7405,7 +7405,7 @@ export interface components {
             organisation_name?: string;
             /**
              * @deprecated
-             * @description Extension member of `403 second-free-organisation`. **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
+             * @description Extension member of `403 second-free-organisation`. **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
              */
             approval_requested?: boolean;
             /** @description Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`). */
@@ -7627,14 +7627,14 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
-            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            /** @description Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
             min_in_stock?: number | null;
             /**
              * Format: uuid
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
              */
             image_attachment_id?: string | null;
-            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            /** @description Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
             residual_percent?: number | null;
         };
         AssetModelCreate: {
@@ -7651,9 +7651,9 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
-            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            /** @description Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
             min_in_stock?: number | null;
-            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            /** @description Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
             residual_percent?: number | null;
         };
         /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
@@ -7671,14 +7671,14 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
-            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            /** @description Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
             min_in_stock?: number | null;
             /**
              * Format: uuid
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
              */
             image_attachment_id?: string | null;
-            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            /** @description Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
             residual_percent?: number | null;
         };
         AssetModelList: {
@@ -7877,7 +7877,7 @@ export interface components {
             longitude?: number | null;
             notes?: string | null;
             /**
-             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations: the main site is organisation-wide.
              * @default false
              */
             is_main_site?: boolean;
@@ -7915,7 +7915,7 @@ export interface components {
             longitude?: number | null;
             notes?: string | null;
             /**
-             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations: the main site is organisation-wide.
              * @default false
              */
             is_main_site?: boolean;
@@ -7944,7 +7944,7 @@ export interface components {
             longitude?: number | null;
             notes?: string | null;
             /**
-             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations: the main site is organisation-wide.
              * @default false
              */
             is_main_site?: boolean;
@@ -7977,7 +7977,7 @@ export interface components {
             employee_ref?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
+             * @description A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
              */
             department_id?: string | null;
             job_title?: string | null;
@@ -7999,11 +7999,11 @@ export interface components {
              * @description Linked login account, if this person can sign in.
              */
             readonly user_id?: string | null;
-            /** @description [ED-17] The NAME of the linked department (read-only; write `department_id`). Kept so readers of the old free-text field keep working. */
+            /** @description The NAME of the linked department (read-only; write `department_id`). Kept so readers of the old free-text field keep working. */
             readonly department?: string | null;
             /** @description Number of assets currently checked out to this person. */
             readonly assets_held?: number;
-            /** @description [ED-33] True for the login account's own automatic person record: the one the system made when the login was created (ED-15) or after an unlink, never chosen by anybody (`user_id` set, no `created_by` and no `updated_by`: a person that was linked to the login, or edited, is not). Such a record cannot be unlinked (409); link the login to a real person instead (`POST /v1/people/{id}/link-user`). */
+            /** @description True for the login account's own automatic person record: the one the system made when the login was created or after an unlink, never chosen by anybody (`user_id` set, no `created_by` and no `updated_by`: a person that was linked to the login, or edited, is not). Such a record cannot be unlinked (409); link the login to a real person instead (`POST /v1/people/{id}/link-user`). */
             readonly is_login_placeholder?: boolean;
         };
         PersonCreate: {
@@ -8022,7 +8022,7 @@ export interface components {
             employee_ref?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
+             * @description A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
              */
             department_id?: string | null;
             job_title?: string | null;
@@ -8057,7 +8057,7 @@ export interface components {
             employee_ref?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
+             * @description A managed department (`POST /v1/departments`); `null` = none. Replaces the free-text department.
              */
             department_id?: string | null;
             job_title?: string | null;
@@ -8349,7 +8349,7 @@ export interface components {
             data: components["schemas"]["Consumable"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description A loaner pool (ED-20): a named set of spare devices (a Chromebook cart, a laptop trolley) with loan rules. An asset belongs to at most one pool. */
+        /** @description A loaner pool: a named set of spare devices (a Chromebook cart, a laptop trolley) with loan rules. An asset belongs to at most one pool. */
         LoanerPool: {
             /** Format: uuid */
             readonly id: string;
@@ -8367,7 +8367,7 @@ export interface components {
              * @description Where returned devices go back to: a quick return moves the asset here unless the request names another location.
              */
             home_location_id?: string | null;
-            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7 (ED-24); the result is never longer than `max_loan_days`. */
+            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7; the result is never longer than `max_loan_days`. */
             default_loan_days?: number | null;
             /** @description Longest a loan may run, counted from the day it started (also bounds an extension). Must be >= default_loan_days when that is set; null = no limit. */
             max_loan_days?: number | null;
@@ -8385,9 +8385,9 @@ export interface components {
              * @default true
              */
             is_active?: boolean;
-            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody (ED-24). Overdue loans are always also reported to the pool owner or the loaner managers. */
+            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody. Overdue loans are always also reported to the pool owner or the loaner managers. */
             email_borrowers_without_login: boolean | null;
-            /** @description The loan length a request without `expected_return` gets right now: `default_loan_days`, else the organisation's `default_expected_return_days`, else 7, cut to `max_loan_days` (ED-24). What the loaner desk pre-fills. */
+            /** @description The loan length a request without `expected_return` gets right now: `default_loan_days`, else the organisation's `default_expected_return_days`, else 7, cut to `max_loan_days`. What the loaner desk pre-fills. */
             readonly effective_default_loan_days: number;
             /** @description Live (not archived) assets in the pool. */
             readonly member_count: number;
@@ -8409,7 +8409,7 @@ export interface components {
              * @description Where returned devices go back to: a quick return moves the asset here unless the request names another location.
              */
             home_location_id?: string | null;
-            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7 (ED-24); the result is never longer than `max_loan_days`. */
+            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7; the result is never longer than `max_loan_days`. */
             default_loan_days?: number | null;
             /** @description Longest a loan may run, counted from the day it started (also bounds an extension). Must be >= default_loan_days when that is set; null = no limit. */
             max_loan_days?: number | null;
@@ -8427,7 +8427,7 @@ export interface components {
              * @default true
              */
             is_active?: boolean;
-            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody (ED-24). Overdue loans are always also reported to the pool owner or the loaner managers. */
+            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody. Overdue loans are always also reported to the pool owner or the loaner managers. */
             email_borrowers_without_login?: boolean | null;
         };
         /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
@@ -8440,7 +8440,7 @@ export interface components {
              * @description Where returned devices go back to: a quick return moves the asset here unless the request names another location.
              */
             home_location_id?: string | null;
-            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7 (ED-24); the result is never longer than `max_loan_days`. */
+            /** @description Length of a loan when the request has no `expected_return`: today (UTC) + this many days. null (the default) = the organisation's `default_expected_return_days` (`GET /v1/settings/custody`), else 7; the result is never longer than `max_loan_days`. */
             default_loan_days?: number | null;
             /** @description Longest a loan may run, counted from the day it started (also bounds an extension). Must be >= default_loan_days when that is set; null = no limit. */
             max_loan_days?: number | null;
@@ -8458,7 +8458,7 @@ export interface components {
              * @default true
              */
             is_active?: boolean;
-            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody (ED-24). Overdue loans are always also reported to the pool owner or the loaner managers. */
+            /** @description Whether a borrower who has no login account but has an e-mail address gets the due-soon and overdue e-mails (no in-app notification, there is no account). null (the default) = automatic: every kind of person except students; true = every borrower with an address; false = nobody. Overdue loans are always also reported to the pool owner or the loaner managers. */
             email_borrowers_without_login?: boolean | null;
         };
         LoanerPoolList: {
@@ -8606,7 +8606,7 @@ export interface components {
             checked_out_at: string;
             /** Format: date */
             expected_return?: string | null;
-            /** @description [M2-W1] Computed: the assignment is open and `expected_return` is before today (UTC). */
+            /** @description Computed: the assignment is open and `expected_return` is before today (UTC). */
             overdue?: boolean;
             /** Format: uuid */
             loaner_pool_id?: string | null;
@@ -8616,7 +8616,7 @@ export interface components {
              */
             acceptance_state: "not_required" | "pending" | "accepted" | "declined";
         };
-        /** @description [M2-W1] Why and when the asset left the inventory. */
+        /** @description Why and when the asset left the inventory. */
         AssetDisposal: {
             /** Format: date */
             disposed_on: string;
@@ -8653,7 +8653,7 @@ export interface components {
             location_id?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] The owning / cost-centre department (optional); where the asset is stays `location_id`.
+             * @description The owning / cost-centre department (optional); where the asset is stays `location_id`.
              */
             department_id?: string | null;
             /**
@@ -8700,9 +8700,9 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create.
              */
             image_attachment_id?: string | null;
-            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            /** @description The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
             depreciation_months?: number | null;
-            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            /** @description What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
             residual_value?: components["schemas"]["Money"] | null;
         };
         AssetCreate: {
@@ -8726,7 +8726,7 @@ export interface components {
             location_id?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] The owning / cost-centre department (optional); where the asset is stays `location_id`.
+             * @description The owning / cost-centre department (optional); where the asset is stays `location_id`.
              */
             department_id?: string | null;
             /**
@@ -8752,9 +8752,9 @@ export interface components {
             /** @description Origin system, e.g. `snipe_it`, `google_admin`. Set together with `external_id`. */
             external_source?: string | null;
             external_id?: string | null;
-            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            /** @description The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
             depreciation_months?: number | null;
-            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            /** @description What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
             residual_value?: components["schemas"]["Money"] | null;
         };
         /** @description Partial update (merge semantics). `custom_data` is merged per key; set a key to null to remove it. Changing status or location writes history events. */
@@ -8779,7 +8779,7 @@ export interface components {
             location_id?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] The owning / cost-centre department (optional); where the asset is stays `location_id`.
+             * @description The owning / cost-centre department (optional); where the asset is stays `location_id`.
              */
             department_id?: string | null;
             /**
@@ -8810,9 +8810,9 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create.
              */
             image_attachment_id?: string | null;
-            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            /** @description The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
             depreciation_months?: number | null;
-            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            /** @description What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
             residual_value?: components["schemas"]["Money"] | null;
         };
         AssetList: {
@@ -9036,13 +9036,13 @@ export interface components {
             actor_type: "user" | "api_key" | "integration" | "system" | "support";
             /** Format: uuid */
             actor_id?: string | null;
-            /** @description Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists. A support session (`actor_type: support`, ED-82) is named "<operator> (support)". */
+            /** @description Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists. A support session (`actor_type: support`) is named "<name> (support)". */
             actor?: {
                 /** Format: uuid */
                 id: string;
                 display_name: string;
             } | null;
-            /** @description [M2-W1] Tag of the asset, so a per-person timeline can label its entries. */
+            /** @description Tag of the asset, so a per-person timeline can label its entries. */
             asset_tag?: string | null;
             /** Format: uuid */
             assignment_id?: string | null;
@@ -9059,12 +9059,12 @@ export interface components {
              *     - `checked_out`: `{assignment_id, target_type: "person"|"location"|"asset", target_id, target_name, expected_return, status: {from, to, from_id, to_id}, note?, attachment_ids?}`
              *     - `checked_in`: `{assignment_id, target_type, target_id, target_name, status: {from, to, from_id, to_id}, location?: {from, to}, condition?: "good"|"fair"|"poor"|"damaged", note?, attachment_ids?}`
              *     - `transferred`: `{from: {type, id, name} | null, to: {type, id, name}, from_assignment_id, to_assignment_id, status?: {from, to, from_id, to_id} (only for a transfer out of stock), location?: {from, to}, reason?, note?, attachment_ids?}`
-             *     - `custody_undone` ([M2-UX-02, ED-23]): written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`
-             *     - `receipt_confirmed`, `receipt_reported` (V1.1-6, ED-109): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)
-             *     - `receipt_sorted` (V1.1-6, ED-109): a reported hand-over was marked as sorted: `{assignment_id}`
+             *     - `custody_undone`: written by `POST /v1/assets/{id}/undo-custody` next to (never instead of) the event it reverses: `{undone: "checkout"|"checkin"|"transfer", undone_event_type, undone_assignment_id, assignment_id?, target_type?, target_id?, target_name?, status: {from, to}, location?: {from, to}}`
+             *     - `receipt_confirmed`, `receipt_reported` (V1.1-6): the receiver confirmed the hand-over, or said it is not right: `{assignment_id, via: "email"|"on_the_spot", device?: "web"|"phone"}`; an answer from the e-mailed link has `actor_type: system`. The typed name and the words are on the assignment only (`GET /v1/assignments/{id}/receipt`)
+             *     - `receipt_sorted` (V1.1-6): a reported hand-over was marked as sorted: `{assignment_id}`
              *     - `archived`: `{}`; when the asset was disposed of: `{disposal: {disposed_on, reason, note}, from, to, from_name, to_name}`
              *     - `restored`: `{}` or `{was_disposed: true}`
-             *     - `label_printed` ([M2-W2 LABELS]): `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch
+             *     - `label_printed`: `{batch_id, template_key, copies}`; the actor is the user (or API key) that requested the label batch
              *     - `repair_opened`, `repair_completed`, `imported`: reserved for later milestones (an empty object until then)
              */
             payload?: {
@@ -9173,12 +9173,12 @@ export interface components {
             person_id: string;
             /**
              * Format: uuid
-             * @description A specific pool member. If omitted, the next available member is chosen (ED-24: the member idle the longest, a device never lent first, ties by the lowest asset tag; the answer names it).
+             * @description A specific pool member. If omitted, the next available member is chosen (the member idle the longest, a device never lent first, ties by the lowest asset tag; the answer names it).
              */
             asset_id?: string;
             /**
              * Format: date
-             * @description Defaults to today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days (ED-24), cut to `max_loan_days`; an explicit date must not exceed the start day + pool.max_loan_days.
+             * @description Defaults to today (UTC) + the pool's `default_loan_days`, else + the organisation's `default_expected_return_days`, else + 7 days, cut to `max_loan_days`; an explicit date must not exceed the start day + pool.max_loan_days.
              */
             expected_return?: string;
             note?: string;
@@ -9420,7 +9420,7 @@ export interface components {
             recent: components["schemas"]["LoanerActivity"][];
         };
         CustodySettings: {
-            /** @description Pre-fill for the expected return of a check-out or transfer: today + this many days; null = none. A hint for clients: the API never applies it to an ordinary check-out (one without `expected_return` stays open-ended); a loaner loan whose pool has no `default_loan_days` takes it (ED-24). */
+            /** @description Pre-fill for the expected return of a check-out or transfer: today + this many days; null = none. A hint for clients: the API never applies it to an ordinary check-out (one without `expected_return` stays open-ended); a loaner loan whose pool has no `default_loan_days` takes it. */
             default_expected_return_days: number | null;
             /**
              * @description How many days before the due date a borrower of a loaner pool gets the "due soon" reminder; 0 = no reminder.
@@ -9485,7 +9485,7 @@ export interface components {
             gap_x_mm?: number;
             /** @description Space between two rows of labels. */
             gap_y_mm?: number;
-            /** @description Calibration: shifts the whole sheet to the right (negative: left). Change it with `PATCH` after a test print (M2-TAG-04). */
+            /** @description Calibration: shifts the whole sheet to the right (negative: left). Change it with `PATCH` after a test print. */
             offset_x_mm: number;
             /** @description Calibration: shifts the whole sheet down (negative: up). */
             offset_y_mm: number;
@@ -9539,12 +9539,12 @@ export interface components {
             parent_asset_id?: string;
             /**
              * Format: uuid
-             * @description [ED-38] The assets this import created ("Print labels for the new assets").
+             * @description The assets this import created ("Print labels for the new assets").
              */
             import_job_id?: string;
             /**
              * Format: uuid
-             * @description [ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").
+             * @description The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").
              */
             receipt_id?: string;
             /** Format: date */
@@ -9685,7 +9685,7 @@ export interface components {
              * @description Short-lived signed URL, only when `scan_status=clean`; present on the list and on `GET /v1/attachments/{id}` alike (no per-item request needed). Images are served inline, everything else as an attachment download.
              */
             readonly download_url?: string | null;
-            /** @description [ED-94, 0.8.5] The file itself was removed by the storage clean-up (the organisation was over its plan's file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise. */
+            /** @description The file itself was removed by the storage clean-up (the organisation was over its plan's file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise. */
             readonly removed?: {
                 /** Format: date-time */
                 at: string;
@@ -9710,7 +9710,7 @@ export interface components {
             size_bytes: number;
             sha256?: string;
             /**
-             * @description ED-48: `picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.
+             * @description `picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.
              * @enum {string}
              */
             purpose?: "picture";
@@ -9757,7 +9757,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /**
-             * @description `support`: a support session of the Axemtra team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".
+             * @description `support`: a support session of the Axemtra team; `actor_ref` is the session, `actor_name` "<name> (support)".
              * @enum {string}
              */
             actor_type: "user" | "api_key" | "integration" | "system" | "support";
@@ -9777,7 +9777,7 @@ export interface components {
             ip?: string | null;
             user_agent?: string | null;
             request_id?: string | null;
-            /** @description Who acted, by name as it is now: a person's name (or email), an API key's name (`actor_type: api_key`, ED-75); `null` for the system or a deleted user or key. */
+            /** @description Who acted, by name as it is now: a person's name (or email), an API key's name (`actor_type: api_key`); `null` for the system or a deleted user or key. */
             actor_name: string | null;
             /** @description A readable name of the record as it is now (an asset's tag and name, a person's or a licence's name...); `null` when the record no longer exists or has no name. */
             entity_name: string | null;
@@ -9798,7 +9798,7 @@ export interface components {
             slug: string;
             name: string;
         };
-        /** @description For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them). */
+        /** @description For `signup_verification_required` and `signup_organisation_required`: the email and password of a sign-up that is not finished (no login matched them). */
         LoginSignup: {
             /**
              * Format: email
@@ -9816,12 +9816,12 @@ export interface components {
             token_expires_at?: string;
             step?: components["schemas"]["CreateOrganisationStep"];
         };
-        /** @description [ED-98] A sign-in with Google or Microsoft that needs one more step. */
+        /** @description A sign-in with Google or Microsoft that needs one more step. */
         FederatedTicket: {
             /** @enum {string} */
             provider: "google" | "microsoft";
             /**
-             * @description The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`, ED-105). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.
+             * @description The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes; the phone app: `POST /v1/auth/mobile/federated/continue`). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.
              * @example fx.example-only-sealed-ticket-0000000000000000
              */
             ticket: string;
@@ -9834,7 +9834,7 @@ export interface components {
         };
         LoginResponse: {
             /**
-             * @description `signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (ED-98, only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.
+             * @description `signup_verification_required` / `signup_organisation_required`: the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.
              * @enum {string}
              */
             status: "authenticated" | "mfa_required" | "tenant_selection_required" | "signup_verification_required" | "signup_organisation_required" | "signup_details_required";
@@ -9868,11 +9868,11 @@ export interface components {
                 base_currency: string;
                 cell?: string;
                 /**
-                 * @description [ED-84, 0.6.9] The organisation's IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).
+                 * @description The organisation's IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).
                  * @example Asia/Kolkata
                  */
                 time_zone: string;
-                /** @description Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme). */
+                /** @description Tenant branding for the web shell. Always present; both fields are currently null (clients use the default theme). */
                 branding: {
                     /**
                      * Format: uri
@@ -9882,10 +9882,10 @@ export interface components {
                     /** @description Accent colour as `#rrggbb`. Always null until tenant branding ships (M4+). */
                     accent_color: string | null;
                 };
-                /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
+                /** @description The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
                 slug: string;
                 /**
-                 * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+                 * @description The organisation's country: the starting point of its defaults (currency, first day of the week, financial year). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
                  * @example IN
                  */
                 country: string;
@@ -9900,12 +9900,12 @@ export interface components {
                  */
                 financial_year_start_month: number;
                 /**
-                 * @description [ED-87, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
+                 * @description The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
                  * @enum {string}
                  */
                 language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
                 /**
-                 * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
+                 * @description The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
                  * @example en-IN
                  */
                 locale: string;
@@ -9913,7 +9913,7 @@ export interface components {
             /** Format: uuid */
             default_company_id?: string;
             /**
-             * @description [ED-84, 0.6.9] The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.time_zone`); the organisation's for a support session. Dates without a time (a due date) are calendar days and are shown as they are.
+             * @description The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.time_zone`); the organisation's for a support session. Dates without a time (a due date) are calendar days and are shown as they are.
              * @example Asia/Kolkata
              */
             effective_time_zone: string;
@@ -9922,7 +9922,7 @@ export interface components {
             role_assignments?: components["schemas"]["RoleAssignment"][];
             auth: {
                 /**
-                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Axemtra team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.
+                 * @description `session`: browser cookie; `mobile`: the mobile app's access token; `api_key`; `support`: a support session of the Axemtra team, acting for the Administrator who granted support access, limited by its level and a deny-list.
                  * @enum {string}
                  */
                 method: "session" | "mobile" | "api_key" | "support";
@@ -9937,7 +9937,7 @@ export interface components {
             session: components["schemas"]["SessionExpiry"] | null;
             /** @description Only for cookie sessions. */
             csrf_token?: string;
-            /** @description The organisation's MFA policy and whether it applies to the caller (M2-AUTH-01). */
+            /** @description The organisation's MFA policy and whether it applies to the caller. */
             mfa_policy: {
                 /** @description True when the policy requires THIS user to have two-step verification (always false for API keys). While true, "Turn off" is refused with `403 mfa-required-by-policy`. */
                 required: boolean;
@@ -9947,20 +9947,20 @@ export interface components {
                  */
                 scope: "off" | "admins" | "all";
             };
-            /** @description [M2-LOC-03] `null` when the principal holds at least one org-wide role assignment; otherwise the location subtrees it is limited to (the web shell shows "Scoped to: ..."). A principal with both kinds is limited per permission: see the Permissions section. */
+            /** @description `null` when the principal holds at least one org-wide role assignment; otherwise the location subtrees it is limited to (the web shell shows "Scoped to: ..."). A principal with both kinds is limited per permission: see the Permissions section. */
             location_scope: {
                 /** @description The roots of the subtrees the principal is limited to, by path. Empty when the scoped assignments name no location any more. */
                 locations: components["schemas"]["ScopeLocation"][];
             } | null;
-            /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. Since 0.8.2 `user.email` of a support session is the team's support address, not the operator's. */
+            /** @description The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the support person ("<name> (support)", the team's support address) and `permissions` leave out everything a support session may never do. Since 0.8.2 `user.email` of a support session is the team's support address. */
             support?: components["schemas"]["SupportPrincipal"] | null;
             /**
-             * @description [ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
+             * @description The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one that is switched on. A support session reads the organisation's.
              * @enum {string}
              */
             effective_language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
-             * @description [ED-87, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
+             * @description The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
              * @example en-IN
              */
             effective_locale: string;
@@ -9993,7 +9993,7 @@ export interface components {
             composition_rules: boolean;
             breached_check: {
                 enabled: boolean;
-                /** @description Always includes `local_list` (bundled, works offline and in self-hosted installs). `online_k_anonymity` is present only when the operator enabled the optional provider; only a hash prefix ever leaves the server. */
+                /** @description Always includes `local_list` (bundled, works offline and in self-hosted installs). `online_k_anonymity` is present only when the optional online check is enabled; only a hash prefix ever leaves the server. */
                 sources: ("local_list" | "online_k_anonymity")[];
             };
             /** @description Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected. */
@@ -10033,7 +10033,7 @@ export interface components {
             password: components["schemas"]["Password"];
             display_name: string;
             /**
-             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept on the login (exported with the organisation's data, Users file) and the version in the `invitation.accepted` audit entry.
+             * @description "I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts are kept on the login (exported with the organisation's data, Users file) and the version in the `invitation.accepted` audit entry.
              * @constant
              */
             accept_terms: true;
@@ -10082,14 +10082,14 @@ export interface components {
             /** @description True for the session making this request. */
             current: boolean;
             /**
-             * @description [ED-44] `browser`: a cookie session. `mobile`: a phone signed in to the mobile app.
+             * @description `browser`: a cookie session. `mobile`: a phone signed in to the mobile app.
              * @enum {string}
              */
             client: "browser" | "mobile";
-            /** @description [ED-44] The name the phone gave at sign-in (for example "Sam's iPhone"); null for browsers. */
+            /** @description The name the phone gave at sign-in (for example "Sam's iPhone"); null for browsers. */
             device_name: string | null;
             /**
-             * @description [ED-44] The phone's platform; null for browsers.
+             * @description The phone's platform; null for browsers.
              * @enum {string|null}
              */
             device_platform: "ios" | "android" | "other" | null;
@@ -10119,7 +10119,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it; the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH`.
              * @default tenant
              * @enum {string}
              */
@@ -10150,10 +10150,10 @@ export interface components {
             display_name: string;
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
-            /** @description The person's own regional format (BCP 47, ED-87): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used). */
+            /** @description The person's own regional format (BCP 47): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used). */
             locale?: string | null;
             /**
-             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @description The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
              * @example Europe/London
              */
             timezone?: string | null;
@@ -10163,11 +10163,11 @@ export interface components {
             readonly last_login_at?: string | null;
             /**
              * Format: uuid
-             * @description [M2-USR-03] The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses.
+             * @description The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses.
              */
             readonly person_id?: string | null;
             /**
-             * @description [ED-87, 0.8.0] The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`.
+             * @description The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`.
              * @example de
              */
             readonly language?: string | null;
@@ -10180,7 +10180,7 @@ export interface components {
             status?: "invited" | "active" | "disabled";
             locale?: string | null;
             /**
-             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @description The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
              * @example Europe/London
              */
             timezone?: string | null;
@@ -10197,7 +10197,7 @@ export interface components {
             status?: "invited" | "active" | "disabled";
             locale?: string | null;
             /**
-             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @description The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
              * @example Europe/London
              */
             timezone?: string | null;
@@ -10337,17 +10337,17 @@ export interface components {
         /** @description Your own preferences. Leave a field out to keep it. */
         MeUpdate: {
             /**
-             * @description Your own time zone for how times are shown to you; `null` = the organisation's. An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.
+             * @description Your own time zone for how times are shown to you; `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.
              * @example Europe/London
              */
             timezone?: string | null;
             /**
-             * @description [ED-87, 0.8.0] Your own language; `null` = the organisation's ("Same as the organisation"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @description Your own language; `null` = the organisation's ("Same as the organisation"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`) that is switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
              * @example de
              */
             language?: string | null;
             /**
-             * @description [ED-87, 0.8.0] Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @description Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (for example `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
              * @example en-GB
              */
             locale?: string | null;
@@ -10737,12 +10737,12 @@ export interface components {
             email: "immediate" | "digest" | "off";
             /** @description True while the user has not chosen: the values are the type's defaults. */
             is_default: boolean;
-            /** @description [0.8.5] Send to the person's phone (push notification; ED-95). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties). */
+            /** @description Send to the person's phone (push notification). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties). */
             push: boolean;
         };
         NotificationPreferenceList: {
             data: components["schemas"]["NotificationPreference"][];
-            /** @description [0.8.5] Phone notifications exist on this server (`PUSH_ENABLED`; Cloud): show the Phone column (`push`). When false `push` has no effect. */
+            /** @description Phone notifications exist on this server (Cloud): show the Phone column (`push`). When false `push` has no effect. */
             push_available: boolean;
         };
         /** @description At least one field. */
@@ -10880,17 +10880,17 @@ export interface components {
              * @enum {string}
              */
             format?: "csv" | "xlsx";
-            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. For `audit_log` (M5-AUD-01): the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON. */
+            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items`: `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report`: `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. For `audit_log`: the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON. */
             filters?: {
                 [key: string]: string | number | boolean | string[];
             };
             /**
-             * @description [M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.
+             * @description Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.
              * @default []
              */
             columns?: string[];
             /**
-             * @description [ED-87, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.
+             * @description How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.
              * @default iso
              * @enum {string}
              */
@@ -10937,7 +10937,7 @@ export interface components {
             /** @description The report columns asked for (empty = every column; always empty for a list export). */
             columns: string[];
             /**
-             * @description [ED-87, 0.8.0] The value format the export was requested with.
+             * @description The value format the export was requested with.
              * @enum {string}
              */
             value_format?: "iso" | "regional";
@@ -10977,11 +10977,11 @@ export interface components {
              * @enum {string}
              */
             number_format?: "auto" | "dot" | "comma";
-            /** @description Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header's, else the organisation's base currency. */
+            /** @description Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names. Else the header's, else the organisation's base currency. */
             default_currency?: string;
             /** @description Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`). */
             external_source?: string;
-            /** @description Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). [AT-036] `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind. */
+            /** @description Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind. */
             references?: {
                 [key: string]: "create" | "must_exist";
             };
@@ -11025,7 +11025,7 @@ export interface components {
              * @enum {string}
              */
             date_format?: "auto" | "iso" | "dmy" | "mdy";
-            /** @description [ED-41] Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation's currency": the Default currency option, else the organisation's). Omit it to take the header's currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted. */
+            /** @description Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation's currency": the Default currency option, else the organisation's). Omit it to take the header's currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted. */
             currency?: string | null;
         };
         ImportMapping: {
@@ -11086,7 +11086,7 @@ export interface components {
             max_length: number;
             /** @description Up to five distinct values. */
             samples: string[];
-            /** @description [ED-41] The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation's currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column's plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11. */
+            /** @description The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation's currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column's plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11. */
             currency_hint?: string | null;
         };
         RowIssue: {
@@ -11102,7 +11102,7 @@ export interface components {
             /** @enum {string} */
             entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             /**
-             * @description `snipeit`: a child import of a Snipe-IT run (M5-SNIPE-02, ED-71), whose rows the run built from the objects it read; its dry run and commit are driven by the run.
+             * @description `snipeit`: a child import of a Snipe-IT run, whose rows the run built from the objects it read; its dry run and commit are driven by the run.
              * @enum {string}
              */
             source: "csv" | "xlsx" | "google_admin_csv" | "snipeit";
@@ -11159,13 +11159,13 @@ export interface components {
             finished_at: string | null;
             /**
              * Format: date-time
-             * @description When the retention job removed the rows of the file, the profile, the sample rows, the value map and the uploaded file of this finished import (ED-25); null while they are kept. The counts, summary, mapping and options stay.
+             * @description When the retention job removed the rows of the file, the profile, the sample rows, the value map and the uploaded file of this finished import; null while they are kept. The counts, summary, mapping and options stay.
              */
             data_purged_at: string | null;
             cancel_requested: boolean;
             /** @description Why a failed import failed (a sentence; for a bad file it names the line). */
             error: string | null;
-            /** @description After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`, ED-41) and `base_currency` (the organisation's; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created). */
+            /** @description After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`) and `base_currency` (the organisation's; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created). */
             summary: {
                 [key: string]: unknown;
             } | null;
@@ -11193,7 +11193,7 @@ export interface components {
         ImportCreate: {
             /** @enum {string} */
             entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
-            /** @description A built-in preset of the same entity type. `google_admin_chromeos` creates the Chromebook category and its custom fields when they do not exist (needs `catalog:manage` then); it maps the org unit path to the department (one value-map entry per unit, created when missing: `department:manage`) and Disabled / Deprovisioned devices to the archived (Retired) status (ED-29). */
+            /** @description A built-in preset of the same entity type. `google_admin_chromeos` creates the Chromebook category and its custom fields when they do not exist (needs `catalog:manage` then); it maps the org unit path to the department (one value-map entry per unit, created when missing: `department:manage`) and Disabled / Deprovisioned devices to the archived (Retired) status. */
             preset_key?: string;
             options?: components["schemas"]["ImportOptions"];
         };
@@ -11279,14 +11279,14 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
-            /** @description [ED-37] Why the rows of this value will fail the dry run although a record of that name exists: they need a decision (map the value, or the category, or write the full path). Null otherwise. */
+            /** @description Why the rows of this value will fail the dry run although a record of that name exists: they need a decision (map the value, or the category, or write the full path). Null otherwise. */
             issue: {
                 /** @description `ambiguous` (a bare location name that several locations have, counting those the import creates) or `invalid` (a model that exists only in another category than its rows'). */
                 code: string;
                 message: string;
-                /** @description [ED-40] How many of the value's rows will fail (at most `count`): for a model only the rows whose category it is not in. */
+                /** @description How many of the value's rows will fail (at most `count`): for a model only the rows whose category it is not in. */
                 rows: number;
-                /** @description [ED-40] For a model: the categories, as the file writes them, of the rows that will fail. Empty otherwise. */
+                /** @description For a model: the categories, as the file writes them, of the rows that will fail. Empty otherwise. */
                 categories: string[];
             } | null;
             /** @description What the value map says now. */
@@ -11332,7 +11332,7 @@ export interface components {
             target: string | null;
             /** @enum {string} */
             date_format?: "auto" | "iso" | "dmy" | "mdy";
-            /** @description [ED-41] The Purchase cost column's currency choice, as `ImportMappingColumn.currency`. */
+            /** @description The Purchase cost column's currency choice, as `ImportMappingColumn.currency`. */
             currency?: string | null;
         };
         ImportTemplate: {
@@ -11412,17 +11412,17 @@ export interface components {
             /** @enum {string} */
             provider: "snipeit";
             label: string;
-            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless a self-hosted installation allows them. */
             base_url: string;
             /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
             token: string;
             /**
-             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its API throttle setting).
              * @default 120
              */
             rate_per_minute?: number;
             /**
-             * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+             * @description Rows per page (Snipe-IT default maximum 500).
              * @default 500
              */
             page_size?: number;
@@ -11430,7 +11430,7 @@ export interface components {
         /** @description A new `base_url` needs a new `token` in the same request (the stored token is never sent to another address). */
         IntegrationConnectionUpdate: {
             label?: string;
-            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless a self-hosted installation allows them. */
             base_url?: string;
             /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
             token?: string;
@@ -11454,17 +11454,17 @@ export interface components {
             exact: boolean;
         };
         SnipeItTestRequest: {
-            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless a self-hosted installation allows them. */
             base_url: string;
             /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
             token: string;
             /**
-             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its API throttle setting).
              * @default 120
              */
             rate_per_minute?: number;
             /**
-             * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+             * @description Rows per page (Snipe-IT default maximum 500).
              * @default 500
              */
             page_size?: number;
@@ -11589,7 +11589,7 @@ export interface components {
              */
             connection_id?: string;
             connection?: {
-                /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+                /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless a self-hosted installation allows them. */
                 base_url: string;
                 /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
                 token: string;
@@ -11600,12 +11600,12 @@ export interface components {
                  */
                 save?: boolean;
                 /**
-                 * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+                 * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its API throttle setting).
                  * @default 120
                  */
                 rate_per_minute?: number;
                 /**
-                 * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+                 * @description Rows per page (Snipe-IT default maximum 500).
                  * @default 500
                  */
                 page_size?: number;
@@ -11626,7 +11626,7 @@ export interface components {
         SnipeItRunCommit: {
             dry_run_digest: string;
         };
-        /** @description Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted. */
+        /** @description Units of one model by state. For a location-scoped principal only the assets inside its scope are counted. */
         ModelStockCounts: {
             /** @description Live units: every asset of the model that is not archived (`archived_at` not set), whatever its status: `in_stock + assigned + not_deployable + lost`. The asset list: `model_id=<id>`. */
             total: number;
@@ -11641,7 +11641,7 @@ export interface components {
             /** @description Archived assets (`archived_at` set; disposed assets are archived), whatever their status; not part of `total`. `model_id=<id>&archived=only`. */
             archived: number;
         };
-        /** @description [M2-REG-04] A model with the units of it by state (ED-42). */
+        /** @description A model with the units of it by state. */
         ModelStock: {
             /** Format: uuid */
             model_id: string;
@@ -11672,14 +11672,14 @@ export interface components {
             data: components["schemas"]["ModelStock"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description [M2-REG-04] One delivery of N units of one model: a serial number per unit and the details they share (ED-42). */
+        /** @description One delivery of N units of one model: a serial number per unit and the details they share. */
         AssetReceiptCreate: {
             /**
              * Format: uuid
              * @description The model of every unit (live). The units take its category.
              */
             model_id: string;
-            /** @description The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of ED-35. */
+            /** @description The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of */
             serials: string[];
             /**
              * Format: uuid
@@ -11688,12 +11688,12 @@ export interface components {
             status_id?: string;
             /**
              * Format: uuid
-             * @description Where the units are. Required for a location-scoped principal, and inside its scope (ED-26).
+             * @description Where the units are. Required for a location-scoped principal, and inside its scope.
              */
             location_id?: string | null;
             /**
              * Format: uuid
-             * @description [ED-17] The owning department.
+             * @description The owning department.
              */
             department_id?: string | null;
             /**
@@ -11790,7 +11790,7 @@ export interface components {
             code_challenge_method: "S256";
             device: components["schemas"]["MobileDevice"];
         };
-        /** @description `federated` (ED-105) only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft. */
+        /** @description `federated` only comes with `tenant_selection_required` from `POST /v1/auth/mobile/federated/callback`: the organisation choice of a sign-in with Google or Microsoft. */
         MobileAuthorizeResponse: {
             /** @enum {string} */
             status: "authorization_code" | "mfa_required" | "tenant_selection_required";
@@ -11803,7 +11803,7 @@ export interface components {
                 challenge_id: string;
                 methods: ("totp" | "recovery_code")[];
             };
-            /** @description For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead, ED-105). */
+            /** @description For `tenant_selection_required`: send the request again with `tenant_slug` (a sign-in with Google or Microsoft: `POST /v1/auth/mobile/federated/continue` with `federated.ticket` instead). */
             tenants?: components["schemas"]["TenantChoice"][];
             federated?: components["schemas"]["FederatedTicket"];
         };
@@ -11870,7 +11870,7 @@ export interface components {
             token: string;
             client_id: string;
         };
-        /** @description What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data. */
+        /** @description What a client checks before it stores this server. Contains no secret and no tenant data. */
         CapabilitiesResponse: {
             /** @enum {string} */
             product: "assettracker";
@@ -11879,9 +11879,9 @@ export interface components {
             /** @description Version of the running build (as `GET /v1/version`). */
             server_version: string;
             mobile: {
-                /** @description Oldest mobile app version this server works with (`MOBILE_MIN_APP_VERSION`); an older app shows Update required, and its requests are refused with `426 app-update-required` (ED-56). */
+                /** @description Oldest mobile app version this server works with; an older app shows Update required, and its requests are refused with `426 app-update-required`. */
                 min_app_version: string;
-                /** @description Newest app release (`MOBILE_LATEST_APP_VERSION`); an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured. */
+                /** @description Newest app release; an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured. */
                 latest_app_version: string | null;
                 client_id: string;
                 redirect_uris: string[];
@@ -11892,7 +11892,7 @@ export interface components {
                 access_token_ttl_seconds: number;
             };
         };
-        /** @description Counted inside the caller's locations (ED-26). */
+        /** @description Counted inside the caller's locations. */
         StocktakeCounts: {
             /** @description Assets in the snapshot taken at the start. */
             expected: number;
@@ -11904,7 +11904,7 @@ export interface components {
             unknown: number;
             /** @description Found, but counted at a place that is neither where the asset is registered nor above it. */
             misplaced: number;
-            /** @description Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`, ED-54). */
+            /** @description Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`). */
             checked_out: number;
             /** @description Items flagged for review. */
             flagged: number;
@@ -11974,7 +11974,7 @@ export interface components {
             name?: string;
             /**
              * Format: uuid
-             * @description Count this place (and, by default, everything below it). Required for a user limited to some locations (ED-26).
+             * @description Count this place (and, by default, everything below it). Required for a user limited to some locations.
              */
             location_id?: string;
             /** @default true */
@@ -12052,7 +12052,7 @@ export interface components {
             /** Format: date-time */
             resolved_at: string | null;
             /**
-             * @description Why an unexpected asset is unexpected, read from the asset as it is now (null for other results; ED-54). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there.
+             * @description Why an unexpected asset is unexpected, read from the asset as it is now (null for other results). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there.
              * @enum {string|null}
              */
             unexpected_reason: "checked_out" | "elsewhere" | "in_place" | null;
@@ -12337,12 +12337,12 @@ export interface components {
              */
             base_currency: string;
             /**
-             * @description [ED-84, 0.6.9] The organisation's IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser's zone.
+             * @description The organisation's IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser's zone.
              * @example Asia/Kolkata
              */
             time_zone: string;
             /**
-             * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+             * @description The organisation's country: the starting point of its defaults (currency, first day of the week, financial year). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
              * @example IN
              */
             country: string;
@@ -12357,12 +12357,12 @@ export interface components {
              */
             financial_year_start_month: number;
             /**
-             * @description [ED-87, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
+             * @description The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
              * @enum {string}
              */
             language: "en" | "hi" | "es" | "fr" | "de" | "ar" | "bn";
             /**
-             * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
+             * @description The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
              * @example en-IN
              */
             locale: string;
@@ -12373,32 +12373,32 @@ export interface components {
             /** @description An ISO 4217 code the server knows (`422` otherwise). */
             base_currency: string;
             /**
-             * @description [ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.
+             * @description Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). An IANA name of the shared list; an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.
              * @example Asia/Kolkata
              */
             time_zone?: string;
             /**
-             * @description [ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. A code that is not assigned is `422` at `/country`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.
+             * @description Optional: left out, unchanged (a client written before 0.8.0 keeps working). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. A code that is not assigned is `422` at `/country`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.
              * @example IN
              */
             country?: string;
             /**
-             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.
+             * @description Optional: left out, unchanged. 1 Monday ... 7 Sunday.
              * @example 1
              */
             first_day_of_week?: number;
             /**
-             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.
+             * @description Optional: left out, unchanged. 1 January ... 12 December.
              * @example 4
              */
             financial_year_start_month?: number;
             /**
-             * @description [ED-87, 0.8.0] Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @description Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`) that is switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-87, 0.8.0] Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @description Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (for example `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
              * @example en-IN
              */
             locale?: string;
@@ -12417,7 +12417,7 @@ export interface components {
              */
             at: string | null;
         };
-        /** @description Activation events of the beta metrics (plan decision 20), each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on. */
+        /** @description Activation events, each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on. */
         OnboardingActivation: {
             /**
              * Format: date-time
@@ -12558,7 +12558,7 @@ export interface components {
             /** @example Free */
             name: string;
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -12579,12 +12579,12 @@ export interface components {
             name: string;
             slug: string;
             /**
-             * @description `suspended`: every request and job of the organisation is refused, its data kept. A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.
+             * @description `suspended`: every request and job of the organisation is refused, its data kept. A cancelled organisation is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.
              * @enum {string}
              */
             status: "active" | "suspended" | "pending_deletion";
             plan: components["schemas"]["OperatorPlan"];
-            /** @description Active assets as the plans count them (ED-77): not archived, not disposed, not in a Retired status. A count only. */
+            /** @description Active assets as the plans count them: not archived, not disposed, not in a Retired status. A count only. */
             active_assets: number;
             /** @description Login accounts not archived (invited, active or disabled). A count only. */
             users: number;
@@ -12603,10 +12603,10 @@ export interface components {
              */
             counted_at: string;
             activation: components["schemas"]["OnboardingActivation"];
-            /** @description Timestamps only, copied by the system with the counts (ED-60). */
+            /** @description Timestamps only, copied by the system with the counts. */
             setup_guide: {
                 /**
-                 * @description The first-run set-up guide (M4-TOPS-03); null before the first count of 0.4.0.
+                 * @description The first-run set-up guide; null before the first count of 0.4.0.
                  * @enum {string|null}
                  */
                 status: "open" | "completed" | "dismissed" | "not_offered" | null;
@@ -12618,18 +12618,18 @@ export interface components {
                 dismissed_at: string | null;
             };
             /**
-             * @description [ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null` before its first count of 0.8.0.
+             * @description The organisation's country (Settings > Organisation), as of the last count. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null` before its first count of 0.8.0.
              * @example IN
              */
             country: string | null;
             /**
-             * @description [ED-86, 0.8.0] The country of its billing details (who pays; may differ from `country`). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null`: no billing details entered yet.
+             * @description The country of its billing details (who pays; may differ from `country`). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null`: no billing details entered yet.
              * @example IN
              */
             paying_country: string | null;
-            /** @description [0.8.5] In the organisation list only (left out by create, suspend and reactivate). */
+            /** @description In the organisation list only (left out by create, suspend and reactivate). */
             usage?: components["schemas"]["OperatorOrganisationUsageSummary"];
-            /** @description [ED-94, 0.8.5] `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back. */
+            /** @description `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back. */
             cancellation: {
                 /** Format: date-time */
                 cancelled_at: string;
@@ -12646,14 +12646,14 @@ export interface components {
                  */
                 purge_notice_sent_at: string | null;
             } | null;
-            /** @description [ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files. */
+            /** @description `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files. */
             legal_hold: {
                 reason: string | null;
                 /** Format: date-time */
                 since: string;
             } | null;
             /**
-             * @description [ED-110] `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores' reviewers use; `null`: an ordinary organisation.
+             * @description `sales_demo`: the organisation shown to prospective customers (its demo data can be reset here); `app_review`: the one the app stores' reviewers use; `null`: an ordinary organisation.
              * @enum {string|null}
              */
             readonly demo: "sales_demo" | "app_review" | null;
@@ -12674,27 +12674,27 @@ export interface components {
             /** @description Default: derived from the name. */
             slug?: string;
             /**
-             * @description ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country's usual currency (INR for India, EUR for the euro countries ...); before, always USD.
+             * @description ISO 4217. **Changed in 0.8.0:** left out, the country's usual currency (INR for India, EUR for the euro countries ...); before, always USD.
              * @example INR
              */
             base_currency?: string;
             /**
-             * @description [ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.
+             * @description The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.
              * @example Asia/Kolkata
              */
             time_zone?: string;
             /**
-             * @description [ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Left out: `IN`. The currency (unless `base_currency` is given), the first day of the week and the financial year start follow from it.
+             * @description The organisation's country (the console sends the operator's browser's). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Left out: `IN`. The currency (unless `base_currency` is given), the first day of the week and the financial year start follow from it.
              * @example IN
              */
             country?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -12713,7 +12713,7 @@ export interface components {
             /** @description The operator, or for a failed sign-in the email that was tried. */
             operator_email: string | null;
             /**
-             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted, ED-73), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff, ED-93), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.
+             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set`, `operator.signup.free_approved` (only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `plan.changed` (a card plan activated by a verified Razorpay payment), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (`operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console: `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator). A new action is added to this enum first.
              * @example operator.organisation.suspend
              * @enum {string}
              */
@@ -12779,11 +12779,11 @@ export interface components {
             fully_depreciated: boolean | null;
             /**
              * Format: date
-             * @description [ED-86, 0.8.0] The first day of the organisation's current financial year (Settings > Organisation, `financial_year_start_month`).
+             * @description The first day of the organisation's current financial year (Settings > Organisation, `financial_year_start_month`).
              * @example 2026-04-01
              */
             financial_year_start: string | null;
-            /** @description [ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today's): the year's depreciation so far. `null` without a period, a cost or a purchase date. */
+            /** @description What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today's): the year's depreciation so far. `null` without a period, a cost or a purchase date. */
             depreciated_this_financial_year: components["schemas"]["Money"] | null;
         };
         ReportColumn: {
@@ -12985,7 +12985,7 @@ export interface components {
             /** @description The retention in force: `retention_months`, never above `in_force_months`. */
             readonly effective_months: number;
             /**
-             * @description The longest the organisation may choose: its plan's maximum (ED-81; Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.
+             * @description The longest the organisation may choose: its plan's maximum (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.
              * @example 1
              */
             readonly max_months: number;
@@ -12995,7 +12995,7 @@ export interface components {
              */
             readonly keeps_from: string;
             /**
-             * @description The longest this service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`).
+             * @description The longest this service keeps any audit log.
              * @example 36
              */
             readonly service_max_months: number;
@@ -13075,7 +13075,7 @@ export interface components {
              */
             interval: "day" | "week" | "month";
             /**
-             * @description The organisation's IANA time zone (ED-84): days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.
+             * @description The organisation's IANA time zone: days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.
              * @example Asia/Kolkata
              */
             time_zone: string;
@@ -13097,7 +13097,7 @@ export interface components {
                 series: components["schemas"]["ReportOverviewSeries"][];
             }[];
             /**
-             * @description [ED-86, 0.8.0] The day the weeks start on (the organisation's setting; 1 Monday ... 7 Sunday).
+             * @description The day the weeks start on (the organisation's setting; 1 Monday ... 7 Sunday).
              * @example 1
              */
             first_day_of_week: number;
@@ -13214,7 +13214,7 @@ export interface components {
         WebhookEndpointCreate: {
             /**
              * Format: uri
-             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allows, self-hosted only). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
              */
             url: string;
             description?: string | null;
@@ -13224,7 +13224,7 @@ export interface components {
         WebhookEndpointUpdate: {
             /**
              * Format: uri
-             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allows, self-hosted only). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
              */
             url?: string;
             description?: string | null;
@@ -13382,7 +13382,7 @@ export interface components {
         PlanLimits: {
             /** @description Active assets the plan allows (retired, disposed and archived assets never count); `null` = no limit. */
             assets: number | null;
-            /** @description Login accounts (not archived); `null` = no limit (every plan has unlimited users unless an operator set a limit). */
+            /** @description Login accounts (not archived); `null` = no limit (every plan has unlimited users unless your agreement sets a limit). */
             users: number | null;
             /** @description Software licence records (not archived); `null` = no limit (Free: 25). */
             licenses: number | null;
@@ -13433,15 +13433,15 @@ export interface components {
             key: "free" | "starter" | "pro" | "enterprise";
             /** @example Starter */
             name: string;
-            /** @description The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price. */
+            /** @description The list price as the screens show it, once prices are set; `null` until then, and the screens show no price. */
             price: string | null;
             limits: components["schemas"]["PlanLimits"];
             /** @description What the plan includes, one line each. */
             includes: string[];
             features: components["schemas"]["PlanFeatures"];
-            /** @description Add-ons an operator may switch on for the plan (`saml` on Pro). */
+            /** @description Add-ons available for the plan (`saml` on Pro). */
             addons_allowed: "saml"[];
-            /** @description API requests a minute the plan allows (ED-75); `null` = by agreement (Enterprise). */
+            /** @description API requests a minute the plan allows; `null` = by agreement (Enterprise). */
             api_requests_per_minute: number | null;
             /** @description Limits, price and terms are agreed with us (Enterprise): the screen says "Contact us" and offers no checkout. */
             by_agreement: boolean;
@@ -13454,17 +13454,17 @@ export interface components {
         PlanContract: {
             /**
              * Format: date
-             * @description Contract start (operator-managed plans).
+             * @description Contract start (agreement plans).
              */
             start: string | null;
             /**
              * Format: date
-             * @description Contract end, inclusive. Operators get a reminder 30 and 7 days before it.
+             * @description Contract end, inclusive.
              */
             end: string | null;
             /**
              * Format: date
-             * @description After `end` without renewal the plan keeps working until this day (inclusive; `PLAN_GRACE_DAYS`, 14 by default, or the organisation's own); after it the Free limits apply.
+             * @description After `end` without renewal the plan keeps working until this day (inclusive; 14 days by default, or as agreed); after it the Free limits apply.
              */
             grace_ends_on: string | null;
         };
@@ -13480,7 +13480,7 @@ export interface components {
                 name: string;
             };
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -13488,7 +13488,7 @@ export interface components {
             managed_by_account_manager: boolean;
             /** @description `true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced. With Razorpay, an offer whose `prices` are `null` still cannot be bought ("Prices are not set yet"). */
             checkout_available: boolean;
-            /** @description `true` while the payment provider is the built-in fake (development and tests only, ED-77): the checkout changes the plan without any payment. */
+            /** @description `true` while no real payment provider is set up (test installations): the checkout changes the plan without any payment. */
             checkout_placeholder: boolean;
             limits: components["schemas"]["PlanLimits"];
             /** @description What is in use. Only for the organisation's Administrators (`organisation:manage`, organisation-wide); `null` for everybody else. */
@@ -13498,22 +13498,22 @@ export interface components {
             modules: components["schemas"]["PlanModules"];
             features: components["schemas"]["PlanFeatures"];
             addons: "saml"[];
-            /** @description The organisation's API rate limit (ED-75): its own limit, else the plan's, else the server default; `null` = not limited. */
+            /** @description The organisation's API rate limit: its own limit, else the plan's, else the server default; `null` = not limited. */
             api_requests_per_minute: number | null;
-            /** @description Only for an operator-managed plan with a contract, and only for Administrators (`null` for everybody else). */
+            /** @description Only for an agreement plan with a contract, and only for Administrators (`null` for everybody else). */
             contract: components["schemas"]["PlanContract"] | null;
             /** @description What the plan includes, one line each. */
             includes: string[];
             /** @description The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise). */
             offers: components["schemas"]["PlanOffer"][];
             /**
-             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu`, `paddle` (0.8.3, a Merchant of Record outside India) (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); `stripe` (0.8.7, customers outside India).
+             * @description The provider a checkout of this organisation goes through today, or the one of its subscription: `razorpay`, `cashfree`, `payu`, `paddle` (0.8.3, a Merchant of Record outside India) (0.7.1), `fake` (test installations: no payment), `none` (no online checkout); `stripe` (0.8.7, customers outside India).
              * @enum {string}
              */
             payment_provider: "none" | "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
             /** @description The Razorpay subscription of a card plan; only for Administrators (`null` for everybody else and for plans not paid through Razorpay). */
             subscription: components["schemas"]["CardSubscription"] | null;
-            /** @description `null` unless a paid card plan is over its active-asset limit (the soft limit runs, ED-79). */
+            /** @description `null` unless a paid card plan is over its active-asset limit (the soft limit runs). */
             soft_limit: components["schemas"]["PlanSoftLimit"] | null;
             /** @description Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet. */
             checkout?: components["schemas"]["ProviderCheckout"];
@@ -13521,23 +13521,23 @@ export interface components {
             audit_retention: components["schemas"]["PlanAuditRetention"];
             /**
              * Format: date-time
-             * @description ED-81 (amended 2026-12-10): when the organisation went over its plan's file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.
+             * @description When the organisation went over its plan's file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.
              */
             storage_over_since: string | null;
             /**
-             * @description The methods the customer may choose for a new checkout (`POST /v1/plan/checkout`), through the provider the operator's routing chooses today (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose).
+             * @description The methods the customer may choose for a new checkout (`POST /v1/plan/checkout`), through the provider a new checkout goes to today (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose).
              * @example [
              *       "card",
              *       "upi"
              *     ]
              */
             payment_methods: ("card" | "upi")[];
-            /** @description 0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
+            /** @description 0.7.2: `true` when the provider of a new checkout (a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
-            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            /** @description The payment providers the customer may choose for a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible, in order of preference: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
             payment_providers: components["schemas"]["PaymentProviderOption"][];
             /**
-             * @description ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the operator's price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator's exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.
+             * @description The currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or a country-specific exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.
              * @example INR
              */
             currency: string | null;
@@ -13548,12 +13548,12 @@ export interface components {
              */
             currency_reason: "billing_country" | "default_country" | "fallback" | null;
             /**
-             * @description 0.8.2: the paying country the currency comes from: the billing details' country, else the server's default country (`BILLING_DEFAULT_COUNTRY`).
+             * @description 0.8.2: the paying country the currency comes from: the billing details' country, else the server's default country.
              * @example US
              */
             paying_country: string | null;
             /**
-             * @description 0.8.2: the paying country's own currency (the operator's exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.
+             * @description 0.8.2: the paying country's own currency (a country-specific exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.
              * @example USD
              */
             wanted_currency: string | null;
@@ -13586,7 +13586,7 @@ export interface components {
             } | null;
             /**
              * Format: date
-             * @description [ED-94, 0.8.5] When the organisation has been over its plan's file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.
+             * @description When the organisation has been over its plan's file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.
              */
             storage_cleanup_on: string | null;
         };
@@ -13613,7 +13613,7 @@ export interface components {
             method?: "card" | "upi";
             /**
              * Format: uuid
-             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             * @description The payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
         };
@@ -13626,7 +13626,7 @@ export interface components {
              */
             plan_key: "free" | "starter" | "pro" | "enterprise";
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -13646,7 +13646,7 @@ export interface components {
             grace_days: number | null;
             /** @description Invoice or purchase order number, or anything the next operator should know. */
             note: string | null;
-            /** @description The verified email that created the organisation through self-service sign-up (decision 30). */
+            /** @description The verified email that created the organisation through self-service sign-up. */
             signup_email: string | null;
             effective: components["schemas"]["OrganisationPlanSummary"];
             /** Format: date-time */
@@ -13698,7 +13698,7 @@ export interface components {
              */
             plan_key: "free" | "starter" | "pro" | "enterprise";
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -13721,7 +13721,7 @@ export interface components {
             /** @description Override of the longest audit retention in months (`null` or absent: the plan's own). Lowering it below what is kept starts the 30-day notice; it never purges at once. */
             audit_retention_months?: number | null;
         };
-        /** @description The self-service activation funnel (M6-TOPS-01): counts only. */
+        /** @description The self-service activation funnel: counts only. */
         OperatorFunnel: {
             days: number;
             /** Format: date-time */
@@ -13745,7 +13745,7 @@ export interface components {
             };
         };
         SignupStatus: {
-            /** @description `false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Sign up" and "Create an organisation". */
+            /** @description `false`: the server takes no sign-ups; the web hides "Sign up" and "Create an organisation". */
             enabled: boolean;
             /** @description Send back unchanged in `POST /v1/signup` (a signed timestamp: a form sent back within 3 seconds, or after a day, is not taken). `null` when sign-up is off. */
             form_token: string | null;
@@ -13766,7 +13766,7 @@ export interface components {
             /** @description Leave empty. A field people never see: a form that fills it is taken as a robot's (answered the same, nothing sent). */
             website?: string;
             /**
-             * @description [0.8.5, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept with the sign-up and on the login it creates or joins (exported with the organisation's data, Users file).
+             * @description "I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts are kept with the sign-up and on the login it creates or joins (exported with the organisation's data, Users file).
              * @constant
              */
             accept_terms: true;
@@ -13783,7 +13783,7 @@ export interface components {
             email: string;
         };
         SignupToken: {
-            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`). */
             token: string;
         };
         SignupPassword: {
@@ -13793,38 +13793,38 @@ export interface components {
             password: string;
         };
         SignupOrganisationCreate: {
-            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`). */
             token: string;
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
             organisation_name: string;
             /**
-             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @description The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
              * @example Asia/Kolkata
              */
             time_zone?: string;
             /**
-             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @description "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
              * @constant
              */
             accept_terms?: true;
             /**
-             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @description The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
             country?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
         };
         SignupJoin: {
-            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`). */
             token: string;
             /**
              * Format: uuid
@@ -13832,25 +13832,25 @@ export interface components {
              */
             invitation_id: string;
             /**
-             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @description "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
              * @constant
              */
             accept_terms?: true;
         };
         SignupCheckout: {
-            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`). */
             token: string;
             /** @enum {string} */
             plan: "starter" | "pro";
             /** @description The organisation to create; without it, the name of the refused creation. */
             organisation_name?: string;
             /**
-             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @description The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
              * @example Asia/Kolkata
              */
             time_zone?: string;
             /**
-             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @description "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
              * @constant
              */
             accept_terms?: true;
@@ -13866,7 +13866,7 @@ export interface components {
             razorpay_payment_id?: string;
             /**
              * @deprecated
-             * @description Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored.
+             * @description Deprecated (0.7.0; removal not before 2027-06-14): accepted and ignored.
              * @example sub_EXAMPLEonly0001
              */
             razorpay_subscription_id?: string;
@@ -13901,21 +13901,21 @@ export interface components {
             method?: "card" | "upi";
             /**
              * Format: uuid
-             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             * @description The payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
             /**
-             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @description The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
             country?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -13945,22 +13945,22 @@ export interface components {
             organisation_name: string | null;
             /**
              * @deprecated
-             * @description **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
+             * @description **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
              */
             approval_requested: boolean;
             /** @description A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen). */
             checkout_available: boolean;
             /**
              * Format: date-time
-             * @description Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app.
+             * @description Sign-up: until when the link works for this step (7 days after it was first opened). `null` in the app.
              */
             finish_by: string | null;
-            /** @description The holder of the link confirmed the password chosen at sign-up, or set a new one (ED-78, 2026-12-09). While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app. */
+            /** @description The holder of the link confirmed the password chosen at sign-up, or set a new one. While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app. */
             password_confirmed: boolean;
             /** @description Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out. */
             invitations: components["schemas"]["OpenInvitation"][];
             /**
-             * @description [0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person's logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. In a sign-up's own step (0.8.7): true only when the sign-up holds no acceptance of the texts in force (a sign-up from before 0.8.5, or the texts changed since); false: the sign-up's acceptance is used.
+             * @description Creating or joining here needs `accept_terms: true`: none of the signed-in person's logins accepted the Terms of Service and the Privacy policy in force (never, or only an older version). False: their acceptance is copied to the new login. In a sign-up's own step (0.8.7): true only when the sign-up holds no acceptance of the texts in force (a sign-up from before 0.8.5, or the texts changed since); false: the sign-up's acceptance is used.
              * @example false
              */
             terms_acceptance_required: boolean;
@@ -13974,7 +13974,7 @@ export interface components {
             payment_methods: ("card" | "upi")[];
             /** @description 0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
-            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            /** @description The payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in order of preference: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
             payment_providers: components["schemas"]["PaymentProviderOption"][];
         };
         SignupFederatedRequest: {
@@ -13984,7 +13984,7 @@ export interface components {
             display_name: string;
             /**
              * Format: password
-             * @description Every account keeps a password (ED-98): it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.
+             * @description Every account keeps a password: it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.
              */
             password: string;
             /**
@@ -13997,17 +13997,17 @@ export interface components {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
             organisation_name: string;
             /**
-             * @description Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; the fake provider in development and tests: at once; `403 checkout-unavailable` without a provider).
+             * @description Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; on a test installation: at once; `403 checkout-unavailable` without a provider).
              * @enum {string}
              */
             plan?: "free" | "starter" | "pro";
             /**
-             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @description The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
              * @example Asia/Kolkata
              */
             time_zone?: string;
             /**
-             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
+             * @description "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
              * @constant
              */
             accept_terms?: true;
@@ -14023,7 +14023,7 @@ export interface components {
             razorpay_payment_id?: string;
             /**
              * @deprecated
-             * @description Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored.
+             * @description Deprecated (0.7.0; removal not before 2027-06-14): accepted and ignored.
              * @example sub_EXAMPLEonly0001
              */
             razorpay_subscription_id?: string;
@@ -14058,21 +14058,21 @@ export interface components {
             method?: "card" | "upi";
             /**
              * Format: uuid
-             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             * @description The payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
             /**
-             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @description The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
             country?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -14084,12 +14084,12 @@ export interface components {
              */
             invitation_id: string;
             /**
-             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
+             * @description "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
              * @constant
              */
             accept_terms?: true;
         };
-        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). ED-88 (0.8.0): from the operator's price list, before tax (GST is added in India). */
+        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). From the price list, before tax (GST is added in India). */
         PlanPrice: {
             /**
              * @description In minor units (paise for INR).
@@ -14099,7 +14099,7 @@ export interface components {
             /** @example INR */
             currency: string;
         };
-        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). ED-88 (0.8.0): the operator's price list in the customer's currency (`currency`), before tax; `null`: not available in this currency. */
+        /** @description The price per interval; `null` = no price is set yet, and that interval cannot be bought ("Prices are not set yet"). The price list in the customer's currency (`currency`), before tax; `null`: not available in this currency. */
         PlanOfferPrices: {
             monthly: components["schemas"]["PlanPrice"] | null;
             yearly: components["schemas"]["PlanPrice"] | null;
@@ -14107,7 +14107,7 @@ export interface components {
         /** @description What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree's hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived). */
         ProviderCheckout: {
             /**
-             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`. Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), `Paddle.Environment.set('sandbox')` when `environment` is `sandbox`, `Paddle.Initialize({ token: key_id })` and `Paddle.Checkout.open({ transactionId: order_id })`; after its `checkout.completed` event confirm with `checkout_id` (the server fetches the transaction from Paddle). Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Stripe: go to `redirect_url`. Stripe (0.8.7, ED-99) runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.
+             * @description The provider of this checkout. Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`. Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), `Paddle.Environment.set('sandbox')` when `environment` is `sandbox`, `Paddle.Initialize({ token: key_id })` and `Paddle.Checkout.open({ transactionId: order_id })`; after its `checkout.completed` event confirm with `checkout_id` (the server fetches the transaction from Paddle). Paddle is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Stripe: go to `redirect_url`. Stripe runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -14118,7 +14118,7 @@ export interface components {
             key_id: string;
             /**
              * @deprecated
-             * @description Deprecated (0.7.0, ED-85; removal not before 2027-06-14): our subscription's reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.
+             * @description Deprecated (0.7.0; removal not before 2027-06-14): our subscription's reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.
              * @example sub_EXAMPLEonly0001
              */
             subscription_id: string;
@@ -14160,7 +14160,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description The provider account (operator console) that takes this payment; `null` for the built-in test provider.
+             * @description The provider account that takes this payment; `null` for the built-in test provider.
              */
             provider_id: string | null;
             /**
@@ -14227,7 +14227,7 @@ export interface components {
              */
             redirect_url?: string;
         };
-        /** @description The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment. */
+        /** @description The card subscription behind a plan paid online (Administrators only): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment. */
         CardSubscription: {
             /**
              * @description The provider that takes this subscription's payments.
@@ -14235,12 +14235,12 @@ export interface components {
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
             /**
-             * @description Our subscription's reference (`sub_` + 32 hex digits; ED-85).
+             * @description Our subscription's reference (`sub_` + 32 hex digits).
              * @example sub_EXAMPLEonly0001
              */
             subscription_id: string;
             /**
-             * @description OUR subscription's status (ED-85): `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer's approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know.
+             * @description OUR subscription's status: `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer's approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know.
              * @enum {string}
              */
             status: "incomplete" | "active" | "pending_approval" | "past_due" | "grace" | "cancelled" | "lapsed" | "replaced" | "abandoned";
@@ -14313,7 +14313,7 @@ export interface components {
              *     ]
              */
             payment_methods: ("card" | "upi")[];
-            /** @description ED-88 (0.8.0): the payment providers the customer may choose for "Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            /** @description The payment providers the customer may choose for "Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in order of preference: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
             payment_providers: components["schemas"]["PaymentProviderOption"][];
             /**
              * @description After Cancel subscription (0.8.1): what happened to a renewal debit that was already under way (inside the debit window, about 2 days before `current_period_end`). `stopped`: the provider stopped it, nothing is debited; `refund_when_debited`: it could no longer be stopped (Razorpay, or a debit already made), so it is refunded in full when it comes, with a credit note, and the plan still ends at the period end; `refunded`: it came and was refunded. `null` otherwise. Clients must accept values they do not know.
@@ -14328,7 +14328,7 @@ export interface components {
              */
             location_action: "card_issued_in_india" | null;
             /**
-             * @description 0.8.3: who bills the subscription. `null`: we do (our GST tax invoice; our renewals on the saved payment method). `paddle`: Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Its invoices are in the invoice list (`issuer`), Cancel and Change plan go through it (the change on the same subscription, prorated by Paddle with the next renewal), "Approve your renewal" does not apply (`approval_required` stays `false`): after a failed renewal the customer updates the payment method at `update_payment_url`. Clients must accept values they do not know.
+             * @description 0.8.3: who bills the subscription. `null`: we do (our GST tax invoice; our renewals on the saved payment method). `paddle`: Paddle is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Its invoices are in the invoice list (`issuer`), Cancel and Change plan go through it (the change on the same subscription, prorated by Paddle with the next renewal), "Approve your renewal" does not apply (`approval_required` stays `false`): after a failed renewal the customer updates the payment method at `update_payment_url`. Clients must accept values they do not know.
              * @example null
              * @enum {string|null}
              */
@@ -14340,10 +14340,10 @@ export interface components {
              */
             renewed_by: "paddle" | "stripe" | null;
         };
-        /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
+        /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
             /**
-             * @description Active assets allowed while the soft limit runs (`PLAN_SOFT_LIMIT_PERCENT`, 20 %, above the limit).
+             * @description Active assets allowed while the soft limit runs (20 % above the limit).
              * @example 600
              */
             assets_ceiling: number;
@@ -14354,7 +14354,7 @@ export interface components {
             over_since: string;
             /**
              * Format: date-time
-             * @description From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (`PLAN_SOFT_LIMIT_DAYS`, 30 days).
+             * @description From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (after 30 days).
              */
             ends_at: string;
         };
@@ -14382,7 +14382,7 @@ export interface components {
             razorpay_signature?: string;
             /**
              * @deprecated
-             * @description Deprecated (0.7.0, ED-85; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.
+             * @description Deprecated (0.7.0; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.
              * @example sub_EXAMPLEonly0001
              */
             razorpay_subscription_id?: string;
@@ -14391,7 +14391,7 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year (ED-85). */
+        /** @description One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year. */
         PlanInvoice: {
             /**
              * Format: uuid
@@ -14465,7 +14465,7 @@ export interface components {
              * @enum {string}
              */
             issuer: "asset_tracker" | "paddle";
-            /** @description 0.8.7 (ED-99): on our invoice of a Stripe payment by a customer outside India when the operator switched on Stripe Tax: the tax of the customer's country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise. */
+            /** @description 0.8.7: on our invoice of a Stripe payment by a customer outside India when Stripe Tax is used: the tax of the customer's country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise. */
             foreign_tax: {
                 /**
                  * @description Minor units of `currency`.
@@ -14488,7 +14488,7 @@ export interface components {
             status: "payment_required";
             checkout: components["schemas"]["ProviderCheckout"];
         };
-        /** @description Read-only: the organisation's subscription of the payments engine (ED-85) and the provider it uses. */
+        /** @description Read-only: the organisation's subscription of the payments engine and the provider it uses. */
         OperatorPlanSubscription: {
             /**
              * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (0.8.7, customers outside India; we are the seller), `fake` (development and tests only: takes no money).
@@ -14594,7 +14594,7 @@ export interface components {
             mfa_required: boolean;
             /** @description Items still checked out to the person linked to the login. Allowed: the custody stays recorded under "Erased person" and the Administrators are told. */
             items_checked_out: number;
-            /** @description Days between the switch-off and the erasure (`ACCOUNT_DELETION_GRACE_DAYS` (default 7)); the person can cancel meanwhile with the link in the mail. */
+            /** @description Days between the switch-off and the erasure (7 days by default); the person can cancel meanwhile with the link in the mail. */
             grace_days: number;
             /** @description The logins of the same email in other organisations that `all_organisations` would reach (the organisations `GET /v1/auth/organisations` lists), by name. Empty on an organisation's own hostname. */
             other_organisations: {
@@ -14690,7 +14690,7 @@ export interface components {
             /** @description Items checked out to the person when the deletion was asked for. */
             items_checked_out: number;
         };
-        /** @description The plan's quotas besides the counted limits (ED-81): generous, so normal use never meets them. */
+        /** @description The plan's quotas besides the counted limits: generous, so normal use never meets them. */
         PlanQuotas: {
             /**
              * @description As `limits.storage_bytes`.
@@ -14703,7 +14703,7 @@ export interface components {
              */
             audit_retention_months: number;
             /**
-             * @description Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; never above the server's `IMPORT_MAX_CONCURRENT`).
+             * @description Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; an installation may set a lower ceiling).
              * @example 1
              */
             concurrent_imports: number;
@@ -14727,14 +14727,14 @@ export interface components {
             months: number;
             /**
              * Format: date
-             * @description From this day the daily retention run removes the entries older than `months` (the notice period, `AUDIT_RETENTION_NOTICE_DAYS`, 30 days, after the smaller plan took effect).
+             * @description From this day the daily retention run removes the entries older than `months` (30 days of notice after the smaller plan took effect).
              * @example 2027-01-09
              */
             purge_from: string;
         };
         PlanAuditRetention: {
             /**
-             * @description The longest the plan keeps the audit log (never above the service's `AUDIT_LOG_RETENTION_MONTHS`).
+             * @description The longest the plan keeps the audit log (never above the service's own maximum).
              * @example 1
              */
             max_months: number;
@@ -14817,7 +14817,7 @@ export interface components {
             level: "read_only" | "allow_changes";
             /** @enum {string} */
             duration: "1h" | "24h" | "7d";
-            /** @description The Administrator's note or ticket reference; the operator console shows it with the grant. */
+            /** @description The Administrator's note or ticket reference; the Axemtra team sees it with the grant. */
             note: string | null;
             /** @description The Administrator who granted it (null if that account was erased). */
             granted_by: {
@@ -14876,19 +14876,19 @@ export interface components {
              * @enum {string}
              */
             level: "read_only" | "allow_changes";
-            /** @description The reason or ticket the operator gave when starting the session. */
+            /** @description The reason or ticket given when the session was started. */
             reason: string;
             /** Format: date-time */
             started_at: string;
             /**
              * Format: date-time
-             * @description At most an hour after the start (`SUPPORT_SESSION_MINUTES`), never after the grant's end.
+             * @description At most an hour after the start, never after the grant's end.
              */
             expires_at: string;
             /** Format: date-time */
             ended_at: string | null;
             /**
-             * @description `ended`: support or the operator console ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the operator signed out of the console.
+             * @description `ended`: the Axemtra team ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the support person signed out.
              * @enum {string|null}
              */
             end_reason: "ended" | "grant_revoked" | "grant_replaced" | "expired" | "operator_signed_out" | null;
@@ -14902,7 +14902,7 @@ export interface components {
             grants: components["schemas"]["SupportGrant"][];
             /** @description The latest support sessions, newest first (at most 50): who from the Axemtra team looked, when, why and until when. */
             sessions: components["schemas"]["SupportSessionSummary"][];
-            /** @description The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60). */
+            /** @description The longest a single support session lasts (60 minutes). */
             session_minutes: number;
         };
         SupportActivity: {
@@ -14935,7 +14935,7 @@ export interface components {
             data: components["schemas"]["SupportActivity"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it. */
+        /** @description Present only for a support session (`auth.method: support`): the web shows the support banner from it. */
         SupportPrincipal: {
             /** Format: uuid */
             session_id: string;
@@ -14943,7 +14943,7 @@ export interface components {
             /**
              * Format: email
              * @deprecated
-             * @description [Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team's support address (`SUPPORT_EMAIL`), never the operator's own email: the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only.
+             * @description [Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team's support address; the organisation sees the support person's name (`operator_name`).
              */
             operator_email: string;
             organisation_name: string;
@@ -14959,7 +14959,7 @@ export interface components {
              */
             expires_at: string;
         };
-        /** @description An organisation's support access grant in force (ED-82): ids, level and times only. */
+        /** @description An organisation's support access grant in force: ids, level and times only. */
         OperatorSupportGrant: {
             /** Format: uuid */
             organisation_id: string;
@@ -15123,7 +15123,7 @@ export interface components {
             data: components["schemas"]["OperatorSupportRequest"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description The organisation's billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered. */
+        /** @description The organisation's billing details (any country since 0.8.0): who pays, printed on our invoices. Every member but `country` is `null` until they are entered. */
         BillingDetails: {
             /**
              * @description The customer's legal name on the invoices.
@@ -15136,7 +15136,7 @@ export interface components {
             /** @example Kolkata */
             city: string | null;
             /**
-             * @description [ED-86] The postal code as entered (capitals where the country's format is checked): PIN code, ZIP code, postcode ...
+             * @description The postal code as entered (capitals where the country's format is checked): PIN code, ZIP code, postcode ...
              * @example 700016
              */
             postal_code: string | null;
@@ -15146,7 +15146,7 @@ export interface components {
              */
             state_code: string | null;
             /**
-             * @description [ED-86] The paying entity's country (ISO 3166-1 alpha-2; may differ from the organisation's). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).
+             * @description The paying entity's country (ISO 3166-1 alpha-2; may differ from the organisation's). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).
              * @example IN
              */
             country: string;
@@ -15169,18 +15169,18 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             /**
-             * @description [ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.
+             * @description The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.
              * @example 19
              */
             region: string | null;
             /**
-             * @description [ED-86, 0.8.0] The kind of `tax_id`: `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). `null`: none.
+             * @description The kind of `tax_id`: `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). `null`: none.
              * @example in_gstin
              * @enum {string|null}
              */
             tax_id_type: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
             /**
-             * @description [ED-86, 0.8.0] The customer's tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).
+             * @description The customer's tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).
              * @example 19AAACR5055K1Z4
              */
             tax_id: string | null;
@@ -15190,7 +15190,7 @@ export interface components {
             address_line1: string;
             address_line2?: string | null;
             city: string;
-            /** @description [ED-86] Required and checked where the country's format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked). */
+            /** @description Required and checked where the country's format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked). */
             postal_code?: string | null;
             /** @description India: the GST state code, required (or give it as `region`). */
             state_code?: string | null;
@@ -15206,17 +15206,17 @@ export interface components {
              */
             phone?: string | null;
             /**
-             * @description [ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.
+             * @description The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.
              * @example CA
              */
             region?: string | null;
             /**
-             * @description [ED-86, 0.8.0] Optional; with `tax_id`. `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). A kind of another country than `country` is `422` at `/tax_id_type`.
+             * @description Optional; with `tax_id`. `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). A kind of another country than `country` is `422` at `/tax_id_type`.
              * @enum {string|null}
              */
             tax_id_type?: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
             /**
-             * @description [ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).
+             * @description Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).
              * @example DE123456789
              */
             tax_id?: string | null;
@@ -15234,7 +15234,7 @@ export interface components {
              */
             last4: string | null;
         };
-        /** @description A payment provider account (ED-85). Its secrets are encrypted and never answered. */
+        /** @description A payment provider account. Its secrets are encrypted and never answered. */
         PaymentProvider: {
             /** Format: uuid */
             id: string;
@@ -15449,14 +15449,14 @@ export interface components {
             /** @example IN */
             country: string | null;
         };
-        /** @description The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first. 0.8.2: a provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies` of `GET /v1/operator/payment-providers`); the console warns about a rule for a currency its provider does not take, and about a priced currency no enabled provider takes. */
+        /** @description The availability list (0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first. 0.8.2: a provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies` of `GET /v1/operator/payment-providers`); the console warns about a rule for a currency its provider does not take, and about a priced currency no enabled provider takes. */
         PaymentRouting: {
             rules: components["schemas"]["PaymentRoutingRule"][];
             /** Format: date-time */
             updated_at: string | null;
             updated_by: string | null;
             /**
-             * @description 0.7.2: the currencies with prices; ED-88: the operator's price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).
+             * @description 0.7.2: the currencies with prices; The operator's price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).
              * @example [
              *       "INR"
              *     ]
@@ -15480,7 +15480,7 @@ export interface components {
             method?: "card" | "upi";
             /**
              * Format: uuid
-             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             * @description The payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
         };
@@ -15592,7 +15592,7 @@ export interface components {
             /** @description `true`: this key was used before; the first refund is answered as it is now. */
             replayed: boolean;
         };
-        /** @description A payment provider the customer may choose (ED-88). */
+        /** @description A payment provider the customer may choose. */
         PaymentProviderOption: {
             /**
              * Format: uuid
@@ -15617,7 +15617,7 @@ export interface components {
             /** @description It needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone`. */
             phone_required: boolean;
         };
-        /** @description One price of the list (ED-88). */
+        /** @description One price of the list. */
         OperatorPrice: {
             /** @enum {string} */
             plan: "starter" | "pro";
@@ -15665,7 +15665,7 @@ export interface components {
             updated_at: string;
             updated_by: string;
         };
-        /** @description The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37). */
+        /** @description The price list per plan, billing period and currency, and the currency of each paying country. */
         OperatorPriceList: {
             prices: components["schemas"]["OperatorPrice"][];
             /**
@@ -15782,7 +15782,7 @@ export interface components {
                 currency: string;
             }[];
         };
-        /** @description [ED-87] One of the product's languages. */
+        /** @description One of the product's languages. */
         Language: {
             /**
              * @description ISO 639-1 code: the value stored and the name of the clients' message file.
@@ -15806,7 +15806,7 @@ export interface components {
              * @example de-DE
              */
             default_locale: string;
-            /** @description Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
+            /** @description Switched on: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
             available: boolean;
             /** @description A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is. */
             beta: boolean;
@@ -15837,7 +15837,7 @@ export interface components {
              * @example de-DE
              */
             default_locale: string;
-            /** @description Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
+            /** @description Switched on: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
             available: boolean;
             /** @description A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is. */
             beta: boolean;
@@ -15894,15 +15894,15 @@ export interface components {
                 };
             };
         };
-        /** @description The public price list (0.8.1): the operator's list prices (the console's Prices page) and the currency of a country. */
+        /** @description The public price list (0.8.1): the list prices and the currency of a country. */
         PublicPrices: {
             /**
-             * @description The country the `currency` is for: the `country` asked (upper case), else the server's default country (`BILLING_DEFAULT_COUNTRY`).
+             * @description The country the `currency` is for: the `country` asked (upper case), else the server's default country.
              * @example IN
              */
             country: string;
             /**
-             * @description The currency a checkout from `country` pays in, by the checkout's own rule (ED-88): the operator's exception for the country, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.
+             * @description The currency a checkout from `country` pays in, by the checkout's own rule: a country-specific exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.
              * @example INR
              */
             currency: string;
@@ -15951,7 +15951,7 @@ export interface components {
             /** @description The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise. */
             password?: string;
         };
-        /** @description [M6-TOPS-03, ED-96, 0.8.5] The organisation's usage, from the 5-minute summary. Counts only: no person, IP address or URL. */
+        /** @description The organisation's usage, from the 5-minute summary. Counts only: no person, IP address or URL. */
         OperatorOrganisationUsageSummary: {
             /**
              * @description Requests of the last 24 hours (the current hour and the 23 before), every API key, browser and phone of the organisation together.
@@ -16220,9 +16220,9 @@ export interface components {
                 storage_bytes: number | null;
             };
         };
-        /** @description [0.8.5] Push notifications of THIS phone sign-in. */
+        /** @description Push notifications of THIS phone sign-in. */
         PushDeviceStatus: {
-            /** @description Phone notifications are switched on on this server (`PUSH_ENABLED`; Cloud). When false the app does not offer the setting. */
+            /** @description Phone notifications are switched on on this server (Cloud). When false the app does not offer the setting. */
             available: boolean;
             /** @description This phone sign-in has a push token registered. */
             registered: boolean;
@@ -16237,7 +16237,7 @@ export interface components {
              */
             registered_at: string | null;
         };
-        /** @description [0.8.5] The phone's push token. */
+        /** @description The phone's push token. */
         PushDeviceRegistration: {
             /** @description The Expo push token (`ExponentPushToken[...]` or `ExpoPushToken[...]`) from `getExpoPushTokenAsync`. Stored encrypted; never shown again. */
             token: string;
@@ -16427,7 +16427,7 @@ export interface components {
              */
             code: string;
         };
-        /** @description A logo or favicon set by the operator (a PNG encoded by the server). */
+        /** @description A logo or favicon (a PNG encoded by the server). */
         PublicImage: {
             /**
              * @description On the API's own origin. It changes with the image, so it may be cached for ever.
@@ -16633,7 +16633,7 @@ export interface components {
              */
             code: string;
         };
-        /** @description What the operator set for everybody to see (ED-101). */
+        /** @description Settings everybody may see. */
         PublicSettings: {
             /**
              * Format: email
@@ -16645,7 +16645,7 @@ export interface components {
             logo: components["schemas"]["PublicImage"] | null;
             /** @description `null`: show the app's own icon. */
             favicon: components["schemas"]["PublicImage"] | null;
-            /** @description [ED-102, 0.8.9] The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones). */
+            /** @description The addresses signed upload and download links may point to now: the server's own storage, the one in use, and one being tested. The web server allows them in its security policy. `null`: not known at the moment (keep the last ones). */
             file_origins: string[] | null;
             /** @description [0.8.9] The favicon for a phone's home screen, 180 by 180 on white, made by the server from the same upload. `null`: none, or the favicon was uploaded before 0.8.9. */
             touch_icon: components["schemas"]["PublicImage"] | null;
@@ -17259,7 +17259,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
         Forbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -17385,7 +17385,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The mobile app that sent `X-App-Version` is older than the server serves; nothing was done (ED-56). Codes: `app-update-required`. */
+        /** @description The mobile app that sent `X-App-Version` is older than the server serves; nothing was done. Codes: `app-update-required`. */
         AppUpdateRequired: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -17477,11 +17477,11 @@ export interface components {
         RetryAfter: number;
         /** @description `true` when the response is a replay of an earlier request with the same Idempotency-Key. */
         IdempotentReplayed: boolean;
-        /** @description Session cookie `__Host-at_session` (a sign-in may also set the device cookie `__Host-at_device`, ED-93). */
+        /** @description Session cookie `__Host-at_session` (a sign-in may also set a device cookie). */
         SetCookie: string;
-        /** @description Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version` (ED-56). */
+        /** @description Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version`. */
         AppMinVersion: string;
-        /** @description Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured (ED-56). */
+        /** @description Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured. */
         AppLatestVersion: string;
     };
     pathItems: never;
@@ -18692,7 +18692,7 @@ export interface operations {
                 manufacturer_id?: string;
                 /** @description Assets at this location. */
                 location_id?: string;
-                /** @description [ED-17] Assets of this department. */
+                /** @description Assets of this department. */
                 department_id?: string;
                 /** @description With `location_id`: include the whole subtree. */
                 include_sublocations?: boolean;
@@ -18706,17 +18706,17 @@ export interface operations {
                 assigned_person_id?: string;
                 /** @description true = checked out, false = in stock. */
                 assigned?: boolean;
-                /** @description [M2-W1] true = checked out with an `expected_return` before today (UTC); false = every other asset. */
+                /** @description True = checked out with an `expected_return` before today (UTC); false = every other asset. */
                 overdue?: boolean;
-                /** @description [LOAN] Members of this loaner pool (ED-20). */
+                /** @description Members of this loaner pool. */
                 loaner_pool_id?: string;
-                /** @description [LOAN] true = member of any loaner pool, false = in none. */
+                /** @description True = member of any loaner pool, false = in none. */
                 in_loaner_pool?: boolean;
                 /** @description By the receiver's confirmation of the open custody: `waiting` = not answered yet, `reported` = reported as not right and not marked as sorted; both = either. */
                 confirmation?: ("waiting" | "reported")[];
-                /** @description [ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25). */
+                /** @description The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged. */
                 import_job_id?: string;
-                /** @description [ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`). */
+                /** @description The assets received together by this receipt (`POST /v1/asset-receipts`). */
                 receipt_id?: string;
                 /** @description Warranty ends on or before. */
                 warranty_end_before?: string;
@@ -22615,7 +22615,7 @@ export interface operations {
                 entity_id?: string;
                 /** @description Filter by acting user. */
                 actor_user_id?: string;
-                /** @description [M5-AUD-01] Filter by the kind of actor. */
+                /** @description Filter by the kind of actor. */
                 actor_type?: "user" | "api_key" | "integration" | "system" | "support";
                 /** @description Exact action, e.g. `asset.checkout`. */
                 action?: string;
@@ -24851,8 +24851,8 @@ export interface operations {
                      *       },
                      *       "support": {
                      *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
-                     *         "operator_name": "Example operator name",
-                     *         "operator_email": "ops@example.com",
+                     *         "operator_name": "Sam Patel",
+                     *         "operator_email": "support@example.com",
                      *         "organisation_name": "Oak Valley School",
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
@@ -24886,7 +24886,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`. */
+            /** @description The organisation is suspended (`tenant-inactive`; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -25027,8 +25027,8 @@ export interface operations {
                      *       },
                      *       "support": {
                      *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
-                     *         "operator_name": "Example operator name",
-                     *         "operator_email": "ops@example.com",
+                     *         "operator_name": "Sam Patel",
+                     *         "operator_email": "support@example.com",
                      *         "organisation_name": "Oak Valley School",
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
@@ -26048,7 +26048,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The password was right, but the organisation is suspended (ED-58), or it is the password of a sign-up not finished yet (no login matched): finish it on the web (ED-78, 2026-12-09). Codes: `tenant-inactive`, `signup-unfinished`. */
+            /** @description The password was right, but the organisation is suspended, or it is the password of a sign-up not finished yet (no login matched): finish it on the web. Codes: `tenant-inactive`, `signup-unfinished`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27094,7 +27094,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The organisation of the sign-in is suspended (ED-58): the code or refresh token is kept (not spent), and works again after a reactivation. Codes: `tenant-inactive`. */
+            /** @description The organisation of the sign-in is suspended: the code or refresh token is kept (not spent), and works again after a reactivation. Codes: `tenant-inactive`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28089,7 +28089,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Phone notifications are not available on this server (`PUSH_ENABLED` is off). Codes: `conflict`. */
+            /** @description Phone notifications are not available on this server (switched off on this installation). Codes: `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28624,7 +28624,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read. */
+                /** @description Hex HMAC-SHA256 of the raw body under the webhook secret, checked in constant time before anything is read. */
                 "X-Razorpay-Signature": string;
                 /** @description Razorpay's event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`). */
                 "X-Razorpay-Event-Id"?: string;
@@ -28748,7 +28748,7 @@ export interface operations {
                 "X-Razorpay-Event-Id"?: string;
             };
             path: {
-                /** @description The provider account (the operator console shows the URL). */
+                /** @description The payment provider account. */
                 providerId: string;
             };
             cookie?: never;
@@ -41583,7 +41583,7 @@ export interface operations {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "at": "2026-12-08T09:30:00Z",
                      *           "operator_id": "0193c1a0-9edb-76d3-8361-79fe7550af7b",
-                     *           "operator_email": "ops@example.com",
+                     *           "operator_email": "support@example.com",
                      *           "action": "operator.organisation.suspend",
                      *           "outcome": "succeeded",
                      *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
@@ -41635,7 +41635,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -41812,7 +41812,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -41921,7 +41921,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42003,7 +42003,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42235,7 +42235,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42559,17 +42559,17 @@ export interface operations {
                 owner?: ("pending" | "joined")[];
                 /** @description The first-run set-up guide: `not_offered`, `open` (in progress), `completed` (finished), `dismissed`. */
                 setup_guide?: ("not_offered" | "open" | "completed" | "dismissed")[];
-                /** @description `granted`: an active organisation whose Administrator granted support access now in force (ED-82); `none`: the others. */
+                /** @description `granted`: an active organisation whose Administrator granted support access now in force; `none`: the others. */
                 support?: "granted" | "none";
                 /** @description Created on or after this day (UTC). */
                 created_from?: string;
                 /** @description Created on or before this day (UTC); not before `created_from`. */
                 created_to?: string;
-                /** @description [ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count). */
+                /** @description Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count). */
                 country?: string[];
-                /** @description [ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet. */
+                /** @description Only organisations whose billing details are in these countries; `none`: no billing details entered yet. */
                 paying_country?: string[];
-                /** @description [ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days. */
+                /** @description By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days. */
                 usage?: ("server_errors" | "client_errors" | "throttled" | "active" | "idle")[];
                 /** @description One sort key, `-` = descending (the id is the tiebreaker). */
                 sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users" | "requests_24h" | "-requests_24h" | "errors_24h" | "-errors_24h" | "p95_24h" | "-p95_24h" | "requests_7d" | "-requests_7d" | "errors_7d" | "-errors_7d" | "p95_7d" | "-p95_7d";
@@ -42683,7 +42683,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42840,7 +42840,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43019,7 +43019,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43143,7 +43143,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43250,7 +43250,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43448,7 +43448,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43905,7 +43905,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44122,7 +44122,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44301,7 +44301,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44410,7 +44410,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44490,8 +44490,8 @@ export interface operations {
                      *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *       "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
                      *       "organisation_name": "Oak Valley School",
-                     *       "operator_email": "ops@example.com",
-                     *       "operator_name": "Oak Valley School operator name",
+                     *       "operator_email": "support@example.com",
+                     *       "operator_name": "Sam Patel",
                      *       "level": "read_only",
                      *       "reason": "Screen cracked.",
                      *       "started_at": "2026-12-08T09:30:00Z",
@@ -44546,7 +44546,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation or session, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44765,7 +44765,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44944,7 +44944,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -45106,7 +45106,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            /** @description Unknown organisation, or not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -49645,7 +49645,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation or session, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -49810,8 +49810,8 @@ export interface operations {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
                      *           "organisation_name": "Oak Valley School",
-                     *           "operator_email": "ops@example.com",
-                     *           "operator_name": "Oak Valley School operator name",
+                     *           "operator_email": "support@example.com",
+                     *           "operator_name": "Sam Patel",
                      *           "level": "read_only",
                      *           "reason": "Screen cracked.",
                      *           "started_at": "2026-12-08T09:30:00Z",
@@ -49850,7 +49850,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation or session, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -49937,7 +49937,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            /** @description Unknown organisation or session, or not enabled on this server. Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -50194,7 +50194,7 @@ export interface operations {
                 kind?: ("employee" | "student" | "contractor" | "external")[];
                 /** @description Filter by status. */
                 status?: "active" | "inactive";
-                /** @description [ED-17] People of this department. */
+                /** @description People of this department. */
                 department_id?: string;
                 /** @description Home location. */
                 location_id?: string;
@@ -51458,7 +51458,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The organisation's plan: changed (the fake provider), or unchanged with `checkout` (Razorpay: pay first). */
+            /** @description The organisation's plan: changed, or unchanged with `checkout` (Razorpay: pay first). */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -52265,7 +52265,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The plan, with `checkout` when the customer pays at the provider; changed when paid at once (fake). */
+            /** @description The plan, with `checkout` when the customer pays at the provider; changed when paid at once (test installations). */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -53028,7 +53028,7 @@ export interface operations {
                     ETag?: string;
                     /** @description Always `public, max-age=300`. */
                     "Cache-Control"?: string;
-                    /** @description The request's `Origin` when it is one of the website's (`SITE_URL`); absent otherwise. */
+                    /** @description The request's `Origin` when it is one of the website's; absent otherwise. */
                     "Access-Control-Allow-Origin"?: string;
                     [name: string]: unknown;
                 };
@@ -55701,7 +55701,7 @@ export interface operations {
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "grant_id": "0193c1a0-9f37-7607-8e45-82e100a30fdd",
-                     *           "operator_name": "Example operator name",
+                     *           "operator_name": "Sam Patel",
                      *           "level": "read_only",
                      *           "reason": "Screen cracked.",
                      *           "started_at": "2026-12-08T09:30:00Z",
@@ -58701,7 +58701,7 @@ export interface operations {
                 variance?: boolean;
                 /** @description Only assets found at a place that is neither where they are registered nor above it. */
                 misplaced?: boolean;
-                /** @description Only unexpected assets that are checked out (found here although checked out, ED-54). */
+                /** @description Only unexpected assets that are checked out (found here although checked out). */
                 checked_out?: boolean;
                 /** @description Only items flagged for review. */
                 flagged?: boolean;
@@ -59393,7 +59393,7 @@ export interface operations {
                 };
             };
             426: components["responses"]["AppUpdateRequired"];
-            /** @description More than `SUPPORT_REQUESTS_PER_HOUR` (5) messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support. Codes: `too-many-requests`. */
+            /** @description More than 5 messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support. Codes: `too-many-requests`. */
             429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -59572,7 +59572,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description No permission, the plan allows no more login accounts (`plan-limit-reached`, only when an operator set a user limit), or a location-scoped role on a plan without location scoping (`plan-feature`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-limit-reached`, `plan-feature`. */
+            /** @description No permission, the plan allows no more login accounts (`plan-limit-reached`, only when your agreement sets a user limit), or a location-scoped role on a plan without location scoping (`plan-feature`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `plan-limit-reached`, `plan-feature`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -59688,7 +59688,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -59888,7 +59888,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -60099,7 +60099,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -60277,7 +60277,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
+            /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`). In the demo organisation: "The demo organisation's own login cannot be changed or deleted by someone else: a reset could not undo it." Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

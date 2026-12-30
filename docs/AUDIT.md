@@ -7655,6 +7655,26 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Given up / not covered:** a security fix younger than 14 days now needs a deliberate exception (founder's OK, one
   exact version, a removal date); Dependabot security updates for such a fix will fail CI until then.
 
+### B.161 Internal details out of the public material - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** deep audit 2026-12-30: the public API description carried hundreds of `ED-nnn` and requirement ids, notes on
+  who decided, the operator console and its cookie names, server setting names and tools; 18 public documentation files
+  carried ids and remarks; five guides still called released features "unreleased".
+- **Change:** the texts are rewritten at their source (`docs/engineering/tools/gen.mjs`; openapi.yaml, API.md, the
+  error catalogue, the Postman collection and the API client regenerated; only descriptions and examples changed, not
+  the structure). `publicContract` (API) and `publicSpec` (docs site) also drop the `operatorSession` and
+  `supportSession` schemes; `publicSpec` now prunes the components only the operator console used, as the API did.
+  The Postman collection is generated from the public contract (no operator requests). Guides and developer pages
+  cleaned (not `docs/guides/changelog.md`); the website's help pages drop `docs-site:hide` blocks.
+- **Tests:** `apps/api/src/openapi/public-contract.test.ts` (no internal pattern anywhere in the served contract; fails
+  on the earlier text) and `apps/docs/src/lib/public-material.test.ts` (rendered guides, developer pages, changelog,
+  the site's contract and Postman collection).
+- **Given up / not covered:** API field and value names that say "operator" (`operator_name`, `operator_signed_out`)
+  stay (a change would break clients). `docs/engineering/openapi.yaml` still holds the operator operations with their
+  descriptions, and the repository files themselves are not covered. The tests match patterns, not meaning: a weakness
+  or threshold described in plain words still needs a reader. Behaviour limits customers need (rate, plan and message
+  limits) stay documented.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

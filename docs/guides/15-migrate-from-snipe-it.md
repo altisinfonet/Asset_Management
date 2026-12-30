@@ -4,7 +4,7 @@ Bring everything from a running Snipe-IT into Axemtra with its address and an AP
 custom fields, people, locations, models and categories, licences with their seats and keys, accessories,
 consumables, maintenances, and (if you want) the check-out history and the files attached to assets. You see a dry run
 of the whole move before anything is written, and you can run it again later: it updates what it imported, it never
-creates it twice. Written for **version 0.5.2** (unreleased); no screenshots yet.
+creates it twice. Written for **version 0.5.2**; no screenshots yet.
 
 **Who can do it:** an **Administrator** of the whole organisation (permission `integration:manage`). Other roles, and
 an Administrator limited to one site (guide 6), do not see the Snipe-IT import.
@@ -15,11 +15,11 @@ an Administrator limited to one site (guide 6), do not see the Snipe-IT import.
    super user is simplest), open your name (top right) > **Manage API keys**, **Create new token**, give it a name
    such as "Axemtra" and copy the token (Snipe-IT shows it once).
 2. **Know the address** you open Snipe-IT at, for example `https://snipe.example.com` (with or without `/api/v1`).
-3. **Hosted Snipe-IT** allows 120 requests a minute; we keep to that. A **self-hosted** Snipe-IT may allow more (its
-   `API_THROTTLE_PER_MINUTE` and `MAX_RESULTS` settings): you can raise the rate of a saved connection.
+3. **Hosted Snipe-IT** allows 120 requests a minute; we keep to that. A **self-hosted** Snipe-IT may allow more (see its
+   own API settings): you can raise the rate of a saved connection.
 4. Axemtra never connects to private or internal network addresses (`10.x`, `192.168.x`, `localhost`, cloud
    metadata...). A Snipe-IT that is only reachable inside your network cannot be reached from the Cloud. (A
-   self-hosted installation of Axemtra can allow its own network: `OUTBOUND_PRIVATE_ALLOWLIST`.)
+   self-hosted installation of Axemtra can allow its own network.)
 
 ## 1. Connect
 

@@ -1,12 +1,12 @@
 # Reports, the dashboard and book value
 
-Version 0.5.3 (M5-RPT-01..04, decision ED-72). Who can do this: **Administrators**, **Asset managers** and
+Who can do this: **Administrators**, **Asset managers** and
 **Auditors** run and export reports; everyone sees the dashboard.
 
 ## Overview
 
 **Reports** in the menu opens the overview (since 2026-12-08). You do not see it without the right to run reports
-(Technicians and Viewers have none, founder decision 2026-12-08).
+(Technicians and Viewers have none).
 
 1. **Period** at the top: **Last 7 days**, **Last 30 days** (the default), **Last 90 days**, **Last 12 months** or
    **Custom** (a start and an end, at most two years, not after today; **Show**). The address keeps the period, so a

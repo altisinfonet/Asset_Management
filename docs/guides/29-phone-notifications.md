@@ -4,7 +4,7 @@ The Axemtra phone app can show a notification on your phone when something needs
 out to you, a loan is due or overdue, a file you uploaded was blocked. You choose whether this phone gets them, and
 which kinds you want.
 
-- Written for **version 0.8.5** (M6-MOBL-03, ED-95).
+- Written for **version 0.8.5**.
 - **Cloud only.** On a server without phone notifications the setting is not shown.
 - Everybody can turn it on for themselves; nobody can turn it on for somebody else.
 - No screenshots yet.

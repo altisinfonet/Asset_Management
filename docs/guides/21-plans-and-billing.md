@@ -3,12 +3,11 @@
 Every organisation is on a **plan**. The plan decides how many **active assets** you can have and a few features.
 This guide shows where to see your plan and what you use of it, what happens at the limit, and how to change plan.
 
-- Written for **version 0.7.0** (ED-85): plans since 0.6.1 (ED-77), files, the audit log and imports per plan since
-  0.6.6 (ED-81), and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
+- Written for **version 0.7.0**: plans since 0.6.1, files, the audit log and imports per plan since
+  0.6.6, and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
   payment provider your country uses (Razorpay in India; Cashfree can take them too from 0.7.1); the provider only
-  takes the payment. From 0.8.0 (ED-88) prices are shown in your currency and, where we work with more than one
-  payment company for your country, you choose which one takes the payment. On a test stack without a payment provider
-  in the operator console, **Change plan** cannot take a payment.
+  takes the payment. From 0.8.0 prices are shown in your currency and, where we work with more than one
+  payment company for your country, you choose which one takes the payment.
 
 ## The plans
 
@@ -31,7 +30,7 @@ This guide shows where to see your plan and what you use of it, what happens at 
 **Only active assets count.** An asset that is **retired** (a status of type Retired), **disposed of** or **archived**
 never counts. Consumables and accessory quantities never count either.
 
-**Every organisation starts on the Free plan; an operator sets another plan.** That includes organisations that existed
+**Every organisation starts on the Free plan.** That includes organisations that existed
 before plans: after the update they are on Free until we set their plan. There is no unlimited plan.
 
 ## Before you start

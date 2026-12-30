@@ -1,6 +1,6 @@
 # Connect a script or another system (the API)
 
-Version 0.5.5 (M5-API-03..05, decision ED-76). Who can do this: **Administrators** make API keys (permission
+Who can do this: **Administrators** make API keys (permission
 `apikey:manage`); anyone who writes the script needs only the key.
 
 Everything you can do in Axemtra on screen, a script can do too, through the **API** (the same one the web

@@ -4,8 +4,7 @@ Anyone can sign up from the sign-in page, then create an organisation on the **F
 unlimited users) or join an organisation that invited them. This guide shows the two steps, the email you confirm,
 what happens when you already have a Free organisation, and how a signed-in person creates another organisation.
 
-- Written for **version 0.6.2** (unreleased; ED-78 and its amendments of 2026-12-09). On the real service sign-up
-  opens at the Cloud launch; on a test stack it is open.
+- Written for **version 0.6.2**.
 - There is no sign-up in the phone app: sign up on the web, then sign in on the phone.
 - Since 0.8.7 you can also sign up with your **Google** or **Microsoft** account, when the service has
   them switched on: see [Sign up with Google or Microsoft](#sign-up-with-google-or-microsoft) below.

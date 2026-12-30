@@ -4,7 +4,7 @@ When you ask the Axemtra team for help, it is often quicker if they can see what
 they may, for how long and whether they may change anything. Nobody from our side can look into your organisation
 without it, everything they look at or do is recorded, and you can stop it at any time. This guide shows how.
 
-- Written for **version 0.6.6** (unreleased; ED-82).
+- Written for **version 0.6.6**.
 - Only an **Administrator** of the whole organisation can grant support access (Settings > Support access), signed
   in to the **web app**. An API key or the phone app cannot grant or revoke it, even with the permission to manage the
   organisation (since 0.8.2).

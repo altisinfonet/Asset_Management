@@ -1,6 +1,6 @@
 # The audit log
 
-Version 0.5.4 (M5-AUD-01/02, decision ED-73). Who can do this: **Administrators**, **Asset managers** and
+Who can do this: **Administrators**, **Asset managers** and
 **Auditors** read and export the audit log. Only an **Administrator** for the whole organisation changes how long
 entries are kept. Technicians, Viewers and anybody limited to some sites do not see it.
 

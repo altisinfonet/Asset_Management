@@ -1,6 +1,6 @@
 # Webhooks: tell another system when something changes
 
-Version 0.5.4 (M5-HOOK-01..03, decision ED-74). Who can do this: **Administrators** only (permission
+Who can do this: **Administrators** only (permission
 `webhook:manage`; a site-limited administrator does not have it).
 
 A **webhook** sends a short message to an address of yours (your helpdesk, a chat bot, a script) every time
@@ -29,7 +29,7 @@ normally a few seconds after the change. If you need the record as it is now, re
 1. **Settings > Webhooks > Add endpoint**.
 2. **Endpoint URL**: the `https://` address that receives the messages. Addresses inside a private network, the
    computer itself (`localhost`) or a cloud metadata address are refused. Plain `http://` works only for an address
-   the installation allows (self-hosted, `OUTBOUND_PRIVATE_ALLOWLIST`).
+   the installation allows (self-hosted only).
 3. **Description** (optional), then tick the **Events to send**.
 4. **Add endpoint**. The **signing secret** appears once. **Copy secret** and store it with your receiver now: you
    will not see it again. If you lose it, rotate it (below).

@@ -51,6 +51,18 @@ function refsIn(node, found) {
   return found;
 }
 
+// the sessions of our own staff (operator console, support session): no customer credential, so not published
+const STAFF_SCHEMES = ['operatorSession', 'supportSession'];
+
+function dropStaffSchemes(doc) {
+  for (const name of STAFF_SCHEMES) delete doc.components?.securitySchemes?.[name];
+  const owners = [doc, ...Object.values(doc.paths).flatMap((item) => METHODS.map((m) => item[m]))];
+  for (const owner of owners) {
+    if (!owner?.security) continue;
+    owner.security = owner.security.filter((r) => !STAFF_SCHEMES.some((name) => name in r));
+  }
+}
+
 /**
  * The contract the API serves at GET /v1/openapi.json: the whole contract without the operator console (the
  * operations marked `x-operator: true` or under /v1/operator/), which is our own staff's tool and not part of the
@@ -70,6 +82,7 @@ export function publicContract(source) {
     if (!METHODS.some((m) => item[m])) delete doc.paths[path];
   }
   if (Array.isArray(doc.tags)) doc.tags = doc.tags.filter((t) => usedTags.has(t.name));
+  dropStaffSchemes(doc);
 
   // keep a component only when something outside the components reaches it, directly or through another component
   const { components = {}, ...rest } = doc;

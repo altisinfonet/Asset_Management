@@ -266,7 +266,8 @@ refunded in full through the provider that took it (webhook `outcome: refunded`,
 with `cause: paid_twice`); it is never lost and never a second period.
 
 A failed charge: `past_due`, the next attempt after `BILLING_RETRY_HOURS` (48, then 72) while before the grace end; the
-payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried by the same job.
+payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried by the same job
+(`InvoiceService.catchUp`: a missing PDF until it is stored; since 0.8.14, AUDIT B.159, a failed mail for 7 days).
 
 ## 6. Invoices, credit notes and GST
 

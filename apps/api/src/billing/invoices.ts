@@ -32,6 +32,9 @@ import {
   type SupplyType,
 } from './gst.js';
 
+/** How long the renewal job tries again an invoice mail that failed (AUDIT B.159, M9). */
+const MAIL_RETRY_DAYS = 7;
+
 /** The supplier's details as printed (a snapshot is kept on every invoice). */
 export interface SupplierDetails {
   legal_name: string;
@@ -135,8 +138,9 @@ export interface InvoiceInput {
  * per financial year: the number is taken from `identity.invoice_series` INSIDE the transaction that records the
  * payment (the series row stays locked until it commits; a rolled-back transaction gives the number back), so the
  * series has no gap and no duplicate under concurrency. The PDF (pdfkit, embedded Noto fonts) is rendered after the commit,
- * stored under `tenants/<BILLING_DOCUMENTS_OWNER>/<year>/<id>.pdf` (no organisation's prefix) and mailed; a failed render or mail is retried by the
- * renewal job (`pdf_key` / `emailed_at` still empty) and the download renders it again when missing.
+ * stored under `tenants/<BILLING_DOCUMENTS_OWNER>/<year>/<id>.pdf` (no organisation's prefix) and mailed; a failed render is
+ * retried by the renewal job (`pdf_key` empty), a failed mail for `MAIL_RETRY_DAYS` days (`emailed_at` empty; AUDIT
+ * B.159), and the download renders it again when missing.
  */
 @Injectable()
 export class InvoiceService {
@@ -393,14 +397,25 @@ export class InvoiceService {
     }
   }
 
-  /** Invoices whose PDF or mail failed earlier (the renewal job). */
+  /**
+   * Invoices whose PDF or mail failed earlier (the renewal job): those without a stored PDF, and (AUDIT B.159, M9: the
+   * query read only `pdf_key`, so a mail that failed after the PDF was stored was never sent) those of the last
+   * `MAIL_RETRY_DAYS` days with a customer e-mail and no `emailed_at`, in a random order so a few addresses that keep
+   * failing never hold back the others. Answers how many were tried.
+   */
   async catchUp(limit = 20): Promise<number> {
     const rows = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<Array<{ id: string }>>`
-          select id::text as id from identity.billing_invoice
-           where pdf_key is null and created_at < now() - interval '5 minutes'
-           order by created_at limit ${limit}`,
+          (select id::text as id from identity.billing_invoice
+            where pdf_key is null and created_at < now() - interval '5 minutes'
+            order by created_at limit ${limit})
+          union
+          (select id::text as id from identity.billing_invoice
+            where pdf_key is not null and emailed_at is null and coalesce(customer->>'email', '') <> ''
+              and created_at < now() - interval '5 minutes'
+              and created_at > now() - make_interval(days => ${MAIL_RETRY_DAYS}::int)
+            order by random() limit ${limit})`,
     );
     for (const r of rows) await this.finish(r.id);
     return rows.length;

@@ -42,7 +42,8 @@ const COUNTRY = ROUTING_COUNTRY.recovery;
  *    debit that was asked for but whose answer was lost is never asked twice;
  *  - H4: an automatic refund is owed in the payment's own transaction and sent by the job when the process stopped
  *    right after the commit;
- *  - M1: an unfinished sign-up whose sweep stopped after its claim is finished and refunded (through billing_refund).
+ *  - M1: an unfinished sign-up whose sweep stopped after its claim is finished and refunded (through billing_refund);
+ *  - M9: an invoice whose mail failed (its PDF stored) is mailed by the job's catch-up.
  */
 describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
   `billing recovery (AUDIT B.159; ${mode})`,
@@ -53,6 +54,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
     let engine: BillingEngine;
     let op: OperatorClient;
     const sent: OutgoingMail[] = [];
+    /** The mail server refuses everything while true (M9). */
+    let mailDown = false;
 
     beforeAll(async () => {
       ({ app } = await startApp({
@@ -66,6 +69,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       engine = app.get(BillingEngine);
       const transport = app.get<MailTransport>(MAIL_TRANSPORT);
       vi.spyOn(transport, 'deliver').mockImplementation(async (mail: OutgoingMail) => {
+        if (mailDown) throw new Error('the mail server is down');
         sent.push(mail);
         return { messageId: `m-${sent.length}` };
       });
@@ -387,6 +391,41 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       // a second run does nothing
       expect(await app.get(UnfinishedSignupsSweep).run(new Date(), { only: [subId] })).toEqual([]);
       expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
+    });
+
+    // -------------------------------------------------------------- M9: invoice mails tried again
+
+    it('M9: an invoice whose mail failed after its PDF was stored is mailed by the catch-up, once', async () => {
+      const t = await freeOrg('rc-invoice-mail');
+      mailDown = true;
+      try {
+        await onPlan(t);
+      } finally {
+        mailDown = false;
+      }
+      const invoice = async () =>
+        (
+          await ownerSql(
+            `select id::text as id, number, pdf_key, emailed_at from identity.billing_invoice
+              where tenant_id = $1 and kind = 'invoice'`,
+            [t.tenantId],
+          )
+        ).rows[0];
+      const before = await invoice();
+      expect(before.pdf_key).not.toBeNull();
+      expect(before.emailed_at).toBeNull();
+      // the next run, more than 5 minutes later
+      await ownerSql(
+        `update identity.billing_invoice set created_at = now() - interval '10 minutes' where id = $1`,
+        [before.id],
+      );
+      const mailedNow = () => sent.filter((m) => m.subject.includes(before.number)).length;
+      expect(mailedNow()).toBe(0);
+      await engine.invoices.catchUp(1000);
+      expect(mailedNow()).toBe(1);
+      expect((await invoice()).emailed_at).not.toBeNull();
+      await engine.invoices.catchUp(1000);
+      expect(mailedNow()).toBe(1);
     });
   },
 );

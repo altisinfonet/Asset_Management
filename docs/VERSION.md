@@ -64,6 +64,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **Price increase notices** (AUDIT B.159): each subscription's notice of a price increase is recorded (migration
   1121); a notice that failed to send is sent again by the hourly job, every subscription is told (no limit), and the
   higher price applies only to renewals starting 30 days or more after that subscription's own notice was mailed.
+- **Invoice e-mails** (AUDIT B.159): an invoice or credit note whose e-mail failed is sent again by the hourly job
+  (for 7 days); before, only one whose PDF had failed was.
 
 ### Security
 

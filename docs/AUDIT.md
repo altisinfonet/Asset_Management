@@ -7702,6 +7702,10 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   subscription's notice is unsent, not yet written, or younger than 30 days at the period start. An unsent notice of an
   increase superseded by a newer one is replaced by the newer one's. Roles: `app_identity` SELECT, INSERT, UPDATE;
   `app_retention` SELECT, DELETE (the organisation's purge).
+- **M9, invoice mails:** the class comment promised that the renewals job mails again an invoice whose mail failed,
+  but `InvoiceService.catchUp` picked only invoices without a stored PDF, so a mail that failed after the PDF was
+  stored was never sent. Now it also takes invoices of the last 7 days with a customer e-mail and no `emailed_at`
+  (in a random order, so addresses that keep failing never hold back the others).
 - **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): H2, a renewal that threw is charged an hour
   later; a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. H1, Cancel
   organisation cancels the subscription at the period end and nothing is charged, Undo cancel keeps it cancelled; a
@@ -7709,7 +7713,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   is live, the job without `endBilling` fails for it, with it the mandate is cancelled at the provider and the
   organisation purged. H4, a renewal debited after Cancel whose refund was cut off right after the commit is refunded
   by the renewals job once, with its credit note and one audit entry. M1, an unfinished sign-up claimed by a sweep that
-  stopped is refunded by the next run through `billing_refund`. H3 (`prices.e2e.test.ts`, `prices.test.ts`): a notice
+  stopped is refunded by the next run through `billing_refund`. M9, an invoice whose mail failed is mailed by the
+  catch-up, once. H3 (`prices.e2e.test.ts`, `prices.test.ts`): a notice
   whose mail failed keeps the old price past the list's date, is sent by the job's next try, and the new price applies
   from 30 days after that mail; the unit cases of `noticedRenewalAmount`. All failed before the change. The existing billing
   suites (location refusals, the GST of an export, expired checkouts, debits after Cancel, unfinished sign-ups) pass

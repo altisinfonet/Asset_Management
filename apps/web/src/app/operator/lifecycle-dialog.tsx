@@ -50,7 +50,7 @@ const COPY = {
 /**
  * M6-TOPS-02 (ED-94): "Cancel organisation...", "Undo cancel...", "Legal hold..." and "Lift legal
  * hold..." of the operator console. A reason is required to cancel and to put on hold (it goes to
- * the operator audit log); cancelling also takes the days until the deletion (7 to 365, empty:
+ * the operator audit log); cancelling also takes the days until the deletion (30 to 365, empty:
  * the server default).
  */
 export function LifecycleDialog({
@@ -97,7 +97,7 @@ export function LifecycleDialog({
     let retention: number | undefined;
     if (mode === 'cancel' && days.trim()) {
       retention = Number(days.trim());
-      if (!Number.isInteger(retention) || retention < 7 || retention > 365) {
+      if (!Number.isInteger(retention) || retention < 30 || retention > 365) {
         found.days = t('operator.organisations.lifecycle.retentionDaysInvalid');
       }
     }

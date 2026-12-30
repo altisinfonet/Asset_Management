@@ -283,7 +283,10 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
       const make = () =>
         new Scheduler({
           queue: runtime.queue,
-          controlPlane: { listActiveTenants: async () => tenants as never },
+          controlPlane: {
+            listActiveTenants: async () => tenants as never,
+            listTenantsNotBeingDeleted: async () => tenants as never,
+          },
           logger: silent,
           producers,
           now: () => Date.now(),

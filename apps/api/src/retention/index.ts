@@ -36,6 +36,7 @@ export {
   eraseDueAccounts,
   erasePerson,
   eraseRequestedPeople,
+  type ErasureRunResult,
   erasedEmail,
   type ErasePersonResult,
 } from './person-erasure.js';

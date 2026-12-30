@@ -56,6 +56,11 @@ export interface QueueDefinition {
    * and one running per `singletonKey`.
    */
   policy?: 'standard' | 'stately';
+  /**
+   * A tenant queue whose jobs also run while the organisation is suspended (or cancelled): the sweeps that keep a
+   * retention promise, such as deleting expired export files. Never for an organisation that is being purged.
+   */
+  runsWhileSuspended?: boolean;
 }
 
 export const DEAD_LETTER_QUEUE = 'dead-letter';
@@ -228,6 +233,7 @@ export const QUEUES = {
   'export.sweep': {
     name: 'export.sweep',
     tenantScoped: true,
+    runsWhileSuspended: true,
     priorityClass: 'scheduled',
     runsIn: 'worker',
     retryLimit: 1,
@@ -258,6 +264,7 @@ export const QUEUES = {
   'data_export.sweep': {
     name: 'data_export.sweep',
     tenantScoped: true,
+    runsWhileSuspended: true,
     priorityClass: 'scheduled',
     runsIn: 'worker',
     retryLimit: 1,

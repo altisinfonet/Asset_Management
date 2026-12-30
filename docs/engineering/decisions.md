@@ -5416,6 +5416,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     new status value: every refusal of a suspension applies unchanged (sign-in, sessions, phone tokens, API keys:
     `403 tenant-inactive`; jobs skipped; the scheduler fans out to active organisations only). Its data is kept until
     `purge_after`. Reactivate is refused while cancelled (`409`).
+    *Amended 2026-12-30 (B.162):* `retention_days` is 30 to 365, the setting at least 30, and the purge never runs less
+    than 30 days after the cancellation (the Privacy policy and Terms say 30); the `export.sweep` and `data_export.sweep`
+    jobs also run while an organisation is suspended.
   - **Undo cancel** (`POST .../undo-cancel`) clears the cancellation and returns to the status before it (`active`,
     or still `suspended`), until the purge has started (`pending_deletion`: `409`). Both actions are audited in the
     operator audit (`operator.organisation.cancel`, `operator.organisation.cancel_undone`), refusals too.

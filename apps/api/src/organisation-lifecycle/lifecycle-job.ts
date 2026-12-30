@@ -1,3 +1,4 @@
+import { MIN_CANCEL_RETENTION_DAYS } from '../config/env.js';
 import type { StorageAdapter } from '../ports/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { purgeTenant } from '../retention/index.js';
@@ -12,7 +13,10 @@ export interface LifecycleRunResult {
   noticed: string[];
   /** Organisations purged. */
   purged: string[];
-  /** Purges that failed (the next run tries again; the organisation stays `pending_deletion`, refused everywhere). */
+  /**
+   * Organisations whose notice or purge failed; the others are still handled and the next run tries again (one whose
+   * purge stopped half way stays `pending_deletion`, refused everywhere).
+   */
   failed: Array<{ slug: string; error: string }>;
 }
 
@@ -50,6 +54,8 @@ interface DueRow {
  *     by `purgeTenant` (every row, file, sign-in, the directory and the lifecycle rows; the operator audit
  *     `operator.organisation.purged` and the tombstone in the same transaction). A purge that failed half way left the
  *     organisation `pending_deletion` and is simply run again on the next day.
+ * Never purges an organisation less than {@link MIN_CANCEL_RETENTION_DAYS} days after its cancellation, whatever its
+ * stored purge day says (the Privacy policy and Terms promise 30 days).
  * Never touches an organisation that is not cancelled, or one under a legal hold. Idempotent: a second run the same
  * day finds nothing to do.
  */
@@ -58,58 +64,69 @@ export async function runOrganisationLifecycle(
 ): Promise<LifecycleRunResult> {
   const now = (deps.now ?? (() => new Date()))();
   const result: LifecycleRunResult = { noticed: [], purged: [], failed: [] };
+  const fail = (slug: string, err: unknown) =>
+    result.failed.push({ slug, error: err instanceof Error ? err.message : String(err) });
+  /** The latest cancellation that may be purged now. */
+  const cancelledBefore = new Date(now.getTime() - MIN_CANCEL_RETENTION_DAYS * DAY_MS);
+  const floorHours = MIN_CANCEL_RETENTION_DAYS * 24;
   const horizon = new Date(now.getTime() + deps.noticeDays * DAY_MS);
 
   // 1. the last notice
   const toNotify = await deps.retention.withPreTenantTx(
     (trx) => trx.$queryRaw<DueRow[]>`
-      select l.tenant_id::text as tenant_id, d.slug, l.cancelled_at, l.purge_after
+      select l.tenant_id::text as tenant_id, d.slug, l.cancelled_at,
+             greatest(l.purge_after, l.cancelled_at + make_interval(hours => ${floorHours}::int)) as purge_after
         from identity.tenant_lifecycle l
         join identity.tenant_directory d on d.tenant_id = l.tenant_id
        where l.cancelled_at is not null and not l.legal_hold and l.purge_notice_at is null
-         and d.status = 'suspended' and l.purge_after <= ${horizon}
+         and d.status = 'suspended'
+         and greatest(l.purge_after, l.cancelled_at + make_interval(hours => ${floorHours}::int)) <= ${horizon}
        order by l.purge_after`,
   );
   for (const row of toNotify) {
-    // the full notice period from now on, never less
-    const purgeAfter = new Date(Math.max(row.purge_after.getTime(), horizon.getTime()));
-    const claimed = await deps.retention.withPreTenantTx(
-      (trx) => trx.$executeRaw`
-        update identity.tenant_lifecycle
-           set purge_notice_at = ${now}, purge_after = ${purgeAfter}, updated_at = now()
-         where tenant_id = ${row.tenant_id}::uuid and cancelled_at = ${row.cancelled_at}
-           and purge_notice_at is null and not legal_hold`,
-    );
-    if (claimed === 0) continue;
-    let mails: { recipients: number; sent: number };
     try {
-      mails = await deps.notify(row.tenant_id, { cancelledAt: row.cancelled_at, purgeAfter });
-    } catch {
-      mails = { recipients: 1, sent: 0 };
-    }
-    if (mails.recipients > 0 && mails.sent === 0) {
-      // nobody was told: not a notice; tried again on the next run (the purge waits for it)
+      // the full notice period from now on, never less
+      const purgeAfter = new Date(Math.max(row.purge_after.getTime(), horizon.getTime()));
+      const claimed = await deps.retention.withPreTenantTx(
+        (trx) => trx.$executeRaw`
+          update identity.tenant_lifecycle
+             set purge_notice_at = ${now}, purge_after = ${purgeAfter}, updated_at = now()
+           where tenant_id = ${row.tenant_id}::uuid and cancelled_at = ${row.cancelled_at}
+             and purge_notice_at is null and not legal_hold`,
+      );
+      if (claimed === 0) continue;
+      let mails: { recipients: number; sent: number };
+      try {
+        mails = await deps.notify(row.tenant_id, { cancelledAt: row.cancelled_at, purgeAfter });
+      } catch {
+        mails = { recipients: 1, sent: 0 };
+      }
+      if (mails.recipients > 0 && mails.sent === 0) {
+        // nobody was told: not a notice; tried again on the next run (the purge waits for it)
+        await deps.retention.withPreTenantTx(
+          (trx) => trx.$executeRaw`
+            update identity.tenant_lifecycle set purge_notice_at = null, updated_at = now()
+             where tenant_id = ${row.tenant_id}::uuid and purge_notice_at = ${now}`,
+        );
+        result.failed.push({ slug: row.slug, error: 'the last notice could not be mailed' });
+        continue;
+      }
+      const detail = {
+        slug: row.slug,
+        purge_after: purgeAfter.toISOString(),
+        recipients: mails.recipients,
+        mails: mails.sent,
+      };
       await deps.retention.withPreTenantTx(
         (trx) => trx.$executeRaw`
-          update identity.tenant_lifecycle set purge_notice_at = null, updated_at = now()
-           where tenant_id = ${row.tenant_id}::uuid and purge_notice_at = ${now}`,
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
+          values (${uuidv7()}::uuid, 'operator.organisation.purge_notice', 'succeeded', null, 'scheduler',
+                  ${row.tenant_id}::uuid, ${JSON.stringify(detail)}::jsonb)`,
       );
-      result.failed.push({ slug: row.slug, error: 'the last notice could not be mailed' });
-      continue;
+      result.noticed.push(row.slug);
+    } catch (err) {
+      fail(row.slug, err);
     }
-    const detail = {
-      slug: row.slug,
-      purge_after: purgeAfter.toISOString(),
-      recipients: mails.recipients,
-      mails: mails.sent,
-    };
-    await deps.retention.withPreTenantTx(
-      (trx) => trx.$executeRaw`
-        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
-        values (${uuidv7()}::uuid, 'operator.organisation.purge_notice', 'succeeded', null, 'scheduler',
-                ${row.tenant_id}::uuid, ${JSON.stringify(detail)}::jsonb)`,
-    );
-    result.noticed.push(row.slug);
   }
 
   // 2. the purge
@@ -120,33 +137,32 @@ export async function runOrganisationLifecycle(
         join identity.tenant_directory d on d.tenant_id = l.tenant_id
        where l.cancelled_at is not null and not l.legal_hold and l.purge_notice_at is not null
          and d.status in ('suspended', 'pending_deletion') and l.purge_after <= ${now}
+         and l.cancelled_at <= ${cancelledBefore}
        order by l.purge_after`,
   );
   for (const row of due) {
-    const claimed = await deps.retention.withPreTenantTx(async (trx) => {
-      const locked = await trx.$queryRaw<Array<{ ok: boolean }>>`
-        select true as ok from identity.tenant_lifecycle
-         where tenant_id = ${row.tenant_id}::uuid and cancelled_at is not null and not legal_hold
-           and purge_notice_at is not null and purge_after <= ${now}
-           for update`;
-      if (locked.length === 0) return false;
-      await trx.$executeRaw`
-        update identity.tenant_directory set status = 'pending_deletion'
-         where tenant_id = ${row.tenant_id}::uuid and status = 'suspended'`;
-      return true;
-    });
-    if (!claimed) continue;
     try {
+      const claimed = await deps.retention.withPreTenantTx(async (trx) => {
+        const locked = await trx.$queryRaw<Array<{ ok: boolean }>>`
+          select true as ok from identity.tenant_lifecycle
+           where tenant_id = ${row.tenant_id}::uuid and cancelled_at is not null and not legal_hold
+             and purge_notice_at is not null and purge_after <= ${now}
+             and cancelled_at <= ${cancelledBefore}
+             for update`;
+        if (locked.length === 0) return false;
+        await trx.$executeRaw`
+          update identity.tenant_directory set status = 'pending_deletion'
+           where tenant_id = ${row.tenant_id}::uuid and status = 'suspended'`;
+        return true;
+      });
+      if (!claimed) continue;
       await purgeTenant(
         { retention: deps.retention, storage: deps.storage },
         { slug: row.slug, confirm: row.slug, actor: { subject: 'scheduler' } },
       );
       result.purged.push(row.slug);
     } catch (err) {
-      result.failed.push({
-        slug: row.slug,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      fail(row.slug, err);
     }
   }
   return result;

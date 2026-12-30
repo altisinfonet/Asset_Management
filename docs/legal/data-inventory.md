@@ -272,7 +272,7 @@ organisation's records.
 | Server request logs | 30 days (proposal) | log rotation of the Cloud set-up (not in the application) |
 | Deleted files | soon after deletion | `attachment.purge` |
 | Oldest files of an organisation over its storage for 12 months (**switched off**, to confirm with the lawyer) | from the removal day: 12 months after going over, at least 30 days after the first warning | `plan.storage-cleanup` (daily, worker; ED-94) |
-| A cancelled organisation (**window to confirm with the lawyer**) | 30 days after cancelling by default (7-365, the operator chooses), never less than 7 days after the last notice | `tenant.lifecycle` (daily, scheduler; section 4.3) |
+| A cancelled organisation (**window to confirm with the lawyer**) | 30 days after cancelling by default (30-365, the operator chooses), never less than 7 days after the last notice | `tenant.lifecycle` (daily, scheduler; section 4.3) |
 | Outgoing mail content | when sent | cleared in `mail_outbox` |
 | Usage counts per organisation (no personal data) | hours 30 days, days 13 months | `usage.rollup` (hourly) |
 
@@ -314,7 +314,7 @@ Runs as the separate retention database role, in one transaction, recorded in th
 
 - **Cancel organisation** (operator console, since 0.8.5, ED-94): the organisation is suspended at once (nobody can
   sign in), its data is kept, and its Administrators are emailed the deletion day (default **30 days** later,
-  `ORGANISATION_CANCEL_RETENTION_DAYS`; the operator may choose 7-365) and how to get their data: by writing to
+  `ORGANISATION_CANCEL_RETENTION_DAYS`; the operator may choose 30-365) and how to get their data: by writing to
   support, who sends the full data export archive (`tenant:export`). **7 days before** they get a last email. On the
   day the scheduler's daily `tenant.lifecycle` job purges it as below (never before the last email went out; a late
   email moves the day). Until then the operator can **undo** the cancellation. **The 30-day window is to confirm with

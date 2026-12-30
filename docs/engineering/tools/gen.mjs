@@ -7462,7 +7462,7 @@ S_.Me.required.push('mfa_policy');
 
   S_.OperatorCancel = obj({
     reason: str({ minLength: 1, maxLength: 500, description: 'Required; recorded in the operator audit log.' }),
-    retention_days: int({ minimum: 7, maximum: 365, description: 'Days until the purge; default the server\'s `ORGANISATION_CANCEL_RETENTION_DAYS` (30).' }),
+    retention_days: int({ minimum: 30, maximum: 365, description: 'Days until the purge; default the server\'s `ORGANISATION_CANCEL_RETENTION_DAYS` (30).' }),
   }, ['reason'], { additionalProperties: false });
   S_.OperatorLegalHold = obj({
     hold: bool({ description: '`true` puts the organisation on legal hold, `false` lifts it.' }),
@@ -7471,7 +7471,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/organisations/{id}/cancel', 'post', {
     tag: 'Operator', id: 'cancelOperatorOrganisation', summary: 'Cancel an organisation (purged after the window)', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: '[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).',
+    description: '[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 30 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).',
     body: jsonBody(S('OperatorCancel'), true, { reason: 'Customer asked to close the account (ticket 4711).' }),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is already cancelled, or it is being deleted.' }, 422: OP_422 },
     success: { 200: okResp(200, 'The organisation, now cancelled.', S('OperatorOrganisation'), { replay: false }) },

@@ -1,5 +1,6 @@
 import { isCountryCode } from '@assettracker/schemas';
 import { z } from 'zod';
+import { MIN_CANCEL_RETENTION_DAYS } from '../config/env.js';
 import { OPERATOR_ACTIONS } from './operator-actions.js';
 
 // ---- ED-85: payment providers and routing rules
@@ -141,7 +142,7 @@ export type StatusChangeBody = z.infer<typeof statusChangeSchema>;
 export const cancelOrganisationSchema = z
   .object({
     reason: z.string().trim().min(1).max(500),
-    retention_days: z.number().int().min(7).max(365).optional(),
+    retention_days: z.number().int().min(MIN_CANCEL_RETENTION_DAYS).max(365).optional(),
   })
   .strict();
 export type CancelOrganisationBody = z.infer<typeof cancelOrganisationSchema>;

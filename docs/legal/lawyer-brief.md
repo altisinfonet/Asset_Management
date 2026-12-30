@@ -126,7 +126,7 @@ Questions on roles are in section 7.
   deleted; can be lifted. There is **no automatic suspension** for non-payment (4.2).
 - **Deleting an organisation** (since 0.8.5, ED-94): we **cancel** it in the operator console (on the customer's
   request or when the contract ended); it is suspended at once, its data kept for **30 days** by default (we may choose
-  7-365), its Administrators are emailed the day and how to get their data (they write to support; we send the full
+  30-365), its Administrators are emailed the day and how to get their data (they write to support; we send the full
   export), and emailed again **7 days before**. On the day it is deleted automatically: every record, file and
   sign-in; kept: invoices (statutory), our audit record of the cancellation and the purge, and a tombstone without
   personal data (hashes of the slug and name, dates, counts), kept indefinitely. Until the day we can undo the

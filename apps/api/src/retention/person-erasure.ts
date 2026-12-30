@@ -484,17 +484,30 @@ async function deleteSignIn(
   }
 }
 
+/** What one erasure run did; `refused` and `failed` rows stay and are tried again on the next run. */
+export interface ErasureRunResult {
+  erased: ErasePersonResult[];
+  refused: Array<{ id: string; reason: string }>;
+  /** Unexpected errors (storage, database); `id` is the deletion or erasure request (the organisation: its list). */
+  failed: Array<{ id: string; reason: string }>;
+}
+
+const failure = (id: string, err: unknown) => ({
+  id,
+  reason: err instanceof Error ? err.message : String(err),
+});
+
 /**
  * ED-80: the scheduler's `account.deletion-erase` job: every login whose deletion's grace has passed is erased
  * (one organisation transaction each, {@link eraseDeletedAccount}). A refusal (a full data export running, the
- * organisation being purged) leaves the row for the next run and is reported; other errors propagate (the job
- * retries). The due rows are read from the control-plane table (no tenant context needed: it holds ids only).
+ * organisation being purged) leaves the row for the next run and is reported; any other error is that row's alone: it
+ * is returned in `failed`, the rows after it are still erased, and the next run tries it again. The due rows are read from the control-plane table (no tenant context needed: it holds ids only).
  */
 export async function eraseDueAccounts(
   deps: Deps,
   actor: RetentionActor,
   now: Date = new Date(),
-): Promise<{ erased: ErasePersonResult[]; refused: Array<{ id: string; reason: string }> }> {
+): Promise<ErasureRunResult> {
   const due = await deps.retention.withPreTenantTx(
     (trx) =>
       trx.$queryRaw<Array<{ id: string; tenant_id: string; user_id: string }>>`
@@ -505,18 +518,19 @@ export async function eraseDueAccounts(
        limit 200`,
   );
   const erased: ErasePersonResult[] = [];
-  const refused: Array<{ id: string; reason: string }> = [];
+  const refused: ErasureRunResult['refused'] = [];
+  const failed: ErasureRunResult['failed'] = [];
   for (const row of due) {
     try {
       erased.push(
         await eraseDeletedAccount(deps, { tenantId: row.tenant_id, userId: row.user_id, actor }),
       );
     } catch (err) {
-      if (!(err instanceof RetentionRefusedError)) throw err;
-      refused.push({ id: row.id, reason: err.message });
+      if (err instanceof RetentionRefusedError) refused.push({ id: row.id, reason: err.message });
+      else failed.push(failure(row.id, err));
     }
   }
-  return { erased, refused };
+  return { erased, refused, failed };
 }
 
 /**
@@ -531,7 +545,7 @@ export async function eraseRequestedPeople(
   deps: Deps,
   actor: RetentionActor,
   onlyTenantId?: string,
-): Promise<{ erased: ErasePersonResult[]; refused: Array<{ id: string; reason: string }> }> {
+): Promise<ErasureRunResult> {
   const tenants = onlyTenantId
     ? [{ id: onlyTenantId }]
     : await deps.retention.withPreTenantTx(
@@ -540,15 +554,22 @@ export async function eraseRequestedPeople(
            where status <> 'pending_deletion' order by tenant_id`,
       );
   const erased: ErasePersonResult[] = [];
-  const refused: Array<{ id: string; reason: string }> = [];
+  const refused: ErasureRunResult['refused'] = [];
+  const failed: ErasureRunResult['failed'] = [];
   for (const t of tenants) {
-    const requests = await deps.retention.withTenantTx(
-      { tenantId: t.id },
-      (trx) =>
-        trx.$queryRaw<Array<{ id: string; person_id: string; requested_by: string }>>`
-        select id::text as id, person_id::text as person_id, requested_by::text as requested_by
-          from app.person_erasure order by created_at limit 100`,
-    );
+    let requests: Array<{ id: string; person_id: string; requested_by: string }>;
+    try {
+      requests = await deps.retention.withTenantTx(
+        { tenantId: t.id },
+        (trx) =>
+          trx.$queryRaw<typeof requests>`
+          select id::text as id, person_id::text as person_id, requested_by::text as requested_by
+            from app.person_erasure order by created_at limit 100`,
+      );
+    } catch (err) {
+      failed.push(failure(t.id, err));
+      continue;
+    }
     for (const r of requests) {
       try {
         erased.push(
@@ -574,16 +595,23 @@ export async function eraseRequestedPeople(
           ),
         );
       } catch (err) {
-        if (!(err instanceof RetentionRefusedError)) throw err;
+        if (!(err instanceof RetentionRefusedError)) {
+          failed.push(failure(r.id, err));
+          continue;
+        }
         refused.push({ id: r.id, reason: err.message });
         if (/has a login/.test(err.message)) {
-          await deps.retention.withTenantTx(
-            { tenantId: t.id },
-            (trx) => trx.$executeRaw`delete from app.person_erasure where id = ${r.id}::uuid`,
-          );
+          try {
+            await deps.retention.withTenantTx(
+              { tenantId: t.id },
+              (trx) => trx.$executeRaw`delete from app.person_erasure where id = ${r.id}::uuid`,
+            );
+          } catch (deleteErr) {
+            failed.push(failure(r.id, deleteErr));
+          }
         }
       }
     }
   }
-  return { erased, refused };
+  return { erased, refused, failed };
 }

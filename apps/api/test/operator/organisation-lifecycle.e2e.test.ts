@@ -148,7 +148,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(kept).toBeGreaterThan(0);
       // a reason is required
       expect((await cancel(t, {})).status).toBe(422);
-      expect((await cancel(t, { reason: 'x', retention_days: 3 })).status).toBe(422);
+      expect((await cancel(t, { reason: 'x', retention_days: 29 })).status).toBe(422);
 
       const before = Date.now();
       const res = await cancel(t, { reason: 'Customer closed the account' });
@@ -190,7 +190,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
 
     it('undo cancel: back to active (or still suspended when it was suspended before); 409 when not cancelled', async () => {
       const t = await createTenant(app, tenancy, 'lcUndo');
-      expect((await cancel(t, { reason: 'trial ended', retention_days: 7 })).status).toBe(200);
+      expect((await cancel(t, { reason: 'trial ended', retention_days: 30 })).status).toBe(200);
       const undone = await op.post(`/v1/operator/organisations/${t.tenantId}/undo-cancel`, {
         reason: 'customer came back',
       });
@@ -218,7 +218,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(
         (await op.post(`/v1/operator/organisations/${suspendedOnly.tenantId}/suspend`)).status,
       ).toBe(200);
-      const res = await cancel(t, { reason: 'closing', retention_days: 10 });
+      const res = await cancel(t, { reason: 'closing', retention_days: 40 });
       expect(res.status, res.raw).toBe(200);
       const purgeAfter = new Date(res.body.cancellation.purge_after as string);
       const mailed = mailsTo(t.adminEmail).length;
@@ -298,7 +298,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
 
     it('a late notice moves the purge day: never less notice than promised; an unsent mail is tried again', async () => {
       const t = await createTenant(app, tenancy, 'lcLate');
-      const res = await cancel(t, { reason: 'closing', retention_days: 7 });
+      const res = await cancel(t, { reason: 'closing', retention_days: 30 });
       const purgeAfter = new Date(res.body.cancellation.purge_after as string);
       // the scheduler was down: the first run is two days after the purge day, and the mail fails
       const late = new Date(purgeAfter.getTime() + 2 * DAY);
@@ -342,7 +342,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       });
       expect(held.status, held.raw).toBe(200);
       expect(held.body.legal_hold).toMatchObject({ reason: 'Litigation' });
-      const res = await cancel(t, { reason: 'closing', retention_days: 7 });
+      const res = await cancel(t, { reason: 'closing', retention_days: 30 });
       expect(res.status, res.raw).toBe(200);
       const purgeAfter = new Date(res.body.cancellation.purge_after as string);
 

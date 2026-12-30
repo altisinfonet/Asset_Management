@@ -65,3 +65,11 @@ docs/COOLIFY-SETUP.md
 # scripts/ci/local-full.sh
 /sbom/
 /apps/api/e2e-*.json
+
+# Local-only founder files: secrets and private notes. Never commit (the repository is public).
+docs/at_stuff.txt
+docs/issues.txt
+docs/reports/
+docs/CLIENT-REQUIREMENTS.md
+docs/trackrova.md
+docs/V1-REMAINING.md

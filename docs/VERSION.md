@@ -44,6 +44,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.14)
+
+### Fixed
+
+### Security
+
+- **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning
+  files) are in `.gitignore`, so they cannot be committed by accident (deep audit, 2026-12-30).
+
 ## 0.8.13 - 2026-12-29 - Final Privacy policy and Terms, the company CIN, Slack and Teams alerts, the receiver's confirmation, the sales demo
 
 - **Build pipeline:** quick checks on every push; the long test jobs and the images on release tags or by hand, or

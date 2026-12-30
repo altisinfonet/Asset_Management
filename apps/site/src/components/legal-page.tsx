@@ -36,7 +36,9 @@ export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' 
     <>
       <PageHeader title={t(`${page}.title`)} lead={t(`${page}.lead`)}>
         <p className="mt-4 text-sm text-muted" data-testid="legal-updated">
-          {t('legal.lastUpdated', { date: t('legal.updatedDate') })}
+          {t('legal.lastUpdated', {
+            date: t(page === 'privacy' ? 'legal.privacyUpdatedDate' : 'legal.updatedDate'),
+          })}
         </p>
         {lang === 'en' ? null : (
           <p className="mt-2 max-w-2xl text-sm text-muted" data-testid="legal-binding-note">

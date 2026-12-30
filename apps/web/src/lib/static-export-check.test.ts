@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  checkBuilt,
   checkMockEnv,
   scanForMockCode,
   scanSource,
@@ -128,5 +129,15 @@ describe('mock API must not reach the production export', () => {
       '_next/static/chunks/mocks.js',
       'mockServiceWorker.js',
     ]);
+  });
+});
+
+describe('the design gallery stays out of the production export (AUDIT B.166)', () => {
+  it('fails a build whose out/ has the /ui page, and passes one without', () => {
+    write('out/index.html', '<html></html>');
+    write('out/404.html', '<html></html>');
+    expect(checkBuilt(root)).toEqual([]);
+    write('out/ui/index.html', '<html></html>');
+    expect(checkBuilt(root).map((v) => v.rule)).toEqual(['dev-page-in-export']);
   });
 });

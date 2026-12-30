@@ -7810,6 +7810,29 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   text was not changed. The e2e suite shares one database: the new test writes its aged invoices in an invoice series
   of its own (1998-99) so the current series stays without gaps.
 
+### B.166 Website and web app items of the deep audit - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Privacy policy and Cloudflare:** section 5 said Cloudflare was "the network in front of our websites"; only the DNS
+  is there, not proxied (founder 2026-12-30: change the sentence). It now names file and backup storage (R2) and DNS,
+  in 7 languages (machine drafts, English binding). The policy has its own date, `legal.privacyUpdatedDate`
+  (30 December 2026); the Terms keep 29 December.
+- **No way to report a weakness:** the Security page now has a "Report a security issue" section with
+  `security@axemtra.com` (`securityEmail` in `site.config.ts`), in place of the one sentence naming the support
+  address, and the site export has `/.well-known/security.txt` (expires 2027-12-30; a unit test fails after that date).
+- **Bengali digits:** one in `operatorSettings.general.cinInvalid`; `scripts/ci/i18n-check.mjs` now refuses
+  U+09E6-09EF in Bengali catalogues.
+- **`/ui` in production:** the page is `app/ui/page.gallery.tsx`, a page extension only under `next dev` and
+  `build:mock` (the axe tests use it); `check-static-export.mjs --built` fails on `out/ui`.
+- **Toast over a button** (the flaky `repairs.spec.ts` "started and cancelled"): a drawer's footer reports its height
+  (`--toast-clearance`) and the toasts sit above it.
+- **Tests:** new cases in `site-languages.test.tsx`, `security-txt.test.ts`, `no-hardcoded-brand.test.ts`,
+  `site.spec.ts`, `i18n-check.test.ts`, `static-export-check.test.ts`, `components.test.tsx` and `repairs.spec.ts`
+  (failed before the change).
+- **Open:** the founder creates the `security@` address before the release is deployed (FOUNDER-TODO section 2). The
+  Terms still name the support address for security reports (legal text, unchanged). Data processing terms are still
+  not published (a lawyer task, FOUNDER-TODO). Dialog footers (not drawers) can still be under a toast on a very small
+  screen.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

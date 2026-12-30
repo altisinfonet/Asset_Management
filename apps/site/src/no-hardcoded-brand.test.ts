@@ -25,6 +25,7 @@ describe('brand facts come only from site.config.ts', () => {
     ['product name', DEFAULT_SITE_CONFIG.productName],
     ['domain', DEFAULT_SITE_CONFIG.domain],
     ['support email', DEFAULT_SITE_CONFIG.supportEmail],
+    ['security email', DEFAULT_SITE_CONFIG.securityEmail],
     ['company name', DEFAULT_SITE_CONFIG.companyName],
     ['company CIN', DEFAULT_SITE_CONFIG.companyCin],
     ['app URL', DEFAULT_SITE_CONFIG.appUrl],

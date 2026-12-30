@@ -7,7 +7,8 @@
 //   - changes the placeholders of a text (`{name}`: none lost, none invented), or
 //   - breaks the plural forms: a plural text (`key_one` / `key_other` in English) needs exactly the forms its language
 //     uses (`Intl.PluralRules`: `_one` and `_other` for German, `_zero`, `_one`, `_two`, `_few`, `_many` and `_other`
-//     for Arabic), and ICU message syntax (`{count, plural, ...}`) is refused: the apps use `_<form>` keys.
+//     for Arabic), and ICU message syntax (`{count, plural, ...}`) is refused: the apps use `_<form>` keys, or
+//   - writes Bengali digits in Bengali: the product uses Latin digits there (ED-106).
 // With only English present it passes (nothing to compare).
 //
 //   node scripts/ci/i18n-check.mjs                  check every catalogue set below (CI)
@@ -134,6 +135,11 @@ export function checkCatalogue(english, translation, language) {
     const closes = (value.match(/\}/g) ?? []).length;
     if (opens !== closes || value.replace(PLACEHOLDER, '').includes('{')) {
       report(key, 'has a brace that is not a {placeholder}');
+      continue;
+    }
+    // Bengali is written with Latin digits (ED-106)
+    if (language.startsWith('bn') && /[\u09e6-\u09ef]/.test(value)) {
+      report(key, 'has Bengali digits: Bengali is written with Latin digits (0-9)');
       continue;
     }
     const p = pluralOf(key);

@@ -90,8 +90,16 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   to `https://<domain>` (Traefik labels `at-www` in the Coolify compose files); before, it answered `503` with the
   proxy's default certificate. Needs a DNS record for `www` ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)
   section 7).
+- **Website and web app items** (AUDIT B.166, deep audit 2026-12-30): the Privacy policy says Cloudflare gives file and
+  backup storage and DNS only, not a network in front of the websites (7 languages, dated 2026-12-30); a Bengali
+  operator message writes "21" in Latin digits, and the translation check now refuses Bengali digits; the design
+  gallery (`/ui`) is no longer in the production web export; toasts sit above an open drawer's footer, so they no
+  longer cover its buttons.
 
 ### Security
+
+- **Reporting a weakness** (AUDIT B.166): the website's Security page has a "Report a security issue" section
+  (`security@axemtra.com`) and serves `/.well-known/security.txt` (RFC 9116).
 
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning
   files) are in `.gitignore`, so they cannot be committed by accident (deep audit, 2026-12-30).

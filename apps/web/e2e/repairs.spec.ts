@@ -95,7 +95,16 @@ test.describe('Repairs page', () => {
     const drawer = page.getByRole('dialog', { name: 'Keyboard not responding' });
     await drawer.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByText('Repair marked in progress.').first()).toBeVisible();
-    await drawer.getByRole('button', { name: 'Cancel repair' }).click();
+    // the success toast sits above the drawer's buttons, never on them (AUDIT B.166)
+    const toast = page.getByRole('listitem').filter({ hasText: 'Repair marked in progress.' });
+    const cancel = drawer.getByRole('button', { name: 'Cancel repair' });
+    await expect
+      .poll(async () => {
+        const [over, button] = [await toast.boundingBox(), await cancel.boundingBox()];
+        return !!over && !!button && over.y + over.height <= button.y;
+      })
+      .toBe(true);
+    await cancel.click();
     const confirm = page.getByRole('dialog', { name: 'Cancel this repair?' });
     await confirm.getByRole('button', { name: 'Cancel repair' }).click();
     await expect(page.getByText('Repair cancelled.').first()).toBeVisible();

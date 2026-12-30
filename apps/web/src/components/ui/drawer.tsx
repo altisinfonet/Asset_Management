@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 import { DialogOverlay } from './dialog';
+import { keepToastsAbove } from './toast';
 
 export const Drawer = DialogPrimitive.Root;
 export const DrawerTrigger = DialogPrimitive.Trigger;
@@ -78,6 +79,7 @@ export function DrawerBody({ className, ...props }: ComponentProps<'div'>) {
 export function DrawerFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
+      ref={keepToastsAbove}
       className={cn(
         'flex flex-wrap items-center justify-end gap-2 border-t border-border p-4',
         className,

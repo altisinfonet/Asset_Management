@@ -431,8 +431,13 @@
         }
       }
     },
+    "report": {
+      "title": "Sicherheitsproblem melden",
+      "text": "Wenn Sie glauben, eine Schwachstelle in {product} gefunden zu haben, schreiben Sie an {securityEmail}. Teilen Sie uns mit, was Sie gefunden haben und wie es sich nachvollziehen lässt.",
+      "rules": "Bitte öffnen, ändern oder löschen Sie keine Daten, die nicht Ihnen gehören, stören Sie den Dienst nicht und geben Sie uns angemessen Zeit, das Problem zu beheben, bevor Sie anderen davon berichten. Nach unseren Nutzungsbedingungen ist für Sicherheitstests des Dienstes unsere schriftliche Erlaubnis erforderlich. Gegen Personen, die in gutem Glauben melden und sich an diese Seite halten, gehen wir nicht vor."
+    },
     "certificationsTitle": "Zertifizierungen",
-    "certifications": "Wir besitzen noch keine Sicherheitszertifizierungen wie ISO 27001 oder SOC 2. Wenn Ihre Organisation einen Sicherheitsfragebogen beantwortet haben möchte, {contactLink}. Sie haben ein Sicherheitsproblem gefunden? Schreiben Sie an {email}.",
+    "certifications": "Wir besitzen noch keine Sicherheitszertifizierungen wie ISO 27001 oder SOC 2. Wenn Ihre Organisation einen Sicherheitsfragebogen beantwortet haben möchte, {contactLink}.",
     "certificationsContactLink": "kontaktieren Sie uns"
   },
   "help": {
@@ -471,6 +476,7 @@
   "legal": {
     "lastUpdated": "Zuletzt aktualisiert: {date}",
     "updatedDate": "29. Dezember 2026",
+    "privacyUpdatedDate": "30. Dezember 2026",
     "contents": "Inhalt",
     "bindingNote": "Diese Übersetzung dient nur Ihrer Information. Weicht sie vom englischen Text ab, gilt der englische Text."
   },
@@ -526,7 +532,7 @@
         },
         "items": {
           "i1": "Cloud-Hosting: unsere Server und die Datenbank, in {region}.",
-          "i2": "Cloudflare: Speicherung von Dateien und Backups (Cloudflare R2), unsere Domainnamen und das Netzwerk vor unseren Websites.",
+          "i2": "Cloudflare: Speicherung von Dateien und Backups (Cloudflare R2) sowie der Domain-Name-Dienst (DNS) für unsere Domains. Der DNS-Dienst verweist Ihr Gerät nur auf unsere Server; die Inhalte Ihrer Anfragen an unsere Websites erhält er nicht.",
           "i3": "Brevo (Frankreich): Versand der E-Mails des Dienstes.",
           "i4": "Zahlungsanbieter, nur für kostenpflichtige Tarife: Razorpay, Cashfree oder PayU in Indien; außerhalb Indiens Paddle, das Ihnen den Tarif als unser Wiederverkäufer und Merchant of Record (Händler im eigenen Namen) verkauft, oder Stripe. Sie erhalten, was sie für die Zahlung benötigen.",
           "i5": "Nur wenn Sie sie wählen: Google oder Microsoft für „Mit Google anmelden“ oder „Mit Microsoft anmelden“; Expo, Apple und Google, um Push-Benachrichtigungen an die Smartphone-App zuzustellen; und die Dienste, die Ihre Organisation selbst anbindet, etwa ihre Webhooks, Slack- oder Microsoft-Teams-Kanäle.",

@@ -449,9 +449,15 @@ export const en = {
         },
       },
     },
+    report: {
+      title: 'Report a security issue',
+      text: 'If you think you have found a weakness in {product}, email {securityEmail}. Tell us what you found and how to reproduce it.',
+      rules:
+        'Please do not open, change or delete data that is not yours, do not disrupt the service, and give us reasonable time to fix the problem before you tell others. Under our terms, testing the security of the service needs our written permission. We do not take action against people who report in good faith and follow this page.',
+    },
     certificationsTitle: 'Certifications',
     certifications:
-      'We do not hold security certifications such as ISO 27001 or SOC 2 yet. If your organisation needs a security questionnaire answered, {contactLink}. Found a security problem? Email {email}.',
+      'We do not hold security certifications such as ISO 27001 or SOC 2 yet. If your organisation needs a security questionnaire answered, {contactLink}.',
     certificationsContactLink: 'contact us',
   },
   help: {
@@ -494,6 +500,7 @@ export const en = {
   legal: {
     lastUpdated: 'Last updated: {date}',
     updatedDate: '29 December 2026',
+    privacyUpdatedDate: '30 December 2026',
     contents: 'Contents',
     bindingNote:
       'This translation is provided for your convenience. If it differs from the English text, the English text applies.',
@@ -551,7 +558,7 @@ export const en = {
         },
         items: {
           i1: 'Cloud hosting: our servers and the database, in {region}.',
-          i2: 'Cloudflare: file and backup storage (Cloudflare R2), our domain names and the network in front of our websites.',
+          i2: 'Cloudflare: file and backup storage (Cloudflare R2), and the domain name service (DNS) for our domains. The DNS service only points your device to our servers; it does not receive the content of your requests to our websites.',
           i3: 'Brevo (France): sending the emails of the service.',
           i4: 'Payment providers, for paid plans only: Razorpay, Cashfree or PayU in India; outside India, Paddle, which sells the plan to you as our reseller and Merchant of Record, or Stripe. They receive what they need to take the payment.',
           i5: 'Only if you choose them: Google or Microsoft for "Sign in with Google" or "Sign in with Microsoft"; Expo, Apple and Google to deliver push notifications to the phone app; and the services your organisation connects itself, such as its webhooks, Slack or Microsoft Teams channels.',

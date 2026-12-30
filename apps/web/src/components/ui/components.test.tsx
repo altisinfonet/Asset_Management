@@ -24,6 +24,7 @@ import {
   Drawer,
   DrawerContent,
   DrawerDescription,
+  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
@@ -265,6 +266,29 @@ describe('Drawer', () => {
     await expectNoA11yViolations(drawer);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+});
+
+describe('Toast and drawer footer (AUDIT B.166)', () => {
+  it('keeps the toasts above an open drawer footer and gives the room back when it closes', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(110);
+    const room = () => document.documentElement.style.getPropertyValue('--toast-clearance');
+    const drawer = (open: boolean) => (
+      <Drawer open={open}>
+        <DrawerContent>
+          <DrawerTitle>Repair</DrawerTitle>
+          <DrawerDescription>Detail</DrawerDescription>
+          <DrawerFooter>
+            <Button>Cancel repair</Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+    );
+    const { rerender } = render(drawer(true));
+    expect(room()).toBe('110px');
+    rerender(drawer(false));
+    expect(room()).toBe('');
+    height.mockRestore();
   });
 });
 

@@ -432,8 +432,13 @@
         }
       }
     },
+    "report": {
+      "title": "Informar de un problema de seguridad",
+      "text": "Si cree que ha encontrado una vulnerabilidad en {product}, escriba a {securityEmail}. Cuéntenos qué ha encontrado y cómo reproducirlo.",
+      "rules": "No abra, modifique ni elimine datos que no sean suyos, no interrumpa el servicio y denos un plazo razonable para corregir el problema antes de contárselo a otras personas. Según nuestras condiciones, probar la seguridad del servicio requiere nuestro permiso por escrito. No emprendemos acciones contra quienes informan de buena fe y siguen lo indicado en esta página."
+    },
     "certificationsTitle": "Certificaciones",
-    "certifications": "Todavía no tenemos certificaciones de seguridad como ISO 27001 o SOC 2. Si su organización necesita que respondamos un cuestionario de seguridad, {contactLink}. ¿Ha encontrado un problema de seguridad? Escriba a {email}.",
+    "certifications": "Todavía no tenemos certificaciones de seguridad como ISO 27001 o SOC 2. Si su organización necesita que respondamos un cuestionario de seguridad, {contactLink}.",
     "certificationsContactLink": "contáctenos"
   },
   "help": {
@@ -472,6 +477,7 @@
   "legal": {
     "lastUpdated": "Última actualización: {date}",
     "updatedDate": "29 de diciembre de 2026",
+    "privacyUpdatedDate": "30 de diciembre de 2026",
     "contents": "Contenido",
     "bindingNote": "Esta traducción se ofrece para su comodidad. Si difiere del texto en inglés, prevalece el texto en inglés."
   },
@@ -527,7 +533,7 @@
         },
         "items": {
           "i1": "Alojamiento en la nube: nuestros servidores y la base de datos, en {region}.",
-          "i2": "Cloudflare: almacenamiento de archivos y copias de seguridad (Cloudflare R2), nuestros nombres de dominio y la red situada delante de nuestros sitios web.",
+          "i2": "Cloudflare: almacenamiento de archivos y copias de seguridad (Cloudflare R2) y el servicio de nombres de dominio (DNS) de nuestros dominios. El servicio DNS solo dirige su dispositivo a nuestros servidores; no recibe el contenido de las solicitudes que usted envía a nuestros sitios web.",
           "i3": "Brevo (Francia): el envío de los correos electrónicos del servicio.",
           "i4": "Proveedores de pagos, solo para los planes de pago: Razorpay, Cashfree o PayU en la India; fuera de la India, Paddle, que le vende el plan como nuestro revendedor y Merchant of Record (vendedor registrado), o Stripe. Reciben lo que necesitan para cobrar el pago.",
           "i5": "Solo si usted los elige: Google o Microsoft para «Iniciar sesión con Google» o «Iniciar sesión con Microsoft»; Expo, Apple y Google para entregar las notificaciones push a la aplicación móvil; y los servicios que su organización conecta por sí misma, como sus webhooks o sus canales de Slack o Microsoft Teams.",

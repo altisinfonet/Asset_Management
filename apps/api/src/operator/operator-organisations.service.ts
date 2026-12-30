@@ -1,5 +1,5 @@
 import { initialCountry } from '@assettracker/schemas';
-import { ControlPlaneMailer } from '../billing/index.js';
+import { BillingEngine, ControlPlaneMailer } from '../billing/index.js';
 import { mailLifecycleNotice } from '../organisation-lifecycle/index.js';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientInfo } from '../auth/index.js';
@@ -176,6 +176,8 @@ export class OperatorOrganisationsService {
     // mail queue is not served while it is inactive)
     private readonly cpMailer: ControlPlaneMailer,
     private readonly settings: ServiceSettings,
+    // AUDIT B.159 (ED-111): Cancel organisation cancels its card subscription
+    private readonly engine: BillingEngine,
   ) {}
 
   // ------------------------------------------------------------------------------------- reads
@@ -849,7 +851,7 @@ export class OperatorOrganisationsService {
    * why, by whom and when it is purged (`retention_days`, default `ORGANISATION_CANCEL_RETENTION_DAYS`). The
    * Administrators are mailed after the change (when, until when the data is kept, how to get a copy). The lifecycle
    * row is locked for the change, so the scheduler's purge claim and this never interleave. `409` when it is already
-   * cancelled or being deleted.
+   * cancelled or being deleted. After the commit its card subscription is cancelled at the period end (AUDIT B.159).
    */
   async cancel(
     tenantId: string,
@@ -886,6 +888,15 @@ export class OperatorOrganisationsService {
           return {};
         }),
     );
+    // AUDIT B.159 (ED-111): nothing more is charged. Its card subscription is cancelled at the period end as the
+    // customer's own Cancel does it (a Merchant of Record's at the provider). Undo cancel does not restart it.
+    try {
+      await this.engine.cancelForOrganisation(tenantId);
+    } catch (err) {
+      // the cancellation stands: our renewals skip a cancelled organisation, and the purge ends the subscription at
+      // its provider first (it waits while that fails)
+      this.logger.error(`card subscription of ${tenantId} not cancelled: ${String(err)}`);
+    }
     try {
       await mailLifecycleNotice(
         { tenancy: this.tenancy, mailer: this.cpMailer, supportEmail: this.settings.supportEmail },
@@ -903,6 +914,8 @@ export class OperatorOrganisationsService {
   /**
    * Undo cancel: the purge is called off and the organisation goes back to the status it had before the cancellation
    * (`active`, or still `suspended`). `409` when it is not cancelled, or when the purge has already started.
+   * AUDIT B.159 (ED-111): its card subscription, cancelled at the period end by the cancellation, stays so (the plan
+   * works until then); an Administrator chooses a plan again in Plan and billing.
    */
   async undoCancel(
     tenantId: string,

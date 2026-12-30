@@ -6486,3 +6486,35 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
   demo is empty. Accepted: another Administrator added during a demo can sign the Owner out, and the Owner's person
   record is not guarded (a reset restores it). Channels and webhooks added during a demo are real until the next reset.
 - **Milestone.** v1.1 (M7); released in 0.8.13.
+
+## ED-111. Billing of suspended and cancelled organisations, and what the purge does with a live subscription
+
+- **Context** (deep audit 2026-12-30, finding H1; AUDIT B.159). Cancel organisation (ED-94) and Suspend changed only
+  the organisation's status. The renewal job never looked at that status, so a cancelled organisation, which can no
+  longer sign in to cancel anything itself, was still charged on its saved card or UPI mandate. The purge deleted the
+  subscription and mandate rows without telling the provider, so a Merchant of Record's subscription (Paddle, Stripe)
+  kept charging with no record left on our side.
+- **Decision.**
+  - **Suspended (and cancelled) organisations are never charged.** The renewal claim takes only subscriptions whose
+    organisation is `active` (or that have none yet: an unfinished sign-up). A suspended organisation's renewal waits
+    (`next_charge_at` kept). Its period ends as usual: the grace, then Free. If it is reactivated in time, the waiting
+    renewal is charged at the next run, exactly like a renewal retried in the grace. A Merchant of Record bills by
+    itself and is not stopped by a suspension: suspension is meant to be temporary.
+  - **Cancel organisation cancels the card subscription** after the cancellation commits
+    (`BillingEngine.cancelForOrganisation`). It goes through the same path as the customer's own Cancel: at the period
+    end, the Merchant of Record's subscription cancelled at the provider first, a debit already under way stopped or
+    refunded when it comes. It also applies in the grace (no more attempts). A provider's refusal or outage is logged;
+    the cancellation stands, and the purge deals with it.
+  - **Undo cancel does not restart the subscription.** It stays cancelled at the period end; the plan works until then,
+    and an Administrator chooses a plan again in Plan and billing. Restarting it silently would charge a customer who
+    was told the service had ended.
+  - **The purge ends billing first.** `purgeTenant` refuses (`RetentionRefusedError`) while a subscription of the
+    organisation is live (`active`, `pending_approval`, `past_due`, `grace`) or a Merchant of Record's mandate is not
+    cancelled. The scheduler's `tenant.lifecycle` job first calls `BillingEngine.endForPurge`: every live subscription
+    becomes `cancelled` now, every mandate is cancelled at its provider (best effort for ours, since only we ask for
+    our debits), and a Merchant of Record's subscription is cancelled there at once. If that fails, the purge waits for
+    the next day. The CLI `tenant:purge` has no payments engine: it refuses with a message that says what to do.
+- **Consequences.** A yearly subscription cancelled with its organisation is ended at the purge, not at its period end;
+  the customer was already told the organisation and its data are deleted on that day. A suspended organisation's
+  Administrators can still get the grace mails (they cannot sign in to pay until it is reactivated).
+- **Milestone.** M6 (billing); in 0.8.14.

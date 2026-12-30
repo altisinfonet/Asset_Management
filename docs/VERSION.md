@@ -52,6 +52,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   whose claim was lost when the process stopped is due again at the next hourly run (before, `next_charge_at` stayed
   empty: no charge, then the grace and Free). A debit already asked for whose answer was not recorded is never asked
   twice; it is polled as pending.
+- **Cancelled and suspended organisations are no longer charged** (AUDIT B.159, ED-111): Cancel organisation cancels
+  the card subscription at the period end (as the customer's Cancel does; Undo cancel does not restart it); the
+  renewal job skips organisations that are not active; the purge ends a live subscription at its provider first and
+  `tenant:purge` refuses one whose subscription is still live.
 
 ### Security
 

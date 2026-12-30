@@ -7667,9 +7667,21 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   stamped `requested_at` just before its debit is asked for; a `created` payment with that stamp (the process stopped
   right after asking) is never asked again (Razorpay takes no idempotency key on a recurring charge): it becomes
   `pending`, is polled, and the operators are told in the log.
-- **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): a renewal that threw is charged an hour later;
-  a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. Both failed before
-  the change.
+- **H1, cancelled and suspended organisations (ED-111):** Cancel organisation only suspended the organisation; the
+  renewal job never read the organisation's status, and the purge deleted subscription and mandate rows without telling
+  the provider. Now the renewal claim takes only subscriptions of `active` organisations (a suspended one waits, its
+  period ends as usual); Cancel organisation calls `BillingEngine.cancelForOrganisation` after its commit (the
+  customer's Cancel path: at the period end, a Merchant of Record's at the provider, a debit under way stopped or
+  refunded; also in the grace); Undo cancel leaves it cancelled. `purgeTenant` refuses while a subscription is live or
+  a Merchant of Record's mandate is not cancelled; the scheduler's `tenant.lifecycle` job first calls
+  `BillingEngine.endForPurge` (all ended now, mandates cancelled at the provider, a Merchant of Record's subscription
+  cancelled there or the purge waits for the next run).
+- **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): H2, a renewal that threw is charged an hour
+  later; a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. H1, Cancel
+  organisation cancels the subscription at the period end and nothing is charged, Undo cancel keeps it cancelled; a
+  suspended organisation is not charged and is charged after Reactivate; `purgeTenant` refuses while the subscription
+  is live, the job without `endBilling` fails for it, with it the mandate is cancelled at the provider and the
+  organisation purged. All failed before the change.
 
 ## C. Open items
 

@@ -2574,6 +2574,8 @@ export class BillingEngine {
    * graces (lapsed). Idempotent per subscription and period: a renewal payment is unique per subscription and period
    * start while open or paid, and a due subscription is CLAIMED (its `next_charge_at` cleared in the same statement
    * that selects it), so a second scheduler or a re-run does nothing twice. `now` is injected by the tests.
+   * AUDIT B.159 (ED-111): a subscription of a suspended or cancelled organisation is never charged; its renewal waits
+   * (`next_charge_at` kept) and its period ends as usual (the grace, then Free) unless the organisation is active again.
    */
   async runRenewals(
     now: Date = new Date(),
@@ -2604,7 +2606,11 @@ export class BillingEngine {
             update identity.plan_subscription set next_charge_at = null, updated_at = now()
              where id = (select id from identity.plan_subscription
                           where next_charge_at <= ${now} and status in ('active','pending_approval','past_due','grace')
-                            and cancel_at_period_end = false ${scope}
+                            and cancel_at_period_end = false
+                            -- AUDIT B.159 (ED-111): never while the organisation is suspended or cancelled
+                            and (tenant_id is null or exists (
+                                  select 1 from identity.tenant_directory d
+                                   where d.tenant_id = plan_subscription.tenant_id and d.status = 'active')) ${scope}
                           order by next_charge_at limit 1 for update skip locked)
             returning ${SUB_COLUMNS}`,
       );
@@ -3063,6 +3069,82 @@ export class BillingEngine {
     if (sub.cancel_at_period_end) {
       throw problem.conflict('The subscription is already cancelled at the end of the period.');
     }
+    await this.cancelAtPeriodEnd(sub, tenantId, actorId, sub.provider_kind);
+  }
+
+  /**
+   * AUDIT B.159 (H1, ED-111): the operator cancelled the organisation (Cancel organisation in the console): its card
+   * subscription is cancelled at the end of the period exactly as the customer's own Cancel does it (the Merchant of
+   * Record's at the provider first, a debit under way stopped or refunded when it comes), also in the grace (no more
+   * attempts). Nothing more is charged; the plan ends at the period end. Answers `none` when there is nothing to cancel.
+   * Throws the provider's problem when a Merchant of Record refused or could not be reached (nothing changed here).
+   */
+  async cancelForOrganisation(tenantId: string): Promise<'cancelled' | 'none'> {
+    const sub = await this.current(tenantId);
+    if (!sub || !(LIVE as readonly string[]).includes(sub.status) || sub.cancel_at_period_end) {
+      return 'none';
+    }
+    await this.cancelAtPeriodEnd(sub, tenantId, undefined, 'operator');
+    return 'cancelled';
+  }
+
+  /**
+   * AUDIT B.159 (H1, ED-111): before the purge of a cancelled organisation, everything of it that a provider could still
+   * charge ends NOW: every live subscription becomes `cancelled` (its open payments cancelled), every mandate not yet
+   * cancelled is cancelled at its provider (`stopMandate`, best effort for ours: only we ask for our debits), and a
+   * Merchant of Record's subscription (it charges by itself) is cancelled there at once; that one must succeed, or this
+   * throws and the purge waits for the next run (the provider's rows are never deleted while it can still charge).
+   */
+  async endForPurge(tenantId: string, now: Date = new Date()): Promise<void> {
+    const subs = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription where tenant_id = ${tenantId}::uuid`,
+    );
+    for (const sub of subs) {
+      if (sub.billed_externally && sub.mandate_id) {
+        const mandate = await this.mandate(sub.mandate_id);
+        if (mandate && mandate.status !== 'cancelled' && mandate.provider_token_id) {
+          const provider = await this.registry.byId(mandate.provider_id, mandate.provider_kind);
+          if (!provider?.adapter.externalBilling) {
+            throw new Error(
+              `${sub.reference} is run by ${sub.provider_kind}, which was removed: cancel it on its dashboard first`,
+            );
+          }
+          await provider.adapter.externalBilling.cancelSubscription(
+            mandate.provider_token_id,
+            'now',
+          );
+        }
+      }
+      await this.identity.tx(async (itx) => {
+        await itx.$executeRaw`
+          update identity.plan_subscription
+             set status = 'cancelled', cancel_at_period_end = true,
+                 cancel_requested_at = coalesce(cancel_requested_at, ${now}), ended_at = coalesce(ended_at, ${now}),
+                 next_charge_at = null, updated_at = now()
+           where id = ${sub.id}::uuid and status in ('incomplete','active','pending_approval','past_due','grace')`;
+        await itx.$executeRaw`
+          update identity.billing_payment set status = 'cancelled', updated_at = now()
+           where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`;
+      });
+      const mandates = await this.identity.tx(
+        (itx) =>
+          itx.$queryRaw<Array<{ id: string }>>`
+            select id::text as id from identity.payment_mandate
+             where subscription_id = ${sub.id}::uuid and status <> 'cancelled'`,
+      );
+      for (const m of mandates) await this.stopMandate(m.id, sub);
+    }
+  }
+
+  /** The customer's Cancel, and the operator's Cancel organisation (`cancelForOrganisation`): see `cancel`. */
+  private async cancelAtPeriodEnd(
+    sub: SubscriptionRow,
+    tenantId: string,
+    actorId: string | undefined,
+    subject: string,
+  ): Promise<void> {
     if (sub.billed_externally) {
       // ED-89: the Merchant of Record runs the subscription: it is cancelled THERE first (at the period end; Paddle's
       // scheduled change), and only then here; a refusal or an outage changes nothing (502)
@@ -3095,9 +3177,9 @@ export class BillingEngine {
         returning ${PAY_COLUMNS}`;
       await itx.$executeRaw`
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${sub.provider_kind},
+        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${subject},
                 ${tenantId}::uuid, null,
-                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true, pending_debits: pending.length })}::jsonb)`;
+                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true, pending_debits: pending.length, ...(subject === 'operator' ? { cause: 'organisation_cancelled' } : {}) })}::jsonb)`;
       return pending;
     });
     // stop each such debit at its provider where it still can be (Cashfree before the debit, PayU before our
@@ -3130,6 +3212,7 @@ export class BillingEngine {
         provider: sub.provider_kind,
         subscription_id: sub.reference,
         period_end: isoDay(sub.current_period_end),
+        ...(subject === 'operator' ? { cause: 'organisation_cancelled' } : {}),
       },
     });
   }

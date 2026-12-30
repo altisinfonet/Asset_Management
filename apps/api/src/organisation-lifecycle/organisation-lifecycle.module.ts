@@ -1,5 +1,5 @@
 import { Inject, Logger, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { BillingModule, ControlPlaneMailer } from '../billing/index.js';
+import { BillingEngine, BillingModule, ControlPlaneMailer } from '../billing/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
@@ -28,6 +28,7 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly settings: ServiceSettings,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
+    private readonly engine: BillingEngine,
   ) {}
 
   onModuleInit(): void {
@@ -46,6 +47,8 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
         retention: this.retention,
         storage: this.storage,
         noticeDays: this.config.ORGANISATION_PURGE_NOTICE_DAYS,
+        // AUDIT B.159 (ED-111): nothing a provider could still charge survives the purge
+        endBilling: (tenantId) => this.engine.endForPurge(tenantId),
         notify: (tenantId, at) =>
           mailLifecycleNotice(
             {

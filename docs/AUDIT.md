@@ -7655,6 +7655,24 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Given up / not covered:** a security fix younger than 14 days now needs a deliberate exception (founder's OK, one
   exact version, a removal date); Dependabot security updates for such a fix will fail CI until then.
 
+### B.160 Forms accepted only where a payment provider posts them; deletion links throttled - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** deep audit 2026-12-30. NestJS registers its own `application/x-www-form-urlencoded` parser, which Fastify
+  prefers to the `'*'` parser of `app.ts`, and Fastify has a `text/plain` parser of its own: every route read those
+  bodies. A page of another site could post a form to `/v1/auth/login` (or `/v1/auth/mfa/verify`) without a preflight
+  and sign its visitor in to the page owner's account. The security review of 2026-12 said such a body gets 415.
+  Also: the account-deletion confirm and cancel links did not count or log wrong tokens, and the request log kept the
+  CSRF token and the Stripe, Paddle and Cashfree signature headers.
+- **Change:** the form parser is registered with `useBodyParser` (so Nest adds none) and answers 415 except on
+  `/v1/billing/checkout-return/:checkoutId` and `/v1/billing/webhooks/:providerId` (PayU); `text/plain` is removed.
+  `multipart` already answered 415, and `PUT /v1/files/<token>` still takes the raw bytes. Wrong, used or expired
+  deletion tokens are limited per address (60 per window, as for password reset and invitations; then `429`) and
+  recorded as security event `other` / `account_deletion_token_invalid` (no migration). The five headers are redacted.
+- **Tests:** `test/auth/body-types.e2e.test.ts` (failed before the change: form posts to sign-in answered 401 / 422,
+  wrong deletion tokens never 429); `logger.test.ts` (the headers); the PayU suite posts its forms unchanged.
+- **Given up / not covered:** `Sec-Fetch-Site` is not checked on the sign-in routes (the content type is enough: JSON
+  from another site needs a preflight, which is refused). The security event uses the generic type `other`.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

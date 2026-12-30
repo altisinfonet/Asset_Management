@@ -1,3 +1,4 @@
+import { parse as parseForm } from 'node:querystring';
 import { Readable } from 'node:stream';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { FastifyInstance } from 'fastify';
@@ -34,10 +35,12 @@ export const API_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.fre
  * Raw upload bodies (M2-FILE-01, local storage driver): `PUT /v1/files/<token>` carries the file
  * bytes under its own content type (image/png, application/pdf, ...). Fastify rejects a content type
  * with no parser, so a catch-all parser hands the request STREAM through, but ONLY for that path;
- * every other route keeps answering 415 for anything but JSON. The stream is never buffered here:
- * the handler counts the bytes against the size the signed token promised.
+ * every other route keeps answering 415 for anything but JSON (and the payment URLs' forms, below).
+ * The stream is never buffered here: the handler counts the bytes against the size the signed token promised.
  */
 function registerFileBodyParser(fastify: FastifyInstance): void {
+  // Fastify's own `text/plain` parser is taken out: a browser sends that type across sites without a preflight.
+  fastify.removeContentTypeParser('text/plain');
   fastify.addContentTypeParser('*', (request, payload, done) => {
     if (
       request.method === 'PUT' &&
@@ -46,15 +49,38 @@ function registerFileBodyParser(fastify: FastifyInstance): void {
       done(null, payload);
       return;
     }
-    done(
-      Object.assign(
-        new Error(`Unsupported Media Type: ${String(request.headers['content-type'])}`),
-        {
-          code: 'FST_ERR_CTP_INVALID_MEDIA_TYPE',
-          statusCode: 415,
-        },
-      ),
-    );
+    done(unsupportedMediaType(request.headers['content-type']));
+  });
+}
+
+function unsupportedMediaType(contentType: string | undefined): Error {
+  return Object.assign(new Error(`Unsupported Media Type: ${String(contentType)}`), {
+    code: 'FST_ERR_CTP_INVALID_MEDIA_TYPE',
+    statusCode: 415,
+  });
+}
+
+/** The only routes that read an HTML form: a payment provider's browser return and its notices (PayU). */
+const FORM_BODY_ROUTES: ReadonlySet<string> = new Set([
+  '/v1/billing/checkout-return/:checkoutId',
+  '/v1/billing/webhooks/:providerId',
+]);
+
+/**
+ * AUDIT B.160: a browser sends a form to another site without a preflight, so a form accepted on the sign-in routes
+ * lets any page sign its visitor in to the page owner's account (login CSRF). Nest registers a form parser for every
+ * route unless one is registered through `useBodyParser`, so this one takes its place (it must be called before the
+ * app is initialised) and answers 415 everywhere but `FORM_BODY_ROUTES`.
+ */
+function registerFormBodyParser(app: NestFastifyApplication): void {
+  app.useBodyParser('application/x-www-form-urlencoded', {}, (request, body, done) => {
+    if (!FORM_BODY_ROUTES.has(request.routeOptions.url ?? '')) {
+      done(unsupportedMediaType(request.headers['content-type']), undefined);
+      return;
+    }
+    const fields = parseForm(body.toString('utf8'));
+    delete fields['__proto__'];
+    done(null, fields);
   });
 }
 
@@ -159,6 +185,7 @@ export async function createApiApp(
   // documents, `app.request_id`, audit rows; plus RED metrics and a trace span per request.
   registerHttpObservability(fastify);
   registerFileBodyParser(fastify);
+  registerFormBodyParser(app);
   registerRawWebhookBody(fastify);
   registerSupportRequestAudit(fastify, () => {
     try {

@@ -52,6 +52,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning
   files) are in `.gitignore`, so they cannot be committed by accident (deep audit, 2026-12-30).
+- **Forms accepted only where a payment provider posts them (AUDIT B.160):** every other route answers `415` to a form,
+  `multipart` or `text/plain`, so another site cannot sign a visitor in to its own account.
+- **Account-deletion links:** wrong tokens are limited per address and recorded, like other mailed links.
+- **Request log:** the CSRF token and the payment providers' signature headers are redacted.
 
 ## 0.8.13 - 2026-12-29 - Final Privacy policy and Terms, the company CIN, Slack and Teams alerts, the receiver's confirmation, the sales demo
 

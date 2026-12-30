@@ -54,6 +54,12 @@ export const redact: string[] = [
   'req.headers.cookie',
   'req.headers["x-api-key"]',
   'req.headers["x-razorpay-signature"]',
+  // AUDIT B.160: the CSRF token and the other payment providers' signatures
+  'req.headers["x-csrf-token"]',
+  'req.headers["stripe-signature"]',
+  'req.headers["paddle-signature"]',
+  'req.headers["x-webhook-signature"]',
+  'req.headers["x-webhook-timestamp"]',
   'res.headers["set-cookie"]',
   ...NESTING.flatMap((prefix) => REDACTED_LOG_FIELDS.map((field) => `${prefix}${field}`)),
 ];

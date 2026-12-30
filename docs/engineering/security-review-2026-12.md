@@ -57,8 +57,12 @@ position (log access, a leaked id), or harmless state change; **Info** = noted, 
 2 for the founder), 4 Info (2 with a founder action). No finding of an earlier review (AUDIT B.5, B.6, B.8, B.9, B.22, B.54-B.60) was
 re-opened.
 
-Not reproduced (by design or no effect): login CSRF (JSON-only bodies, `text/plain` fails validation, 415 for other
-types); refresh-token and throttle races (the per-challenge and per-family atomic claims bound them); compromising one
+Login CSRF was listed here as not reproduced ("415 for other types"). That was wrong: the framework registered its own
+`application/x-www-form-urlencoded` parser, so a form reached every route. **Fixed 2026-12-30** (AUDIT B.160): a form is
+read only on the two payment URLs a provider posts to; every other route answers 415 to a form, `multipart` or
+`text/plain` (tested by `test/auth/body-types.e2e.test.ts`).
+
+Not reproduced (by design or no effect): refresh-token and throttle races (the per-challenge and per-family atomic claims bound them); compromising one
 login and switching into another after that login's password was reset (ED-59 by design: every login of the email is
 reachable from the mailbox).
 
@@ -252,10 +256,10 @@ M1 checklist rows 3.1.1-3.7.1 hold. Mobile tokens (3.5) are now in scope:
 
 | Req | Requirement | Status | Evidence |
 | --- | ----------- | ------ | -------- |
-| 13.1.1 | Same encoding and parsers across components | met | JSON only; 415 for other bodies (`app.ts:23-40`) |
+| 13.1.1 | Same encoding and parsers across components | met | JSON only (forms on the two payment URLs); 415 for other bodies (`app.ts`, since B.160) |
 | 13.1.3 | No sensitive data in API URLs | partly | see 8.3.1 |
 | 13.1.4 | Authorisation decisions at the URI and resource level | met | route rule + resource checks (V4) |
-| 13.1.5 | Requests with unexpected content types rejected | met | `app.ts:23-40` |
+| 13.1.5 | Requests with unexpected content types rejected | met | `app.ts`, `body-types.e2e.test.ts` (B.160) |
 | 13.2.1 | RESTful methods authorised per method | met | rule per route and method (`route-rules.test.ts`) |
 | 13.2.2 | JSON schema validation | met | zod from the contract |
 | 13.2.3 | CSRF for cookie-authenticated RESTful services | met | V4 4.2.2 |

@@ -151,12 +151,18 @@ hold...** (or **Lift legal hold...**); none of them once the organisation is bei
 - **Cancel organisation...** asks for a reason (required) and the days until deletion (30 to 365; empty: 30,
   `ORGANISATION_CANCEL_RETENTION_DAYS`). The organisation is suspended at once (everything above applies), its data is
   kept, and its Administrators are mailed in their language with the deletion day and how to ask support for their data.
-  The name cell says "Cancelled: deleted on <day>". Reactivate is not offered (and is `409`) while cancelled.
+  The name cell says "Cancelled: deleted on <day>". Reactivate is not offered (and is `409`) while cancelled. Its card
+  subscription is cancelled at the end of the period already paid, as the customer's own Cancel does it; nothing more
+  is charged (ED-111). A suspended organisation is not charged either: its renewal waits until it is reactivated.
+- Before the scheduler deletes a cancelled organisation it ends the card subscription at the provider (a Merchant of
+  Record's too); the deletion waits while that fails. `tenant:purge` refuses an organisation whose card subscription is
+  still live.
 - The scheduler's daily `tenant.lifecycle` job mails the last notice 7 days before and deletes the organisation on the
   day (every row, file and sign-in), recording "Mailed the last notice before deletion" and "Deleted the data of an
   organisation" in this audit log and a tombstone without personal data.
 - **Undo cancel...** (optional reason) calls the deletion off: the organisation goes back to active, or stays suspended
-  if it was suspended before the cancellation.
+  if it was suspended before the cancellation. Its card subscription stays cancelled at the period end; an
+  Administrator chooses a plan again in Plan and billing.
 - **Legal hold...** (reason required) keeps everything of the organisation: no deletion (not by the scheduler, not by
   `tenant:purge`) and no storage clean-up while the "Legal hold" badge shows. **Lift legal hold...** ends it.
 

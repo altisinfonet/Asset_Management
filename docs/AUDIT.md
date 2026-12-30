@@ -7655,6 +7655,71 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Given up / not covered:** a security fix younger than 14 days now needs a deliberate exception (founder's OK, one
   exact version, a removal date); Dependabot security updates for such a fix will fail CI until then.
 
+### B.159 Billing work that was lost on an error or a restart is done by the hourly job - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit of 2026-12-30 (backend, findings H1-H4, M1, M9) found payment work that happened once, after
+  a commit, with nothing to pick it up again when it failed or the process stopped.
+- **H2, renewals:** `runRenewals` claims a due subscription by clearing `next_charge_at`; when `renew()` threw (a
+  database blip, the provider's settings not read) or the process stopped inside it, nothing set it again: no charge,
+  the "payment failed" grace mail, then Free. Now (`rearmRenewals`) a renewal that throws is due again an hour later,
+  and each run first takes back claims older than an hour of live subscriptions (not cancelled at the period end, not
+  billed by the provider) that have no `next_charge_at` and nothing of the next period beyond `created`. The payment is
+  stamped `requested_at` just before its debit is asked for; a `created` payment with that stamp (the process stopped
+  right after asking) is never asked again (Razorpay takes no idempotency key on a recurring charge): it becomes
+  `pending`, is polled, and the operators are told in the log.
+- **H1, cancelled and suspended organisations (ED-111):** Cancel organisation only suspended the organisation; the
+  renewal job never read the organisation's status, and the purge deleted subscription and mandate rows without telling
+  the provider. Now the renewal claim takes only subscriptions of `active` organisations (a suspended one waits, its
+  period ends as usual); Cancel organisation calls `BillingEngine.cancelForOrganisation` after its commit (the
+  customer's Cancel path: at the period end, a Merchant of Record's at the provider, a debit under way stopped or
+  refunded; also in the grace); Undo cancel leaves it cancelled. `purgeTenant` refuses while a subscription is live or
+  a Merchant of Record's mandate is not cancelled; the scheduler's `tenant.lifecycle` job first calls
+  `BillingEngine.endForPurge` (all ended now, mandates cancelled at the provider, a Merchant of Record's subscription
+  cancelled there or the purge waits for the next run).
+- **H4, automatic refunds:** `markPaid` committed the payment as `paid`, then asked for the refund after the commit; a
+  restart in between, then a replayed webhook or poll, found the payment already paid with the same id and returned:
+  the money was kept, nobody was told. Now the refund is owed in the same transaction (`RefundService.owe`: a
+  `billing_refund` row with the new status `owed`, migration 1120, the amount reserved, key `auto-<cause>-<payment>`):
+  a payment that must not count, the GST of an export, a payment refused for its location (that payment is also marked
+  `failed` in the transaction now, not after the refund). It is sent after the commit (`executeOwed`, claimed
+  `owed` -> `requested` once, audited `payment_refunded` with `automatic: true` and the cause) and otherwise by the
+  hourly renewals job (`runOwed`, owed for over 10 minutes). The console shows `owed` as `requested`.
+  `refundAutomatically` and the engine's own audit of it are gone. Not changed: a payment paid twice through two orders
+  (`refundDuplicate`) still refunds outside a transaction; nothing is committed before it, so a replay finds the
+  duplicate again.
+- **M1, unfinished sign-ups:** the sweep claimed a row (`abandoned_at`) and later runs skipped it; a stop or an error
+  before `refund_status` was written left it "cancelling" for ever, and its refund bypassed `billing_refund`. Now the
+  claim's transaction owes the refund (key `auto-unfinished-<payment>`), `finish()` sends it and records the outcome
+  from the refund row, and rows claimed over an hour ago without `refund_status` are finished by the next run (one
+  claimed before this change gets its refund owed then).
+- **H3, price increase notices:** the notices were mailed once, after the change, to at most 10,000 subscriptions;
+  a mail that failed was never sent again and nothing recorded who was told, yet the higher price applied to every
+  subscription 30 days after the change. Now each subscription bought before an increase gets a notice row
+  (`identity.price_notice`, migration 1121: sent or not, tries, and `effective_from` = 30 days after its own mail,
+  never before the list's date); `BillingEngine.syncPriceNotices` writes the missing rows and mails the unsent ones
+  page by page without a cap, from the console's price change and from every hourly renewals run (a failed one again
+  after an hour). A renewal (`PriceList.renewalPrice`, `noticedRenewalAmount`) pays at most the old price while the
+  subscription's notice is unsent, not yet written, or younger than 30 days at the period start. An unsent notice of an
+  increase superseded by a newer one is replaced by the newer one's. Roles: `app_identity` SELECT, INSERT, UPDATE;
+  `app_retention` SELECT, DELETE (the organisation's purge).
+- **M9, invoice mails:** the class comment promised that the renewals job mails again an invoice whose mail failed,
+  but `InvoiceService.catchUp` picked only invoices without a stored PDF, so a mail that failed after the PDF was
+  stored was never sent. Now it also takes invoices of the last 7 days with a customer e-mail and no `emailed_at`
+  (in a random order, so addresses that keep failing never hold back the others).
+- **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): H2, a renewal that threw is charged an hour
+  later; a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. H1, Cancel
+  organisation cancels the subscription at the period end and nothing is charged, Undo cancel keeps it cancelled; a
+  suspended organisation is not charged and is charged after Reactivate; `purgeTenant` refuses while the subscription
+  is live, the job without `endBilling` fails for it, with it the mandate is cancelled at the provider and the
+  organisation purged. H4, a renewal debited after Cancel whose refund was cut off right after the commit is refunded
+  by the renewals job once, with its credit note and one audit entry. M1, an unfinished sign-up claimed by a sweep that
+  stopped is refunded by the next run through `billing_refund`. M9, an invoice whose mail failed is mailed by the
+  catch-up, once. H3 (`prices.e2e.test.ts`, `prices.test.ts`): a notice
+  whose mail failed keeps the old price past the list's date, is sent by the job's next try, and the new price applies
+  from 30 days after that mail; the unit cases of `noticedRenewalAmount`; `route-replay.e2e.test.ts` gives the new
+  tenant table a row of A (B sees none of it). All failed before the change. The existing billing
+  suites (location refusals, the GST of an export, expired checkouts, debits after Cancel, unfinished sign-ups) pass
+  unchanged.
 ### B.160 Forms accepted only where a payment provider posts them; deletion links throttled - 2026-12-30 (unreleased, in 0.8.14)
 
 - **Why:** deep audit 2026-12-30. NestJS registers its own `application/x-www-form-urlencoded` parser, which Fastify

@@ -29,6 +29,11 @@ export interface LifecycleJobDeps {
     tenantId: string,
     at: { cancelledAt: Date; purgeAfter: Date },
   ) => Promise<{ recipients: number; sent: number }>;
+  /**
+   * AUDIT B.159 (ED-111): ends what a provider could still charge (the card subscription, its mandates, a Merchant of
+   * Record's subscription) before the purge; a failure leaves the organisation for the next run.
+   */
+  endBilling?: (tenantId: string) => Promise<void>;
   /** `ORGANISATION_PURGE_NOTICE_DAYS` (7). */
   noticeDays: number;
   now?: () => Date;
@@ -51,7 +56,8 @@ interface DueRow {
  *  2. **The purge.** A cancelled organisation past `purge_after`, notified, not under a legal hold: claimed in one
  *     short transaction (its lifecycle row locked `FOR UPDATE`, every condition checked again, the directory set to
  *     `pending_deletion`: an operator's Undo cancel or legal hold waits for that lock and is then refused), then purged
- *     by `purgeTenant` (every row, file, sign-in, the directory and the lifecycle rows; the operator audit
+ *     by `purgeTenant` after its card subscription was ended at the provider (`endBilling`, AUDIT B.159) (every row,
+ *     file, sign-in, the directory and the lifecycle rows; the operator audit
  *     `operator.organisation.purged` and the tombstone in the same transaction). A purge that failed half way left the
  *     organisation `pending_deletion` and is simply run again on the next day.
  * Never purges an organisation less than {@link MIN_CANCEL_RETENTION_DAYS} days after its cancellation, whatever its
@@ -156,6 +162,7 @@ export async function runOrganisationLifecycle(
         return true;
       });
       if (!claimed) continue;
+      await deps.endBilling?.(row.tenant_id);
       await purgeTenant(
         { retention: deps.retention, storage: deps.storage },
         { slug: row.slug, confirm: row.slug, actor: { subject: 'scheduler' } },

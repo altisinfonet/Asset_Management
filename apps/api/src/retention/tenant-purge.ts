@@ -40,6 +40,8 @@ export const IDENTITY_TENANT_TABLES = [
   'billing_refund',
   'billing_payment',
   'payment_mandate',
+  // AUDIT B.159 (1121): the notices of price increases point at the subscriptions
+  'price_notice',
   'plan_subscription',
   'payment_event',
   'billing_profile',
@@ -118,7 +120,9 @@ export async function tenantObjectKeys(trx: Tx): Promise<string[]> {
  *     operator audit row `operator.organisation.purged` with the counts, committed together, and (M6-TOPS-02, ED-94)
  *     the organisation's tombstone (`identity.tenant_tombstone`: its id, hashes of its slug and name, plan, dates and
  *     counts; no personal data).
- * Refused while an operator's legal hold is on (`identity.tenant_lifecycle.legal_hold`, ED-94).
+ * Refused while an operator's legal hold is on (`identity.tenant_lifecycle.legal_hold`, ED-94), and (AUDIT B.159, ED-111)
+ * while a card subscription of it is live or a Merchant of Record's mandate is not cancelled (the scheduler's purge ends
+ * them at the provider first: `LifecycleJobDeps.endBilling`).
  * A tenant table added later is covered automatically (read from the catalogue); the role audit makes sure
  * `app_retention` can delete from it.
  */
@@ -152,6 +156,23 @@ export async function purgeTenant(
   if (directory.status === 'active') {
     throw new RetentionRefusedError(
       `${input.slug} is active. Suspend it in the operator console first; an active organisation is never purged.`,
+    );
+  }
+  // AUDIT B.159 (ED-111): never while a provider can still charge it: deleting the rows would leave a subscription
+  // running at the provider that we no longer know of
+  const billing = await retention.withPreTenantTx(
+    (trx) =>
+      trx.$queryRaw<Array<{ reference: string; provider_kind: string }>>`
+      select s.reference, s.provider_kind from identity.plan_subscription s
+       where s.tenant_id = ${directory.tenant_id}::uuid
+         and (s.status in ('active', 'pending_approval', 'past_due', 'grace')
+              or (s.billed_externally and exists (select 1 from identity.payment_mandate m
+                                                   where m.subscription_id = s.id and m.status <> 'cancelled')))
+       limit 1`,
+  );
+  if (billing[0]) {
+    throw new RetentionRefusedError(
+      `${input.slug} still has a card subscription (${billing[0].reference}, ${billing[0].provider_kind}) that can be charged. Cancel the organisation in the operator console and let the scheduler purge it (it ends the subscription at the provider first), or wait until the subscription has ended.`,
     );
   }
   const tenantId = directory.tenant_id;

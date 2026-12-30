@@ -180,6 +180,12 @@ price at once. Measured against what existing subscriptions pay today:
   in that plan, period and currency (not cancelled at the period end) are mailed the notice once the change committed
   (`BillingEngine.noticePriceIncrease`, answered as `notices`). A subscription bought after the notice (`notice_at`)
   pays the new price. A second increase during a notice starts a new 30 days; bringing the price back down ends it.
+  Since 0.8.14 (AUDIT B.159) each subscription's notice is a row of `identity.price_notice` (migration 1121):
+  `BillingEngine.syncPriceNotices` writes the missing rows and mails the unsent ones page by page, from the price change
+  and from every hourly renewals run (a failed mail again after an hour). The mail sets `effective_from`, 30 days after
+  it (never before `existing_from`), the day it names; `PriceList.renewalPrice` (`noticedRenewalAmount`) charges at
+  most the old price while the subscription's notice is missing, unsent, or `effective_from` is after the period
+  start. A subscription without a payer e-mail is never told, so it keeps the old price.
 - a price **removed** from the list: its subscriptions renew at the price they were bought at.
 
 **The mandate's maximum.** A card e-mandate or UPI AutoPay is set up for at most the first payment's amount
@@ -212,7 +218,11 @@ The hourly job `billing.renewals` (`BillingEngine.runRenewals(now)`):
 
 1. **Due renewals**: subscriptions whose `next_charge_at` passed are claimed (the column cleared in the selecting
    statement: two schedulers never charge twice) and get the payment of the next period (unique per subscription and
-   period while open or paid).
+   period while open or paid). A renewal that throws (a database blip, the provider's settings not read) is due again
+   an hour later; a claim lost by a stopped process (no `next_charge_at`, nothing of the next period beyond `created`,
+   claimed over an hour ago) is due again at the next run (`rearmRenewals`, AUDIT B.159). The payment is stamped
+   `requested_at` just before its debit is asked for: one found still `created` with that stamp (the process stopped
+   right after asking) is never asked again, it becomes `pending` and is polled (logged for the operators).
    - Within the automatic-debit limit and with an active mandate: **charge the mandate**, requested
      `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date. The provider sends the pre-debit notification (RBI: at
      least 24 hours before the debit) and debits after it; we also mail "Your plan renews on ...". A provider that
@@ -242,7 +252,7 @@ before its schedule date (`POST /subscriptions/{id}/payments/{payment_id}/manage
 the txnid), the fake stops it; the payment is then `cancelled`. Where it cannot be stopped (Razorpay's recurring payment
 is created at once and debited after Razorpay's notice) the debit completes but never starts a new period: it is
 recorded with its invoice and refunded in full with a credit note, through the same idempotent path as an operator's
-refund (`RefundService.refundAutomatically`, the operator audit `payment_refunded` with `automatic: true`). The plan
+refund (an owed refund, below; the operator audit `payment_refunded` with `automatic: true`). The plan
 page says which (`subscription.renewal_debit`: `stopped`, `refund_when_debited`, `refunded`). Any renewal payment that
 arrives for a payment already `cancelled` (the customer cancelled, the subscription was replaced or lapsed) is refunded
 the same way.
@@ -256,7 +266,8 @@ refunded in full through the provider that took it (webhook `outcome: refunded`,
 with `cause: paid_twice`); it is never lost and never a second period.
 
 A failed charge: `past_due`, the next attempt after `BILLING_RETRY_HOURS` (48, then 72) while before the grace end; the
-payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried by the same job.
+payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried by the same job
+(`InvoiceService.catchUp`: a missing PDF until it is stored; since 0.8.14, AUDIT B.159, a failed mail for 7 days).
 
 ## 6. Invoices, credit notes and GST
 
@@ -321,6 +332,16 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
 
 **A refund does not change the subscription** (decision, 0.7.2): the plan stays until its period ends; cancelling is a
 separate action (the customer's Cancel subscription, or the operator's Plan...).
+
+**Refunds the engine owes** (AUDIT B.159). A refund the engine makes itself (a payment that must not count: an expired
+or abandoned checkout, a renewal debited after Cancel; the GST of an export; a payment refused for the customer's
+location; a paid but unfinished sign-up) is written as a `billing_refund` row with status `owed` IN THE TRANSACTION that
+records the money taken (`RefundService.owe`, the amount reserved, idempotent per key `auto-<cause>-<payment id>`).
+After the commit the engine sends it (`executeOwed`: claimed `owed` -> `requested` once, then steps 3 and 4 above,
+audited with `automatic: true` and the cause). When the process stopped in between, the hourly `billing.renewals` job
+sends every `owed` refund older than 10 minutes (`runOwed`). The console shows an owed refund as `requested`. Before,
+the refund was asked only after the commit, and a replayed webhook found the payment already paid: the money was
+kept.
 
 ## 6b. The customer's location: evidence, not the typed country (0.8.3)
 
@@ -394,7 +415,7 @@ customer in India.
 **A refused payment** (decided in `markPaid` before any invoice):
 
 - **First payment** (a checkout, a paid sign-up, Create an organisation): refunded in full through the provider that
-  took it (`RefundService.refundAutomatically`, key `auto-location-<payment id>`; no invoice was issued, so no credit
+  took it (an owed refund, section 6a, key `auto-location-<payment id>`; no invoice was issued, so no credit
   note), the payment `failed` with the reason (`LOCATION_REFUSED`), its subscription `abandoned`, nothing activated or
   created. The customer gets `409 payment-location-mismatch` (extension members `reason`: `card_issued_in_india` or
   `located_in_india`, and `currency`) on `POST /v1/plan/checkout` (the fake provider pays at once),
@@ -467,7 +488,10 @@ has no organisation, is not abandoned, nothing of it was refunded and nobody cla
 unfinished sign-ups skips claimed rows, so the two exclude each other, and a failed creation releases the claim.
 `confirm()` refuses a paid payment whose creation was abandoned or refunded, and `attach()` fails the creation when the
 row is abandoned. A sign-up link extended past the sweep (resend, reopen) therefore changes nothing: the old payment is
-refused, a new checkout pays again.
+refused, a new checkout pays again. Since AUDIT B.159 the sweep owes the refund in the claim's own transaction (an owed
+`billing_refund`, section 6a, key `auto-unfinished-<payment id>`, so a provider's later "refund failed" finds it), and
+a row it claimed but never finished (`refund_status` still empty an hour later: the process stopped or a step threw;
+the console showed "cancelling" for ever) is finished by the next run.
 
 **Mode of a provider.** Changing a provider's mode (test or live) is a key change: the authenticator code again, the
 connection test reset, the provider disabled until tested and enabled again (operator audit

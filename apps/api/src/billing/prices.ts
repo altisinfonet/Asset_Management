@@ -115,6 +115,53 @@ export function renewalAmount(
   return row.amount;
 }
 
+/** AUDIT B.159 (H3): one subscription's notice of one price increase (`identity.price_notice`). */
+export interface PriceNotice {
+  /** The increase (`plan_price.notice_at` of the change). */
+  change_at: Date;
+  /** The price the subscription keeps until the notice is in force. */
+  from_amount: number;
+  /** The first period start that may pay the new price: 30 days after the mail; null while not mailed. */
+  effective_from: Date | null;
+}
+
+/**
+ * AUDIT B.159 (H3): the Terms' promise on top of {@link renewalAmount}: an increase reaches a subscription only for a
+ * period starting 30 days or more after ITS notice was mailed. `amount` is what the price list answers for the period
+ * (or the price it was bought at); while a notice of the subscription is unsent or not yet in force for this period, at
+ * most that notice's `from_amount` (an unsent notice only while its increase is the list's latest: a newer increase has
+ * its own notice, from the same old price, and a later decrease needs none); and while the list has an increase under way that has no notice of this
+ * subscription yet (bought before it; the job writes the notices within the hour), at most its `previous_amount`. A
+ * decrease is never held back. Pure, for the unit tests.
+ */
+export function noticedRenewalAmount(
+  amount: number,
+  row: Pick<PriceRow, 'amount' | 'previous_amount' | 'notice_at'> | null,
+  notices: readonly PriceNotice[],
+  periodStart: Date,
+  subscribedAt: Date,
+): number {
+  let out = amount;
+  for (const nt of notices) {
+    const unsent = nt.effective_from === null;
+    if (unsent && row?.notice_at?.getTime() !== nt.change_at.getTime()) continue;
+    if (unsent || nt.effective_from!.getTime() > periodStart.getTime()) {
+      out = Math.min(out, nt.from_amount);
+    }
+  }
+  if (
+    row &&
+    row.previous_amount !== null &&
+    row.notice_at !== null &&
+    row.amount > row.previous_amount &&
+    subscribedAt.getTime() < row.notice_at.getTime() &&
+    !notices.some((nt) => nt.change_at.getTime() === row.notice_at!.getTime())
+  ) {
+    out = Math.min(out, row.previous_amount);
+  }
+  return out;
+}
+
 /**
  * A price set by the operator at `now` (ED-88): what the row becomes. Measured against what EXISTING subscriptions pay
  * today (the previous amount while an increase is under notice): more is an increase (they keep today's price for
@@ -262,9 +309,13 @@ export class PriceList {
     return pricesOf(await this.rows(), currency)[plan][interval];
   }
 
-  /** The amount of a renewal of an existing subscription (null: the currency's price was removed). */
+  /**
+   * The amount of a renewal of an existing subscription (null: the currency's price was removed). AUDIT B.159 (H3): an
+   * increase only 30 days after the subscription's own notice was mailed (`noticedRenewalAmount`).
+   */
   async renewalPrice(
     sub: {
+      id: string;
       currency: string;
       plan_key: CardPlanKey;
       billing_interval: BillingInterval;
@@ -279,7 +330,22 @@ export class PriceList {
           r.plan_key === sub.plan_key &&
           r.billing_interval === sub.billing_interval,
       ) ?? null;
-    return renewalAmount(row, periodStart, sub.created_at);
+    const listed = renewalAmount(row, periodStart, sub.created_at);
+    if (listed === null) return null;
+    const notices = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ change_at: Date; from_amount: bigint; effective_from: Date | null }>>`
+          select change_at, from_amount, effective_from from identity.price_notice
+           where subscription_id = ${sub.id}::uuid and plan_key = ${sub.plan_key}
+             and billing_interval = ${sub.billing_interval} and currency = ${sub.currency}`,
+    );
+    return noticedRenewalAmount(
+      listed,
+      row,
+      notices.map((nt) => ({ ...nt, from_amount: Number(nt.from_amount) })),
+      periodStart,
+      sub.created_at,
+    );
   }
 
   async pricedCurrencies(): Promise<string[]> {

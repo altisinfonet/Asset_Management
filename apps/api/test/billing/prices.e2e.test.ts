@@ -60,6 +60,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     let tenancy: TenancyService;
     let engine: BillingEngine;
     const sent: OutgoingMail[] = [];
+    /** Recipients whose mail the transport refuses (AUDIT B.159: a notice that failed to send). */
+    const failMailTo = new Set<string>();
     const ownProviders: string[] = [];
 
     beforeAll(async () => {
@@ -73,6 +75,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       engine = app.get(BillingEngine);
       const transport = app.get<MailTransport>(MAIL_TRANSPORT);
       vi.spyOn(transport, 'deliver').mockImplementation(async (mail: OutgoingMail) => {
+        if (failMailTo.has(mail.to)) throw new Error('the mail server is down');
         sent.push(mail);
         return { messageId: `m-${sent.length}` };
       });
@@ -374,6 +377,104 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       r = await engine.runRenewals(new Date(end3.getTime() - 47 * HOUR), { only: [sub.id] });
       expect(r.charged).toBe(1);
       expect(await amounts()).toEqual([1900, 1900, 2900, 1500]);
+    });
+
+    it('AUDIT B.159 (H3): a notice that failed to send is sent again by the job; the old price until 30 days after it', async () => {
+      // a fresh price (no increase under way from the suite's earlier changes)
+      await setXts(xtsPrices(null));
+      await setXts(xtsPrices(1900));
+      await setException(PAYING, CUR);
+      const t = await freeOrg('price-notice-retry');
+      const email = `accounts-${uniq()}@example.org`;
+      await t.admin.put('/v1/plan/billing-details', {
+        legal_name: 'Late Notice Ltd',
+        address_line1: '3 Main Street',
+        city: 'Elsewhere',
+        country: PAYING,
+        email,
+        phone: '+14155550100',
+      });
+      expect((await t.admin.post('/v1/plan/checkout', { plan: 'starter' })).status).toBe(200);
+      const sub = await subscriptionOf(t.tenantId);
+      const notices = async () =>
+        (
+          await ownerSql(
+            `select sent_at, effective_from, attempts from identity.price_notice where subscription_id = $1`,
+            [sub.id],
+          )
+        ).rows;
+      // the increase while this customer's mail fails
+      failMailTo.add(email);
+      let res;
+      try {
+        ({ res } = await setXts(xtsPrices(2900)));
+      } finally {
+        failMailTo.delete(email);
+      }
+      expect(res.body.notices).toHaveLength(1);
+      expect(res.body.notices[0].mailed).toBeLessThan(res.body.notices[0].subscriptions);
+      const noticeMail = () =>
+        sent.find(
+          (m) => m.to === email && m.subject.includes('The price of your Starter plan changes on'),
+        );
+      expect(noticeMail()).toBeUndefined();
+      expect(await notices()).toMatchObject([{ sent_at: null, effective_from: null, attempts: 1 }]);
+      const existingFrom = new Date(res.body.notices[0].existing_from).getTime();
+      // a renewal starting after the list's 30 days, before the notice went out: the old price. The job (its clock
+      // injected, after the list's date) sends the notice first, then renews.
+      const end = new Date(existingFrom + 2 * DAY);
+      await ownerSql(
+        `update identity.plan_subscription set current_period_end = $2, next_charge_at = $3 where id = $1`,
+        [sub.id, end, new Date(end.getTime() - 48 * HOUR)],
+      );
+      failMailTo.add(email);
+      let r;
+      try {
+        r = await engine.runRenewals(new Date(end.getTime() - 47 * HOUR), { only: [sub.id] });
+      } finally {
+        failMailTo.delete(email);
+      }
+      expect(r.charged).toBe(1);
+      const amounts = async () =>
+        (
+          await ownerSql(
+            `select amount_total::int as total from identity.billing_payment
+            where subscription_id = $1 and status = 'paid' order by created_at`,
+            [sub.id],
+          )
+        ).rows.map((x) => x.total);
+      expect(await amounts()).toEqual([1900, 1900]);
+      expect((await notices())[0]).toMatchObject({ sent_at: null, attempts: 2 });
+      // an hour later the job tries again and the mail goes out: 30 days from that mail
+      const mailedAt = new Date(end.getTime() - 45 * HOUR);
+      const synced = await engine.syncPriceNotices(mailedAt, { only: [sub.id] });
+      expect(synced).toEqual({ subscriptions: 1, mailed: 1 });
+      expect(noticeMail()).toBeDefined();
+      const [row] = await notices();
+      expect(row.sent_at).toEqual(mailedAt);
+      expect(row.effective_from.getTime()).toBe(mailedAt.getTime() + PRICE_NOTICE_DAYS * DAY);
+      // sent once: the next run has nothing to send
+      expect(
+        await engine.syncPriceNotices(new Date(mailedAt.getTime() + 2 * HOUR), { only: [sub.id] }),
+      ).toEqual({
+        subscriptions: 1,
+        mailed: 0,
+      });
+      // a renewal starting before the notice's 30 days: still the old price
+      const end2: Date = (await subscriptionOf(t.tenantId)).current_period_end;
+      expect(end2.getTime()).toBeLessThan(row.effective_from.getTime());
+      r = await engine.runRenewals(new Date(end2.getTime() - 47 * HOUR), { only: [sub.id] });
+      expect(r.charged).toBe(1);
+      expect(await amounts()).toEqual([1900, 1900, 1900]);
+      // the one after: the new price (above the saved payment method's maximum, approved once)
+      const end3: Date = (await subscriptionOf(t.tenantId)).current_period_end;
+      expect(end3.getTime()).toBeGreaterThanOrEqual(row.effective_from.getTime());
+      r = await engine.runRenewals(new Date(end3.getTime() - 47 * HOUR), { only: [sub.id] });
+      expect(r.approvals).toBe(1);
+      expect((await t.admin.get('/v1/plan')).body.subscription).toMatchObject({
+        approval_required: true,
+        renewal_amount: 2900,
+      });
     });
 
     // ------------------------------------------------------------------------- choosing the provider

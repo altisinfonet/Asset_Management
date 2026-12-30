@@ -1944,6 +1944,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           `rf-replay-${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`,
         ],
       );
+      // AUDIT B.159 (H3): A's notice of a price increase
+      await ownerSql(
+        `insert into identity.price_notice
+           (subscription_id, change_at, tenant_id, plan_key, billing_interval, currency, from_amount, to_amount,
+            existing_from)
+         values ($1, now(), $2, 'starter', 'monthly', 'INR', 349900, 399900, now() + interval '30 days')`,
+        [subId, A.tenantId],
+      );
     }
     // [M6-MOBL-02] (ED-80): a cancelled account deletion of A's viewer (control plane, with A's id)
     await ownerSql(

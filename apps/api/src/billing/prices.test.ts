@@ -7,6 +7,7 @@ import {
   priceChange,
   pricedCurrenciesOf,
   type PriceRow,
+  noticedRenewalAmount,
   pricesOf,
   renewalAmount,
   resolveCurrency,
@@ -145,6 +146,44 @@ describe('a price change and the 30-day notice (ED-88), with the clock injected'
       existing_from: null,
       notice: false,
     });
+  });
+
+  it("AUDIT B.159 (H3): the new price only 30 days after the subscription's OWN notice was mailed", () => {
+    const change = priceChange(row({}), 399_900, now);
+    const bought = at('2026-11-01T00:00:00Z');
+    const afterList = new Date(change.existing_from!.getTime() + DAY);
+    const listed = renewalAmount(change, afterList, bought)!;
+    expect(listed).toBe(399_900);
+    // no notice row yet (the job writes it within the hour): the old price
+    expect(noticedRenewalAmount(listed, change, [], afterList, bought)).toBe(349_900);
+    // bought after the change: nobody to tell, the new price
+    expect(noticedRenewalAmount(listed, change, [], afterList, at('2027-01-11T00:00:00Z'))).toBe(
+      399_900,
+    );
+    // the notice failed to send: the old price, whatever the list says
+    const unsent = { change_at: now, from_amount: 349_900, effective_from: null };
+    expect(noticedRenewalAmount(listed, change, [unsent], afterList, bought)).toBe(349_900);
+    // mailed 10 days late: the old price until 30 days after the mail
+    const mailed = {
+      ...unsent,
+      effective_from: new Date(change.existing_from!.getTime() + 10 * DAY),
+    };
+    expect(noticedRenewalAmount(listed, change, [mailed], afterList, bought)).toBe(349_900);
+    expect(noticedRenewalAmount(listed, change, [mailed], mailed.effective_from, bought)).toBe(
+      399_900,
+    );
+    // superseded by a newer increase before it was sent: the newer notice decides
+    const again = priceChange(change, 449_900, at('2027-01-20T00:00:00Z'));
+    const later = new Date(again.existing_from!.getTime() + DAY);
+    const newer = {
+      change_at: again.notice_at!,
+      from_amount: 349_900,
+      effective_from: new Date(again.existing_from!.getTime() - DAY),
+    };
+    expect(noticedRenewalAmount(449_900, again, [unsent, newer], later, bought)).toBe(449_900);
+    // a decrease is never held back
+    const lower = priceChange(change, 299_900, at('2027-01-20T00:00:00Z'));
+    expect(noticedRenewalAmount(299_900, lower, [unsent], afterList, bought)).toBe(299_900);
   });
 
   it('a new price (no row) has nobody to tell; a removed price renews at the price paid', () => {

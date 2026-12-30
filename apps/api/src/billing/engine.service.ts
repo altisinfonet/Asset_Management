@@ -41,7 +41,7 @@ import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { IpCountryService } from './ip-country.js';
 import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
-import { PriceList, pricesOf } from './prices.js';
+import { PRICE_NOTICE_DAYS, PriceList, pricesOf } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';
 
@@ -1282,6 +1282,18 @@ export class BillingEngine {
                updated_at = now()
          where id = ${pay.id}::uuid`;
       if (refusal) {
+        // AUDIT B.159 (H4): refused and its full refund owed, in this transaction (a restart never loses the refund)
+        const note = LOCATION_REFUSED[refusal];
+        await itx.$executeRaw`
+          update identity.billing_payment
+             set status = 'failed', failed_at = ${now}, failure_reason = ${note}, updated_at = now()
+           where id = ${pay.id}::uuid`;
+        const owed = await this.refunds.owe(itx, {
+          paymentId: pay.id,
+          amount: n(pay.amount_total),
+          reason: note,
+          key: `auto-location-${pay.id}`,
+        });
         if (pay.kind === 'first') {
           // nothing is activated, nothing invoiced: the creation is abandoned like an expired checkout
           await itx.$executeRaw`
@@ -1305,6 +1317,7 @@ export class BillingEngine {
           refusal,
           evidence: storedEvidence(evidence, decision),
           sub,
+          owed,
         };
       }
       if (unwanted) {
@@ -1334,7 +1347,14 @@ export class BillingEngine {
             locationEvidence: storedEvidence(evidence, decision),
           });
         }
-        return { kind: 'unwanted' as const, unwanted, invoiceId, sub };
+        // AUDIT B.159 (H4): its full refund owed, in this transaction
+        const owed = await this.refunds.owe(itx, {
+          paymentId: pay.id,
+          amount: n(pay.amount_total),
+          reason: unwanted.note,
+          key: `auto-${unwanted.cause}-${pay.id}`,
+        });
+        return { kind: 'unwanted' as const, unwanted, invoiceId, sub, owed };
       }
       // ED-89: a Merchant of Record's first payment pays the period IT bills (its renewals come on its own dates)
       const firstPeriod = external && pay.kind === 'first' ? (result.period ?? null) : null;
@@ -1482,6 +1502,16 @@ export class BillingEngine {
             // ED-99: the tax Stripe Tax calculated on top of our price for a customer abroad (never GST)
             foreignTax: result.foreignTax ?? null,
           });
+      // GST rule of 2026-12-15: the GST part of an export goes back; AUDIT B.159 (H4): owed in this transaction
+      const gstOwed =
+        gstRefund > 0
+          ? await this.refunds.owe(itx, {
+              paymentId: pay.id,
+              amount: gstRefund,
+              reason: 'GST charged on an export (the card was issued outside India)',
+              key: `auto-gst-${pay.id}`,
+            })
+          : null;
       return {
         kind: 'paid' as const,
         sub,
@@ -1491,7 +1521,7 @@ export class BillingEngine {
         replaced,
         oldMandate,
         wasLate,
-        gstRefund,
+        gstOwed,
       };
     });
     if (!out) return null;
@@ -1513,27 +1543,17 @@ export class BillingEngine {
       }
     };
     if (out.kind === 'refused') {
-      await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, now);
+      await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, out.owed, now);
       await endExternal(out.sub);
       return 'location_refused';
     }
     if (out.kind === 'unwanted') {
       if (pay.kind === 'first') await endExternal(out.sub);
       if (out.invoiceId) await this.invoices.finish(out.invoiceId);
-      const refunded = await this.refunds.refundAutomatically({
-        paymentId: pay.id,
-        amount: n(pay.amount_total),
-        reason: out.unwanted.note,
-        key: `auto-${out.unwanted.cause}-${pay.id}`,
-        now,
-      });
-      await this.auditAutomaticRefund(
-        out.sub,
-        pay,
-        n(pay.amount_total),
-        out.unwanted.cause,
-        refunded,
-      );
+      // the owed refund (sent once; the renewals job sends it when this never runs)
+      const refunded = out.owed
+        ? await this.refunds.executeOwed(out.owed, now, { cause: out.unwanted.cause })
+        : 'manual';
       return refunded === 'refunded' ? 'refunded' : 'refund_failed';
     }
     const { sub } = out;
@@ -1555,16 +1575,9 @@ export class BillingEngine {
     if (out.replaced) await this.stopMandate(out.replaced.mandate_id, out.replaced);
     if (out.oldMandate) await this.stopMandate(out.oldMandate, sub);
     if (out.invoiceId) await this.invoices.finish(out.invoiceId);
-    if (out.gstRefund > 0) {
+    if (out.gstOwed) {
       // GST rule of 2026-12-15: the card is foreign, the supply an export: the GST charged goes back (credit note)
-      const refunded = await this.refunds.refundAutomatically({
-        paymentId: pay.id,
-        amount: out.gstRefund,
-        reason: 'GST charged on an export (the card was issued outside India)',
-        key: `auto-gst-${pay.id}`,
-        now,
-      });
-      await this.auditAutomaticRefund(sub, pay, out.gstRefund, 'export_gst', refunded);
+      await this.refunds.executeOwed(out.gstOwed, now);
     }
     return 'paid';
   }
@@ -1657,77 +1670,30 @@ export class BillingEngine {
     return outcome;
   }
 
-  /** The operator audit entry of a refund the engine made itself (AUDIT B.102, the GST of an export). */
-  private async auditAutomaticRefund(
-    sub: SubscriptionRow,
-    pay: PaymentRow,
-    amount: number,
-    cause: string,
-    outcome: 'refunded' | 'manual',
-  ): Promise<void> {
-    await this.identity.tx(
-      (itx) =>
-        itx.$executeRaw`
-          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-          values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
-                  ${outcome === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
-                  ${JSON.stringify({
-                    automatic: true,
-                    cause,
-                    payment_id: pay.id,
-                    subscription_id: sub.reference,
-                    provider: pay.provider_kind,
-                    amount,
-                    currency: pay.currency,
-                    full: amount === n(pay.amount_total),
-                  })}::jsonb)`,
-    );
-  }
-
   /**
-   * 0.8.3: a payment refused for the customer's location (`markPaid`): refunded in full through the provider that took
-   * it (no invoice was issued, so no credit note), marked failed with the reason, and audited for the operator with the
-   * evidence (`operator.billing.payment_refunded`, cause `location_mismatch`). A renewal: the payer is asked to switch
-   * (the "approve your renewal" mail, with why).
+   * 0.8.3: a payment refused for the customer's location (`markPaid`, which marked it failed with the reason and owes
+   * its refund in the same transaction, AUDIT B.159): refunded in full through the provider that took it (no invoice
+   * was issued, so no credit note) and audited for the operator with the evidence (`operator.billing.payment_refunded`,
+   * cause `location_mismatch`). A renewal: the payer is asked to switch (the "approve your renewal" mail, with why).
    */
   private async refuseForLocation(
     sub: SubscriptionRow,
     pay: PaymentRow,
     refusal: LocationRefusal,
     evidence: ReturnType<typeof storedEvidence>,
+    owed: string | null,
     now: Date,
   ): Promise<void> {
-    const note = LOCATION_REFUSED[refusal];
-    const refunded = await this.refunds.refundAutomatically({
-      paymentId: pay.id,
-      amount: n(pay.amount_total),
-      reason: note,
-      key: `auto-location-${pay.id}`,
-      now,
-    });
-    await this.identity.tx(async (itx) => {
-      await itx.$executeRaw`
-        update identity.billing_payment
-           set status = 'failed', failed_at = ${now}, failure_reason = ${note}, updated_at = now()
-         where id = ${pay.id}::uuid`;
-      await itx.$executeRaw`
-        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-        values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
-                ${refunded === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
-                ${JSON.stringify({
-                  automatic: true,
-                  cause: 'location_mismatch',
-                  refusal,
-                  payment_id: pay.id,
-                  subscription_id: sub.reference,
-                  kind: pay.kind,
-                  provider: pay.provider_kind,
-                  amount: n(pay.amount_total),
-                  currency: pay.currency,
-                  full: true,
-                  evidence,
-                })}::jsonb)`;
-    });
+    // AUDIT B.159 (H4): marked failed and its refund owed in markPaid's transaction; sent here (else by the job)
+    if (owed) {
+      await this.refunds.executeOwed(owed, now, {
+        refusal,
+        subscription_id: sub.reference,
+        kind: pay.kind,
+        full: true,
+        evidence,
+      });
+    }
     // ED-89: a Merchant of Record's subscription is ended instead (there is nothing to approve)
     if (pay.kind === 'renewal' && !isMerchantOfRecord(pay.provider_kind)) {
       await this.mailPayer(sub, (t, f) => ({
@@ -2574,6 +2540,8 @@ export class BillingEngine {
    * graces (lapsed). Idempotent per subscription and period: a renewal payment is unique per subscription and period
    * start while open or paid, and a due subscription is CLAIMED (its `next_charge_at` cleared in the same statement
    * that selects it), so a second scheduler or a re-run does nothing twice. `now` is injected by the tests.
+   * AUDIT B.159 (ED-111): a subscription of a suspended or cancelled organisation is never charged; its renewal waits
+   * (`next_charge_at` kept) and its period ends as usual (the grace, then Free) unless the organisation is active again.
    */
   async runRenewals(
     now: Date = new Date(),
@@ -2591,6 +2559,16 @@ export class BillingEngine {
     const payScope = opts.only
       ? Prisma.sql` and subscription_id = any(${opts.only}::uuid[])`
       : Prisma.empty;
+    // 0. AUDIT B.159 (H3): the notices of price increases written and mailed before any renewal is priced
+    await this.syncPriceNotices(now, opts).catch((err) => {
+      this.logger.error(`price increase notices failed: ${String(err)}`);
+      return null;
+    });
+    // AUDIT B.159 (H2): a renewal whose claim was lost (the process stopped inside it) is due again
+    await this.rearmRenewals(now, now, scope).catch((err) => {
+      this.logger.error(`re-arming lost renewals failed: ${String(err)}`);
+      return 0;
+    });
     // 1. due renewals
     for (let i = 0; i < 200; i++) {
       const claimed = await this.identity.tx(
@@ -2599,14 +2577,25 @@ export class BillingEngine {
             update identity.plan_subscription set next_charge_at = null, updated_at = now()
              where id = (select id from identity.plan_subscription
                           where next_charge_at <= ${now} and status in ('active','pending_approval','past_due','grace')
-                            and cancel_at_period_end = false ${scope}
+                            and cancel_at_period_end = false
+                            -- AUDIT B.159 (ED-111): never while the organisation is suspended or cancelled
+                            and (tenant_id is null or exists (
+                                  select 1 from identity.tenant_directory d
+                                   where d.tenant_id = plan_subscription.tenant_id and d.status = 'active')) ${scope}
                           order by next_charge_at limit 1 for update skip locked)
             returning ${SUB_COLUMNS}`,
       );
       const sub = claimed[0];
       if (!sub) break;
-      const r = await this.renew(sub, now).catch((err) => {
+      const r = await this.renew(sub, now).catch(async (err) => {
         this.logger.error(`renewal of ${sub.reference} failed: ${String(err)}`);
+        // AUDIT B.159: the claim cleared `next_charge_at`; tried again in an hour (never lost)
+        await this.rearmRenewals(
+          new Date(now.getTime() + 3_600_000),
+          now,
+          Prisma.sql` and id = ${sub.id}::uuid`,
+          { fresh: true },
+        ).catch((e) => this.logger.error(`renewal of ${sub.reference} not re-armed: ${String(e)}`));
         return 'error' as const;
       });
       if (r === 'charged') stats.charged++;
@@ -2682,8 +2671,56 @@ export class BillingEngine {
       this.logger.error(`expiring unpaid checkouts failed: ${String(err)}`);
       return 0;
     });
+    // 6. AUDIT B.159 (H4): automatic refunds owed and never sent (the process stopped after the payment's commit)
+    await this.refunds.runOwed(now, opts).catch((err) => {
+      this.logger.error(`sending owed refunds failed: ${String(err)}`);
+      return 0;
+    });
     if (!opts.only) await this.invoices.catchUp().catch(() => 0);
     return stats;
+  }
+
+  /**
+   * AUDIT B.159 (H2): a renewal is claimed by clearing `next_charge_at`; when `renew` then throws (a database blip, the
+   * provider's settings not read) or the process stops inside it, nothing set it again and the subscription was never
+   * charged (grace, then Free). This sets it again (`at`) for every live subscription that renews through us, is not
+   * cancelled at its period end, has no `next_charge_at`, and has no payment of its next period beyond `created` (a
+   * failed attempt, an approval asked, a pending debit or a paid one each schedule themselves). `fresh`: the caller's own
+   * claim just failed; otherwise (the sweep) only a claim older than an hour is taken back, so a renewal still running
+   * in another process is never charged twice, and only a period ending within the approval lead
+   * (`BILLING_APPROVAL_LEAD_DAYS`), at the debit time at the earliest. Answers how many were re-armed.
+   */
+  private async rearmRenewals(
+    at: Date,
+    now: Date,
+    scope: Prisma.Sql,
+    opts: { fresh?: boolean } = {},
+  ): Promise<number> {
+    const horizon = new Date(now.getTime() + this.config.BILLING_APPROVAL_LEAD_DAYS * DAY_MS);
+    const debitLead = this.config.BILLING_DEBIT_LEAD_HOURS * 3_600_000;
+    const rows = await this.identity.tx(
+      (itx) => itx.$queryRaw<Array<{ id: string; reference: string }>>`
+        update identity.plan_subscription
+           set next_charge_at = ${
+             opts.fresh
+               ? at
+               : Prisma.sql`greatest(${at}::timestamptz, current_period_end - ${debitLead} * interval '1 millisecond')`
+           },
+               updated_at = now()
+         where next_charge_at is null and status in ('active','pending_approval','past_due','grace')
+           and cancel_at_period_end = false and not billed_externally
+           and current_period_end is not null and current_period_end <= ${horizon}
+           ${opts.fresh ? Prisma.empty : Prisma.sql` and updated_at < now() - interval '1 hour'`}
+           and not exists (select 1 from identity.billing_payment p
+                            where p.subscription_id = plan_subscription.id
+                              and p.period_start = plan_subscription.current_period_end
+                              and p.status <> 'created') ${scope}
+        returning id::text as id, reference`,
+    );
+    for (const r of rows) {
+      if (!opts.fresh) this.logger.warn(`renewal of ${r.reference} was lost: it is due again`);
+    }
+    return rows.length;
   }
 
   /**
@@ -2790,6 +2827,20 @@ export class BillingEngine {
     });
     if (!pay) return 'none';
     if (pay.row.status === 'paid' || pay.row.status === 'pending') return 'none';
+    if (pay.row.status === 'created' && pay.row.requested_at !== null) {
+      // AUDIT B.159: its debit was asked for, and the answer never recorded (the process stopped right after the
+      // provider was asked): never asked twice; it is polled as pending from here on (the provider's webhook settles it)
+      this.logger.error(
+        `renewal payment ${pay.row.id} of ${sub.reference}: its debit was asked for but the answer was not recorded; it is kept pending (check the provider's dashboard)`,
+      );
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.billing_payment set status = 'pending', updated_at = now()
+             where id = ${pay.row.id}::uuid and status = 'created'`,
+      );
+      return 'none';
+    }
     if (
       (pay.row.provider_id ?? null) !== (sub.provider_id ?? null) ||
       pay.row.provider_kind !== sub.provider_kind
@@ -2839,6 +2890,13 @@ export class BillingEngine {
       }
       return 'approval';
     }
+    // AUDIT B.159: the debit is about to be asked for: a renewal that stops after this never asks it again
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment set requested_at = ${now}, updated_at = now()
+           where id = ${pay.row.id}::uuid and status = 'created'`,
+    );
     // pre-debit information (ours; the provider sends the binding pre-debit notification itself)
     let result;
     try {
@@ -2987,6 +3045,82 @@ export class BillingEngine {
     if (sub.cancel_at_period_end) {
       throw problem.conflict('The subscription is already cancelled at the end of the period.');
     }
+    await this.cancelAtPeriodEnd(sub, tenantId, actorId, sub.provider_kind);
+  }
+
+  /**
+   * AUDIT B.159 (H1, ED-111): the operator cancelled the organisation (Cancel organisation in the console): its card
+   * subscription is cancelled at the end of the period exactly as the customer's own Cancel does it (the Merchant of
+   * Record's at the provider first, a debit under way stopped or refunded when it comes), also in the grace (no more
+   * attempts). Nothing more is charged; the plan ends at the period end. Answers `none` when there is nothing to cancel.
+   * Throws the provider's problem when a Merchant of Record refused or could not be reached (nothing changed here).
+   */
+  async cancelForOrganisation(tenantId: string): Promise<'cancelled' | 'none'> {
+    const sub = await this.current(tenantId);
+    if (!sub || !(LIVE as readonly string[]).includes(sub.status) || sub.cancel_at_period_end) {
+      return 'none';
+    }
+    await this.cancelAtPeriodEnd(sub, tenantId, undefined, 'operator');
+    return 'cancelled';
+  }
+
+  /**
+   * AUDIT B.159 (H1, ED-111): before the purge of a cancelled organisation, everything of it that a provider could still
+   * charge ends NOW: every live subscription becomes `cancelled` (its open payments cancelled), every mandate not yet
+   * cancelled is cancelled at its provider (`stopMandate`, best effort for ours: only we ask for our debits), and a
+   * Merchant of Record's subscription (it charges by itself) is cancelled there at once; that one must succeed, or this
+   * throws and the purge waits for the next run (the provider's rows are never deleted while it can still charge).
+   */
+  async endForPurge(tenantId: string, now: Date = new Date()): Promise<void> {
+    const subs = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription where tenant_id = ${tenantId}::uuid`,
+    );
+    for (const sub of subs) {
+      if (sub.billed_externally && sub.mandate_id) {
+        const mandate = await this.mandate(sub.mandate_id);
+        if (mandate && mandate.status !== 'cancelled' && mandate.provider_token_id) {
+          const provider = await this.registry.byId(mandate.provider_id, mandate.provider_kind);
+          if (!provider?.adapter.externalBilling) {
+            throw new Error(
+              `${sub.reference} is run by ${sub.provider_kind}, which was removed: cancel it on its dashboard first`,
+            );
+          }
+          await provider.adapter.externalBilling.cancelSubscription(
+            mandate.provider_token_id,
+            'now',
+          );
+        }
+      }
+      await this.identity.tx(async (itx) => {
+        await itx.$executeRaw`
+          update identity.plan_subscription
+             set status = 'cancelled', cancel_at_period_end = true,
+                 cancel_requested_at = coalesce(cancel_requested_at, ${now}), ended_at = coalesce(ended_at, ${now}),
+                 next_charge_at = null, updated_at = now()
+           where id = ${sub.id}::uuid and status in ('incomplete','active','pending_approval','past_due','grace')`;
+        await itx.$executeRaw`
+          update identity.billing_payment set status = 'cancelled', updated_at = now()
+           where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`;
+      });
+      const mandates = await this.identity.tx(
+        (itx) =>
+          itx.$queryRaw<Array<{ id: string }>>`
+            select id::text as id from identity.payment_mandate
+             where subscription_id = ${sub.id}::uuid and status <> 'cancelled'`,
+      );
+      for (const m of mandates) await this.stopMandate(m.id, sub);
+    }
+  }
+
+  /** The customer's Cancel, and the operator's Cancel organisation (`cancelForOrganisation`): see `cancel`. */
+  private async cancelAtPeriodEnd(
+    sub: SubscriptionRow,
+    tenantId: string,
+    actorId: string | undefined,
+    subject: string,
+  ): Promise<void> {
     if (sub.billed_externally) {
       // ED-89: the Merchant of Record runs the subscription: it is cancelled THERE first (at the period end; Paddle's
       // scheduled change), and only then here; a refusal or an outage changes nothing (502)
@@ -3019,9 +3153,9 @@ export class BillingEngine {
         returning ${PAY_COLUMNS}`;
       await itx.$executeRaw`
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${sub.provider_kind},
+        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${subject},
                 ${tenantId}::uuid, null,
-                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true, pending_debits: pending.length })}::jsonb)`;
+                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true, pending_debits: pending.length, ...(subject === 'operator' ? { cause: 'organisation_cancelled' } : {}) })}::jsonb)`;
       return pending;
     });
     // stop each such debit at its provider where it still can be (Cashfree before the debit, PayU before our
@@ -3054,6 +3188,7 @@ export class BillingEngine {
         provider: sub.provider_kind,
         subscription_id: sub.reference,
         period_end: isoDay(sub.current_period_end),
+        ...(subject === 'operator' ? { cause: 'organisation_cancelled' } : {}),
       },
     });
   }
@@ -3381,10 +3516,9 @@ export class BillingEngine {
   // ------------------------------------------------------------------------------- price changes
 
   /**
-   * The 30-day notice of a price increase (ED-88, plan decision 37), mailed to the payer of every subscription that
-   * renews in this plan, period and currency (live and not cancelled at its period end): the price they pay now, the
-   * new one and the first renewal date it applies to. Called by the console after the change committed; a failed
-   * delivery is logged (the mailer) and counted, nothing else depends on it. Answers how many were mailed.
+   * The 30-day notice of a price increase (ED-88, plan decision 37), called by the console after the change committed:
+   * the notices of that plan, period and currency are written and mailed now (`syncPriceNotices`). Answers how many
+   * live subscriptions have a notice of the change and how many were mailed by this call.
    */
   async noticePriceIncrease(change: {
     plan: CardPlanKey;
@@ -3394,37 +3528,128 @@ export class BillingEngine {
     to: number;
     existingFrom: Date;
   }): Promise<{ subscriptions: number; mailed: number }> {
-    const subs = await this.identity.tx(
-      (itx) =>
-        itx.$queryRaw<SubscriptionRow[]>`
-          select ${SUB_COLUMNS} from identity.plan_subscription
-           where plan_key = ${change.plan} and billing_interval = ${change.interval} and currency = ${change.currency}
-             and status in ('active','pending_approval','past_due','grace') and cancel_at_period_end = false
-           order by created_at limit 10000`,
+    return this.syncPriceNotices(new Date(), {
+      price: { plan: change.plan, interval: change.interval, currency: change.currency },
+    });
+  }
+
+  /**
+   * AUDIT B.159 (H3): the notices of price increases, per subscription (`identity.price_notice`, migration 1121). The
+   * Terms promise a higher price reaches an existing subscription only for renewals starting 30 days or more after we
+   * e-mailed the customer; before, the notices were mailed once after the change (nothing recorded, nothing retried, at
+   * most 10,000) and the higher price applied 30 days after the change regardless. Now:
+   *  1. every live subscription (not cancelled at its period end) bought before an increase under way gets ONE notice
+   *     row of it (idempotent);
+   *  2. the unsent notices of the increase in force (not superseded by a newer change, still an increase) are mailed,
+   *     page by page with no cap; each is marked tried first (`last_attempt_at`; tried again after an hour), and once
+   *     mailed gets `sent_at` and `effective_from` = 30 days after the mail (never before the change's own
+   *     `existing_from`), the day the mail names;
+   *  3. a renewal pays at most the old price while its notice is unsent or younger (`PriceList.renewalPrice`).
+   * Run by the hourly renewals job and by the console's price change (`price` limits it to that list entry; `only` to
+   * these subscriptions, the tests). Answers the live subscriptions with a notice of the increases looked at and how
+   * many were mailed now.
+   */
+  async syncPriceNotices(
+    now: Date = new Date(),
+    opts: {
+      only?: string[];
+      price?: { plan: CardPlanKey; interval: BillingInterval; currency: string };
+    } = {},
+  ): Promise<{ subscriptions: number; mailed: number }> {
+    const scope = opts.only ? Prisma.sql` and s.id = any(${opts.only}::uuid[])` : Prisma.empty;
+    const which = opts.price
+      ? Prisma.sql` and p.plan_key = ${opts.price.plan} and p.billing_interval = ${opts.price.interval}
+                    and p.currency = ${opts.price.currency}`
+      : Prisma.empty;
+    const live = Prisma.sql`s.status in ('active','pending_approval','past_due','grace') and s.cancel_at_period_end = false`;
+    // 1. the missing notices
+    await this.identity.tx(
+      (itx) => itx.$executeRaw`
+        insert into identity.price_notice
+          (subscription_id, change_at, tenant_id, plan_key, billing_interval, currency, from_amount, to_amount,
+           existing_from)
+        select s.id, p.notice_at, s.tenant_id, p.plan_key, p.billing_interval, p.currency, p.previous_amount, p.amount,
+               p.existing_from
+          from identity.plan_price p
+          join identity.plan_subscription s
+            on s.plan_key = p.plan_key and s.billing_interval = p.billing_interval and s.currency = p.currency
+         where p.previous_amount is not null and p.notice_at is not null and p.existing_from is not null
+           and p.amount > p.previous_amount and s.created_at < p.notice_at and ${live} ${which} ${scope}
+        on conflict (subscription_id, change_at) do nothing`,
     );
+    // the notices of the increases in force: still an increase, not superseded by a newer change
+    const inForce = Prisma.sql`
+      from identity.price_notice n
+      join identity.plan_price p
+        on p.plan_key = n.plan_key and p.billing_interval = n.billing_interval and p.currency = n.currency
+      join identity.plan_subscription s on s.id = n.subscription_id
+     where p.notice_at = n.change_at and p.amount > n.from_amount and ${live} ${which} ${scope}`;
+    // 2. the unsent ones, page by page (each marked tried first, so a page never comes back in this run)
+    const retryBefore = new Date(now.getTime() - 3_600_000);
+    const noticeMs = PRICE_NOTICE_DAYS * DAY_MS;
     let mailed = 0;
-    const plan = PLANS[change.plan].name;
-    const period = change.interval === 'monthly' ? 'monthly' : 'yearly';
-    for (const sub of subs) {
-      // ED-87: in the organisation's language, the amounts and the day in its regional format
-      const sent = await this.mailPayer(sub, (t, f) => ({
-        title: t('billing.price-increase.title', { plan, day: f.day(change.existingFrom) }),
-        body: t(
-          period === 'monthly'
-            ? 'billing.price-increase.body.monthly'
-            : 'billing.price-increase.body.yearly',
-          {
-            plan,
-            from: f.money(change.from, change.currency),
-            to: f.money(change.to, change.currency),
-            day: f.day(change.existingFrom),
-          },
-        ),
-        ctaLabel: t('billing.cta.plan'),
-      }));
-      if (sent) mailed++;
+    for (;;) {
+      const page = await this.identity.tx(
+        (itx) => itx.$queryRaw<
+          Array<{
+            subscription_id: string;
+            change_at: Date;
+            from_amount: bigint;
+            to_amount: bigint;
+            existing_from: Date;
+          }>
+        >`
+          update identity.price_notice t
+             set last_attempt_at = ${now}, attempts = t.attempts + 1
+           where (t.subscription_id, t.change_at) in (
+                   select n.subscription_id, n.change_at ${inForce}
+                      and n.sent_at is null and (n.last_attempt_at is null or n.last_attempt_at < ${retryBefore})
+                    order by n.created_at limit 200 for update of n skip locked)
+          returning t.subscription_id::text as subscription_id, t.change_at, t.from_amount, t.to_amount,
+                    t.existing_from`,
+      );
+      if (page.length === 0) break;
+      const subs = await this.identity.tx(
+        (itx) => itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where id = any(${page.map((r) => r.subscription_id)}::uuid[])`,
+      );
+      for (const nt of page) {
+        const sub = subs.find((x) => x.id === nt.subscription_id);
+        if (!sub) continue;
+        // the day the new price applies from: 30 days after this mail, never before the change's own day
+        const effective = new Date(Math.max(nt.existing_from.getTime(), now.getTime() + noticeMs));
+        const plan = PLANS[sub.plan_key].name;
+        // ED-87: in the organisation's language, the amounts and the day in its regional format
+        const sent = await this.mailPayer(sub, (t, f) => ({
+          title: t('billing.price-increase.title', { plan, day: f.day(effective) }),
+          body: t(
+            sub.billing_interval === 'monthly'
+              ? 'billing.price-increase.body.monthly'
+              : 'billing.price-increase.body.yearly',
+            {
+              plan,
+              from: f.money(Number(nt.from_amount), sub.currency),
+              to: f.money(Number(nt.to_amount), sub.currency),
+              day: f.day(effective),
+            },
+          ),
+          ctaLabel: t('billing.cta.plan'),
+        })).catch(() => false);
+        if (!sent) continue;
+        mailed++;
+        await this.identity.tx(
+          (itx) => itx.$executeRaw`
+            update identity.price_notice set sent_at = ${now}, effective_from = ${effective}
+             where subscription_id = ${nt.subscription_id}::uuid and change_at = ${nt.change_at}
+               and sent_at is null`,
+        );
+      }
     }
-    return { subscriptions: subs.length, mailed };
+    const counted = await this.identity.tx(
+      (itx) => itx.$queryRaw<Array<{ n: number }>>`select count(*)::int as n ${inForce}`,
+    );
+    return { subscriptions: counted[0]?.n ?? 0, mailed };
   }
 }
 

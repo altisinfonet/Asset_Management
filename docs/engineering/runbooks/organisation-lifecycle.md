@@ -20,7 +20,10 @@ Seven days before the deletion day the daily `tenant.lifecycle` job (scheduler) 
 `purge_notice_sent_at` is set (operator audit `operator.organisation.purge_notice`). The purge never runs before that
 notice; if the scheduler was down and the notice goes out late, the deletion day moves to 7 days after it.
 
-On the deletion day the same job deletes everything of the organisation (`purgeTenant`: every row, every stored file,
+Cancel organisation also cancels its card subscription at the end of the period already paid (nothing more is charged;
+a suspended organisation is not charged either, ED-111). On the deletion day the job first ends that subscription at
+its provider now (its mandates cancelled; a Paddle or Stripe subscription cancelled there; if that fails the deletion
+waits for the next day), then deletes everything of the organisation (`purgeTenant`: every row, every stored file,
 its sign-ins, its directory row) and records `operator.organisation.purged` (subject `scheduler`) and a tombstone in
 `identity.tenant_tombstone` (no name, no slug, no personal data; SHA-256 of the slug and the name, dates, counts).
 
@@ -28,6 +31,8 @@ its sign-ins, its directory row) and records `operator.organisation.purged` (sub
 
 Actions > **Undo cancel...** until the deletion has started. The organisation goes back to what it was before the
 cancellation: active, or still suspended (then Reactivate as usual). Audited (`operator.organisation.cancel_undone`).
+Its card subscription stays cancelled at the period end (ED-111): an Administrator chooses a plan again in Plan and
+billing before it ends.
 Once the status is `pending_deletion` the purge has started: nothing can be undone; restore from backup only if the
 lawyer and the founder agree ([backup-and-restore.md](backup-and-restore.md), one organisation).
 
@@ -77,6 +82,13 @@ psql_ -c "select slug, status from identity.tenant_directory where status = 'pen
 - **A purge failed** (storage unreachable, a database error): the organisation stays `pending_deletion` (refused
   everywhere) and the next daily run purges it again. To run it now: `docker exec "$SCHED" node dist/cli/main.js
   tenant:purge --slug <slug> --confirm <slug>`.
+- **"... still has a card subscription ... that can be charged"**: the subscription could not be ended at its
+  provider (a Paddle or Stripe outage, or the provider was removed from the console). The scheduler's log names the
+  subscription; the next run tries again. If the provider was removed, cancel the subscription on its dashboard, then
+  mark it ended: `psql_ -c "update identity.plan_subscription set status = 'cancelled', ended_at = now() where
+  reference = '<sub_...>'"` and `psql_ -c "update identity.payment_mandate set status = 'cancelled', cancelled_at =
+  now() where subscription_id = (select id from identity.plan_subscription where reference = '<sub_...>')"`.
+  `tenant:purge` from the command line refuses the same organisation with that message.
 - `RETENTION_DATABASE_URL` missing on the scheduler: the job logs "organisation lifecycle skipped" and does nothing.
 
 ## 6. The storage clean-up (`STORAGE_CLEANUP_ENABLED`)

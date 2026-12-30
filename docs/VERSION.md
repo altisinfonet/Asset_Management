@@ -61,6 +61,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - A cancelled organisation is kept at least 30 days: the operator's "Days until deletion" is 30 to 365,
   `ORGANISATION_CANCEL_RETENTION_DAYS` must be 30 or more (a smaller value now stops the start), and the purge waits
   30 days even for an earlier stored day (B.162).
+- **Renewals never lost** (AUDIT B.159): a renewal that failed with an error is tried again an hour later, and one
+  whose claim was lost when the process stopped is due again at the next hourly run (before, `next_charge_at` stayed
+  empty: no charge, then the grace and Free). A debit already asked for whose answer was not recorded is never asked
+  twice; it is polled as pending.
+- **Cancelled and suspended organisations are no longer charged** (AUDIT B.159, ED-111): Cancel organisation cancels
+  the card subscription at the period end (as the customer's Cancel does; Undo cancel does not restart it); the
+  renewal job skips organisations that are not active; the purge ends a live subscription at its provider first and
+  `tenant:purge` refuses one whose subscription is still live.
+- **Automatic refunds never lost** (AUDIT B.159): a refund the engine owes (a payment after an expired checkout or
+  after Cancel, the GST of an export, a payment refused for the customer's location, a paid but unfinished sign-up) is
+  recorded in the same transaction as the payment (migration 1120, refund status `owed`) and sent after the commit, or
+  by the hourly renewals job when the process stopped in between. An unfinished sign-up whose sweep stopped half way is
+  finished by the next run, and its refund is a refund row like any other (a provider's "refund failed" finds it).
+- **Price increase notices** (AUDIT B.159): each subscription's notice of a price increase is recorded (migration
+  1121); a notice that failed to send is sent again by the hourly job, every subscription is told (no limit), and the
+  higher price applies only to renewals starting 30 days or more after that subscription's own notice was mailed.
+- **Invoice e-mails** (AUDIT B.159): an invoice or credit note whose e-mail failed is sent again by the hourly job
+  (for 7 days); before, only one whose PDF had failed was.
 
 ### Security
 

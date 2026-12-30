@@ -46386,7 +46386,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/VersionResponse"
               example:
-                name: Example
+                name: axemtra-api
                 version: 0.5.5
                 commit: 3f2c1ab
                 role: api
@@ -48220,7 +48220,8 @@ components:
       properties:
         name:
           type: string
-          description: Package name of the API build.
+          description: Name of the service.
+          example: axemtra-api
         version:
           type: string
           description: Semantic version of the build.

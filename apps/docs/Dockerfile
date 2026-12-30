@@ -53,6 +53,7 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+COPY --from=build /repo/scripts/lib/compress.mjs scripts/lib/compress.mjs
 COPY --from=build /repo/scripts/lib/export-csp.mjs scripts/lib/export-csp.mjs
 COPY --from=build /repo/scripts/lib/noindex.mjs scripts/lib/noindex.mjs
 COPY --from=build /repo/scripts/lib/service-branding.mjs scripts/lib/service-branding.mjs

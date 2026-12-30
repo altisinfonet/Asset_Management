@@ -463,7 +463,7 @@ export const handlers: HttpHandler[] = [
   ),
   http.get('/v1/version', () =>
     HttpResponse.json({
-      name: 'asset-tracker-api',
+      name: 'axemtra-api',
       version: '0.0.0-mock',
       commit: 'mock',
       role: 'api',

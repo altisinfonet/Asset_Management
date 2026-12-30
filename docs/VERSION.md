@@ -48,6 +48,13 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
+- **Smaller pages** (AUDIT B.165): the web app, the website and the documentation site send text files as Brotli or
+  gzip.
+- **CI** (B.165, ED-113): the website's browser tests are a required job on every pull request and push, and publishing
+  waits for them; a push to `main` of the public repository also runs the long suites (images are still published only
+  on a tag or by hand).
+- `/v1/version` names the service `axemtra-api`; the Fastify 6 deprecation warning is gone; four package manager pins
+  that were no longer needed are removed (B.165).
 - **Public material without internals** (AUDIT B.161, deep audit 2026-12-30): the public API description
   (`GET /v1/openapi.json`, the documentation site's copy and the Postman collection), the guides and the developer pages
   no longer carry decision or requirement ids, notes about who decided, operator console details, server setting names,

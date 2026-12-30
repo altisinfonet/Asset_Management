@@ -360,7 +360,7 @@ S_.HealthResponse = obj({
   uptimeSeconds: { type: 'number', minimum: 0 },
 }, ['status', 'checks', 'uptimeSeconds'], { description: 'Health of the API process and its database. `200` when `ok`, `503` (same shape) when `degraded`.' });
 S_.VersionResponse = obj({
-  name: str({ description: 'Package name of the API build.' }),
+  name: str({ description: 'Name of the service.', example: 'axemtra-api' }),
   version: str({ description: 'Semantic version of the build.' }),
   commit: str({ description: 'Git commit the image was built from (`dev` for local runs).' }),
   role: str({ description: 'Process role: `api`, `worker`, `scheduler` or `migrate`.' }),

@@ -135,6 +135,11 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `S3_SECOND_ENDPOINT` | e2e | 0.8.9 (ED-102): a second, separate MinIO (region `ap-south-1`, the same dev key) for the tests that switch the storage from one server to another. CI sets it |
 | `SEED_DEMO_DATA`                       | migrate                | create Acme and Globex after migrating (refused in production)                                            |
 
+The three static servers (`serve-static.mjs` of web, site and docs) send text answers (HTML, JS, CSS, JSON, SVG, XML,
+the web manifest) of 1 KB or more as Brotli or gzip, as the request's `Accept-Encoding` allows, with
+`Vary: Accept-Encoding` (`scripts/lib/compress.mjs`, AUDIT B.165). No setting, no proxy middleware needed. Answers of
+the API, direct or through the web server's `/v1` proxy, are not compressed.
+
 **Values the operator console can override** (Settings, ED-101; released in 0.8.8). The variable is the fallback: it
 applies while the console has no value. **Never read these from the config in new code**: ask `ServiceSettings`
 (`apps/api/src/service-settings`), or a change in the console does not reach your code.

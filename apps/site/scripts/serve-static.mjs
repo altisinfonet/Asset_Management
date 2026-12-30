@@ -23,6 +23,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compress } from '../../../scripts/lib/compress.mjs';
 import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
 import { noindexHeaders } from '../../../scripts/lib/noindex.mjs';
 import { createServiceBranding } from '../../../scripts/lib/service-branding.mjs';
@@ -124,17 +125,20 @@ export function createStaticServer({ root, cspReportLog, branding, noindex }) {
         html,
         [['script-src', ["'self'"]]],
       );
+      const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+      const sent = await compress(req.headers['accept-encoding'], type, body);
       res.writeHead(status, {
         ...SITE_SECURITY_HEADERS,
         'content-security-policy': csp,
         // HSTS only when the request reached us over HTTPS (a TLS proxy in front says so); never on plain HTTP
         ...(https ? { 'strict-transport-security': SITE_HSTS } : {}),
-        'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+        'content-type': type,
+        ...sent.headers,
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       });
-      res.end(req.method === 'HEAD' ? undefined : body);
+      res.end(req.method === 'HEAD' ? undefined : sent.body);
     } catch (err) {
       console.error(err);
       if (!res.headersSent) res.writeHead(500, plain);

@@ -510,7 +510,6 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   e2e 731/731 in 58 files direct, pooled and pooled again, 0 skipped. No web code changed after the earlier mock (736) and
   real-stack (65) runs.
 
-
 ### B.23 Release 0.2.6 verification - 2026-11-25 (version 0.2.6)
 
 - **Method:** the branch of B.22 merged to `main` with a no-fast-forward merge, the six `package.json` versions set to 0.2.6, then the release checks on `main` in the order of `contributing.md`, from a clean state (`next-env.d.ts`, `.next`, `src/generated` and `openapi.generated.json` removed), on a separate compose project (`atrel6`, alternate ports) that was torn down with `down -v` afterwards; the founder's stack was not touched.
@@ -1294,7 +1293,6 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 ---
 
 ### B.41 Release 0.3.1: the mobile app in Expo Go; the mobile sign-in - 2026-12-01 (version 0.3.1)
-
 
 - **Scope:** branch `mobile-foundation` from `main` (`cbe0b21`, rebased onto `32e801e`): stories M3-MOB-01, M3-MOB-03,
   M3-MOB-04, M3-MOB-05 and M3-AUTH-01; ED-44, ADR 0012; migration 0210; contract block `[ED-44]` (215 operations); new
@@ -4962,7 +4960,6 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   statement, expand, no transaction); schema lint and role audit OK; Prettier clean; gitleaks on a clean export: no
   leaks.
 
-
 ### B.93 Several payment providers, our own subscriptions, renewals and GST invoices - 2026-12-14 (unreleased, in 0.7.0)
 
 - **Scope:** founder decision 2026-12-14 (plan decision 36, ED-85): providers managed by the operator (keys encrypted,
@@ -5215,7 +5212,6 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 | Starter, yearly | 34,990 | 390 | 390 | 330 |
 | Pro, monthly | 10,999 | 119 | 119 | 99 |
 | Pro, yearly | 1,09,990 | 1,190 | 1,190 | 990 |
-
 
   - The INR prices are about USD 40 (Starter) and USD 125 (Pro) a month at about INR 85-90 to the dollar: the proposal
     keeps that level instead of a lower purchasing-power price, since customers abroad pay more for software than India.
@@ -7826,6 +7822,27 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   ended from elsewhere still wipes the queue without asking. The new translations are not yet read by native speakers.
   The alert is not yet seen on a real phone.
 
+### B.165 CI coverage, page compression and leftovers - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit (2026-12-30) found that the long suites ran only on tags and by hand and the website's browser
+  tests were optional (M1); no text response of the three front ends was compressed (the app's sign-in page about
+  1.4 MB); four pnpm pins were no longer needed; `maxParamLength` set outside `routerOptions` warns FSTDEP022 and stops
+  working in Fastify 6; `/v1/version` still answered `@assettracker/api`.
+- **Change:** `site-e2e` runs on every pull request and push without `continue-on-error`, and `ci-gate`, `publish` and
+  `publish-more` need it. The long jobs also run on a push to `main` while the repository is public (ED-113);
+  publishing is unchanged. New `scripts/lib/compress.mjs` (node:zlib): the static servers of web, site and docs answer
+  text of 1 KB or more as Brotli or gzip with `Vary: Accept-Encoding`, each distinct body compressed once (cache of at
+  most 32 MB); the three Dockerfiles copy it. Removed the overrides `redoc>openapi-sampler`, `pg-boss>rrule-temporal`,
+  `yargs@18>yargs-parser` and the age exception `nestjs-pino@5.3.2` (resolved versions unchanged). `maxParamLength`
+  moved to `routerOptions`. `/v1/version` answers `name: "axemtra-api"` (the workspace package keeps its name).
+- **Why not a Traefik middleware:** Coolify names the routers itself, so a compose label is fragile there, and it cannot
+  be tested here; the servers are the one place all three sites share.
+- **Tests:** `serve-static-compress.test.ts` in each of the three apps (five cases, all failing before);
+  `health.e2e.test.ts` (no FSTDEP warning, a long path parameter still reaches its route, the new name);
+  `health.controller.test.ts`.
+- **Given up / open:** API responses are not compressed (`@fastify/compress` is not installed; no dependency added).
+  `web-e2e` (mock API) and `docs-e2e` stay optional. Branch protection on `main` is still the founder's action.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7864,25 +7881,3 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | `assertAnotherAdmin` is a plain count without a row lock (known, not fixed; predates 0.2.7)              | Two concurrent removals of two different admins could leave a tenant with no admin | `apps/api/src/auth/users.service.ts`; found by the 0.2.7 verification (B.30) |
 | `flows.e2e.test.ts` "commits in batches" can miss its `import.completed` notification when the compose `worker`'s outbox relay (it relays every active tenant, the test tenants too) claims the event first (known, not fixed) | A run with the compose stack up can fail that one test; a rerun passes | Found by the 0.2.10 verification (B.34); fix: hand the event to the subscriptions in-process, as the loaner mail tests do (B.20) |
 | Two e2e flakes (known, not fixed): TOTP time-step test (`auth-security.e2e.test.ts:630`), scan wait in `custody-files.spec.ts:177` (5 s) | A step boundary or a slow scan can fail a run; a rerun passes | Found by the 0.2.7 verification (B.30) |
-
-### B.165 CI coverage, page compression and leftovers - 2026-12-30 (unreleased, in 0.8.14)
-
-- **Why:** the deep audit (2026-12-30) found that the long suites ran only on tags and by hand and the website's browser
-  tests were optional (M1); no text response of the three front ends was compressed (the app's sign-in page about
-  1.4 MB); four pnpm pins were no longer needed; `maxParamLength` set outside `routerOptions` warns FSTDEP022 and stops
-  working in Fastify 6; `/v1/version` still answered `@assettracker/api`.
-- **Change:** `site-e2e` runs on every pull request and push without `continue-on-error`, and `ci-gate`, `publish` and
-  `publish-more` need it. The long jobs also run on a push to `main` while the repository is public (ED-113);
-  publishing is unchanged. New `scripts/lib/compress.mjs` (node:zlib): the static servers of web, site and docs answer
-  text of 1 KB or more as Brotli or gzip with `Vary: Accept-Encoding`, each distinct body compressed once (cache of at
-  most 32 MB); the three Dockerfiles copy it. Removed the overrides `redoc>openapi-sampler`, `pg-boss>rrule-temporal`,
-  `yargs@18>yargs-parser` and the age exception `nestjs-pino@5.3.2` (resolved versions unchanged). `maxParamLength`
-  moved to `routerOptions`. `/v1/version` answers `name: "axemtra-api"` (the workspace package keeps its name).
-- **Why not a Traefik middleware:** Coolify names the routers itself, so a compose label is fragile there, and it cannot
-  be tested here; the servers are the one place all three sites share.
-- **Tests:** `serve-static-compress.test.ts` in each of the three apps (five cases, all failing before);
-  `health.e2e.test.ts` (no FSTDEP warning, a long path parameter still reaches its route, the new name);
-  `health.controller.test.ts`.
-- **Given up / open:** API responses are not compressed (`@fastify/compress` is not installed; no dependency added).
-  `web-e2e` (mock API) and `docs-e2e` stay optional. Branch protection on `main` is still the founder's action.
-

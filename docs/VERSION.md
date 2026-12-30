@@ -112,7 +112,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - **Phone app linked to Expo** (F-08): `apps/mobile/app.json` names the owner `altisinfonets-team`, the slug
   `axemtra` (was `assettracker`, never built) and the EAS project id; the new `apps/mobile/eas.json` has the
-  `preview` and `production` builds ([store-readiness.md](engineering/store-readiness.md)). Push notifications
+  `preview` and `production` builds ([store-readiness.md](engineering/store-readiness.md)); the
+  `eas-build-post-install` script builds the app's workspace packages on Expo's server. Push notifications
   can get a token in a real build now. Expo Go is not affected.
 
 ### Security

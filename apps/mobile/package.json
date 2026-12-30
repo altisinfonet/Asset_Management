@@ -8,6 +8,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "eas-build-post-install": "pnpm --filter \"@assettracker/mobile^...\" run build",
     "start": "expo start --lan --port 8081",
     "start:tunnel": "expo start --tunnel",
     "typecheck": "tsc --noEmit",

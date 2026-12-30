@@ -176,9 +176,12 @@ test('legal pages are published: no draft banner, the date, no binding note in E
     await page.goto(path);
     await expect(page.getByTestId('draft-banner')).toHaveCount(0);
   }
-  for (const path of ['/privacy/', '/terms/']) {
+  for (const [path, date] of [
+    ['/privacy/', '30 December 2026'],
+    ['/terms/', '29 December 2026'],
+  ] as const) {
     await page.goto(path);
-    await expect(page.getByTestId('legal-updated')).toContainText('29 December 2026');
+    await expect(page.getByTestId('legal-updated')).toContainText(date);
     await expect(page.getByTestId('legal-binding-note')).toHaveCount(0);
   }
 });
@@ -189,6 +192,13 @@ test('an unknown address is a 404 page with a way home, no axe violations', asyn
   await expect(page.getByTestId('not-found')).toHaveText('Page not found');
   await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
   expect(await violations(page)).toEqual([]);
+});
+
+test('security.txt is in the export and served as text (RFC 9116)', async ({ request }) => {
+  const response = await request.get('/.well-known/security.txt');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/plain');
+  expect(await response.text()).toContain('Contact: mailto:security@');
 });
 
 test('sitemap.xml and robots.txt use the configured domain', async ({ request }) => {

@@ -97,6 +97,21 @@ describe('the translation check (ED-87)', () => {
     ]);
   });
 
+  it('refuses Bengali digits: Bengali is written with Latin digits (ED-106)', () => {
+    const problems = checkCatalogue(
+      english,
+      {
+        app: { name: 'Axemtra', greeting: '\u09e8\u09e7 {name}' },
+        table: { selected_one: '\u09e7', selected_other: '{count} \u099f\u09bf' },
+      },
+      'bn',
+    );
+    expect(problems).toEqual([
+      { key: 'app.greeting', problem: expect.stringContaining('Latin digits') },
+      { key: 'table.selected_one', problem: expect.stringContaining('Latin digits') },
+    ]);
+  });
+
   it('passes the fixtures that are right and fails those that are not (as CI runs it)', () => {
     const good = run(['--source', `${FIXTURES}/source.ts`, '--dir', `${FIXTURES}/good`]);
     expect(good.out).toContain('ar.json, de.json: 0 problem(s)');

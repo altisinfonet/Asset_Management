@@ -148,13 +148,28 @@ describe('the website in every language (0.8.1)', () => {
       for (const View of [PrivacyView, TermsView]) {
         const html = renderToStaticMarkup(<View lang={lang} />);
         expect(html).toContain('data-testid="legal-updated"');
-        expect(html).toContain(escape(t('legal.lastUpdated', { date: t('legal.updatedDate') })));
+        const date = View === PrivacyView ? 'legal.privacyUpdatedDate' : 'legal.updatedDate';
+        expect(html).toContain(escape(t('legal.lastUpdated', { date: t(date) })));
         expect(html.includes('data-testid="legal-binding-note"')).toBe(lang !== 'en');
         if (lang !== 'en') expect(html).toContain(escape(t('legal.bindingNote')));
         // every placeholder is filled, the CIN included
         expect(html).not.toMatch(/\{[a-zA-Z]+\}/);
       }
       expect(renderToStaticMarkup(<PrivacyView lang={lang} />)).toContain(siteConfig.companyCin);
+    });
+
+    it('the Security page says where to report a weakness (AUDIT B.166)', () => {
+      const html = renderToStaticMarkup(<SecurityView lang={lang} />);
+      expect(html).toContain(escape(t('security.report.title')));
+      expect(html).toContain(`href="mailto:${siteConfig.securityEmail}"`);
+      expect(html).not.toContain(siteConfig.supportEmail);
+      expect(html).not.toMatch(/\{[a-zA-Z]+\}/);
+    });
+
+    it('the Privacy policy names Cloudflare for storage and DNS only, not as a network in front (AUDIT B.166)', () => {
+      const text = t('privacy.sections.sharing.items.i2');
+      expect(text).toContain('Cloudflare R2');
+      expect(text).toContain('DNS');
     });
 
     it('Delete your account: linked from the Privacy policy, not from the footer (2026-12-29)', () => {

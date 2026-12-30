@@ -51,8 +51,38 @@ const VARIANT_STYLES: Record<
 
 let counter = 0;
 
+/** The open bars at the bottom of the screen that toasts must not cover, with their heights. */
+const bars = new Map<HTMLElement, number>();
+
+function applyClearance(): void {
+  const height = Math.max(0, ...bars.values());
+  const root = document.documentElement.style;
+  if (height) root.setProperty('--toast-clearance', `${height}px`);
+  else root.removeProperty('--toast-clearance');
+}
+
 /**
- * Toasts (design system W13): bottom-right, 5 s auto-dismiss, kept while an action is offered,
+ * Ref of a bar of buttons at the bottom of the screen (a drawer's footer): while it is shown, toasts
+ * sit above it, so a success message never covers the next button.
+ */
+export function keepToastsAbove(node: HTMLElement | null): (() => void) | undefined {
+  if (!node) return undefined;
+  const measure = () => {
+    bars.set(node, node.offsetHeight);
+    applyClearance();
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(node);
+  return () => {
+    observer.disconnect();
+    bars.delete(node);
+    applyClearance();
+  };
+}
+
+/**
+ * Toasts (design system W13): bottom-right (above an open drawer's footer), 5 s auto-dismiss, kept while an action is offered,
  * paused on hover and focus, at most 3 stacked. Errors use `role="alert"` (assertive); everything
  * else is `role="status"` (polite). A toast is never the only place an error appears.
  */
@@ -138,7 +168,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </ToastPrimitive.Root>
           );
         })}
-        <ToastPrimitive.Viewport className="fixed end-4 bottom-4 z-(--z-toast) flex w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
+        <ToastPrimitive.Viewport className="fixed end-4 bottom-[calc(1rem+var(--toast-clearance,0px))] z-(--z-toast) flex w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

@@ -82,6 +82,7 @@ every translation file with its English source and fails when one
 - misses a key of the English text, or leaves one empty;
 - has a key English does not have (removed or renamed in English: remove or rename it too);
 - loses a placeholder or invents one;
+- writes Bengali digits (০-৯) in a Bengali text (see "Latin digits in Bengali");
 - has a plural form its language does not use, misses one it uses, or uses ICU syntax.
 
 It passes when only English exists. Run it locally after editing a file; `--set web` checks the web only, and
@@ -150,7 +151,8 @@ its entry is `bn-IN-u-nu-latn`, which a test pins to `intlLocale('bn-IN')`). The
   any other currency), `prices.currency` (the switcher's label) and `prices.notAvailable`. Never write an amount or a
   currency into a text. The build-time rupee prices (`PRICES_INR`) are only the fallback.
 - **Legal pages** (privacy, terms, delete account; published 2026-12-29): the English text is binding; the
-  translations (drafts like the rest of the site) show `legal.bindingNote` under the date. A change of the English
+  translations (drafts like the rest of the site) show `legal.bindingNote` under the date. The Privacy policy shows
+  `legal.privacyUpdatedDate`, the Terms `legal.updatedDate`: change the one whose text changed. A change of the English
   text is translated again in the same commit.
 
 ## Fonts in the PDFs

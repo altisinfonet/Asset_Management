@@ -14,6 +14,7 @@
  *   - `next/image` with the default loader     (`images.unoptimized` or a custom loader is required)
  *   - the mock API (MSW) leaking into the production build: the service worker file in `public/`,
  *     `NEXT_PUBLIC_API_MOCKS=1` during `next build`, or mock/msw code inside `out/`
+ *   - the design gallery (`/ui`) in `out/`
  *
  * Pure functions here are unit-tested (src/lib/static-export-check.test.ts); the CLI is
  * scripts/check-static-export.mjs.
@@ -307,6 +308,14 @@ export function checkBuilt(appRoot) {
   }
 
   violations.push(...scanForMockCode(out));
+  if (existsSync(path.join(out, 'ui'))) {
+    violations.push({
+      rule: 'dev-page-in-export',
+      file: 'out/ui',
+      message:
+        'the design gallery (/ui) is in the production export; see pageExtensions in next.config.ts',
+    });
+  }
 
   const routesManifest = path.join(appRoot, '.next', 'routes-manifest.json');
   if (existsSync(routesManifest)) {

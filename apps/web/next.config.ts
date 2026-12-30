@@ -11,7 +11,11 @@ import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
  * in the dev-server phase; `next build` never sees it (CI also fails on rewrites in the build).
  */
 export default function config(phase: string): NextConfig {
+  // The design-review gallery (/ui, app/ui/page.gallery.tsx) is a page only under `next dev` and in the mock
+  // build the browser tests run against: a production export does not have it.
+  const gallery = phase === PHASE_DEVELOPMENT_SERVER || process.env.NEXT_PUBLIC_API_MOCKS === '1';
   const base: NextConfig = {
+    pageExtensions: [...(gallery ? ['gallery.tsx'] : []), 'tsx', 'ts', 'jsx', 'js'],
     reactStrictMode: true,
     images: { unoptimized: true },
     trailingSlash: true,

@@ -90,6 +90,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   to `https://<domain>` (Traefik labels `at-www` in the Coolify compose files); before, it answered `503` with the
   proxy's default certificate. Needs a DNS record for `www` ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)
   section 7).
+- **Phone: Sign out asks before deleting unsent actions** (AUDIT B.164): while actions are not yet sent (waiting or
+  failed), **Sign out** on Me and on "This workspace is not active" says how many and offers **Cancel** or **Sign out
+  anyway**; before, they were deleted without a word. All seven languages.
+- **Phone: the Privacy policy link works** (AUDIT B.164): Me > Privacy policy opens `https://axemtra.com/privacy/`
+  (`expo.extra.links.privacy`) instead of saying "Not published yet", which the app stores reject.
 
 ### Security
 

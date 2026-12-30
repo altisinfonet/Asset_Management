@@ -17,6 +17,12 @@ export const bn: Catalogue = {
     keep: 'রাখুন',
     discard: 'বাদ দিন',
     signOut: 'সাইন আউট',
+    signOutUnsent: {
+      title: 'সাইন আউট করবেন?',
+      body_one: '{count}টি অ্যাকশন এখনও পাঠানো হয়নি। সাইন আউট করলে এটি এই ফোন থেকে মুছে যাবে।',
+      body_other: '{count}টি অ্যাকশন এখনও পাঠানো হয়নি। সাইন আউট করলে এগুলি এই ফোন থেকে মুছে যাবে।',
+      confirm: 'তবুও সাইন আউট করুন',
+    },
     openSettings: 'সেটিংস খুলুন',
     openQueue: 'কিউ খুলুন',
     dateTime: '{date}, {time}',

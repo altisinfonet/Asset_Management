@@ -22,6 +22,7 @@ import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
 import { ACCENTS, accentColumns, THEME_PREFERENCES } from '@/lib/theme-preference';
+import { confirmSignOut } from '@/ui/confirm-sign-out';
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
@@ -35,7 +36,7 @@ import { TimeZoneSheet, timeZoneSummary } from './TimeZoneSheet';
  * times of this sign-in (M3-SCAN-01), the Appearance of the app on this phone (System / Light / Dark
  * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
  * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02) and sign
- * out. No server choice: the address is built in (plan decision 32); a development run shows it. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
+ * out (which asks first while actions are not yet sent). No server choice: the address is built in (plan decision 32); a development run shows it. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
  * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04). Delete my account
  * (M6-MOBL-02, ED-80; App Store 5.1.1(v)) is its own row above Sign out, a bottom sheet too; About links the
  * public page on account deletion. Time zone (ED-84) on the Organisation card: how times are shown to this person
@@ -75,7 +76,7 @@ export function MeScreen({
   openLink?: (url: string) => void;
   /** M4-TOPS-02 (ED-59): the organisations of this email (current first); Switch only with two or more. */
   organisations?: Organisation[] | null;
-  /** Actions in the retry queue: a switch waits until they are sent. */
+  /** Actions in the retry queue: a switch waits until they are sent, and Sign out asks first. */
   queued?: number;
   onSwitchOrganisation?: (
     slug: string,
@@ -435,10 +436,12 @@ export function MeScreen({
         variant="secondary"
         icon="log-out"
         loading={busy}
-        onPress={() => {
-          setBusy(true);
-          void onSignOut().finally(() => setBusy(false));
-        }}
+        onPress={() =>
+          confirmSignOut(i18n, queued, () => {
+            setBusy(true);
+            void onSignOut().finally(() => setBusy(false));
+          })
+        }
         testID="sign-out"
       />
     </Screen>

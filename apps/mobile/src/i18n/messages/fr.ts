@@ -20,6 +20,16 @@ export const fr = {
     keep: 'Conserver',
     discard: 'Abandonner',
     signOut: 'Se déconnecter',
+    signOutUnsent: {
+      title: 'Se déconnecter ?',
+      body_one:
+        "{count} action n'a pas encore été envoyée. La déconnexion la supprimera de ce téléphone.",
+      body_many:
+        "{count} d'actions n'ont pas encore été envoyées. La déconnexion les supprimera de ce téléphone.",
+      body_other:
+        "{count} actions n'ont pas encore été envoyées. La déconnexion les supprimera de ce téléphone.",
+      confirm: 'Se déconnecter quand même',
+    },
     openSettings: 'Ouvrir les réglages',
     openQueue: "Ouvrir la file d'attente",
     dateTime: '{date} à {time}',

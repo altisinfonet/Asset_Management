@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useI18n } from '@/i18n';
+import { useOutbox } from '@/lib/outbox-context';
 import { usePushNotifications } from '@/lib/push-native';
 import { useSession } from '@/lib/session';
 import { useSupportEmail } from '@/lib/support-address';
@@ -24,12 +25,13 @@ export default function SignedInLayout() {
   usePushNotifications(phase === 'signed-in' && !workspaceInactive ? api : null);
   // ED-101: read once after the start, so Help knows the operator's support address without a connection too
   useSupportEmail(server?.url);
+  const queued = useOutbox().snapshot.entries.length;
   const t = useTheme();
   const i18n = useI18n();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;
   // ED-58 (B.60): the organisation is suspended; its screens give way to the plain reason and Sign out.
   if (workspaceInactive && phase === 'signed-in')
-    return <WorkspaceInactiveScreen onSignOut={signOut} />;
+    return <WorkspaceInactiveScreen onSignOut={signOut} queued={queued} />;
   if (phase === 'switching') {
     return (
       <View

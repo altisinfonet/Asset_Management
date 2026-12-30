@@ -16,6 +16,14 @@ export const de: Catalogue = {
     keep: 'Behalten',
     discard: 'Verwerfen',
     signOut: 'Abmelden',
+    signOutUnsent: {
+      title: 'Abmelden?',
+      body_one:
+        '{count} Aktion wurde noch nicht gesendet. Beim Abmelden wird sie von diesem Telefon gelöscht.',
+      body_other:
+        '{count} Aktionen wurden noch nicht gesendet. Beim Abmelden werden sie von diesem Telefon gelöscht.',
+      confirm: 'Trotzdem abmelden',
+    },
     openSettings: 'Einstellungen öffnen',
     openQueue: 'Warteschlange öffnen',
     dateTime: '{date}, {time}',

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useI18n } from '@/i18n';
+import { confirmSignOut } from '@/ui/confirm-sign-out';
 import { Button, Screen, Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
@@ -9,7 +10,14 @@ import { useTheme } from '@/ui/theme';
  * Sign out, in the words of the web, never a network error. The sign-in is kept, so when the app comes back to
  * the front after a reactivation the signed-in area returns by itself.
  */
-export function WorkspaceInactiveScreen({ onSignOut }: { onSignOut: () => Promise<void> }) {
+export function WorkspaceInactiveScreen({
+  onSignOut,
+  queued = 0,
+}: {
+  onSignOut: () => Promise<void>;
+  /** Actions in the retry queue: Sign out deletes them, so it asks first. */
+  queued?: number;
+}) {
   const t = useTheme();
   const i18n = useI18n();
   const [busy, setBusy] = useState(false);
@@ -22,10 +30,12 @@ export function WorkspaceInactiveScreen({ onSignOut }: { onSignOut: () => Promis
           label={i18n.t('common.signOut')}
           icon="log-out"
           loading={busy}
-          onPress={() => {
-            setBusy(true);
-            void onSignOut().finally(() => setBusy(false));
-          }}
+          onPress={() =>
+            confirmSignOut(i18n, queued, () => {
+              setBusy(true);
+              void onSignOut().finally(() => setBusy(false));
+            })
+          }
           testID="inactive-sign-out"
         />
       </View>

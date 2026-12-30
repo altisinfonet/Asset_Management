@@ -165,7 +165,7 @@ emulator is needed.
     the `.env` on the PC and run `docker compose up -d api`; delete the line and run the command again to go back, then
     tap **Check again**. `MOBILE_LATEST_APP_VERSION=9.0.0` instead shows the gentle **A newer version is available** on
     Home (**Not now** hides it for that version). **App version**, **Privacy policy** and **Help and support** are at
-    the bottom of **Me** (the two links say "Not published yet" until the pages exist).
+    the bottom of **Me** (**Privacy policy** opens the page on the website).
 13. **Switch organisation** (0.4.0). When your email has a login in two or more organisations (each organisation
     invited the same address and you accepted each invitation), the **Organisation** row on **Me** says **Switch**. Tap
     it: only your other organisations are listed. Pick one, read what the switch clears, and tap **Switch to ...**. If
@@ -176,6 +176,8 @@ emulator is needed.
     them (or discard what failed) first, so nothing goes to the wrong organisation. How to give one email logins in two
     organisations on the local stack: [the 0.4.0 checklist](../acceptance/m4-checklist.md#040-checklist-switch-organisation).
 14. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
+    If actions are still waiting to be sent, the app first says how many and offers **Cancel** or **Sign out anyway**,
+    which deletes them from the phone.
     **Sign in with Google / Microsoft** (from 0.8.11, ED-105): the buttons appear under the form only when the server
     has the provider switched on, so on the local stack there are none. Test them on the test server with real accounts:
     the provider sends the phone back to the server's web address, which a laptop on your Wi-Fi does not have. In

@@ -7775,6 +7775,41 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   The organisation purge still deletes payment and refund rows although Privacy says billing records are kept 8 years
   (audit M6, needs a decision); the notice of policy, terms and sub-processor changes (audit M5) does not exist yet.
 
+### B.163 Payment records kept 8 years after an organisation's deletion - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit (2026-12-30, M6; B.162 left it open for a decision) found that the organisation purge deleted
+  the subscriptions, payments and refunds although the Privacy policy says invoices and billing records are kept 8
+  years (GST: Section 36 CGST Act, Rule 56; Companies Act Section 128(5)); invoices, on the other hand, were never
+  deleted. Deleting the payment rows also lost money in flight: an owed refund or a renewal debit under way had no row
+  left. Founder decision 2026-12-30: "keep payment records for 8 years" (ED-112).
+- **Change:** `purgeTenant` keeps `plan_subscription`, `billing_payment`, `billing_refund` and `payment_event` and, in
+  its transaction, clears the payer's name, e-mail and phone, the creator's address in `created_by` and the operator's
+  refund note; the subscription is ended with no mandate and no next charge, an unfinished checkout abandoned, an open
+  payment cancelled and a renewal debit under way marked "refunded when it is debited" (the constant moved to
+  `billing/payment-notes.ts`). Mandates, billing details and price notices are still deleted. The purge's operator
+  audit row gains `kept`. New `purgeExpiredBillingRecords` (`retention/billing-retention.ts`), run daily by the
+  scheduler's partition job after the record retention and by `cli retention:run`: a payment with its refunds, event
+  ids, invoices, credit notes and their PDFs is deleted together once its last date is 8 whole Indian financial years
+  old; then the ended subscriptions of deleted organisations left without payments, old event ids and the
+  `operator.billing.*` audit rows. Migration 1140: `app_retention` gets UPDATE of those subscription and payment
+  columns and SELECT, DELETE on `billing_invoice`; the role audit (`maintenance.ts`) lists them.
+- **Tests:** `test/billing/billing-recovery.e2e.test.ts` "B.163" (new; failed before the change: the payment was gone
+  after the purge): an organisation with a paid and partly refunded subscription and an earlier one is purged by the
+  scheduler; payments, refunds, invoices and credit notes are still there with the same amounts and provider ids, the
+  payer's fields are empty, `created_by` holds no address, mandates, billing details and price notices are gone, the
+  renewals job charges nothing even 400 days later, a new organisation sees none of it; the retention keeps the
+  earlier group at 7 years and deletes it (rows, PDFs, its subscription, the billing audit row) at 9 financial years,
+  with an `operator.retention.records_purged` row per table, while the recent payment stays. The H1 test now expects
+  the subscription kept (ended, no mandate). `billing-retention.test.ts` (unit): the cutoff, including the last
+  minute of a financial year in Indian time, never less than 8 years. `privacy-gaps.e2e.test.ts`: its billing audit
+  row is 5 years old (past the 24-month rule, within the 8 years). Retention, billing, isolation, operator, lifecycle
+  and schema-lint e2e (direct): 554 passed, 13 skipped; API unit 1472 passed; schema lint and role audit clean.
+- **Given up / open:** the refund reason (`billing_refund.reason`) is kept as the ground of the credit note; an
+  operator who typed a person's name there leaves it for the 8 years. The Privacy policy says "8 years"; the product
+  keeps 8 whole financial years after the year of the last record (8 to 9 years), which the Companies Act needs; the
+  text was not changed. The e2e suite shares one database: the new test writes its aged invoices in an invoice series
+  of its own (1998-99) so the current series stays without gaps.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

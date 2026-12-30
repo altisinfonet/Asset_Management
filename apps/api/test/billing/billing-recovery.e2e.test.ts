@@ -7,12 +7,17 @@ import {
   settleFakePayment,
   UnfinishedSignupsSweep,
 } from '../../src/billing/index.js';
+import { BILLING_DOCUMENTS_OWNER } from '../../src/billing/invoices.js';
 import { uuidv7 } from '../../src/ids/uuidv7.js';
 import type { MailTransport, OutgoingMail } from '../../src/mail/index.js';
 import { runOrganisationLifecycle } from '../../src/organisation-lifecycle/index.js';
 import { MAIL_TRANSPORT } from '../../src/platform/index.js';
 import { FakeStorageAdapter } from '../../src/ports/fakes.js';
-import { purgeTenant, RetentionRefusedError } from '../../src/retention/index.js';
+import {
+  purgeExpiredBillingRecords,
+  purgeTenant,
+  RetentionRefusedError,
+} from '../../src/retention/index.js';
 import type { TenancyService } from '../../src/tenancy/index.js';
 import { contractViolations } from '../support/contract-observer.js';
 import { mode } from '../support/db.js';
@@ -24,6 +29,8 @@ import {
   ownerSql,
   startApp,
   type TenantFixture,
+  testPorts,
+  withClient,
 } from '../auth/support.js';
 import { type OperatorClient, ROUTING_COUNTRY, signedInOperator } from './support.js';
 
@@ -43,7 +50,9 @@ const COUNTRY = ROUTING_COUNTRY.recovery;
  *  - H4: an automatic refund is owed in the payment's own transaction and sent by the job when the process stopped
  *    right after the commit;
  *  - M1: an unfinished sign-up whose sweep stopped after its claim is finished and refunded (through billing_refund);
- *  - M9: an invoice whose mail failed (its PDF stored) is mailed by the job's catch-up.
+ *  - M9: an invoice whose mail failed (its PDF stored) is mailed by the job's catch-up;
+ *  - B.163 (ED-112): the purge keeps the payments, refunds and invoices without the payer's personal data, never
+ *    charged again, and the retention deletes them (PDFs too) once 8 financial years have passed.
  */
 describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
   `billing recovery (AUDIT B.159; ${mode})`,
@@ -289,9 +298,370 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       const done = await job((id) => engine.endForPurge(id));
       expect(done.purged).toContain(t.slug);
       expect(fakeProviderControl.cancelledMandates.length).toBe(tokens + 1);
+      // AUDIT B.163 (ED-112): the subscription is kept with the payments (8 years), ended and without its mandate
       expect(
-        (await ownerSql(`select 1 from identity.plan_subscription where id = $1`, [sub.id])).rows,
+        (
+          await ownerSql(
+            `select status, next_charge_at, mandate_id from identity.plan_subscription where id = $1`,
+            [sub.id],
+          )
+        ).rows,
+      ).toEqual([{ status: 'cancelled', next_charge_at: null, mandate_id: null }]);
+      expect(
+        (
+          await ownerSql(`select 1 from identity.payment_mandate where subscription_id = $1`, [
+            sub.id,
+          ])
+        ).rows,
       ).toHaveLength(0);
+    });
+
+    // ------------------------------------------- B.163: payment records kept 8 years after the purge
+
+    it('B.163: the purge keeps the payments, refunds and invoices without personal data, never charged again; the retention deletes them after 8 financial years', async () => {
+      const t = await freeOrg('rc-keep-payments');
+      const details = await t.admin.put('/v1/plan/billing-details', {
+        legal_name: `${t.name} Trust`,
+        address_line1: '12 Park Street',
+        city: 'Kolkata',
+        postal_code: '700016',
+        state_code: null,
+        country: COUNTRY,
+        email: `accounts-${t.tenantId.slice(-8)}@example.org`,
+        phone: '+919876543210',
+      });
+      expect(details.status, details.raw).toBe(200);
+      await onPlan(t);
+      const sub = await subscriptionOf(t.tenantId);
+      // what the checkout recorded about the payer (in-app: "in_app:<address>")
+      await ownerSql(
+        `update identity.plan_subscription set customer_phone = '+919876543210' where id = $1`,
+        [sub.id],
+      );
+      const payer = (
+        await ownerSql(
+          `select customer_name, customer_email, created_by from identity.plan_subscription where id = $1`,
+          [sub.id],
+        )
+      ).rows[0];
+      expect(payer.customer_email).toContain('@');
+      const [payment] = await paymentsOf(sub.id);
+      expect(payment.status).toBe('paid');
+      const refund = await engine.refunds.refund({
+        tenantId: t.tenantId,
+        paymentId: payment.id,
+        amount: 1000,
+        reason: 'Goodwill.',
+        idempotencyKey: `keep-${payment.id.replace(/-/g, '')}`,
+        requestedBy: 'operator@operators.example',
+      });
+      expect(refund.refund.status).toBe('processed');
+      // the console writes its billing record (the service call above does not)
+      await ownerSql(
+        `insert into identity.operator_audit (id, action, outcome, subject, tenant_id, detail)
+         values ($1, 'operator.billing.payment_refunded', 'succeeded', 'operator@operators.example', $2, $3::jsonb)`,
+        [uuidv7(), t.tenantId, JSON.stringify({ payment_id: payment.id })],
+      );
+      const invoices = async () =>
+        (
+          await ownerSql(
+            `select id::text as id, kind, number, pdf_key from identity.billing_invoice where payment_id = $1
+              order by kind desc`,
+            [payment.id],
+          )
+        ).rows;
+      const issued = await invoices();
+      expect(issued.map((i) => i.kind)).toEqual(['invoice', 'credit_note']);
+      const before = (
+        await ownerSql(
+          `select amount_taxable, amount_tax, amount_total, currency, status, provider_kind, provider_payment_id,
+                  paid_at, refunded_amount
+             from identity.billing_payment where id = $1`,
+          [payment.id],
+        )
+      ).rows[0];
+
+      // an earlier subscription of the organisation, paid and partly refunded, with its invoice, credit note and PDFs:
+      // written in a series of its own (1998-99), because the retention below deletes it and the current series must
+      // stay whole for the other suites (no gap in an invoice series)
+      const old = {
+        sub: uuidv7(),
+        pay: uuidv7(),
+        inv: uuidv7(),
+        cn: uuidv7(),
+        refund: uuidv7(),
+      };
+      const mark = old.sub.replace(/-/g, '');
+      const oldPdfs = [old.inv, old.cn].map(
+        (id) => `tenants/${BILLING_DOCUMENTS_OWNER}/1999/${id}.pdf`,
+      );
+      for (const key of oldPdfs) {
+        await testPorts.storage.write(key, Buffer.from('%PDF-1.4'), {
+          contentType: 'application/pdf',
+        });
+      }
+      await ownerSql(
+        `insert into identity.plan_subscription
+           (id, reference, tenant_id, created_by, customer_name, customer_email, customer_phone, plan_key,
+            billing_interval, currency, price, provider_kind, status, current_period_start, current_period_end, ended_at)
+         values ($1, $2, $3, $4, 'Old Payer', $5, '+919876543210', 'starter', 'monthly', 'INR', 349900, 'fake',
+                 'cancelled', now() - interval '1 month', now(), now())`,
+        [
+          old.sub,
+          `sub_${mark}`,
+          t.tenantId,
+          `in_app:old-${mark}@example.org`,
+          `old-${mark}@example.org`,
+        ],
+      );
+      await ownerSql(
+        `insert into identity.billing_payment
+           (id, subscription_id, tenant_id, provider_kind, kind, currency, amount_taxable, amount_tax, amount_total,
+            status, provider_payment_id, paid_at, refunded_amount, refunded_at)
+         values ($1, $2, $3, 'fake', 'first', 'INR', 349900, 62982, 412882, 'paid', $4, now(), 1000, now())`,
+        [old.pay, old.sub, t.tenantId, `fakepay_old${mark}`],
+      );
+      for (const [id, kind, number, original, key] of [
+        [old.inv, 'invoice', `OLD/${mark}`, null, oldPdfs[0]],
+        [old.cn, 'credit_note', `OLDCN/${mark}`, old.inv, oldPdfs[1]],
+      ] as const) {
+        await ownerSql(
+          `insert into identity.billing_invoice
+             (id, kind, number, financial_year, sequence, tenant_id, subscription_id, payment_id, original_invoice_id,
+              issued_on, supplier, customer, place_of_supply, supply_type, sac, description, currency, amount_taxable,
+              cgst, sgst, igst, amount_total, tax_rate_bp, pdf_key)
+           values ($1, $2, $3, '1998-99',
+                   (select coalesce(max(sequence), 0) + 1 from identity.billing_invoice
+                     where kind = $2 and financial_year = '1998-99'),
+                   $4, $5, $6, $7, current_date, '{}', '{"legal_name": "Old Payer Trust"}', 'West Bengal (19)',
+                   'intra_state', '998314', 'old', 'INR', $8, $9, $9, 0, $10, 1800, $11)`,
+          [
+            id,
+            kind,
+            number,
+            t.tenantId,
+            old.sub,
+            old.pay,
+            original,
+            kind === 'invoice' ? 349900 : 847,
+            kind === 'invoice' ? 31491 : 76,
+            kind === 'invoice' ? 412882 : 999,
+            key,
+          ],
+        );
+      }
+      await ownerSql(
+        `insert into identity.billing_refund
+           (id, payment_id, tenant_id, provider_kind, currency, amount, reason, status, provider_refund_id,
+            credit_note_id, idempotency_key, requested_by, processed_at)
+         values ($1, $2, $3, 'fake', 'INR', 1000, 'Goodwill.', 'processed', $4, $5, $6, 'system', now())`,
+        [old.refund, old.pay, t.tenantId, `fakerf_old${mark}`, old.cn, `old-${mark}`],
+      );
+
+      // cancelled, the window and the last notice passed, purged by the scheduler
+      expect((await op.post(`/v1/operator/organisations/${t.tenantId}/suspend`)).status).toBe(200);
+      expect(
+        (await op.post(`/v1/operator/organisations/${t.tenantId}/cancel`, { reason: 'closed' }))
+          .status,
+      ).toBe(200);
+      await ownerSql(
+        `update identity.tenant_lifecycle set cancelled_at = now() - interval '40 days', purge_after = now() - interval '1 day',
+              purge_notice_at = now() - interval '8 days' where tenant_id = $1`,
+        [t.tenantId],
+      );
+      const done = await runOrganisationLifecycle({
+        retention,
+        storage: new FakeStorageAdapter(),
+        noticeDays: 7,
+        notify: async () => ({ recipients: 0, sent: 0 }),
+        endBilling: (id) => engine.endForPurge(id),
+      });
+      expect(done.purged).toContain(t.slug);
+      expect(
+        (
+          await ownerSql(`select 1 from identity.tenant_directory where tenant_id = $1`, [
+            t.tenantId,
+          ])
+        ).rows,
+      ).toHaveLength(0);
+
+      // kept: the payment as it was, its refund, the invoice and the credit note
+      expect(
+        (
+          await ownerSql(
+            `select amount_taxable, amount_tax, amount_total, currency, status, provider_kind, provider_payment_id,
+                    paid_at, refunded_amount
+               from identity.billing_payment where id = $1`,
+            [payment.id],
+          )
+        ).rows,
+      ).toEqual([before]);
+      expect(
+        (
+          await ownerSql(
+            `select amount, status, provider_refund_id is not null as at_provider, credit_note_id::text as cn
+               from identity.billing_refund where payment_id = $1`,
+            [payment.id],
+          )
+        ).rows,
+      ).toEqual([{ amount: '1000', status: 'processed', at_provider: true, cn: issued[1].id }]);
+      expect((await invoices()).map((i) => i.number)).toEqual(issued.map((i) => i.number));
+      // without the payer's personal data; ended, nothing left to charge with
+      const kept = (
+        await ownerSql(
+          `select customer_name, customer_email, customer_phone, created_by, status, mandate_id, next_charge_at,
+                  plan_key, price, currency, reference
+             from identity.plan_subscription where id = $1`,
+          [sub.id],
+        )
+      ).rows[0];
+      expect(kept).toMatchObject({
+        customer_name: null,
+        customer_email: null,
+        customer_phone: null,
+        status: 'cancelled',
+        mandate_id: null,
+        next_charge_at: null,
+        reference: sub.reference,
+      });
+      expect(kept.created_by).not.toContain('@');
+      expect(kept.created_by).toBe('administrator');
+      expect(
+        (
+          await ownerSql(
+            `select customer_name, customer_email, customer_phone, created_by from identity.plan_subscription
+              where id = $1`,
+            [old.sub],
+          )
+        ).rows,
+      ).toEqual([
+        { customer_name: null, customer_email: null, customer_phone: null, created_by: 'in_app' },
+      ]);
+      for (const table of ['payment_mandate', 'billing_profile', 'price_notice', 'tenant_plan']) {
+        expect(
+          (await ownerSql(`select 1 from identity.${table} where tenant_id = $1`, [t.tenantId]))
+            .rows,
+          table,
+        ).toHaveLength(0);
+      }
+      // never charged again, whatever the date
+      fakeProviderControl.charges.length = 0;
+      const later = new Date(sub.current_period_end.getTime() + 400 * 24 * HOUR);
+      const r = await engine.runRenewals(later, { only: [sub.id] });
+      expect(r.charged).toBe(0);
+      expect(fakeProviderControl.charges).toHaveLength(0);
+      // a new organisation never sees them (its own id; ids are never reused)
+      const next = await freeOrg('rc-keep-payments-next');
+      expect(next.tenantId).not.toBe(t.tenantId);
+      const plan = await next.admin.get('/v1/plan');
+      expect(plan.status, plan.raw).toBe(200);
+      expect(JSON.stringify(plan.body)).not.toContain(sub.reference);
+
+      // the retention: the earlier group 7 years old is still kept; 9 financial years old it is deleted, PDFs too, and
+      // its subscription with it; the recent payment and its subscription stay
+      const age = async (interval: string) => {
+        await ownerSql(
+          `update identity.billing_payment
+              set created_at = created_at - $2::interval, paid_at = paid_at - $2::interval,
+                  refunded_at = refunded_at - $2::interval
+            where id = $1`,
+          [old.pay, interval],
+        );
+        await ownerSql(
+          `update identity.billing_refund
+              set created_at = created_at - $2::interval, processed_at = processed_at - $2::interval
+            where payment_id = $1`,
+          [old.pay, interval],
+        );
+        await ownerSql(
+          `update identity.billing_invoice
+              set created_at = created_at - $2::interval, issued_on = issued_on - $2::interval
+            where payment_id = $1`,
+          [old.pay, interval],
+        );
+        await ownerSql(
+          `update identity.plan_subscription
+              set created_at = created_at - $2::interval, ended_at = ended_at - $2::interval,
+                  current_period_start = current_period_start - $2::interval,
+                  current_period_end = current_period_end - $2::interval
+            where id = $1`,
+          [old.sub, interval],
+        );
+        await ownerSql(
+          `update identity.operator_audit set at = at - $2::interval
+            where tenant_id = $1 and action like 'operator.billing.%'`,
+          [t.tenantId, interval],
+        );
+      };
+      const sweep = () =>
+        withClient(env.retentionUrl!, (c) =>
+          purgeExpiredBillingRecords(c, testPorts.storage, { subject: 'scheduler' }, new Date(), {
+            batchSize: 100,
+          }),
+        );
+      const count = async (sql: string, id: string) => (await ownerSql(sql, [id])).rows.length;
+      const left = async () => ({
+        payments: await count(`select 1 from identity.billing_payment where id = $1`, old.pay),
+        refunds: await count(
+          `select 1 from identity.billing_refund where payment_id = $1`,
+          old.pay,
+        ),
+        invoices: await count(
+          `select 1 from identity.billing_invoice where payment_id = $1`,
+          old.pay,
+        ),
+        subscriptions: await count(
+          `select 1 from identity.plan_subscription where id = $1`,
+          old.sub,
+        ),
+        audit: await count(
+          `select 1 from identity.operator_audit where tenant_id = $1 and action like 'operator.billing.%'`,
+          t.tenantId,
+        ),
+        recent: await count(`select 1 from identity.billing_payment where id = $1`, payment.id),
+        recentInvoices: (await invoices()).length,
+        recentSubscription: await count(
+          `select 1 from identity.plan_subscription where id = $1`,
+          sub.id,
+        ),
+      });
+      const kept7 = { payments: 1, refunds: 1, invoices: 2, subscriptions: 1, audit: 1 };
+      const recent = { recent: 1, recentInvoices: 2, recentSubscription: 1 };
+      await age('7 years');
+      await sweep();
+      expect(await left()).toEqual({ ...kept7, ...recent });
+      for (const key of oldPdfs) expect(await testPorts.storage.head(key)).not.toBeNull();
+      await age('2 years 2 months');
+      const out = await sweep();
+      expect(await left()).toEqual({
+        payments: 0,
+        refunds: 0,
+        invoices: 0,
+        subscriptions: 0,
+        audit: 0,
+        ...recent,
+      });
+      for (const key of oldPdfs) expect(await testPorts.storage.head(key)).toBeNull();
+      expect(out.deleted).toMatchObject({
+        'identity.billing_payment': expect.any(Number),
+        'identity.billing_refund': expect.any(Number),
+        'identity.billing_invoice': expect.any(Number),
+        'identity.plan_subscription': expect.any(Number),
+      });
+      expect(out.objects).toBeGreaterThanOrEqual(2);
+      // on record (counts and the cutoff only)
+      const audit = await ownerSql(
+        `select detail->>'table' as t from identity.operator_audit
+          where action = 'operator.retention.records_purged' and detail->>'table' like 'identity.%'
+            and at > now() - interval '5 minutes'`,
+      );
+      expect(audit.rows.map((a) => a.t)).toEqual(
+        expect.arrayContaining([
+          'identity.billing_payment',
+          'identity.billing_invoice',
+          'identity.plan_subscription',
+        ]),
+      );
     });
 
     // --------------------------------------------------------------- H4, M1: refunds never lost

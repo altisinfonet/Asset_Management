@@ -536,8 +536,11 @@ export const RETENTION_IDENTITY_TABLES = [
   // M6-BILL-01 (ED-79): the organisation's Razorpay subscriptions and webhook events
   'billing_subscription',
   'billing_event',
-  // M6-BILL-01 (ED-85): the payments engine's subscriptions, mandates, payments, webhook events and billing details
-  // (the invoices and credit notes are kept: statutory retention, no grant); the refunds (0795) point at the payments
+  // M6-BILL-01 (ED-85): the payments engine's subscriptions, mandates, payments, webhook events and billing details;
+  // the refunds (0795) point at the payments. AUDIT B.163 (ED-112, migration 1140): the purge keeps the subscriptions,
+  // payments, refunds and event ids; the billing retention deletes them, with the invoices and credit notes, after 8
+  // financial years
+  'billing_invoice',
   'billing_refund',
   'billing_payment',
   'payment_mandate',
@@ -614,6 +617,25 @@ export const RETENTION_COLUMNS: Readonly<
   'identity.operator_session': { SELECT: ['id', 'expires_at', 'idle_expires_at', 'revoked_at'] },
   // M6-TOPS-02 (ED-94, migration 0890): the scheduler records the last notice before the purge
   'identity.tenant_lifecycle': { UPDATE: ['purge_after', 'purge_notice_at', 'updated_at'] },
+  // AUDIT B.163 (ED-112, migration 1140): the purge keeps the payment records without the payer's personal data and
+  // never charged again
+  'identity.plan_subscription': {
+    UPDATE: [
+      'customer_name',
+      'customer_email',
+      'customer_phone',
+      'created_by',
+      'refund_note',
+      'mandate_id',
+      'next_charge_at',
+      'cancel_at_period_end',
+      'status',
+      'abandoned_at',
+      'ended_at',
+      'updated_at',
+    ],
+  },
+  'identity.billing_payment': { UPDATE: ['status', 'failure_reason', 'updated_at'] },
 };
 
 /**

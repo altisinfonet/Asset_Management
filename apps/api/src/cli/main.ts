@@ -20,6 +20,7 @@ import {
   dropExpiredPartitions,
   erasePerson,
   purgeExpiredAuditEntries,
+  purgeExpiredBillingRecords,
   purgeExpiredRecords,
   purgeTenant,
   recordRetentionOf,
@@ -93,6 +94,8 @@ const USAGE = `usage: cli <command> [options]
       Offboarding purge (M4-DB-02, ED-62): deletes EVERY row and stored file of one SUSPENDED organisation (an active
       one is refused; suspend it in the operator console first), its sign-ins, its directory row. Cannot be undone.
       Recorded in the operator audit, with a tombstone (identity.tenant_tombstone: hashes and dates, no personal data).
+      Its payment records (subscriptions, payments, refunds) are kept without the payer's personal data, with the
+      invoices and credit notes, for 8 financial years (ED-112; retention:run deletes them then).
       Refused while the organisation is on legal hold (ED-94). A cancelled organisation is purged by the scheduler
       after its window; this is for doing it by hand. Uses RETENTION_DATABASE_URL (role app_retention) and the file
       storage (below).
@@ -148,7 +151,9 @@ const USAGE = `usage: cli <command> [options]
       (RETENTION_SESSION_DAYS 90), security events (RETENTION_SECURITY_EVENT_MONTHS 12), the operator audit
       (RETENTION_OPERATOR_AUDIT_MONTHS 24; purge, erasure and billing records kept), notifications
       (RETENTION_NOTIFICATION_MONTHS 12), Contact support messages (RETENTION_SUPPORT_REQUEST_MONTHS 24) and sign-ups
-      (RETENTION_SIGNUP_DAYS 30) (the scheduler does all of it daily). Uses RETENTION_DATABASE_URL.
+      (RETENTION_SIGNUP_DAYS 30), then the billing records past 8 whole financial years (payments, refunds, invoices
+      and credit notes with their PDFs, the subscriptions of deleted organisations) (the scheduler does all of it
+      daily). Uses RETENTION_DATABASE_URL and the file storage (below).
 
 The file storage (ED-102) is the bucket switched on in the operator console (Settings > Storage), read with
 OPERATOR_DATABASE_URL and the api's MASTER_KEY_FILE / MASTER_KEY, else the S3_* / FILES_LOCAL_DIR of the environment.
@@ -950,6 +955,26 @@ ${USAGE}`);
       );
       if (records.signupsExpired > 0) {
         console.log(`expired sign-ups cleared of their secrets: ${records.signupsExpired}`);
+      }
+      // AUDIT B.163 (ED-112): the billing records past their 8 financial years
+      const { storage, close } = await storageInForce(config);
+      try {
+        const billing = await withOwnerClient(
+          need('RETENTION_DATABASE_URL'),
+          (c) =>
+            purgeExpiredBillingRecords(c, storage, cliActor(), new Date(), {
+              batchSize: config.RETENTION_BATCH_SIZE,
+            }),
+          'assettracker-cli-retention',
+        );
+        const billed = Object.entries(billing.deleted);
+        console.log(
+          billed.length
+            ? `billing records before ${billing.before} deleted: ${billed.map(([t, n]) => `${t} ${n}`).join(', ')} (${billing.objects} PDF(s))`
+            : `no billing record is older than ${billing.before}`,
+        );
+      } finally {
+        await close();
       }
       return 0;
     }

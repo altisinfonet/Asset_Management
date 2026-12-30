@@ -74,6 +74,7 @@ export class JobsModule implements OnModuleInit {
         webhookDeliveryMonths: this.config.WEBHOOK_DELIVERY_RETENTION_MONTHS,
       },
       records: recordRetentionOf(this.config),
+      storage: this.storage,
     });
   }
 }

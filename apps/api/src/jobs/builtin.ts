@@ -4,11 +4,13 @@ import { ensurePartitions, withOwnerClient } from '../db/maintenance.js';
 import {
   dropExpiredPartitions,
   purgeExpiredAuditEntries,
+  purgeExpiredBillingRecords,
   purgeExpiredRecords,
   type ErasureRunResult,
   type PartitionRetention,
   type RecordRetention,
 } from '../retention/index.js';
+import type { StorageAdapter } from '../ports/index.js';
 import type { JobHandlerRegistry } from './registry.js';
 
 /** Rows an erasure run could not erase: logged and sent to error tracking; the next run tries them again. */
@@ -39,6 +41,11 @@ export function registerBuiltinJobs(
     retention?: PartitionRetention;
     /** 0.8.5 (ED-93): the retention periods of sessions, security log, operator audit, notifications, support, sign-ups. */
     records?: RecordRetention;
+    /**
+     * AUDIT B.163 (ED-112): the file storage, for the invoice PDFs the billing retention deletes after 8 financial
+     * years (without it that step is skipped and logged).
+     */
+    storage?: Pick<StorageAdapter, 'delete'>;
     /** ED-81: the plan's grace after a contract end (which plan's audit maximum applies), `PLAN_GRACE_DAYS`. */
     planGraceDays?: number;
     /** ED-80: erases the deleted accounts whose grace has passed (bound to the retention pool), if configured. */
@@ -153,6 +160,26 @@ export function registerBuiltinJobs(
         { deleted: done.deleted, signups_expired: done.signupsExpired },
         'record retention done',
       );
+    }
+
+    // AUDIT B.163 (ED-112): then the billing records past their 8 financial years (payments, refunds, invoices and
+    // credit notes with their PDFs, the subscriptions of purged organisations)
+    if (options.storage) {
+      const storage = options.storage;
+      const billing = await withOwnerClient(
+        retentionUrl,
+        (client) =>
+          purgeExpiredBillingRecords(client, storage, { subject: 'scheduler' }, new Date(), {
+            batchSize: options.records?.batchSize,
+          }),
+        'billing-retention',
+      );
+      ctx.logger.info(
+        { deleted: billing.deleted, objects: billing.objects, before: billing.before },
+        'billing retention done',
+      );
+    } else {
+      ctx.logger.info('billing retention skipped: no file storage');
     }
   });
 }

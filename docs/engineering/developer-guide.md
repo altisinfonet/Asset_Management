@@ -151,7 +151,7 @@ applies while the console has no value. **Never read these from the config in ne
 The logo and the browser tab icon (Branding) have no variable: without them the built-in ones show. The website and the
 documentation site get them through `BRANDING_API_URL` (above).
 
-**Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`, `demo:sales-tenant`; released in 0.8.9)
+**Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`, `demo:sales-tenant`; released in 0.8.9; since 0.8.14 also `retention:run`, which deletes invoice PDFs past their 8 financial years, ED-112)
 first find out which storage is in force. They need `OPERATOR_DATABASE_URL` and the api's master key; without them they run
 only when `DATABASE_URL` shows that no account is switched on, else they are refused. The scheduler container has all of it.
 

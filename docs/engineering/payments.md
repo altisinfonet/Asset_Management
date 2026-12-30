@@ -306,7 +306,10 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
   scheme, mailed to the invoice email, listed in **Invoices** and downloadable (`GET /v1/plan/invoices/{id}/pdf`,
   rendered again from the issued details when the file is missing).
 - **Credit notes** for refunds (the sweep of paid but unfinished sign-ups; an operator's Refund..., section 6a).
-  Invoices and credit notes are kept for the statutory period: they are not deleted with the organisation.
+  Invoices and credit notes are not deleted with the organisation. Since 0.8.14 (ED-112, AUDIT B.163) neither are the
+  subscriptions, payments, refunds and webhook event ids (the payer's personal data cleared, never charged again); the
+  daily retention job deletes them all together, PDFs included, 8 whole financial years after the year of each
+  payment's last record (`src/retention/billing-retention.ts`).
 
 ## 6a. Refunds by an operator (0.7.2)
 
@@ -443,8 +446,9 @@ renewal or approval that is still paid with an Indian card in another currency i
 `ip_country`, `card_country` (ISO alpha-2), `location` (`india`, `abroad`; null before 0.8.3 or unpaid),
 `location_basis`, `location_mismatch` (a partial index on `paid_at` where true). `identity.billing_invoice`:
 `location_evidence` (jsonb `{billing_country, ip_country, card_country, card_international, location, basis,
-mismatch}`), kept with the invoice for the statutory period (invoices are never purged). Payment rows are purged with
-the organisation; the evidence of a refused payment stays in the operator audit.
+mismatch}`), kept with the invoice. Since 0.8.14 (ED-112) the payment rows stay after the organisation purge too
+(countries only, no personal data) and go with the invoices after 8 financial years; the evidence of a refused payment
+also stays in the operator audit for the same period.
 
 **The operator's view** ([operator-console.md](operator-console.md) sections 6a-1 and 6b). `payments[]` of
 `GET /v1/operator/organisations/{id}/plan` (the console's **Payments...**) also lists the refused payments

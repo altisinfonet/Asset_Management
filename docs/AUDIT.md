@@ -7655,6 +7655,22 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Given up / not covered:** a security fix younger than 14 days now needs a deliberate exception (founder's OK, one
   exact version, a removal date); Dependabot security updates for such a fix will fail CI until then.
 
+### B.159 Billing work that was lost on an error or a restart is done by the hourly job - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit of 2026-12-30 (backend, findings H1-H4, M1, M9) found payment work that happened once, after
+  a commit, with nothing to pick it up again when it failed or the process stopped.
+- **H2, renewals:** `runRenewals` claims a due subscription by clearing `next_charge_at`; when `renew()` threw (a
+  database blip, the provider's settings not read) or the process stopped inside it, nothing set it again: no charge,
+  the "payment failed" grace mail, then Free. Now (`rearmRenewals`) a renewal that throws is due again an hour later,
+  and each run first takes back claims older than an hour of live subscriptions (not cancelled at the period end, not
+  billed by the provider) that have no `next_charge_at` and nothing of the next period beyond `created`. The payment is
+  stamped `requested_at` just before its debit is asked for; a `created` payment with that stamp (the process stopped
+  right after asking) is never asked again (Razorpay takes no idempotency key on a recurring charge): it becomes
+  `pending`, is polled, and the operators are told in the log.
+- **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): a renewal that threw is charged an hour later;
+  a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. Both failed before
+  the change.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

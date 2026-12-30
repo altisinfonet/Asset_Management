@@ -2591,6 +2591,11 @@ export class BillingEngine {
     const payScope = opts.only
       ? Prisma.sql` and subscription_id = any(${opts.only}::uuid[])`
       : Prisma.empty;
+    // 0. AUDIT B.159: a renewal whose claim was lost (the process stopped inside it) is due again
+    await this.rearmRenewals(now, now, scope).catch((err) => {
+      this.logger.error(`re-arming lost renewals failed: ${String(err)}`);
+      return 0;
+    });
     // 1. due renewals
     for (let i = 0; i < 200; i++) {
       const claimed = await this.identity.tx(
@@ -2605,8 +2610,15 @@ export class BillingEngine {
       );
       const sub = claimed[0];
       if (!sub) break;
-      const r = await this.renew(sub, now).catch((err) => {
+      const r = await this.renew(sub, now).catch(async (err) => {
         this.logger.error(`renewal of ${sub.reference} failed: ${String(err)}`);
+        // AUDIT B.159: the claim cleared `next_charge_at`; tried again in an hour (never lost)
+        await this.rearmRenewals(
+          new Date(now.getTime() + 3_600_000),
+          now,
+          Prisma.sql` and id = ${sub.id}::uuid`,
+          { fresh: true },
+        ).catch((e) => this.logger.error(`renewal of ${sub.reference} not re-armed: ${String(e)}`));
         return 'error' as const;
       });
       if (r === 'charged') stats.charged++;
@@ -2684,6 +2696,49 @@ export class BillingEngine {
     });
     if (!opts.only) await this.invoices.catchUp().catch(() => 0);
     return stats;
+  }
+
+  /**
+   * AUDIT B.159 (H2): a renewal is claimed by clearing `next_charge_at`; when `renew` then throws (a database blip, the
+   * provider's settings not read) or the process stops inside it, nothing set it again and the subscription was never
+   * charged (grace, then Free). This sets it again (`at`) for every live subscription that renews through us, is not
+   * cancelled at its period end, has no `next_charge_at`, and has no payment of its next period beyond `created` (a
+   * failed attempt, an approval asked, a pending debit or a paid one each schedule themselves). `fresh`: the caller's own
+   * claim just failed; otherwise (the sweep) only a claim older than an hour is taken back, so a renewal still running
+   * in another process is never charged twice, and only a period ending within the approval lead
+   * (`BILLING_APPROVAL_LEAD_DAYS`), at the debit time at the earliest. Answers how many were re-armed.
+   */
+  private async rearmRenewals(
+    at: Date,
+    now: Date,
+    scope: Prisma.Sql,
+    opts: { fresh?: boolean } = {},
+  ): Promise<number> {
+    const horizon = new Date(now.getTime() + this.config.BILLING_APPROVAL_LEAD_DAYS * DAY_MS);
+    const debitLead = this.config.BILLING_DEBIT_LEAD_HOURS * 3_600_000;
+    const rows = await this.identity.tx(
+      (itx) => itx.$queryRaw<Array<{ id: string; reference: string }>>`
+        update identity.plan_subscription
+           set next_charge_at = ${
+             opts.fresh
+               ? at
+               : Prisma.sql`greatest(${at}::timestamptz, current_period_end - ${debitLead} * interval '1 millisecond')`
+           },
+               updated_at = now()
+         where next_charge_at is null and status in ('active','pending_approval','past_due','grace')
+           and cancel_at_period_end = false and not billed_externally
+           and current_period_end is not null and current_period_end <= ${horizon}
+           ${opts.fresh ? Prisma.empty : Prisma.sql` and updated_at < now() - interval '1 hour'`}
+           and not exists (select 1 from identity.billing_payment p
+                            where p.subscription_id = plan_subscription.id
+                              and p.period_start = plan_subscription.current_period_end
+                              and p.status <> 'created') ${scope}
+        returning id::text as id, reference`,
+    );
+    for (const r of rows) {
+      if (!opts.fresh) this.logger.warn(`renewal of ${r.reference} was lost: it is due again`);
+    }
+    return rows.length;
   }
 
   /**
@@ -2790,6 +2845,20 @@ export class BillingEngine {
     });
     if (!pay) return 'none';
     if (pay.row.status === 'paid' || pay.row.status === 'pending') return 'none';
+    if (pay.row.status === 'created' && pay.row.requested_at !== null) {
+      // AUDIT B.159: its debit was asked for, and the answer never recorded (the process stopped right after the
+      // provider was asked): never asked twice; it is polled as pending from here on (the provider's webhook settles it)
+      this.logger.error(
+        `renewal payment ${pay.row.id} of ${sub.reference}: its debit was asked for but the answer was not recorded; it is kept pending (check the provider's dashboard)`,
+      );
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.billing_payment set status = 'pending', updated_at = now()
+             where id = ${pay.row.id}::uuid and status = 'created'`,
+      );
+      return 'none';
+    }
     if (
       (pay.row.provider_id ?? null) !== (sub.provider_id ?? null) ||
       pay.row.provider_kind !== sub.provider_kind
@@ -2839,6 +2908,13 @@ export class BillingEngine {
       }
       return 'approval';
     }
+    // AUDIT B.159: the debit is about to be asked for: a renewal that stops after this never asks it again
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment set requested_at = ${now}, updated_at = now()
+           where id = ${pay.row.id}::uuid and status = 'created'`,
+    );
     // pre-debit information (ours; the provider sends the binding pre-debit notification itself)
     let result;
     try {

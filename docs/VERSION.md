@@ -48,6 +48,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
+- **Renewals never lost** (AUDIT B.159): a renewal that failed with an error is tried again an hour later, and one
+  whose claim was lost when the process stopped is due again at the next hourly run (before, `next_charge_at` stayed
+  empty: no charge, then the grace and Free). A debit already asked for whose answer was not recorded is never asked
+  twice; it is polled as pending.
+
 ### Security
 
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning

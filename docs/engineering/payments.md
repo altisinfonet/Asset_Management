@@ -212,7 +212,11 @@ The hourly job `billing.renewals` (`BillingEngine.runRenewals(now)`):
 
 1. **Due renewals**: subscriptions whose `next_charge_at` passed are claimed (the column cleared in the selecting
    statement: two schedulers never charge twice) and get the payment of the next period (unique per subscription and
-   period while open or paid).
+   period while open or paid). A renewal that throws (a database blip, the provider's settings not read) is due again
+   an hour later; a claim lost by a stopped process (no `next_charge_at`, nothing of the next period beyond `created`,
+   claimed over an hour ago) is due again at the next run (`rearmRenewals`, AUDIT B.159). The payment is stamped
+   `requested_at` just before its debit is asked for: one found still `created` with that stamp (the process stopped
+   right after asking) is never asked again, it becomes `pending` and is polled (logged for the operators).
    - Within the automatic-debit limit and with an active mandate: **charge the mandate**, requested
      `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date. The provider sends the pre-debit notification (RBI: at
      least 24 hours before the debit) and debits after it; we also mail "Your plan renews on ...". A provider that

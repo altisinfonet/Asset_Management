@@ -65,6 +65,8 @@ export const ROUTING_COUNTRY = {
   paddle: 'XD',
   /** stripe.e2e (ED-99): the payer outside India paying Stripe (its currency the test currency XDR) */
   stripe: 'XT',
+  /** billing-recovery.e2e (AUDIT B.159): the built-in fake's country (no console provider routes it) */
+  recovery: 'XI',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

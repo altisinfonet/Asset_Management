@@ -7716,7 +7716,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   stopped is refunded by the next run through `billing_refund`. M9, an invoice whose mail failed is mailed by the
   catch-up, once. H3 (`prices.e2e.test.ts`, `prices.test.ts`): a notice
   whose mail failed keeps the old price past the list's date, is sent by the job's next try, and the new price applies
-  from 30 days after that mail; the unit cases of `noticedRenewalAmount`. All failed before the change. The existing billing
+  from 30 days after that mail; the unit cases of `noticedRenewalAmount`; `route-replay.e2e.test.ts` gives the new
+  tenant table a row of A (B sees none of it). All failed before the change. The existing billing
   suites (location refusals, the GST of an export, expired checkouts, debits after Cancel, unfinished sign-ups) pass
   unchanged.
 

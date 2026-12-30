@@ -78,4 +78,5 @@ when `yaml` is not installed). Add new problem codes to both `PROBLEM_CATALOG` (
    `## 0.x.y (16 December 2026)`, then a few bullets in the plain words of the user guides (what a person on the web or
    the phone notices, linking the guide that explains it), never audit numbers, decision ids or endpoints. API changes
    go to `docs/developers/changelog.md`; the engineering history stays in `VERSION.md`. `pnpm --filter
-   @assettracker/docs test` checks that every link of the entry resolves.
+   @assettracker/docs test` checks that every link of the entry resolves. Until the release the entry is headed
+   `## Coming in 0.x.y`: the public pages never say "unreleased" (AUDIT B.161), and the release renames the heading.

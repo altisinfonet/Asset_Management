@@ -14,6 +14,15 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Coming in 0.8.14
+
+- **More reliable billing:** a renewal or an automatic refund that is interrupted is finished later instead of being
+  lost; an organisation that is closed is no longer charged; each subscription keeps its old price until 30 days after
+  its own price-change e-mail; an invoice e-mail that could not be sent is sent again.
+- **Your data after you leave:** a closed organisation's data is always kept at least 30 days, as our Privacy policy
+  says, so you can still ask for a copy.
+- **Security improvements.**
+
 ## 0.8.13 (29 December 2026)
 
 - **Our company registration number.** The website and our invoices show our company registration number (CIN).

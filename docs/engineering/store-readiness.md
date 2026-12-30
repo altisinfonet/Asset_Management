@@ -60,7 +60,10 @@ founder's (the lawyer's text, the final URL, the support mailbox).
 directly) and `production` (store builds, the build number counted by Expo: `appVersionSource: remote`,
 `autoIncrement`); both use pnpm 12.21.0, because Expo's build images ship pnpm 11. The app's own packages (`schemas`, `ui-tokens`,
 `api-client`) are built on Expo's server by the `eas-build-post-install` script of `apps/mobile/package.json`: their
-`dist` folders are git-ignored, so the first build (2026-12-30) failed at bundling without it. Run `eas` from `apps/mobile`
+`dist` folders are git-ignored, so the first build (2026-12-30) failed at bundling without it. `babel-preset-expo` (named by `babel.config.js`) is a
+declared dev dependency of the app: the second build failed with "Cannot find module 'babel-preset-expo'", which only
+pnpm's hidden hoisting had found on a PC (reproduced with `pnpm install --config.hoist=false`, then
+`npx expo export --platform android`; that pair is the local check of a clean build). Run `eas` from `apps/mobile`
 (Expo's monorepo rule). The link scheme stays `assettracker` (the phone's Google and Microsoft sign-in return to
 it). No over-the-air updates yet (`expo-updates` is not installed; ED-107 adds it with the first store build).
 

@@ -111,7 +111,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ### Security
 
 - **Reporting a weakness** (AUDIT B.166): the website's Security page has a "Report a security issue" section
-  (`security@axemtra.com`) and serves `/.well-known/security.txt` (RFC 9116).
+  (`support@axemtra.com`) and serves `/.well-known/security.txt` (RFC 9116).
 - **Local files kept out of git:** the founder's local notes (`docs/at_stuff.txt`, `docs/issues.txt`, `docs/reports/` and three planning
   files) are in `.gitignore`, so they cannot be committed by accident (deep audit, 2026-12-30).
 - **Forms accepted only where a payment provider posts them (AUDIT B.160):** every other route answers `415` to a form,

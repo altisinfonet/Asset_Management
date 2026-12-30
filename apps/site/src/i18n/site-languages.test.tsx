@@ -162,7 +162,6 @@ describe('the website in every language (0.8.1)', () => {
       const html = renderToStaticMarkup(<SecurityView lang={lang} />);
       expect(html).toContain(escape(t('security.report.title')));
       expect(html).toContain(`href="mailto:${siteConfig.securityEmail}"`);
-      expect(html).not.toContain(siteConfig.supportEmail);
       expect(html).not.toMatch(/\{[a-zA-Z]+\}/);
     });
 

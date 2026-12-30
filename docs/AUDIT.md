@@ -7850,8 +7850,8 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   in 7 languages (machine drafts, English binding). The policy has its own date, `legal.privacyUpdatedDate`
   (30 December 2026); the Terms keep 29 December.
 - **No way to report a weakness:** the Security page now has a "Report a security issue" section with
-  `security@axemtra.com` (`securityEmail` in `site.config.ts`), in place of the one sentence naming the support
-  address, and the site export has `/.well-known/security.txt` (expires 2027-12-30; a unit test fails after that date).
+  the support address `support@axemtra.com` (`securityEmail` in `site.config.ts`; founder 2026-12-30: no separate
+  `security@` mailbox for now), in place of the one sentence naming it, and the site export has `/.well-known/security.txt` (expires 2027-12-30; a unit test fails after that date).
 - **Bengali digits:** one in `operatorSettings.general.cinInvalid`; `scripts/ci/i18n-check.mjs` now refuses
   U+09E6-09EF in Bengali catalogues.
 - **`/ui` in production:** the page is `app/ui/page.gallery.tsx`, a page extension only under `next dev` and

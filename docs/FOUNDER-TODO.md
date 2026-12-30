@@ -89,12 +89,11 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
       reports; the apps already show it) and **`noreply@axemtra.com`** (send-only, the sender of our mails,
       `MAIL_FROM`). DNS records: `axemtra.com`, `app.` and `docs.` now; `status.` at launch (Better Stack);
       `files.` reserved, no record yet (runbook section 7). Apple asks for a website and a domain email.
-- [ ] **The address `security@axemtra.com`** (deep audit 2026-12-30, AUDIT B.166). From 0.8.14 the website's Security
-      page and `/.well-known/security.txt` tell people to report a weakness there, so create it **before** that
-      release is deployed, and send it a test mail. It need not be a third mailbox: an alias or forward to yours is
-      enough (Cloudflare **Email Routing** if the domain's mail goes through Cloudflare; if your mailboxes are with
-      another mail provider, add the alias there, because Email Routing would replace their MX records). The
-      `security.txt` file expires on **2027-12-30**: I set a new date before then (a test fails once it has passed).
+- [ ] **Optional, later: a separate `security@axemtra.com`** (deep audit 2026-12-30, AUDIT B.166). From 0.8.14 the
+      website's Security page and `/.well-known/security.txt` tell people to report a weakness to
+      `support@axemtra.com` (founder 2026-12-30: no new address for now). When you want a separate one, create it as
+      an alias or forward to your inbox and tell me; I change the two places. The `security.txt` file expires on
+      **2027-12-30**: I set a new date before then (a test fails once it has passed).
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
       Partly done (2026-12-23): the website footer and contact page now show **Altis Infonet Private Limited**,
       GP Block, Sector V, SDF Building, Module 335, 2nd Floor, Salt Lake City, Kolkata 700091 (the address the

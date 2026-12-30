@@ -41,7 +41,8 @@ export interface SiteConfig {
   supportEmail: string;
   /**
    * Where a weakness is reported (Security page). `public/.well-known/security.txt` names it too
-   * (src/lib/security-txt.test.ts keeps the two together).
+   * (src/lib/security-txt.test.ts keeps the two together). The support mailbox for now (founder 2026-12-30); a
+   * separate `security@` address can replace it later in both places.
    */
   securityEmail: string;
   /** The legal entity that runs the service (footer copyright, privacy policy, terms). */
@@ -74,7 +75,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   appUrl: 'http://localhost:3001',
   apiUrl: '',
   supportEmail: 'support@axemtra.com',
-  securityEmail: 'security@axemtra.com',
+  securityEmail: 'support@axemtra.com',
   companyName: 'Altis Infonet Private Limited',
   companyCin: 'U72300WB2013PTC194891',
   contactAddress:

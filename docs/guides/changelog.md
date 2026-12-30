@@ -21,6 +21,11 @@ add an entry for every release a customer can see; the engineering history stays
   its own price-change e-mail; an invoice e-mail that could not be sent is sent again.
 - **Your data after you leave:** a closed organisation's data is always kept at least 30 days, as our Privacy policy
   says, so you can still ask for a copy.
+- **Phone app:** signing out asks first when some of your actions are not sent yet, and says how many; the Privacy
+  policy link opens the published policy.
+- **Faster pages:** the website, the web app and these help pages load less data.
+- **Privacy policy (30 December 2026):** a clearer description of what Cloudflare does for us.
+- **Reporting a security issue:** the Security page says how to tell us about a weakness.
 - **Security improvements.**
 
 ## 0.8.13 (29 December 2026)

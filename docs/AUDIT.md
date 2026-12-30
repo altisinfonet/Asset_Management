@@ -7676,12 +7676,32 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   a Merchant of Record's mandate is not cancelled; the scheduler's `tenant.lifecycle` job first calls
   `BillingEngine.endForPurge` (all ended now, mandates cancelled at the provider, a Merchant of Record's subscription
   cancelled there or the purge waits for the next run).
+- **H4, automatic refunds:** `markPaid` committed the payment as `paid`, then asked for the refund after the commit; a
+  restart in between, then a replayed webhook or poll, found the payment already paid with the same id and returned:
+  the money was kept, nobody was told. Now the refund is owed in the same transaction (`RefundService.owe`: a
+  `billing_refund` row with the new status `owed`, migration 1120, the amount reserved, key `auto-<cause>-<payment>`):
+  a payment that must not count, the GST of an export, a payment refused for its location (that payment is also marked
+  `failed` in the transaction now, not after the refund). It is sent after the commit (`executeOwed`, claimed
+  `owed` -> `requested` once, audited `payment_refunded` with `automatic: true` and the cause) and otherwise by the
+  hourly renewals job (`runOwed`, owed for over 10 minutes). The console shows `owed` as `requested`.
+  `refundAutomatically` and the engine's own audit of it are gone. Not changed: a payment paid twice through two orders
+  (`refundDuplicate`) still refunds outside a transaction; nothing is committed before it, so a replay finds the
+  duplicate again.
+- **M1, unfinished sign-ups:** the sweep claimed a row (`abandoned_at`) and later runs skipped it; a stop or an error
+  before `refund_status` was written left it "cancelling" for ever, and its refund bypassed `billing_refund`. Now the
+  claim's transaction owes the refund (key `auto-unfinished-<payment>`), `finish()` sends it and records the outcome
+  from the refund row, and rows claimed over an hour ago without `refund_status` are finished by the next run (one
+  claimed before this change gets its refund owed then).
 - **Tests:** `apps/api/test/billing/billing-recovery.e2e.test.ts` (new): H2, a renewal that threw is charged an hour
   later; a lost claim is charged at the next run; a debit asked for but not recorded is not asked again. H1, Cancel
   organisation cancels the subscription at the period end and nothing is charged, Undo cancel keeps it cancelled; a
   suspended organisation is not charged and is charged after Reactivate; `purgeTenant` refuses while the subscription
   is live, the job without `endBilling` fails for it, with it the mandate is cancelled at the provider and the
-  organisation purged. All failed before the change.
+  organisation purged. H4, a renewal debited after Cancel whose refund was cut off right after the commit is refunded
+  by the renewals job once, with its credit note and one audit entry. M1, an unfinished sign-up claimed by a sweep that
+  stopped is refunded by the next run through `billing_refund`. All failed before the change. The existing billing
+  suites (location refusals, the GST of an export, expired checkouts, debits after Cancel, unfinished sign-ups) pass
+  unchanged.
 
 ## C. Open items
 

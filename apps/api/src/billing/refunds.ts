@@ -15,14 +15,18 @@ import { money } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { ProviderRegistry } from './providers.service.js';
 
-export type RefundStatus = 'requested' | 'pending' | 'processed' | 'failed';
+/**
+ * AUDIT B.159: `owed` is a refund the engine owes, recorded in the transaction that found it owed (the money taken),
+ * not yet sent to the provider; the console shows it as `requested`.
+ */
+export type RefundStatus = 'owed' | 'requested' | 'pending' | 'processed' | 'failed';
 
 /** One refund as the operator console shows it (`OperatorRefund` of the contract). */
 export interface RefundDto {
   id: string;
   amount: number;
   currency: string;
-  status: RefundStatus;
+  status: Exclude<RefundStatus, 'owed'>;
   reason: string;
   requested_by: string;
   created_at: string;
@@ -112,6 +116,13 @@ interface RefundRow {
 }
 
 const n = (v: bigint | number) => Number(v);
+
+/** The cause of an automatic refund in its key (`auto-<cause>-<payment id>`), as the operator audit names it. */
+const OWED_CAUSES: Record<string, string> = {
+  gst: 'export_gst',
+  location: 'location_mismatch',
+  unfinished: 'unfinished_signup',
+};
 
 /**
  * OUR reference of a refund, sent to the provider (`notes.refund`): `atr` + the last 20 hex digits of its id (23
@@ -205,7 +216,7 @@ export class RefundService {
       id: r.id,
       amount: n(r.amount),
       currency: r.currency,
-      status: r.status,
+      status: r.status === 'owed' ? 'requested' : r.status,
       reason: r.reason,
       requested_by: r.requested_by,
       created_at: r.created_at.toISOString(),
@@ -363,44 +374,22 @@ export class RefundService {
       // the same key, sent twice at the same moment: the first one is answered
       return this.refund(input);
     }
-    let result: RefundResult;
-    try {
-      result = await provider.adapter.refund(head[0].provider_payment_id, reserved.amount, {
-        reason: input.reason.slice(0, 100),
-        refund: refundReference(reserved.id),
-        payment: input.paymentId,
-        subscription: head[0].reference,
-      });
-    } catch (err) {
-      const refused =
-        err instanceof VerificationError ||
-        (err instanceof ProviderError && err.status >= 400 && err.status < 500);
-      const message = err instanceof ProviderError ? err.providerMessage : 'refused';
-      if (refused) {
-        await this.fail(
-          reserved.id,
-          `The provider refused the refund: ${message}`.slice(0, 300),
-          now,
-        );
-      } else {
-        await this.identity.tx(
-          (itx) =>
-            itx.$executeRaw`
-              update identity.billing_refund
-                 set failure_reason = ${"The provider did not answer: the refund's result is not known. Check the provider's dashboard; its webhook settles it."},
-                     updated_at = now()
-               where id = ${reserved.id}::uuid`,
-        );
-      }
+    const sent = await this.send(
+      reserved.id,
+      reserved.amount,
+      input.reason,
+      { ...head[0], provider_payment_id: head[0].provider_payment_id! },
+      provider,
+      now,
+    );
+    if (!sent.ok) {
       throw new ApiProblem({
         code: 'payment-provider-error',
-        detail: refused
-          ? `The payment provider refused the refund: ${message}. Nothing was refunded.`
+        detail: sent.refused
+          ? `The payment provider refused the refund: ${sent.message}. Nothing was refunded.`
           : "The payment provider could not be reached, so the refund's result is not known. Do not refund again: check the provider's dashboard (its webhook settles the refund here).",
       });
     }
-    const creditNoteId = await this.accept(reserved.id, result.status, result.refundId, now);
-    if (creditNoteId) await this.invoices.finish(creditNoteId);
     const [refund, payment] = await this.identity.tx(async (itx) => {
       const r = await itx.$queryRaw<RefundRow[]>`
         select ${REFUNDS} where r.id = ${reserved.id}::uuid`;
@@ -410,42 +399,189 @@ export class RefundService {
   }
 
   /**
-   * A refund the engine makes itself (AUDIT B.102: a payment that must not count, e.g. one that arrived after its
-   * checkout expired, a renewal debited after the customer cancelled, the GST part of an export): the same path as an
-   * operator's refund (through the provider that took it, our reference, the credit note when the payment has an
-   * invoice, in the console's payments), idempotent per `key`. Never throws: a refund the provider refused or could not
-   * be asked is logged for the operators (refund it on the provider's dashboard) and answered `manual`.
+   * The provider part of a refund already recorded and reserved (`requested`): `adapter.refund` through the provider
+   * that took the payment with OUR reference, then the accepted state and the credit note (rendered and mailed). A
+   * refusal fails the refund (the amount released); no answer leaves it `requested` with the reason (the provider's
+   * webhook settles it; it is never sent again by us).
    */
-  async refundAutomatically(input: {
-    paymentId: string;
-    amount: number;
-    reason: string;
-    key: string;
-    now?: Date;
-  }): Promise<'refunded' | 'manual'> {
+  private async send(
+    id: string,
+    amount: number,
+    reason: string,
+    head: { provider_payment_id: string; id: string; reference: string },
+    provider: NonNullable<Awaited<ReturnType<ProviderRegistry['byId']>>>,
+    now: Date,
+  ): Promise<{ ok: true } | { ok: false; refused: boolean; message: string }> {
+    let result: RefundResult;
     try {
-      const head = await this.identity.tx(
-        (itx) =>
-          itx.$queryRaw<Array<{ tenant_id: string | null }>>`
-            select tenant_id::text as tenant_id from identity.billing_payment where id = ${input.paymentId}::uuid`,
-      );
-      if (!head[0]) return 'manual';
-      await this.refund({
-        tenantId: head[0].tenant_id,
-        paymentId: input.paymentId,
-        amount: input.amount,
-        reason: input.reason,
-        idempotencyKey: input.key,
-        requestedBy: 'system',
-        ...(input.now ? { now: input.now } : {}),
+      result = await provider.adapter.refund(head.provider_payment_id, amount, {
+        reason: reason.slice(0, 100),
+        refund: refundReference(id),
+        payment: head.id,
+        subscription: head.reference,
       });
-      return 'refunded';
     } catch (err) {
-      this.logger.error(
-        `automatic refund of payment ${input.paymentId} (${input.reason}) did not go through: refund it on the provider's dashboard (${String(err)})`,
-      );
-      return 'manual';
+      const refused =
+        err instanceof VerificationError ||
+        (err instanceof ProviderError && err.status >= 400 && err.status < 500);
+      const message = err instanceof ProviderError ? err.providerMessage : 'refused';
+      if (refused) {
+        await this.fail(id, `The provider refused the refund: ${message}`.slice(0, 300), now);
+      } else {
+        await this.identity.tx(
+          (itx) =>
+            itx.$executeRaw`
+              update identity.billing_refund
+                 set failure_reason = ${"The provider did not answer: the refund's result is not known. Check the provider's dashboard; its webhook settles it."},
+                     updated_at = now()
+               where id = ${id}::uuid`,
+        );
+      }
+      return { ok: false, refused, message };
     }
+    const creditNoteId = await this.accept(id, result.status, result.refundId, now);
+    if (creditNoteId) await this.invoices.finish(creditNoteId);
+    return { ok: true };
+  }
+
+  /**
+   * AUDIT B.159 (H4): a refund the engine owes (a payment that must not count, the GST of an export, a payment refused
+   * for its location, an unfinished sign-up), recorded INSIDE the caller's transaction, the one that took the money
+   * in: `owed`, its amount reserved on the payment, idempotent per `key` (a second call answers the same refund). The
+   * caller sends it after its commit (`executeOwed`); when that never happens (the process stopped, the call threw),
+   * the hourly renewals job does (`runOwed`). Answers the refund's id, or null when nothing is left to refund.
+   */
+  async owe(
+    itx: IdentityTx,
+    input: { paymentId: string; amount: number; reason: string; key: string },
+  ): Promise<string | null> {
+    const id = uuidv7();
+    const inserted = await itx.$queryRaw<Array<{ id: string }>>`
+      insert into identity.billing_refund
+        (id, payment_id, tenant_id, provider_id, provider_kind, currency, amount, reason, status, idempotency_key,
+         requested_by)
+      select ${id}::uuid, p.id, p.tenant_id, p.provider_id, p.provider_kind, p.currency, ${input.amount},
+             ${input.reason.slice(0, 500)}, 'owed', ${input.key}, 'system'
+        from identity.billing_payment p
+       where p.id = ${input.paymentId}::uuid and ${input.amount} > 0
+         and p.amount_total - p.refunded_amount >= ${input.amount}
+      on conflict (idempotency_key) do nothing
+      returning id::text as id`;
+    if (inserted[0]) {
+      await itx.$executeRaw`
+        update identity.billing_payment set refunded_amount = refunded_amount + ${input.amount}, updated_at = now()
+         where id = ${input.paymentId}::uuid`;
+      return inserted[0].id;
+    }
+    const earlier = await itx.$queryRaw<Array<{ id: string }>>`
+      select id::text as id from identity.billing_refund
+       where idempotency_key = ${input.key} and payment_id = ${input.paymentId}::uuid`;
+    return earlier[0]?.id ?? null;
+  }
+
+  /**
+   * AUDIT B.159 (H4): sends an owed refund (`owe`) through the provider that took the payment, once: it is claimed
+   * (`owed` -> `requested`) first, so the caller after its commit and the hourly job never both send it. Audited for
+   * the operators (`operator.billing.payment_refunded`, `automatic: true`, the cause from the key, `detail` added).
+   * Never throws for the provider: a refund it refused or could not be asked is logged (refund it on the provider's
+   * dashboard) and answered `manual`. Null: not owed any more (already sent).
+   */
+  async executeOwed(
+    id: string,
+    now: Date = new Date(),
+    detail: Record<string, unknown> = {},
+  ): Promise<'refunded' | 'manual' | null> {
+    const claimed = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          Array<{ payment_id: string; amount: bigint; reason: string; idempotency_key: string }>
+        >`
+          update identity.billing_refund set status = 'requested', updated_at = now()
+           where id = ${id}::uuid and status = 'owed'
+          returning payment_id::text as payment_id, amount, reason, idempotency_key`,
+    );
+    const r = claimed[0];
+    if (!r) return null;
+    const head = (
+      await this.identity.tx(
+        (itx) => itx.$queryRaw<PaymentRow[]>`select ${PAYMENTS} where p.id = ${r.payment_id}::uuid`,
+      )
+    )[0];
+    const provider = head
+      ? await this.registry.byId(head.provider_id, head.provider_kind).catch(() => null)
+      : null;
+    let outcome: 'refunded' | 'manual' = 'manual';
+    if (!head || !provider || !head.provider_payment_id) {
+      await this.fail(
+        id,
+        "The provider that took this payment was removed, so it cannot refund it from here: refund it on the provider's dashboard.",
+        now,
+      );
+    } else {
+      const sent = await this.send(
+        id,
+        n(r.amount),
+        r.reason,
+        { ...head, provider_payment_id: head.provider_payment_id },
+        provider,
+        now,
+      );
+      if (sent.ok) outcome = 'refunded';
+    }
+    if (outcome === 'manual') {
+      this.logger.error(
+        `automatic refund ${id} of payment ${r.payment_id} (${r.reason}) did not go through: refund it on the provider's dashboard`,
+      );
+    }
+    const cause = /^auto-([a-z]+)-/.exec(r.idempotency_key)?.[1] ?? 'automatic';
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
+                  ${outcome === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${head?.tenant_id ?? null}::uuid,
+                  null, ${JSON.stringify({
+                    automatic: true,
+                    cause: OWED_CAUSES[cause] ?? cause,
+                    payment_id: r.payment_id,
+                    subscription_id: head?.reference ?? null,
+                    provider: head?.provider_kind ?? null,
+                    amount: n(r.amount),
+                    currency: head?.currency ?? null,
+                    full: head ? n(r.amount) === n(head.amount_total) : null,
+                    ...detail,
+                  })}::jsonb)`,
+    );
+    return outcome;
+  }
+
+  /**
+   * AUDIT B.159 (H4): the owed refunds nobody sent (older than 10 minutes: the caller sends its own at once), for the
+   * hourly renewals job. `only` limits it to the payments of these subscriptions (the tests). Answers how many were
+   * sent.
+   */
+  async runOwed(now: Date = new Date(), opts: { only?: string[] } = {}): Promise<number> {
+    const scope = opts.only
+      ? Prisma.sql` and p.subscription_id = any(${opts.only}::uuid[])`
+      : Prisma.empty;
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ id: string }>>`
+          select r.id::text as id from identity.billing_refund r
+            join identity.billing_payment p on p.id = r.payment_id
+           where r.status = 'owed' and r.created_at < ${new Date(now.getTime() - 10 * 60_000)} ${scope}
+           order by r.created_at limit 100`,
+    );
+    let done = 0;
+    for (const row of rows) {
+      try {
+        if ((await this.executeOwed(row.id, now)) !== null) done++;
+      } catch (err) {
+        this.logger.error(`owed refund ${row.id} not sent: ${String(err)}`);
+      }
+    }
+    if (done > 0) this.logger.warn(`${done} owed refund(s) sent by the renewals job`);
+    return done;
   }
 
   /**

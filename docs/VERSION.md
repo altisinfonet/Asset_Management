@@ -56,6 +56,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   the card subscription at the period end (as the customer's Cancel does; Undo cancel does not restart it); the
   renewal job skips organisations that are not active; the purge ends a live subscription at its provider first and
   `tenant:purge` refuses one whose subscription is still live.
+- **Automatic refunds never lost** (AUDIT B.159): a refund the engine owes (a payment after an expired checkout or
+  after Cancel, the GST of an export, a payment refused for the customer's location, a paid but unfinished sign-up) is
+  recorded in the same transaction as the payment (migration 1120, refund status `owed`) and sent after the commit, or
+  by the hourly renewals job when the process stopped in between. An unfinished sign-up whose sweep stopped half way is
+  finished by the next run, and its refund is a refund row like any other (a provider's "refund failed" finds it).
 
 ### Security
 

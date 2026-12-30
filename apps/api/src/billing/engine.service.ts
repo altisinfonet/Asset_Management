@@ -1282,6 +1282,18 @@ export class BillingEngine {
                updated_at = now()
          where id = ${pay.id}::uuid`;
       if (refusal) {
+        // AUDIT B.159 (H4): refused and its full refund owed, in this transaction (a restart never loses the refund)
+        const note = LOCATION_REFUSED[refusal];
+        await itx.$executeRaw`
+          update identity.billing_payment
+             set status = 'failed', failed_at = ${now}, failure_reason = ${note}, updated_at = now()
+           where id = ${pay.id}::uuid`;
+        const owed = await this.refunds.owe(itx, {
+          paymentId: pay.id,
+          amount: n(pay.amount_total),
+          reason: note,
+          key: `auto-location-${pay.id}`,
+        });
         if (pay.kind === 'first') {
           // nothing is activated, nothing invoiced: the creation is abandoned like an expired checkout
           await itx.$executeRaw`
@@ -1305,6 +1317,7 @@ export class BillingEngine {
           refusal,
           evidence: storedEvidence(evidence, decision),
           sub,
+          owed,
         };
       }
       if (unwanted) {
@@ -1334,7 +1347,14 @@ export class BillingEngine {
             locationEvidence: storedEvidence(evidence, decision),
           });
         }
-        return { kind: 'unwanted' as const, unwanted, invoiceId, sub };
+        // AUDIT B.159 (H4): its full refund owed, in this transaction
+        const owed = await this.refunds.owe(itx, {
+          paymentId: pay.id,
+          amount: n(pay.amount_total),
+          reason: unwanted.note,
+          key: `auto-${unwanted.cause}-${pay.id}`,
+        });
+        return { kind: 'unwanted' as const, unwanted, invoiceId, sub, owed };
       }
       // ED-89: a Merchant of Record's first payment pays the period IT bills (its renewals come on its own dates)
       const firstPeriod = external && pay.kind === 'first' ? (result.period ?? null) : null;
@@ -1482,6 +1502,16 @@ export class BillingEngine {
             // ED-99: the tax Stripe Tax calculated on top of our price for a customer abroad (never GST)
             foreignTax: result.foreignTax ?? null,
           });
+      // GST rule of 2026-12-15: the GST part of an export goes back; AUDIT B.159 (H4): owed in this transaction
+      const gstOwed =
+        gstRefund > 0
+          ? await this.refunds.owe(itx, {
+              paymentId: pay.id,
+              amount: gstRefund,
+              reason: 'GST charged on an export (the card was issued outside India)',
+              key: `auto-gst-${pay.id}`,
+            })
+          : null;
       return {
         kind: 'paid' as const,
         sub,
@@ -1491,7 +1521,7 @@ export class BillingEngine {
         replaced,
         oldMandate,
         wasLate,
-        gstRefund,
+        gstOwed,
       };
     });
     if (!out) return null;
@@ -1513,27 +1543,17 @@ export class BillingEngine {
       }
     };
     if (out.kind === 'refused') {
-      await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, now);
+      await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, out.owed, now);
       await endExternal(out.sub);
       return 'location_refused';
     }
     if (out.kind === 'unwanted') {
       if (pay.kind === 'first') await endExternal(out.sub);
       if (out.invoiceId) await this.invoices.finish(out.invoiceId);
-      const refunded = await this.refunds.refundAutomatically({
-        paymentId: pay.id,
-        amount: n(pay.amount_total),
-        reason: out.unwanted.note,
-        key: `auto-${out.unwanted.cause}-${pay.id}`,
-        now,
-      });
-      await this.auditAutomaticRefund(
-        out.sub,
-        pay,
-        n(pay.amount_total),
-        out.unwanted.cause,
-        refunded,
-      );
+      // the owed refund (sent once; the renewals job sends it when this never runs)
+      const refunded = out.owed
+        ? await this.refunds.executeOwed(out.owed, now, { cause: out.unwanted.cause })
+        : 'manual';
       return refunded === 'refunded' ? 'refunded' : 'refund_failed';
     }
     const { sub } = out;
@@ -1555,16 +1575,9 @@ export class BillingEngine {
     if (out.replaced) await this.stopMandate(out.replaced.mandate_id, out.replaced);
     if (out.oldMandate) await this.stopMandate(out.oldMandate, sub);
     if (out.invoiceId) await this.invoices.finish(out.invoiceId);
-    if (out.gstRefund > 0) {
+    if (out.gstOwed) {
       // GST rule of 2026-12-15: the card is foreign, the supply an export: the GST charged goes back (credit note)
-      const refunded = await this.refunds.refundAutomatically({
-        paymentId: pay.id,
-        amount: out.gstRefund,
-        reason: 'GST charged on an export (the card was issued outside India)',
-        key: `auto-gst-${pay.id}`,
-        now,
-      });
-      await this.auditAutomaticRefund(sub, pay, out.gstRefund, 'export_gst', refunded);
+      await this.refunds.executeOwed(out.gstOwed, now);
     }
     return 'paid';
   }
@@ -1657,77 +1670,30 @@ export class BillingEngine {
     return outcome;
   }
 
-  /** The operator audit entry of a refund the engine made itself (AUDIT B.102, the GST of an export). */
-  private async auditAutomaticRefund(
-    sub: SubscriptionRow,
-    pay: PaymentRow,
-    amount: number,
-    cause: string,
-    outcome: 'refunded' | 'manual',
-  ): Promise<void> {
-    await this.identity.tx(
-      (itx) =>
-        itx.$executeRaw`
-          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-          values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
-                  ${outcome === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
-                  ${JSON.stringify({
-                    automatic: true,
-                    cause,
-                    payment_id: pay.id,
-                    subscription_id: sub.reference,
-                    provider: pay.provider_kind,
-                    amount,
-                    currency: pay.currency,
-                    full: amount === n(pay.amount_total),
-                  })}::jsonb)`,
-    );
-  }
-
   /**
-   * 0.8.3: a payment refused for the customer's location (`markPaid`): refunded in full through the provider that took
-   * it (no invoice was issued, so no credit note), marked failed with the reason, and audited for the operator with the
-   * evidence (`operator.billing.payment_refunded`, cause `location_mismatch`). A renewal: the payer is asked to switch
-   * (the "approve your renewal" mail, with why).
+   * 0.8.3: a payment refused for the customer's location (`markPaid`, which marked it failed with the reason and owes
+   * its refund in the same transaction, AUDIT B.159): refunded in full through the provider that took it (no invoice
+   * was issued, so no credit note) and audited for the operator with the evidence (`operator.billing.payment_refunded`,
+   * cause `location_mismatch`). A renewal: the payer is asked to switch (the "approve your renewal" mail, with why).
    */
   private async refuseForLocation(
     sub: SubscriptionRow,
     pay: PaymentRow,
     refusal: LocationRefusal,
     evidence: ReturnType<typeof storedEvidence>,
+    owed: string | null,
     now: Date,
   ): Promise<void> {
-    const note = LOCATION_REFUSED[refusal];
-    const refunded = await this.refunds.refundAutomatically({
-      paymentId: pay.id,
-      amount: n(pay.amount_total),
-      reason: note,
-      key: `auto-location-${pay.id}`,
-      now,
-    });
-    await this.identity.tx(async (itx) => {
-      await itx.$executeRaw`
-        update identity.billing_payment
-           set status = 'failed', failed_at = ${now}, failure_reason = ${note}, updated_at = now()
-         where id = ${pay.id}::uuid`;
-      await itx.$executeRaw`
-        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
-        values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
-                ${refunded === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
-                ${JSON.stringify({
-                  automatic: true,
-                  cause: 'location_mismatch',
-                  refusal,
-                  payment_id: pay.id,
-                  subscription_id: sub.reference,
-                  kind: pay.kind,
-                  provider: pay.provider_kind,
-                  amount: n(pay.amount_total),
-                  currency: pay.currency,
-                  full: true,
-                  evidence,
-                })}::jsonb)`;
-    });
+    // AUDIT B.159 (H4): marked failed and its refund owed in markPaid's transaction; sent here (else by the job)
+    if (owed) {
+      await this.refunds.executeOwed(owed, now, {
+        refusal,
+        subscription_id: sub.reference,
+        kind: pay.kind,
+        full: true,
+        evidence,
+      });
+    }
     // ED-89: a Merchant of Record's subscription is ended instead (there is nothing to approve)
     if (pay.kind === 'renewal' && !isMerchantOfRecord(pay.provider_kind)) {
       await this.mailPayer(sub, (t, f) => ({
@@ -2698,6 +2664,11 @@ export class BillingEngine {
     // 5. unpaid first checkouts that expired (AUDIT B.102)
     await this.expireCheckouts(now, opts).catch((err) => {
       this.logger.error(`expiring unpaid checkouts failed: ${String(err)}`);
+      return 0;
+    });
+    // 6. AUDIT B.159 (H4): automatic refunds owed and never sent (the process stopped after the payment's commit)
+    await this.refunds.runOwed(now, opts).catch((err) => {
+      this.logger.error(`sending owed refunds failed: ${String(err)}`);
       return 0;
     });
     if (!opts.only) await this.invoices.catchUp().catch(() => 0);

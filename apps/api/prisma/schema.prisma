@@ -2611,6 +2611,7 @@ model billing_refund {
   payment_provider   payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([provider_id, provider_refund_id], map: "billing_refund_provider_idx", where: raw("(provider_refund_id IS NOT NULL)"))
+  @@index([created_at], map: "billing_refund_owed_idx", where: raw("(status = 'owed'::text)"))
   @@index([payment_id, created_at], map: "billing_refund_payment_idx")
   @@index([tenant_id], map: "billing_refund_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
   @@schema("identity")

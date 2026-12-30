@@ -1,7 +1,13 @@
 import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BillingEngine, fakeProviderControl } from '../../src/billing/index.js';
+import {
+  BillingEngine,
+  fakeProviderControl,
+  settleFakePayment,
+  UnfinishedSignupsSweep,
+} from '../../src/billing/index.js';
+import { uuidv7 } from '../../src/ids/uuidv7.js';
 import type { MailTransport, OutgoingMail } from '../../src/mail/index.js';
 import { runOrganisationLifecycle } from '../../src/organisation-lifecycle/index.js';
 import { MAIL_TRANSPORT } from '../../src/platform/index.js';
@@ -33,7 +39,10 @@ const COUNTRY = ROUTING_COUNTRY.recovery;
  *    suspended organisation is never charged; the purge refuses while a subscription is live, and the scheduler's
  *    purge ends it at the provider first;
  *  - H2: a renewal that threw once is tried again an hour later; a claim lost by a stopped process is due again; a
- *    debit that was asked for but whose answer was lost is never asked twice.
+ *    debit that was asked for but whose answer was lost is never asked twice;
+ *  - H4: an automatic refund is owed in the payment's own transaction and sent by the job when the process stopped
+ *    right after the commit;
+ *  - M1: an unfinished sign-up whose sweep stopped after its claim is finished and refunded (through billing_refund).
  */
 describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
   `billing recovery (AUDIT B.159; ${mode})`,
@@ -77,6 +86,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       fakeProviderControl.connection = 'ok';
       fakeProviderControl.checkout = 'paid';
       fakeProviderControl.international = null;
+      fakeProviderControl.chargeCancel = 'cancelled';
     });
 
     // ------------------------------------------------------------------------------------- helpers
@@ -104,7 +114,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       (
         await ownerSql(
           `select id::text as id, kind, status, amount_total::int as total, refunded_amount::int as refunded,
-                requested_at, period_start
+                requested_at, period_start, provider_payment_id
            from identity.billing_payment where subscription_id = $1 order by created_at`,
           [subId],
         )
@@ -278,6 +288,105 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(
         (await ownerSql(`select 1 from identity.plan_subscription where id = $1`, [sub.id])).rows,
       ).toHaveLength(0);
+    });
+
+    // --------------------------------------------------------------- H4, M1: refunds never lost
+
+    it('H4: a refund owed when a payment is recorded is sent by the renewals job when the process stopped after the commit', async () => {
+      const t = await freeOrg('rc-owed-refund');
+      await onPlan(t);
+      const sub = await subscriptionOf(t.tenantId);
+      const end: Date = sub.current_period_end;
+      // a renewal debit under way that can no longer be stopped, then the customer cancels
+      fakeProviderControl.charge = 'pending';
+      fakeProviderControl.chargeCancel = 'not_cancellable';
+      await engine.runRenewals(new Date(end.getTime() - 47 * HOUR), { only: [sub.id] });
+      const pending = (await paymentsOf(sub.id)).find((p) => p.status === 'pending')!;
+      expect((await t.admin.post('/v1/plan/subscription/cancel')).status).toBe(200);
+      settleFakePayment(pending.provider_payment_id, 'paid');
+      const refunds = fakeProviderControl.refunds.length;
+      // the poll records the payment; the process "stops" right after its commit (before the refund was asked)
+      const stop = vi
+        .spyOn(engine.invoices, 'finish')
+        .mockRejectedValueOnce(new Error('the process stopped'));
+      await engine.runRenewals(new Date(end.getTime() - 45 * HOUR), { only: [sub.id] });
+      stop.mockRestore();
+      // the job sent the owed refund: once, in full, with its credit note and the operator audit
+      expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
+      const pay = (await paymentsOf(sub.id)).find((p) => p.id === pending.id)!;
+      expect(pay).toMatchObject({ status: 'paid', refunded: pay.total });
+      const rows = await ownerSql(
+        `select r.status, r.idempotency_key, c.kind as credit from identity.billing_refund r
+           left join identity.billing_invoice c on c.id = r.credit_note_id where r.payment_id = $1`,
+        [pending.id],
+      );
+      expect(rows.rows).toEqual([
+        {
+          status: 'processed',
+          idempotency_key: `auto-cancelled-${pending.id}`,
+          credit: 'credit_note',
+        },
+      ]);
+      const audit = await ownerSql(
+        `select outcome, detail->>'cause' as cause from identity.operator_audit
+          where action = 'operator.billing.payment_refunded' and detail->>'payment_id' = $1`,
+        [pending.id],
+      );
+      expect(audit.rows).toEqual([{ outcome: 'succeeded', cause: 'cancelled' }]);
+      // never twice
+      await engine.runRenewals(new Date(end.getTime() - 44 * HOUR), { only: [sub.id] });
+      expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
+    });
+
+    it('M1: an unfinished sign-up whose sweep stopped after its claim is finished by the next run, refunded through billing_refund', async () => {
+      const signupId = uuidv7();
+      const email = `stuck-${signupId.slice(-8)}@example.org`;
+      await ownerSql(
+        `insert into identity.signup_request (id, email, display_name, organisation_name, password_hash, status,
+                                             plan_key, expires_at, verified_at, created_at)
+         values ($1, $2, 'Stu Ck', 'Never made', 'not-a-real-hash', 'pending', 'starter',
+                 now() + interval '1 day', now() - interval '9 days', now() - interval '9 days')`,
+        [signupId, email],
+      );
+      const started = await engine.startCheckout({
+        owner: { kind: 'signup', signupId },
+        plan: 'starter',
+        interval: 'monthly',
+        payer: { name: 'Stu Ck', email },
+        customerName: 'Never made',
+        createdBy: 'signup',
+      });
+      expect(started.status).toBe('paid');
+      const subId = started.status === 'paid' ? started.subscription.id : '';
+      // an earlier sweep claimed it two hours ago and stopped before anything else (refund_status still empty)
+      await ownerSql(
+        `update identity.plan_subscription
+            set activated_at = now() - interval '8 days', abandoned_at = now() - interval '2 hours',
+                status = 'abandoned', ended_at = now() - interval '2 hours'
+          where id = $1`,
+        [subId],
+      );
+      const refunds = fakeProviderControl.refunds.length;
+      const out = await app.get(UnfinishedSignupsSweep).run(new Date(), { only: [subId] });
+      expect(out).toEqual([
+        expect.objectContaining({ refund: 'refunded', creditNoteId: expect.any(String) }),
+      ]);
+      expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
+      // through the refunds table: a provider's later "refund failed" event finds it
+      const rows = await ownerSql(
+        `select r.status from identity.billing_refund r join identity.billing_payment p on p.id = r.payment_id
+          where p.subscription_id = $1`,
+        [subId],
+      );
+      expect(rows.rows).toEqual([{ status: 'processed' }]);
+      const row = await ownerSql(
+        `select refund_status from identity.plan_subscription where id = $1`,
+        [subId],
+      );
+      expect(row.rows[0].refund_status).toBe('refunded');
+      // a second run does nothing
+      expect(await app.get(UnfinishedSignupsSweep).run(new Date(), { only: [subId] })).toEqual([]);
+      expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
     });
   },
 );

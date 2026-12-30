@@ -18,6 +18,15 @@ or audit finding numbers (founder, 2026-12-24).
 
 <!-- docs-site:hide:end -->
 
+## Coming in 0.8.14
+
+**Version:** `GET /v1/version` now returns `"name": "axemtra-api"`.
+
+**Request bodies:** send JSON (`application/json`) as documented; a form-encoded body is accepted only by the
+operations whose reference says so and otherwise gets `415`.
+
+**Security improvements.**
+
 ## 0.8.13 - 2026-12-29 - Slack and Microsoft Teams channels, the receiver's confirmation
 
 424 operations (17 added). Additive.

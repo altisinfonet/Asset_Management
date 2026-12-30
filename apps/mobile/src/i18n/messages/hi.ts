@@ -16,6 +16,12 @@ export const hi: Catalogue = {
     keep: 'रखें',
     discard: 'छोड़ें',
     signOut: 'साइन आउट',
+    signOutUnsent: {
+      title: 'साइन आउट करें?',
+      body_one: '{count} कार्रवाई अभी भेजी नहीं गई है। साइन आउट करने पर वह इस फ़ोन से हट जाएगी।',
+      body_other: '{count} कार्रवाइयाँ अभी भेजी नहीं गई हैं। साइन आउट करने पर वे इस फ़ोन से हट जाएँगी।',
+      confirm: 'फिर भी साइन आउट करें',
+    },
     openSettings: 'सेटिंग्स खोलें',
     openQueue: 'कतार खोलें',
     dateTime: '{date}, {time}',

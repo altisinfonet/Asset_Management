@@ -7810,6 +7810,22 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   text was not changed. The e2e suite shares one database: the new test writes its aged invoices in an invoice series
   of its own (1998-99) so the current series stays without gaps.
 
+### B.164 Phone: unsent actions lost at Sign out, no Privacy policy link - 2026-12-30 (unreleased, in 0.8.14)
+
+- **Why:** the deep audit (2026-12-30) found that **Sign out** on the phone wiped the retry queue without a warning, so
+  actions taken without a connection were lost unnoticed; and that Me > Privacy policy said "Not published yet"
+  although the policy is published, which the app stores reject.
+- **Change:** `src/ui/confirm-sign-out.ts`: with anything in the queue (waiting, being sent or failed) Sign out on Me
+  and on "This workspace is not active" shows a system alert with the number of actions, **Cancel** and **Sign out
+  anyway** (destructive); with an empty queue it signs out at once. Texts `common.signOutUnsent.*` in English and the
+  six translations. `app.json` `extra.links.privacy` = `https://axemtra.com/privacy/` (the app has no Terms link).
+- **Tests:** `src/screens/sign-out.test.tsx` (new, both screens) and `src/lib/config.test.ts` (the link in `app.json`),
+  failing before the change. Mobile: 622 tests, typecheck, lint, `check:react`, `check:expo-go`, Android and iOS export,
+  `i18n-check.mjs`, `format:check`.
+- **Given up / open:** no sync is offered in the alert (the queue sends by itself when there is a connection). A sign-in
+  ended from elsewhere still wipes the queue without asking. The new translations are not yet read by native speakers.
+  The alert is not yet seen on a real phone.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

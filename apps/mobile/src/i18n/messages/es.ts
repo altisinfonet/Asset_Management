@@ -17,6 +17,14 @@ export const es: Catalogue = {
     keep: 'Conservar',
     discard: 'Descartar',
     signOut: 'Cerrar sesión',
+    signOutUnsent: {
+      title: '¿Cerrar sesión?',
+      body_one:
+        '{count} acción aún no se ha enviado. Si cierra sesión, se eliminará de este teléfono.',
+      body_other:
+        '{count} acciones aún no se han enviado. Si cierra sesión, se eliminarán de este teléfono.',
+      confirm: 'Cerrar sesión de todos modos',
+    },
     openSettings: 'Abrir configuración',
     openQueue: 'Abrir la cola',
     dateTime: '{date}, {time}',

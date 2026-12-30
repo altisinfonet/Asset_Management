@@ -1,5 +1,6 @@
 import { readdirSync } from 'fs';
 import { join } from 'path';
+import appConfig from '../../app.json';
 import {
   APP_NAME,
   CLOUD_API_URL,
@@ -8,6 +9,7 @@ import {
   configuredDocsUrl,
   configuredServerUrl,
   configuredSiteUrl,
+  readAppLinks,
 } from './config';
 
 describe('configuredServerUrl (plan decision 32: one Cloud address, built in)', () => {
@@ -98,5 +100,11 @@ describe('the product name (ED-100)', () => {
       if (file.ios.CFBundleDisplayName) expect(file.ios.CFBundleDisplayName).toBe('Axemtra');
       if (file.android?.app_name) expect(file.android.app_name).toBe('Axemtra');
     }
+  });
+});
+
+describe('app.json links (the stores refuse an app without a reachable privacy policy)', () => {
+  it('links the published English privacy policy on the website', () => {
+    expect(readAppLinks(appConfig.expo.extra).privacy).toBe(`${CLOUD_SITE_URL}/privacy/`);
   });
 });

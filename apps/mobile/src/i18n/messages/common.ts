@@ -13,6 +13,13 @@ export const commonMessages = {
     keep: 'Keep',
     discard: 'Discard',
     signOut: 'Sign out',
+    signOutUnsent: {
+      title: 'Sign out?',
+      /** `{count}` is the number of actions in the retry queue. */
+      body_one: '{count} action is not yet sent. Signing out will delete it from this phone.',
+      body_other: '{count} actions are not yet sent. Signing out will delete them from this phone.',
+      confirm: 'Sign out anyway',
+    },
     openSettings: 'Open settings',
     openQueue: 'Open the queue',
     /** A date and a time together (`11 Dec 2026, 23:30`). */

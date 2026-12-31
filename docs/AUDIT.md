@@ -7866,6 +7866,28 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   not published (a lawyer task, FOUNDER-TODO). Dialog footers (not drawers) can still be under a toast on a very small
   screen.
 
+### B.167 Advisories against Expo's developer tools, ws as a founder exception - 2026-12-31 (unreleased, in 0.8.14)
+
+- **Why:** the Security workflow on `7485f3d6` failed at the production audit (`pnpm audit --prod --audit-level
+  high`, no exceptions): 18 findings (9 high, 8 moderate, 1 low), all under `apps/mobile` > Expo's tooling, none in the
+  API, web app or website. High: ws 8.23.1 and 7.5.14 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
+  GHSA-25qv-j4h4-x525: denial of service through crafted frames or compressed payloads) and js-yaml 4.3.2
+  (GHSA-2xrw-5p2q-h55j). Moderate: ua-parser-js 0.7.41 (expo-device), css-what 6.2.2 (react-native-svg's optional
+  `/css` entry, through css-select 5), minimatch 11.0.11 and its helper `@isaacs/nonrecursive-glob-match`.
+- **Change:** overrides in `pnpm-workspace.yaml`: ws 8.23.4 and 7.5.16, js-yaml 4.3.3 (and 3.15.3, which
+  `scripts/ci/audit.mjs` found in the development tooling), ua-parser-js 0.7.42, `css-select@5>css-what` 8.1.0.
+  ws (published 2026-12-18) is a **founder exception to the two-week rule** (founder 2026-12-31), listed in
+  `minimumReleaseAgeExclude` until 2027-01-01. css-what 8 is a major version (an ES module, like domutils 4 in the same
+  place); the founder asked to keep it only if the checks pass, and they did.
+- **Verified:** `pnpm audit --prod --audit-level high` passes (5 moderate/low remain, all minimatch); `node
+  scripts/ci/audit.mjs` passes; in a fresh worktree with `pnpm install --frozen-lockfile --config.hoist=false`, the
+  `eas-build-post-install` hook and `npx expo export --platform android` succeed and the phone app's jest passes;
+  mobile typecheck, lint, `check:react` and `check:expo-go` pass.
+- **Not done:** minimatch 11.0.25 (the founder also approved an exception for it) needs brace-expansion 5.1.6 and
+  `@isaacs/nonrecursive-glob-match` 1.1.13, both younger than two weeks and not part of that approval; these advisories
+  are moderate and low, so the fix waits until 2027-01-08 instead of widening the exception. Remove the ws exclusions on
+  or after 2027-01-01.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

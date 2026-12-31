@@ -127,6 +127,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   `multipart` or `text/plain`, so another site cannot sign a visitor in to its own account.
 - **Account-deletion links:** wrong tokens are limited per address and recorded, like other mailed links.
 - **Request log:** the CSRF token and the payment providers' signature headers are redacted.
+- **Expo's developer tools brought up to date (AUDIT B.167):** ws 8.23.4 and 7.5.16, js-yaml 4.3.3 and 3.15.3,
+  ua-parser-js 0.7.42 and css-what 8.1.0, pinned in `pnpm-workspace.yaml`, so the production audit has no high finding
+  again. ws is a founder exception to the two-week rule (until 2027-01-01). The minimatch fix (moderate only) waits
+  until 2027-01-08, when its new dependencies are two weeks old.
 
 ## 0.8.13 - 2026-12-29 - Final Privacy policy and Terms, the company CIN, Slack and Teams alerts, the receiver's confirmation, the sales demo
 

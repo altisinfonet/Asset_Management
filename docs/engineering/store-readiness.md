@@ -248,7 +248,7 @@ The founder filled the App content forms with these answers (keep them in step w
 | Content rating (IARC, "All other app types") | No violence, sexual content, language, drugs or gambling; users interact (notes and photos shared inside the organisation), primary content not user-generated, no public sharing, no block, report or chat moderation, interactions limited to invited people; no location sharing, no digital purchases, no rewards, not a browser, not news or education |
 | Trader status | Trader (Altis Infonet Private Limited); Terms `https://axemtra.com/terms/` |
 | Data safety | Collected, not shared, encrypted in transit: Name, Email address, User IDs, Photos (optional), Other user-generated content, Device or other IDs; none ephemeral; purposes app functionality, account management, and for User IDs and device IDs also fraud prevention and security. Accounts by username and password and OAuth; deletion link `https://axemtra.com/delete-account/`; no partial data deletion |
-| App access (sign-in details) | The App Review demo login (section 6) |
+| App access (sign-in details) | The App Review demo login (section 6), created on the Cloud server on 2026-12-31 |
 
 **Internal testing:** the first release was published to internal testers on 2026-12-31 (no review for internal
 testing). **Still open:** the store listing's pictures (icon 512 x 512, feature graphic 1024 x 500, 2 to 8 phone

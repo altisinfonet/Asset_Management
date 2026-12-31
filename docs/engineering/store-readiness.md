@@ -235,3 +235,65 @@ assets."
 
 Attach the reviewer sheet's labels as an image where the form allows it (App Store Connect: an attachment to the notes).
 
+## 7. Google Play Console (2026-12-31)
+
+The founder filled the App content forms with these answers (keep them in step with the app):
+
+| Form | Answer |
+| --- | --- |
+| Privacy policy | `https://axemtra.com/privacy/` |
+| Financial features | None (plans are paid on the website, never in the app) |
+| Target audience | 18 and over only; not appealing to children |
+| App category, contact | App, Business; `support@axemtra.com`, `https://axemtra.com` |
+| Content rating (IARC, "All other app types") | No violence, sexual content, language, drugs or gambling; users interact (notes and photos shared inside the organisation), primary content not user-generated, no public sharing, no block, report or chat moderation, interactions limited to invited people; no location sharing, no digital purchases, no rewards, not a browser, not news or education |
+| Trader status | Trader (Altis Infonet Private Limited); Terms `https://axemtra.com/terms/` |
+| Data safety | Collected, not shared, encrypted in transit: Name, Email address, User IDs, Photos (optional), Other user-generated content, Device or other IDs; none ephemeral; purposes app functionality, account management, and for User IDs and device IDs also fraud prevention and security. Accounts by username and password and OAuth; deletion link `https://axemtra.com/delete-account/`; no partial data deletion |
+| App access (sign-in details) | The App Review demo login (section 6) |
+
+**Internal testing:** the first release was published to internal testers on 2026-12-31 (no review for internal
+testing). **Still open:** the store listing's pictures (icon 512 x 512, feature graphic 1024 x 500, 2 to 8 phone
+screenshots) wait for the logo (F-15); then closed or open testing and production.
+
+**Store listing texts** (the founder may still edit them; keep the account sentence):
+
+Short description (70 of 80 characters): Scan, check out and count your organisation's equipment, even offline.
+
+Full description:
+
+> Axemtra is the mobile companion to Axemtra, the asset management service for organisations. It puts your organisation's equipment in your pocket: laptops, tablets, phones, tools, furniture and anything else you track.
+>
+> Scan and find
+> • Scan an asset's QR or barcode label with the camera to open its card at once
+> • See where it is, who has it, its status, history and photos
+> • Search the asset list when there is no label at hand
+>
+> Check out, check in and lend
+> • Check an asset out to a person or a place, and check it back in
+> • Lend devices from a loaner pool with a due date
+> • Move assets between sites and rooms
+>
+> Repairs, photos and more
+> • Log a repair and follow it until the asset is back
+> • Take or attach photos for a check-out, a check-in, a repair or a new asset
+> • Create a new asset in seconds from the phone
+> • See software licences and the seats assigned to people
+>
+> Stocktakes
+> • Count a site or a room by scanning labels
+> • See what was found, what is missing and what is in the wrong place
+>
+> Works without a connection
+> • No signal in the warehouse? Your actions wait safely on the phone and are sent as soon as you are back online
+> • You always see what is still waiting to be sent
+>
+> Made for teams
+> • Sign in with your organisation's account, or with Google or Microsoft if your organisation allows it
+> • Notifications about your organisation's assets, such as check-outs and loans that are due, if you turn them on
+> • Everything you do is recorded in your organisation's audit log
+> • Available in English, Hindi, Bengali, Arabic, German, Spanish and French, with light and dark themes
+>
+> Your organisation's data stays your organisation's: Axemtra does not show ads and does not sell or share your data. You can delete your account from the app at any time.
+>
+> You need an Axemtra account to use this app. Accounts are created by your organisation's administrator. To start using Axemtra for your organisation, visit axemtra.com.
+>
+> Questions? Write to support@axemtra.com.

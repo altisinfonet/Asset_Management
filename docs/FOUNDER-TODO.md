@@ -131,7 +131,8 @@ The lawyer and the pictures take the longest.
       a page. Apple and Google may require it; it is not confirmed for accounts an organisation creates. My suggestion:
       a "Delete my account" row on Me that opens the page ("ask your administrator, or write to support").
       **Send me the link.** The page `/delete-account/` is published without its draft notice since 2026-12-29.
-- [ ] **App pictures** (F-15). **Send me the files**:
+- [ ] **App pictures** (F-15). **Waiting for the logo (2026-12-31)**: the Play listing needs them before testing beyond
+      internal testers (internal testing is published). **Send me the files**:
   - app icon, 1024 x 1024 PNG, no transparency;
   - Android icon in two layers (foreground and background);
   - Play icon, 512 x 512;
